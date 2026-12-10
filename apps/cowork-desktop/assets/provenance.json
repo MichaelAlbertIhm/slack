@@ -3,7 +3,7 @@
   "sprites": "blender-pixel-lab/v11/output/sora; provisional, not final character art",
   "room": "blender-pixel-lab/v3/output/room-2x.png; empty spacecraft scene",
   "source_files": {
-    "app.py": "b7a9a294c77130a2cdcfb82d5b5ec854a1c3c66f070f3aa2621352d671116db7",
+    "app.py": "bffc5cd2f4655a95972cafa10a562be95473395b650d11ffdac2c9c21345da58",
     "desktop_host.py": "c3eeaa895fdebe804a06a56e8220d30dd4774dd8825850436929fa1ddfdad109",
     "orca_bridge.py": "d77dcaada916daf0c23f34980e612c22c5e7396ad0271ceb8f8fc13a2e9567f8"
   },

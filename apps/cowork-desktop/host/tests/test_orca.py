@@ -82,6 +82,8 @@ def test_orca_task_roundtrip_snapshot_and_idempotence(world):
 @pytest.mark.parametrize('receipt', [
     {'status': 'done', 'outcome': 'failure'},
     {'status': 'done', 'outcome': 'success', 'turn': 'shared'},
+    {'status': 'done', 'outcome': 'success'},
+    {'status': 'done', 'outcome': 'success', 'turn': 'unknown'},
     {'status': 'fenced'}, {'status': 'unproven'}, {'status': 'refused'}])
 def test_no_false_success(world, receipt):
     fake = bind(world)

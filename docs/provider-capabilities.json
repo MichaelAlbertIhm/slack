@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "reviewed_on": "2026-12-10",
+  "installed_observations": {"codex_cli": "0.174.0", "codex_desktop": "26.1201.5006.0", "claude_code": "2.1.322", "orca": "1.4.288"},
+  "features": [
+    {"id": "codex.app_server", "surface": "provider runtime", "status": "documented_unverified", "local_evidence": "app-server help available", "scope": "auth, threads, turns, streamed events, approvals", "source": "https://learn.chatgpt.com/docs/app-server", "gate": "Exact-target two-turn roundtrip, account isolation and approvals inside Cowork"},
+    {"id": "codex.desktop_existing_thread", "surface": "existing Desktop/daemon thread", "status": "documented_unverified", "local_evidence": "queue --thread and --resume advertised; assistant has Desktop thread tools", "scope": "preserve existing target and context", "source": "https://learn.chatgpt.com/docs/developer-commands", "gate": "Verify external application access and receiving turn; queue success alone is insufficient"},
+    {"id": "dots.existing_bot", "surface": "cloud service bot", "status": "route_unverified", "scope": "existing bot identity, messages, task/result links", "source": "https://learn.chatgpt.com/docs/dots/tasks-and-memory", "gate": "Identify an approved user-selected channel; prove the same bot receives and replies; no general direct API established"},
+    {"id": "claude.desktop_tasks", "surface": "Claude Desktop/cloud chats and tasks", "status": "route_unverified", "scope": "existing task identity, approvals and artifacts", "source": "https://support.claude.com/en/articles/12138966-release-notes", "gate": "Qualify an external control interface; Claude Code channels do not imply control of all Claude Desktop/cloud conversations"},
+    {"id": "claude.channels", "surface": "existing running Claude Code session", "status": "documented_unverified", "scope": "inbound events, reply tools, optional permission relay", "source": "https://code.claude.com/docs/en/channels-reference", "gate": "Research preview and custom-channel allowlist/development requirements; sender and approval routing verification"},
+    {"id": "claude.sdk", "surface": "product-managed provider session", "status": "documented_unverified", "local_evidence": "stream-json and resume advertised by installed CLI", "scope": "intentional new/resumed SDK session, streams and approvals", "source": "https://code.claude.com/docs/en/agent-sdk/overview", "gate": "Supported authentication and session ownership; not a substitute for an existing service bot"},
+    {"id": "claude.remote_control", "surface": "provider remote UI", "status": "documented_unverified", "scope": "monitor existing local session through provider clients", "source": "https://code.claude.com/docs/en/remote-control", "gate": "Do not infer a public Cowork API from a provider remote-control UI"},
+    {"id": "claude.authentication", "surface": "provider authentication", "status": "documented_constraint", "scope": "provider-owned sign-in versus SDK/API credentials", "source": "https://code.claude.com/docs/en/legal-and-compliance", "gate": "No custom collection or proxying of Claude subscription credentials"},
+    {"id": "orca.existing_chat", "surface": "compatibility adapter", "status": "live_verified", "scope": "list, bind, one send, wait, matched reply, persisted completion", "source": "installed Orca agent CLI guide and live evidence", "gate": "Streaming, external GUI operation and arbitrary bot routing remain unverified"}
+  ],
+  "watch_sources": [
+    "https://learn.chatgpt.com/docs/changelog",
+    "https://api.github.com/repos/openai/codex/releases/latest",
+    "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md",
+    "https://support.claude.com/en/articles/12138966-release-notes",
+    "https://learn.chatgpt.com/docs/app-server.md",
+    "https://learn.chatgpt.com/docs/developer-commands.md",
+    "https://learn.chatgpt.com/docs/dots/tasks-and-memory.md",
+    "https://code.claude.com/docs/en/channels.md",
+    "https://code.claude.com/docs/en/channels-reference.md",
+    "https://code.claude.com/docs/en/agent-sdk/overview.md",
+    "https://code.claude.com/docs/en/legal-and-compliance.md",
+    "https://code.claude.com/docs/en/remote-control.md"
+  ]
+}

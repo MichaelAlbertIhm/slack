@@ -38,3 +38,5 @@ cargo fmt --all --check
 ```
 
 [Desktop usage](apps/cowork-desktop/README.md) · [Architecture and limits](apps/cowork-desktop/DESIGN.md) · [Artwork provenance](docs/ASSETS.md) · [Validation scope](docs/VALIDATION.md)
+
+[Connection scope](docs/CONNECTION-SCOPE.md) · [Orca structure and live test](docs/ORCA-ANALYSIS.md) · [Provider capability watch](docs/PROVIDER-WATCH.md)

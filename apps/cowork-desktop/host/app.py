@@ -291,8 +291,8 @@ class Store:
                 if receipt.get('status') == 'timed_out':
                     state = None
                 elif receipt.get('status') == 'done' and receipt.get('outcome') == 'success':
-                    if receipt.get('turn') == 'shared':
-                        raise OrcaError('다른 요청과 같은 턴에 합쳐져 이 작업의 응답을 확정하지 못했습니다.')
+                    if receipt.get('turn') != 'own':
+                        raise OrcaError('이 요청만의 실행 턴을 확인하지 못해 응답을 확정하지 않았습니다.')
                     result['text'] = self.orca.reply(session, prompt)
                     result['phase'] = 'completed'
                     state = 'completed'
