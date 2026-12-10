@@ -33,6 +33,32 @@ try{
  assert.equal(next.draft.content.text,'다시 이어갈 초안');assert.equal(next.draft.content.recipient,setup.deployed);
  await next.submit();assert.equal(next.room.tasks.length,2);
  assert.equal(next.room.members.find(m=>m.participant_id===setup.deployed).profile.capability_status,'codex');
+ const finishApproved=async()=>{
+  let approval;
+  for(let n=0;n<200;n++){
+   await client.request('$TICK','');await next.refresh();
+   approval=next.room.approvals[0];if(approval)break;
+   await new Promise(r=>setTimeout(r,10));
+  }
+  assert.ok(approval,'Provider approval must reach the current chat through the HTTP domain');
+  const task=next.room.tasks.find(t=>t.id===approval.task_id);
+  assert.equal(task.state,'running');assert.equal(task.result.phase,'approval_required');
+  await client.request('POST',`/api/approvals/${approval.id}`,{decision:'approve'});
+  await assert.rejects(client.request('POST',`/api/approvals/${approval.id}`,{decision:'approve'}),e=>e.status===409);
+  for(let n=0;n<200;n++){
+   await client.request('$TICK','');await next.refresh();
+   if(next.room.collaborations.find(c=>c.worker_task_id===task.id)?.state==='completed')break;
+   await new Promise(r=>setTimeout(r,10));
+  }
+  assert.equal(next.room.tasks.find(t=>t.id===task.id).state,'completed');
+  assert.equal(next.room.collaborations.find(c=>c.worker_task_id===task.id).state,'completed');
+  assert.equal(next.room.approvals.length,0);
+  const results=new TaskArchive(client,me.id,next.selected);await results.load('','completed');
+  assert.ok(results.page.tasks.some(t=>t.id===task.id));await results.select(task.id);
+  assert.equal(results.selected.result.text,'Approved fixture response');
+  return results.selected.id;
+ };
+ await finishApproved();
  const history=new HistoryBrowser(next);await history.start('scan');
  const settle=async()=>{for(let n=0;n<200&&history.job.status==='running';n++){await new Promise(r=>setTimeout(r,10));await history.poll();}assert.equal(history.job.status,'completed');};
  await settle();assert.equal(history.candidates.length,1);history.choose(history.candidates[0].id,true);
@@ -43,5 +69,15 @@ try{
  await history.prepare();assert.equal(next.draft.content.text,'새 요청만 작성');assert.equal(next.draft.content.history_chat_id,history.chat.id);
  await next.submit();assert.equal(next.room.collaborations[0].history_chat_id,history.chat.id);
  assert.equal(next.draft.content.history_chat_id,'');
- console.log('REAL_DOMAIN_CONTROLLER_OK: room switch, UTF-8 draft, message, collaboration, logout and restoration');
+ const completed=await finishApproved();
+ const evidence=await client.request('$TICK','');
+ assert.equal(evidence.providers.length,1);
+ assert.equal(evidence.providers[0].turns,2);assert.equal(evidence.providers[0].decisions.length,2);
+ const context=JSON.stringify(evidence.providers[0].inputs[1]);
+ assert.ok(context.includes('검토 결과입니다.'));assert.ok(context.includes('새 요청만 작성'));
+ assert.ok(!context.includes('SECRET'),'Private/system/tool transcript content must not enter the provider request');
+ await client.request('POST','/api/auth/logout');await auth.request('POST','/api/auth/google/start');
+ const saved=new TaskArchive(client,me.id,next.selected);await saved.select(completed);
+ assert.equal(saved.selected.result.text,'Approved fixture response');
+ console.log('REAL_DOMAIN_CONTROLLER_OK: account, room, draft, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
 }finally{child.stdin.end();}
