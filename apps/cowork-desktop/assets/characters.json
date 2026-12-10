@@ -1,0 +1,600 @@
+{
+  "version": 1,
+  "canvas": [
+    96,
+    112
+  ],
+  "anchor": [
+    48,
+    104
+  ],
+  "room_size": [
+    1152,
+    832
+  ],
+  "slots": [
+    [
+      549.2712936401367,
+      227.96070098876953
+    ],
+    [
+      594.8089370727539,
+      241.67788696289062
+    ],
+    [
+      450.27634048461914,
+      271.39830780029297
+    ],
+    [
+      552.2411727905273,
+      286.83010482788086
+    ],
+    [
+      360.19095611572266,
+      305.11963653564453
+    ],
+    [
+      742.3114471435547,
+      315.4075508117676
+    ],
+    [
+      783.8893432617188,
+      339.4125518798828
+    ],
+    [
+      323.5628128051758,
+      345.6995086669922
+    ],
+    [
+      412.658260345459,
+      397.13883209228516
+    ],
+    [
+      254.26635932922363,
+      414.28524017333984
+    ],
+    [
+      637.376838684082,
+      428.5739631652832
+    ],
+    [
+      269.1155834197998,
+      449.14966773986816
+    ],
+    [
+      756.170768737793,
+      462.86685371398926
+    ],
+    [
+      523.5326271057129,
+      505.7328987121582
+    ],
+    [
+      592.8290634155273,
+      527.4517269134521
+    ]
+  ],
+  "characters": [
+    {
+      "id": "sora",
+      "name": "소라",
+      "kind": "사람",
+      "clips": {
+        "idle": [
+          "characters/sora/idle-0.png",
+          "characters/sora/idle-1.png",
+          "characters/sora/idle-2.png",
+          "characters/sora/idle-3.png",
+          "characters/sora/idle-4.png",
+          "characters/sora/idle-5.png",
+          "characters/sora/idle-6.png",
+          "characters/sora/idle-7.png",
+          "characters/sora/idle-8.png"
+        ],
+        "walk": [
+          "characters/sora/walk-0.png",
+          "characters/sora/walk-1.png",
+          "characters/sora/walk-2.png",
+          "characters/sora/walk-3.png",
+          "characters/sora/walk-4.png",
+          "characters/sora/walk-5.png",
+          "characters/sora/walk-6.png",
+          "characters/sora/walk-7.png"
+        ],
+        "work": [
+          "characters/sora/work-0.png",
+          "characters/sora/work-1.png",
+          "characters/sora/work-2.png",
+          "characters/sora/work-3.png"
+        ],
+        "talk": [
+          "characters/sora/talk-0.png",
+          "characters/sora/talk-1.png",
+          "characters/sora/talk-2.png",
+          "characters/sora/talk-3.png"
+        ],
+        "inspect": [
+          "characters/sora/inspect-0.png",
+          "characters/sora/inspect-1.png",
+          "characters/sora/inspect-2.png",
+          "characters/sora/inspect-3.png"
+        ],
+        "success": [
+          "characters/sora/success-0.png",
+          "characters/sora/success-1.png",
+          "characters/sora/success-2.png",
+          "characters/sora/success-3.png"
+        ],
+        "blocked": [
+          "characters/sora/blocked-0.png",
+          "characters/sora/blocked-1.png",
+          "characters/sora/blocked-2.png",
+          "characters/sora/blocked-3.png"
+        ]
+      },
+      "source": "v11-full-body"
+    },
+    {
+      "id": "patch",
+      "name": "패치",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/patch/idle-0.png",
+          "characters/patch/idle-1.png"
+        ],
+        "walk": [
+          "characters/patch/walk-0.png",
+          "characters/patch/walk-1.png"
+        ],
+        "work": [
+          "characters/patch/work-0.png",
+          "characters/patch/work-1.png"
+        ],
+        "talk": [
+          "characters/patch/talk-0.png",
+          "characters/patch/talk-1.png"
+        ],
+        "inspect": [
+          "characters/patch/inspect-0.png"
+        ],
+        "success": [
+          "characters/patch/success-0.png"
+        ],
+        "blocked": [
+          "characters/patch/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "ari",
+      "name": "아리",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/ari/idle-0.png",
+          "characters/ari/idle-1.png"
+        ],
+        "walk": [
+          "characters/ari/walk-0.png",
+          "characters/ari/walk-1.png"
+        ],
+        "work": [
+          "characters/ari/work-0.png",
+          "characters/ari/work-1.png"
+        ],
+        "talk": [
+          "characters/ari/talk-0.png",
+          "characters/ari/talk-1.png"
+        ],
+        "inspect": [
+          "characters/ari/inspect-0.png"
+        ],
+        "success": [
+          "characters/ari/success-0.png"
+        ],
+        "blocked": [
+          "characters/ari/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "kai",
+      "name": "카이",
+      "kind": "사람",
+      "clips": {
+        "idle": [
+          "characters/kai/idle-0.png",
+          "characters/kai/idle-1.png"
+        ],
+        "walk": [
+          "characters/kai/walk-0.png",
+          "characters/kai/walk-1.png"
+        ],
+        "work": [
+          "characters/kai/work-0.png",
+          "characters/kai/work-1.png"
+        ],
+        "talk": [
+          "characters/kai/talk-0.png",
+          "characters/kai/talk-1.png"
+        ],
+        "inspect": [
+          "characters/kai/inspect-0.png"
+        ],
+        "success": [
+          "characters/kai/success-0.png"
+        ],
+        "blocked": [
+          "characters/kai/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "echo",
+      "name": "에코",
+      "kind": "로봇",
+      "clips": {
+        "idle": [
+          "characters/echo/idle-0.png",
+          "characters/echo/idle-1.png"
+        ],
+        "walk": [
+          "characters/echo/walk-0.png",
+          "characters/echo/walk-1.png"
+        ],
+        "work": [
+          "characters/echo/work-0.png",
+          "characters/echo/work-1.png"
+        ],
+        "talk": [
+          "characters/echo/talk-0.png",
+          "characters/echo/talk-1.png"
+        ],
+        "inspect": [
+          "characters/echo/inspect-0.png"
+        ],
+        "success": [
+          "characters/echo/success-0.png"
+        ],
+        "blocked": [
+          "characters/echo/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "yuna",
+      "name": "유나",
+      "kind": "사람",
+      "clips": {
+        "idle": [
+          "characters/yuna/idle-0.png",
+          "characters/yuna/idle-1.png"
+        ],
+        "walk": [
+          "characters/yuna/walk-0.png",
+          "characters/yuna/walk-1.png"
+        ],
+        "work": [
+          "characters/yuna/work-0.png",
+          "characters/yuna/work-1.png"
+        ],
+        "talk": [
+          "characters/yuna/talk-0.png",
+          "characters/yuna/talk-1.png"
+        ],
+        "inspect": [
+          "characters/yuna/inspect-0.png"
+        ],
+        "success": [
+          "characters/yuna/success-0.png"
+        ],
+        "blocked": [
+          "characters/yuna/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "index",
+      "name": "인덱스",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/index/idle-0.png",
+          "characters/index/idle-1.png"
+        ],
+        "walk": [
+          "characters/index/walk-0.png",
+          "characters/index/walk-1.png"
+        ],
+        "work": [
+          "characters/index/work-0.png",
+          "characters/index/work-1.png"
+        ],
+        "talk": [
+          "characters/index/talk-0.png",
+          "characters/index/talk-1.png"
+        ],
+        "inspect": [
+          "characters/index/inspect-0.png"
+        ],
+        "success": [
+          "characters/index/success-0.png"
+        ],
+        "blocked": [
+          "characters/index/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "min",
+      "name": "민",
+      "kind": "사람",
+      "clips": {
+        "idle": [
+          "characters/min/idle-0.png",
+          "characters/min/idle-1.png"
+        ],
+        "walk": [
+          "characters/min/walk-0.png",
+          "characters/min/walk-1.png"
+        ],
+        "work": [
+          "characters/min/work-0.png",
+          "characters/min/work-1.png"
+        ],
+        "talk": [
+          "characters/min/talk-0.png",
+          "characters/min/talk-1.png"
+        ],
+        "inspect": [
+          "characters/min/inspect-0.png"
+        ],
+        "success": [
+          "characters/min/success-0.png"
+        ],
+        "blocked": [
+          "characters/min/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "orbit",
+      "name": "오빗",
+      "kind": "로봇",
+      "clips": {
+        "idle": [
+          "characters/orbit/idle-0.png",
+          "characters/orbit/idle-1.png"
+        ],
+        "walk": [
+          "characters/orbit/walk-0.png",
+          "characters/orbit/walk-1.png"
+        ],
+        "work": [
+          "characters/orbit/work-0.png",
+          "characters/orbit/work-1.png"
+        ],
+        "talk": [
+          "characters/orbit/talk-0.png",
+          "characters/orbit/talk-1.png"
+        ],
+        "inspect": [
+          "characters/orbit/inspect-0.png"
+        ],
+        "success": [
+          "characters/orbit/success-0.png"
+        ],
+        "blocked": [
+          "characters/orbit/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "jin",
+      "name": "진",
+      "kind": "사람",
+      "clips": {
+        "idle": [
+          "characters/jin/idle-0.png",
+          "characters/jin/idle-1.png"
+        ],
+        "walk": [
+          "characters/jin/walk-0.png",
+          "characters/jin/walk-1.png"
+        ],
+        "work": [
+          "characters/jin/work-0.png",
+          "characters/jin/work-1.png"
+        ],
+        "talk": [
+          "characters/jin/talk-0.png",
+          "characters/jin/talk-1.png"
+        ],
+        "inspect": [
+          "characters/jin/inspect-0.png"
+        ],
+        "success": [
+          "characters/jin/success-0.png"
+        ],
+        "blocked": [
+          "characters/jin/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "muse",
+      "name": "뮤즈",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/muse/idle-0.png",
+          "characters/muse/idle-1.png"
+        ],
+        "walk": [
+          "characters/muse/walk-0.png",
+          "characters/muse/walk-1.png"
+        ],
+        "work": [
+          "characters/muse/work-0.png",
+          "characters/muse/work-1.png"
+        ],
+        "talk": [
+          "characters/muse/talk-0.png",
+          "characters/muse/talk-1.png"
+        ],
+        "inspect": [
+          "characters/muse/inspect-0.png"
+        ],
+        "success": [
+          "characters/muse/success-0.png"
+        ],
+        "blocked": [
+          "characters/muse/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "bolt",
+      "name": "볼트",
+      "kind": "로봇",
+      "clips": {
+        "idle": [
+          "characters/bolt/idle-0.png",
+          "characters/bolt/idle-1.png"
+        ],
+        "walk": [
+          "characters/bolt/walk-0.png",
+          "characters/bolt/walk-1.png"
+        ],
+        "work": [
+          "characters/bolt/work-0.png",
+          "characters/bolt/work-1.png"
+        ],
+        "talk": [
+          "characters/bolt/talk-0.png",
+          "characters/bolt/talk-1.png"
+        ],
+        "inspect": [
+          "characters/bolt/inspect-0.png"
+        ],
+        "success": [
+          "characters/bolt/success-0.png"
+        ],
+        "blocked": [
+          "characters/bolt/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "noah",
+      "name": "노아",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/noah/idle-0.png",
+          "characters/noah/idle-1.png"
+        ],
+        "walk": [
+          "characters/noah/walk-0.png",
+          "characters/noah/walk-1.png"
+        ],
+        "work": [
+          "characters/noah/work-0.png",
+          "characters/noah/work-1.png"
+        ],
+        "talk": [
+          "characters/noah/talk-0.png",
+          "characters/noah/talk-1.png"
+        ],
+        "inspect": [
+          "characters/noah/inspect-0.png"
+        ],
+        "success": [
+          "characters/noah/success-0.png"
+        ],
+        "blocked": [
+          "characters/noah/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "rin",
+      "name": "린",
+      "kind": "사람",
+      "clips": {
+        "idle": [
+          "characters/rin/idle-0.png",
+          "characters/rin/idle-1.png"
+        ],
+        "walk": [
+          "characters/rin/walk-0.png",
+          "characters/rin/walk-1.png"
+        ],
+        "work": [
+          "characters/rin/work-0.png",
+          "characters/rin/work-1.png"
+        ],
+        "talk": [
+          "characters/rin/talk-0.png",
+          "characters/rin/talk-1.png"
+        ],
+        "inspect": [
+          "characters/rin/inspect-0.png"
+        ],
+        "success": [
+          "characters/rin/success-0.png"
+        ],
+        "blocked": [
+          "characters/rin/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "pip",
+      "name": "핍",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/pip/idle-0.png",
+          "characters/pip/idle-1.png"
+        ],
+        "walk": [
+          "characters/pip/walk-0.png",
+          "characters/pip/walk-1.png"
+        ],
+        "work": [
+          "characters/pip/work-0.png",
+          "characters/pip/work-1.png"
+        ],
+        "talk": [
+          "characters/pip/talk-0.png",
+          "characters/pip/talk-1.png"
+        ],
+        "inspect": [
+          "characters/pip/inspect-0.png"
+        ],
+        "success": [
+          "characters/pip/success-0.png"
+        ],
+        "blocked": [
+          "characters/pip/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    }
+  ]
+}

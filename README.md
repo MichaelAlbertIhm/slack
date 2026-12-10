@@ -2,6 +2,10 @@
 
 A standalone Windows desktop project for human and agent workrooms. This repository owns the application, its Python execution host, the Orca adapter, tests and artwork. GPUI is a version-pinned UI dependency; this is not an app inside the GPUI repository.
 
+The MVP integration also includes the Mantine web UI backed by the same authenticated Python
+domain. See [MVP scope, activation and remaining qualification](docs/DORKA-MVP.md).
+Design changes are frozen while the existing execution features are integrated and qualified.
+
 ![Native workroom with a synthetic local task](docs/workroom.png)
 
 The screenshot shows a local deterministic task and a saved Orca binding. It is not evidence of a live model response.
@@ -11,6 +15,8 @@ The screenshot shows a local deterministic task and a saved Orca binding. It is 
 - Workrooms, team membership and editable agent profiles.
 - Select an existing local Orca conversation and bind it to a profile.
 - Submit tasks, inspect results, stop local work or detach remote result collection.
+- Search all saved task records with status filters and paging; resume Orca result collection from a saved receipt without sending the prompt again.
+- Show queue positions and serialize dispatch against the saved execution session, including collectors still shutting down.
 - Activity animation driven by stored task state, with reduced motion support.
 - Google sign-in creates a Dorka user before entering the workroom; LLM connections belong to that user.
 - Private stdio communication with the execution host. Google sign-in temporarily opens a loopback callback only.
@@ -33,6 +39,21 @@ Configure the application's Desktop OAuth client once using the login screen or 
 
 ## Validate
 
+Build the combined candidate after building the native executable:
+
+```powershell
+cd apps/dorka-web
+npm ci
+npm run build
+python build-review.py
+cd ../..
+python scripts/package_dorka_mvp.py --exe target/debug/cowork-desktop.exe --output dist/dorka-mvp-candidate
+python scripts/verify_dorka_package.py --package dist/dorka-mvp-candidate --output evidence/package-check.json
+```
+
+Use a fresh candidate directory. Activation is separate from packaging; the installer preserves
+the existing data directory and backs up SQLite before switching the managed release.
+
 ```powershell
 python -m pip install -r apps/cowork-desktop/host/tests/requirements.txt
 python -m pytest apps/cowork-desktop/host/tests -q
@@ -43,3 +64,5 @@ cargo fmt --all --check
 [Desktop usage](apps/cowork-desktop/README.md) · [Architecture and limits](apps/cowork-desktop/DESIGN.md) · [Artwork provenance](docs/ASSETS.md) · [Validation scope](docs/VALIDATION.md)
 
 [Connection scope](docs/CONNECTION-SCOPE.md) · [Orca structure and live test](docs/ORCA-ANALYSIS.md) · [Provider capability watch](docs/PROVIDER-WATCH.md)
+
+[Orca gap review and implementation](docs/ORCA-GAP-IMPLEMENTATION.md)

@@ -51,7 +51,7 @@ class OrcaBridge:
     def wait(self, request):
         return self.call('agent', 'wait', request, '--timeout', '1')
 
-    def reply(self, session, prompt):
+    def reply(self, session, prompt, allow_empty=False):
         result = self.call('agent', 'read', 'orca_session_id:' + session, '--limit', '100')
         entries = result.get('entries', [])
         matches = [i for i, entry in enumerate(entries) if entry.get('role') == 'user' and entry.get('text') == prompt]
@@ -63,17 +63,23 @@ class OrcaBridge:
                 break
             if entry.get('role') == 'assistant' and entry.get('kind') == 'message' and entry.get('text'):
                 replies.append(entry['text'])
-        if not replies:
+        if not replies and not allow_empty:
             raise OrcaError('작업은 끝났지만 해당 요청의 응답 본문을 확인하지 못했습니다.')
         return '\n\n'.join(replies)
+
+    def progress(self, session, prompt):
+        return self.reply(session,prompt,allow_empty=True)
 
 
 def task_prompt(task):
     snapshot = json.loads(task['snapshot'])
     spec = json.loads(snapshot['spec'])
+    from agent_skills import instructions
+    shared_skills = instructions(snapshot.get('skill_config',{}))
     return (f"[Cowork task {task['id']}]\n"
             f"역할: {snapshot['name']} / {snapshot['role']}\n"
             f"페르소나: {spec.get('persona', '')}\n"
             f"특화 스킬 설명: {', '.join(spec.get('skills', []))}\n"
+            f"공통 및 추가 스킬 지침 (런타임 권한을 부여하지 않음):\n{shared_skills}\n"
             f"지속 컨텍스트: {spec.get('context', '')}\n\n"
             f"요청: {task['title']}\n{task['body']}")

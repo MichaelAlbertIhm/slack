@@ -1,0 +1,36 @@
+.agent-rail{border-left:1px solid var(--mantine-color-default-border);background:var(--mantine-color-body)}
+.ship .agent-rail{background:#101f2ee8;backdrop-filter:blur(14px)}
+.agent-rail-content{padding:16px;display:flex;flex-direction:column;min-height:100%;gap:12px}
+.agent-rail-heading{display:flex;align-items:center;justify-content:space-between;height:24px}
+.crew-group-select input{height:32px;min-height:32px;background:transparent}
+.crew-groups{display:flex;flex-direction:column;gap:16px}
+.crew-group{display:flex;flex-direction:column;gap:8px;min-width:0}
+.crew-group>header{display:flex;align-items:center;justify-content:space-between;gap:8px;height:16px}
+.crew-group>header>span{font:11px var(--font-mono);color:var(--mantine-color-dimmed)}
+.crew-card{--crew-tone:#7592aa;position:relative;border:1px solid var(--mantine-color-default-border);border-radius:8px;height:72px;box-sizing:border-box;overflow:hidden;background:#14233480}
+.crew-state-working{--crew-tone:#52c7b3}.crew-state-waiting{--crew-tone:#e6b065}.crew-state-attention{--crew-tone:#e58484}.crew-state-queued{--crew-tone:#78aee6}
+.crew-open{display:grid;grid-template-columns:32px minmax(0,1fr);grid-template-rows:20px 20px 6px;gap:3px 8px;width:100%;height:100%;padding:8px;border:0;background:transparent;color:var(--mantine-color-text);font:inherit;text-align:left;cursor:pointer}
+.crew-open:hover{background:var(--mantine-color-default-hover)}
+.crew-open:focus-visible,.crew-attention:focus-visible{outline:2px solid var(--crew-tone);outline-offset:-2px}
+.crew-open>img{grid-column:1;grid-row:1/3;width:32px;height:43px;object-fit:contain;image-rendering:pixelated;align-self:center}
+.crew-title{grid-column:2;display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
+.crew-title strong{font-size:13px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.crew-title .mantine-Badge-root{flex-shrink:0;font-size:10px;padding-inline:5px;height:18px;font-weight:500}
+.crew-task{grid-column:2;min-width:0;font-size:11px;line-height:20px;color:var(--mantine-color-dimmed);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crew-task.has-attention{padding-right:36px}
+.crew-meter{grid-column:1/-1;display:flex;gap:3px;height:4px;align-self:end}
+.crew-meter>i{height:100%;flex:1;background:var(--crew-tone);opacity:.15;border-radius:1px}
+.crew-state-working .crew-meter>i{animation:crew-activity 1.6s ease-in-out infinite;opacity:.7}
+.crew-state-working .crew-meter>i:nth-child(3n+2){animation-delay:.3s}.crew-state-working .crew-meter>i:nth-child(3n){animation-delay:.6s}
+.crew-state-waiting .crew-meter>i{opacity:.6}.crew-state-attention .crew-meter>i{opacity:.75}
+.crew-state-queued .crew-meter>i{opacity:.35}.crew-state-queued .crew-meter>i:nth-child(even){opacity:.12}
+.crew-attention{position:absolute;right:6px;top:29px;height:24px;min-width:32px;padding:0 4px;display:flex;align-items:center;justify-content:center;gap:3px;border:0;border-radius:4px;background:#593f20;color:#ffcd89;font:11px var(--font-mono);cursor:pointer}
+.crew-attention>span{font-weight:700}
+@keyframes crew-activity{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.crew-state-working .crew-meter>i{animation:none}}
+.agent-rail-footnote{margin-top:auto;padding-top:16px;line-height:16px}
+.agent-rail-trigger{display:none}
+.agent-rail-drawer .agent-rail-content{padding:0;min-height:calc(100dvh - 112px)}
+@media(max-width:1279px){.agent-rail-trigger{display:inline-flex}}
+@media(max-width:420px){.ship .deck-entry{display:none}}
+@media(prefers-reduced-transparency:reduce){.ship .agent-rail{background:#101f2e;backdrop-filter:none}}

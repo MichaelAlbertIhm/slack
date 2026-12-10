@@ -1,0 +1,148 @@
+use super::*;
+
+impl Desktop {
+    /// Opt-in UI exercise; authentication and all writes still go through the host.
+    pub(super) fn workroom_smoke_step(&mut self, cx: &mut Context<Self>) {
+        if !self.online || self.pending || self.auth["authenticated"] != true {
+            return;
+        }
+        match self.smoke_stage {
+            0 if self.room.is_some() && array(&self.catalog, "agents").len() >= 15 => {
+                self.view = "scene".into();
+                self.smoke_stage = 20;
+                cx.notify();
+            }
+            20 if self.captured.contains(&20) => {
+                self.selected_agent = text(&array(&self.catalog, "agents")[0], "id");
+                self.open("appearance", cx);
+                self.smoke_stage = 21;
+            }
+            21 if self.captured.contains(&21) => {
+                self.selected_character = "orbit".into();
+                self.preview_clip = "work".into();
+                self.smoke_stage = 22;
+                cx.notify();
+            }
+            22 if self.captured.contains(&22) => {
+                self.save_modal(cx);
+                self.smoke_stage = 23;
+            }
+            23 if self.agent()["character_id"] == "orbit" => {
+                self.trace.push(json!({"event":"character_saved","agent":self.selected_agent,"character":"orbit"}));
+                self.open("appearance", cx);
+                self.smoke_stage = 24;
+            }
+            24 if self.captured.contains(&24) => {
+                // A closed draft must not replace the saved appearance.
+                self.selected_character = "pip".into();
+                self.modal.clear();
+                self.open("appearance", cx);
+                self.trace.push(json!({"event":"character_cancel_preserved","character":self.selected_character}));
+                self.modal.clear();
+                self.selected_agent = text(&array(&self.catalog, "agents")[1], "id");
+                self.open("appearance", cx);
+                self.selected_character = "pip".into();
+                self.save_modal(cx);
+                self.smoke_stage = 26;
+            }
+            26 if self.agent()["character_id"] == "pip" => {
+                self.trace.push(json!({"event":"second_character_saved","agent":self.selected_agent,"character":"pip"}));
+                self.view = "scene".into();
+                self.smoke_stage = 27;
+                cx.notify();
+            }
+            27 if self.captured.contains(&27) && self.started.elapsed().as_secs() > 22 => {
+                self.smoke_stage = 28;
+                cx.notify();
+            }
+            28 if self.captured.contains(&28) => {
+                self.open("crew", cx);
+                self.smoke_stage = 29;
+            }
+            29 if self.captured.contains(&29) => {
+                self.modal.clear();
+                let id = self.selected_agent.clone();
+                self.navigation.move_to(&id, "development");
+                self.smoke_stage = 30;
+                cx.notify();
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn character_image(&self, id: &str, clip: &str, animate: bool) -> ImageSource {
+        let path = self
+            .characters
+            .frame(id, clip, self.frame, animate && !self.reduced_motion);
+        self.images
+            .get(&path)
+            .cloned()
+            .map(ImageSource::from)
+            .unwrap_or_else(|| self.assets.join(path).into())
+    }
+
+    pub(super) fn character_picker(&self, cx: &mut Context<Self>) -> AnyElement {
+        let mut grid = div().flex().flex_wrap().gap_2();
+        for character in self.characters.entries() {
+            let id = text(character, "id");
+            let selected = self.selected_character == id;
+            let sprite = self.character_image(&id, "idle", false);
+            grid = grid.child(
+                div()
+                    .id(SharedString::from(format!("character-{id}")))
+                    .w(px(99.))
+                    .h(px(110.))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .rounded_md()
+                    .border_2()
+                    .border_color(rgb(if selected { 0x16846a } else { 0xe2e8e6 }))
+                    .bg(rgb(if selected { 0xe6f5ed } else { 0xf7f9f8 }))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(rgb(0xdceee6)))
+                    .child(img(sprite).w(px(64.)).h(px(75.)))
+                    .child(div().text_size(px(12.)).child(format!(
+                        "{}{}",
+                        if selected { "✓ " } else { "" },
+                        text(character, "name")
+                    )))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.selected_character = id.clone();
+                        cx.notify();
+                    })),
+            );
+        }
+        let mut actions = div().flex().flex_wrap().gap_2();
+        for (clip, title) in [
+            ("idle", "대기"),
+            ("walk", "걷기"),
+            ("work", "작업"),
+            ("success", "완료"),
+            ("blocked", "확인 필요"),
+        ] {
+            actions = actions.child(
+                button(SharedString::from(format!("preview-{clip}")), title)
+                    .bg(rgb(if self.preview_clip == clip {
+                        0xbde4d3
+                    } else {
+                        0xe6f2ee
+                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.preview_clip = clip.into();
+                        cx.notify();
+                    })),
+            );
+        }
+        div().flex().flex_col().gap_2()
+            .child(caption("작업실 캐릭터 · 외형을 바꿔도 계정 연결과 역할은 유지됩니다."))
+            .child(div().id("character-grid").max_h(px(354.)).overflow_y_scroll().child(grid))
+            .child(div().flex().items_center().gap_3()
+                .child(img(self.character_image(&self.selected_character, &self.preview_clip, true)).w(px(96.)).h(px(112.)))
+                .child(div().flex_1().flex().flex_col().gap_2()
+                    .child(format!("{} · {}", text(self.characters.get(&self.selected_character), "name"), text(self.characters.get(&self.selected_character), "kind")))
+                    .child(actions).child(caption("저장을 눌러 적용합니다. 같은 캐릭터를 여러 작업자에게 지정할 수도 있습니다."))))
+            .into_any_element()
+    }
+}

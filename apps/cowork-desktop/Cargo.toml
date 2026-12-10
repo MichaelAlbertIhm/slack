@@ -11,3 +11,5 @@ anyhow.workspace = true
 workspace-gpui.workspace = true
 cowork-client = { path = "../../crates/cowork-client" }
 image = { version = "0.25", default-features = false, features = ["png"] }
+
+unicode-segmentation = "1"

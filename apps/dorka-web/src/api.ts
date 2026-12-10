@@ -1,0 +1,50 @@
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  constructor(status: number, message: string, code = '') {
+    super(message); this.status = status; this.code = code;
+  }
+}
+
+export interface Transport {
+  request<T>(method: string, path: string, body?: unknown): Promise<T>;
+}
+
+export class Api implements Transport {
+  owner = '';
+  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const headers: Record<string,string> = {'x-dorka-request':'1'};
+    if (body !== undefined) headers['content-type']='application/json';
+    if (this.owner) headers['x-dorka-owner']=this.owner;
+    let response: Response;
+    try {
+      response = await fetch(path, {method, headers, credentials:'same-origin',
+        body:body===undefined?undefined:JSON.stringify(body), signal:AbortSignal.timeout(45000)});
+    } catch {
+      throw new ApiError(0, '서버 응답을 확인하지 못했습니다. 입력은 보존됩니다. 같은 요청으로 다시 시도하세요.');
+    }
+    const data = await response.json().catch(()=>null);
+    if (!response.ok) {
+      const message = typeof data?.detail==='string'?data.detail:
+        response.status===422?'입력 값을 확인해 주세요.':`요청 처리에 실패했습니다 (${response.status}).`;
+      throw new ApiError(response.status,message,data?.code??'');
+    }
+    return data as T;
+  }
+}
+
+export type Identity = {id:string;name:string;email?:string};
+export type Auth = {authenticated:boolean;me:Identity|null;google:{configured:boolean;phase:string;message:string}};
+export type Agent = {id:string;name:string;role:string;owner_id:string;revision:number;character_id:string;capability_status:string;binding:{provider?:string;connection_id?:string;target_id?:string}};
+export type RoomSummary = {id:string;name:string};
+export type Project = {id:string;name:string;room_id:string;chat_count:number};
+export type Connection = {id:string;name:string;status:string;mode:string;cwd:string;account:{email?:string;planType?:string}};
+export type State = {me:Identity;rooms:RoomSummary[];agents:Agent[];connections:Connection[];history:{projects:Project[];job:Job|null;onboarding_complete:boolean}};
+export type Message = {id:string;sender_name:string;body:string;seq:number;target_name:string};
+export type Task = {id:string;room_id?:string;title:string;state:string;agent_id:string;agent_name?:string;error?:string;can_stop:boolean;can_recover?:boolean;can_inspect_changes?:boolean;queue_position?:number|null;result:Record<string,unknown>|null};
+export type Approval = {id:string;task_id:string;kind:string;details:Record<string,unknown>};
+export type Collaboration = {id:string;state:string;reason?:string;worker_task_id:string;review_task_id?:string;moderation?:Record<string,unknown>};
+export type Room = {room:RoomSummary;members:{kind:string;participant_id:string;profile:Agent}[];messages:Message[];tasks:Task[];approvals:Approval[];collaborations:Collaboration[];objects:{id:string;kind:string;name:string}[]};
+export type HistoryChat = {id:string;title:string;provider:string;room_id:string;context:string;body:{messages:{role:string;text:string}[]};total:number;offset:number};
+export type Candidate = {id:string;title:string;provider:string;project_path:string};
+export type Job = {id:string;kind:string;status:string;progress:number;result?:{candidates?:Candidate[];total?:number;offset?:number;message?:string}};

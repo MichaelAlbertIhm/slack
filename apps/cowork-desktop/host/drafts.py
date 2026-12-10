@@ -1,0 +1,86 @@
+"""Private per-user, per-room drafts; never shared through room messages or audit."""
+import json
+import time
+
+from fastapi import Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class Content(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=False)
+    text: str = Field(default='', max_length=32000)
+    mode: bool = False
+    recipient: str = Field(default='', max_length=64)
+    reviewer: str = Field(default='', max_length=64)
+    moderator: str = Field(default='', max_length=64)
+    source_message: str = Field(default='', max_length=64)
+    source_task: str = Field(default='', max_length=64)
+    history_chat_id: str = Field(default='', max_length=64)
+    selection_start: int = Field(default=0, ge=0, le=128000)
+    selection_end: int = Field(default=0, ge=0, le=128000)
+    reversed: bool = False
+    scroll: float = Field(default=0, ge=0, le=1000000, allow_inf_nan=False)
+
+    @model_validator(mode='after')
+    def selection_boundaries(self):
+        raw = self.text.encode('utf-8')
+        if not 0 <= self.selection_start <= self.selection_end <= len(raw):
+            raise ValueError('Selection is outside the draft')
+        try:
+            raw[:self.selection_start].decode('utf-8')
+            raw[:self.selection_end].decode('utf-8')
+        except UnicodeDecodeError as exc:
+            raise ValueError('Selection must be on UTF-8 boundaries') from exc
+        return self
+
+
+class Save(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    owner_id: str = Field(min_length=1, max_length=64)
+    revision: int = Field(ge=0)
+    content: Content
+
+
+class Drafts:
+    def __init__(self, app, store, actor):
+        self.store = store
+        with store.db(True) as c:
+            c.execute('''CREATE TABLE IF NOT EXISTS private_drafts(
+                user_id TEXT NOT NULL REFERENCES users(id),
+                room_id TEXT NOT NULL REFERENCES rooms(id),
+                content TEXT NOT NULL, revision INTEGER NOT NULL, updated REAL NOT NULL,
+                PRIMARY KEY(user_id,room_id))''')
+
+        @app.get('/api/rooms/{rid}/draft')
+        def read(rid: str, user=Depends(actor)):
+            with store.db() as c:
+                store.room(c, rid, user['id'])
+                return self.read(c, rid, user['id'])
+
+        @app.put('/api/rooms/{rid}/draft')
+        def save(rid: str, body: Save, user=Depends(actor)):
+            if body.owner_id != user['id']:
+                raise HTTPException(403, '로그인 계정이 바뀌어 이전 계정의 초안을 저장하지 않았습니다.')
+            content = body.content.model_dump()
+            with store.db(True) as c:
+                store.room(c, rid, user['id'])
+                if body.content.history_chat_id:
+                    store.history.owned(c,'history_chats',body.content.history_chat_id,user['id'])
+                previous = self.read(c, rid, user['id'])
+                if previous['revision'] and previous['content'] == content:
+                    return {'revision': previous['revision'], 'updated': previous['updated']}
+                if previous['revision'] != body.revision:
+                    raise HTTPException(409, '다른 화면에서 초안이 변경됐습니다. 저장된 초안을 확인하세요.')
+                revision = body.revision + 1
+                updated = time.time()
+                c.execute('''INSERT INTO private_drafts VALUES(?,?,?,?,?)
+                    ON CONFLICT(user_id,room_id) DO UPDATE SET
+                    content=excluded.content,revision=excluded.revision,updated=excluded.updated''',
+                    (user['id'], rid, json.dumps(content, ensure_ascii=False), revision, updated))
+            return {'revision': revision, 'updated': updated}
+
+    def read(self, c, rid, user_id):
+        row = c.execute('SELECT content,revision,updated FROM private_drafts WHERE user_id=? AND room_id=?',
+                        (user_id, rid)).fetchone()
+        return ({'content': json.loads(row['content']), 'revision': row['revision'], 'updated': row['updated']}
+                if row else {'content': Content().model_dump(), 'revision': 0, 'updated': None})

@@ -8,6 +8,10 @@
 !/crates/
 !/scripts/
 !/docs/
+!/art/
+/art/*
+!/art/workroom-walls/
+**/*.blend1
 **/__pycache__/
 **/.pytest_cache/
 **/target/
@@ -21,3 +25,16 @@
 **/.env
 **/.env.*
 **/instance.lock
+
+**/node_modules/
+
+/apps/dorka-web/dist/
+
+/apps/dorka-web/*.tsbuildinfo
+
+/apps/dorka-web/build-output.txt
+/apps/dorka-web/*-tests.txt
+/apps/dorka-web/test-output.txt
+/apps/dorka-web/fixture-build.txt
+/docs/t3-review/
+/scripts/build_t3_review.py

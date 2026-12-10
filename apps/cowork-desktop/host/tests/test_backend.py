@@ -54,6 +54,55 @@ def task_row(world, tid):
     return next(t for t in world[1][0].get(f'/api/rooms/{world[4]}').json()['tasks'] if t['id'] == tid)
 
 
+def test_character_selection_is_owned_persistent_and_keeps_profile_and_binding(world):
+    app, clients, _, aid, rid, _, profile = world
+    endpoint = f'/api/agents/{aid}'
+    with app.state.store.db(True) as c:
+        c.execute('UPDATE agents SET binding=? WHERE id=?', ('{"provider":"test","credential_ref":"private-reference"}', aid))
+    payload = profile | {'revision': 1, 'character_id': 'orbit'}
+    assert clients[0].put(endpoint, json=payload).status_code == 403
+    assert clients[1].put(endpoint, json=payload | {'character_id': '../outside'}).status_code == 422
+    assert clients[1].put(endpoint, json=payload).status_code == 200
+    assert clients[1].put(endpoint, json=payload | {'character_id': 'pip'}).status_code == 409
+    # Older clients that do not send appearance must not reset it.
+    assert clients[1].put(endpoint, json=profile | {'revision': 2}).status_code == 200
+    saved = next(a for a in clients[1].get('/api/state').json()['agents'] if a['id'] == aid)
+    assert saved['character_id'] == 'orbit'
+    assert saved['spec'] == profile['spec']
+    assert saved['binding'] == {'provider': 'test', 'credential_ref': 'private-reference'}
+    visible = next(m['profile'] for m in clients[0].get(f'/api/rooms/{rid}').json()['members'] if m['participant_id'] == aid)
+    assert visible['character_id'] == 'orbit'
+    assert 'credential_ref' not in visible['binding']
+    reopened = backend.Store(app.state.store.path)
+    with reopened.db() as c:
+        assert c.execute('SELECT character_id FROM agents WHERE id=?', (aid,)).fetchone()[0] == 'orbit'
+
+
+def test_character_migration_preserves_legacy_profile(tmp_path):
+    import sqlite3
+    path = tmp_path / 'legacy.sqlite'
+    with sqlite3.connect(path) as c:
+        c.executescript('''CREATE TABLE agents(id TEXT PRIMARY KEY, owner_id TEXT, name TEXT,
+            role TEXT, avatar TEXT, shared INTEGER, spec TEXT, binding TEXT, revision INTEGER DEFAULT 1);
+            INSERT INTO agents VALUES('old','owner','Original','Reviewer','fox',0,'{}','{}',7);''')
+    for _ in range(2):
+        store = backend.Store(path)
+        with store.db() as c:
+            row = c.execute('SELECT * FROM agents').fetchone()
+            assert (row['name'], row['revision'], row['character_id']) == ('Original', 7, 'sora')
+
+
+def test_every_bundled_character_can_be_saved(world):
+    import json
+    _, clients, _, _, _, _, profile = world
+    catalog = json.loads((Path(__file__).parents[2] / 'assets/characters.json').read_text(encoding='utf-8'))
+    for character in catalog['characters']:
+        result = clients[1].post('/api/agents', json=profile | {'name': character['name'], 'character_id': character['id']})
+        assert result.status_code == 200, result.text
+        saved = next(a for a in clients[1].get('/api/state').json()['agents'] if a['id'] == result.json()['id'])
+        assert saved['character_id'] == character['id']
+
+
 def test_message_retry_order_targets_and_reconnect(world):
     _, clients, people, aid, rid, _, _ = world
     endpoint = f'/api/rooms/{rid}/messages'

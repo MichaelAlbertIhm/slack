@@ -1,0 +1,6 @@
+{
+  "name": "dorka-web-design", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": {"dev": "vite --host 127.0.0.1", "build": "tsc -b && vite build"},
+  "dependencies": {"@mantine/core": "9.9.0", "@mantine/hooks": "9.9.0", "@tabler/icons-react": "^3.36.1", "react": "19.3.1", "react-dom": "19.3.1"},
+  "devDependencies": {"@types/react": "^19.2.0", "@types/react-dom": "^19.2.0", "typescript": "^5.9.3", "vite": "8.4.2"}
+}

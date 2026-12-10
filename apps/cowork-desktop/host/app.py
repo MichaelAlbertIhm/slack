@@ -25,6 +25,9 @@ from PIL import Image
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from orca_bridge import OrcaBridge, OrcaError, task_prompt
+from connections import Connections, ProviderError
+from task_control import execution_key, queue_positions, task_view, install as install_task_control
+from git_review import install as install_git_review
 
 ACTIVE = ('queued', 'running', 'stop_requested')
 ROOT = Path(__file__).resolve().parent
@@ -75,6 +78,8 @@ class AgentInput(Input):
     shared: bool = False
     spec: AgentSpec = Field(default_factory=AgentSpec)
     revision: int | None = None
+    character_id: Literal['sora', 'patch', 'ari', 'kai', 'echo', 'yuna', 'index',
+                          'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip'] | None = None
 
 class Binding(Input):
     provider: str = Field(default='', max_length=100)
@@ -82,6 +87,25 @@ class Binding(Input):
     credential_ref: str = Field(default='', max_length=200)
     orca_session_id: str = Field(default='', max_length=80, pattern=r'^(?:[a-zA-Z0-9-]+)?$')
     revision: int
+    connection_id: str = Field(default='', max_length=64)
+    target_id: str = Field(default='', max_length=64)
+
+class ConnectionInput(Input):
+    name: str = Field(min_length=1, max_length=80)
+    mode: Literal['existing', 'isolated']
+    cwd: str = Field(min_length=1, max_length=1000)
+    client_id: str = Field(default='', pattern=r'^(?:[a-zA-Z0-9-]{8,80})?$')
+
+class ConnectionDeploy(Input):
+    target_id: str = Field(min_length=1,max_length=64)
+    agent_id: str = Field(default='',max_length=64)
+    revision: int | None = None
+    name: str = Field(default='Codex 작업자',min_length=1,max_length=40)
+    role: str = Field(default='구현 담당',min_length=1,max_length=80)
+    client_id: str = Field(pattern=r'^[a-zA-Z0-9-]{8,80}$')
+
+class ApprovalInput(Input):
+    decision: Literal['approve', 'deny']
 
 class MemberInput(Input):
     kind: Literal['human', 'agent']
@@ -144,6 +168,8 @@ class Store:
         self.orca = orca or OrcaBridge()
         self.orca_jobs = {}
         self.orca_guard = threading.Lock()
+        self.connections = None
+        self.collaboration = None
         with self.db() as c:
             c.executescript('''
             PRAGMA journal_mode=WAL;
@@ -157,9 +183,13 @@ class Store:
             CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY, room_id TEXT REFERENCES rooms(id), seq INTEGER, sender_id TEXT REFERENCES users(id), body TEXT, target_kind TEXT, target_id TEXT, created REAL, client_id TEXT, UNIQUE(room_id,seq), UNIQUE(sender_id,client_id));
             CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, room_id TEXT, actor_id TEXT, action TEXT, target_id TEXT, created REAL);
             CREATE INDEX IF NOT EXISTS task_room ON tasks(room_id,created);
+            CREATE INDEX IF NOT EXISTS task_room_updated ON tasks(room_id,updated);
             CREATE INDEX IF NOT EXISTS task_state ON tasks(state,agent_id);
             CREATE INDEX IF NOT EXISTS message_room ON messages(room_id,seq);
             ''')
+            # Keep existing profiles and callers compatible; appearance is not an LLM permission.
+            if 'character_id' not in {r['name'] for r in c.execute('PRAGMA table_info(agents)')}:
+                c.execute("ALTER TABLE agents ADD COLUMN character_id TEXT NOT NULL DEFAULT 'sora'")
 
     @contextmanager
     def db(self, write=False):
@@ -200,6 +230,9 @@ class Store:
     def settle(self, c, t, state, result=None):
         now = time.time()
         result = result if result is not None else json.loads(t['result'])
+        if state == 'stopped' and result.get('engine') == 'local_api' and t['started']:
+            state = 'detached'
+            result['reason'] = '응답 수신을 중지했습니다. 서버의 추론 중지는 보장되지 않습니다.'
         if state == 'stopped' and result.get('engine') == 'orca' and result.get('phase'):
             state = 'detached'
             result['reason'] = '결과 수신을 중지했습니다. Orca 실행은 계속될 수 있으며 Orca에서 직접 중지할 수 있습니다.'
@@ -217,21 +250,53 @@ class Store:
     def tick(self):
         with self.orca_guard:
             self.orca_jobs = {tid: thread for tid, thread in self.orca_jobs.items() if thread.is_alive()}
+            live_jobs = set(self.orca_jobs)
         with self.db(True) as c:
             for t in c.execute("SELECT * FROM tasks WHERE state='stop_requested'").fetchall():
+                if json.loads(t['result']).get('engine') == 'codex' and t['id'] in self.orca_jobs:
+                    continue
                 self.settle(c, t, 'stopped')
-            running = {r[0] for r in c.execute("SELECT agent_id FROM tasks WHERE state='running'")}
-            for t in c.execute("SELECT * FROM tasks WHERE state='queued' ORDER BY created LIMIT 40").fetchall():
-                if t['agent_id'] in running or len(running) >= 12:
+            if self.collaboration:
+                self.moderation.advance(c)
+                self.collaboration.advance(c)
+                self.assessment.advance(c)
+            busy = c.execute("SELECT * FROM tasks WHERE state IN ('running','stop_requested')").fetchall()
+            # Detached/stopping collectors can still be inside a provider call.
+            for tid in live_jobs:
+                row = c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone()
+                if row:
+                    busy.append(row)
+            running = {r['agent_id'] for r in busy}
+            lanes = {execution_key(r) for r in busy}
+            for t in c.execute("SELECT * FROM tasks WHERE state='queued' ORDER BY created,id LIMIT 100").fetchall():
+                lane = execution_key(t)
+                if t['agent_id'] in running or lane in lanes or len(running) >= 12:
                     continue
                 m = c.execute("SELECT * FROM members WHERE room_id=? AND kind='agent' AND participant_id=?", (t['room_id'], t['agent_id'])).fetchone()
                 if not m or not m['active'] or m['draining']:
                     self.settle(c, t, 'stopped')
                     continue
                 running.add(t['agent_id'])
+                lanes.add(lane)
                 c.execute("UPDATE tasks SET state='running',started=?,updated=? WHERE id=?", (time.time(), time.time(), t['id']))
             jobs = [dict(r) for r in c.execute("SELECT * FROM tasks WHERE state='running'")]
         for t in jobs:
+            if json.loads(t['result']).get('engine') == 'local_api':
+                with self.orca_guard:
+                    old = self.orca_jobs.get(t['id'])
+                    if not old or not old.is_alive():
+                        thread = threading.Thread(target=self.local_api.run, args=(t['id'],), daemon=True)
+                        self.orca_jobs[t['id']] = thread
+                        thread.start()
+                continue
+            if json.loads(t['result']).get('engine') == 'codex':
+                with self.orca_guard:
+                    old = self.orca_jobs.get(t['id'])
+                    if not old or not old.is_alive():
+                        thread = threading.Thread(target=self.connections.run, args=(t['id'],), daemon=True)
+                        self.orca_jobs[t['id']] = thread
+                        thread.start()
+                continue
             if json.loads(t['result']).get('engine') == 'orca':
                 with self.orca_guard:
                     old = self.orca_jobs.get(t['id'])
@@ -284,12 +349,21 @@ class Store:
                 result['phase'] = 'waiting'
                 state = None
             else:
-                if time.time() - t['started'] > 1800:
+                if time.time() - result.get('observation_started', t['started']) > 1800:
                     raise OrcaError('30분 동안 완료를 확인하지 못했습니다. Orca에서 상태를 확인하세요.')
                 receipt = self.orca.wait(result['request_id'])
                 result['receipt'] = {k: receipt[k] for k in ('status', 'outcome', 'turn') if k in receipt}
                 if receipt.get('status') == 'timed_out':
                     state = None
+                    if hasattr(self.orca,'progress'):
+                        try:
+                            public = self.orca.progress(session,prompt)
+                            if public:
+                                result['text'] = public
+                                result['activity'] = 'speaking'
+                        except OrcaError:
+                            # No matching public message yet is not a completion event.
+                            pass
                 elif receipt.get('status') == 'done' and receipt.get('outcome') == 'success':
                     if receipt.get('turn') != 'own':
                         raise OrcaError('이 요청만의 실행 턴을 확인하지 못해 응답을 확정하지 않았습니다.')
@@ -323,6 +397,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
     data = Path(data_dir or os.environ.get('COWORK_DATA', ROOT / 'data'))
     data.mkdir(parents=True, exist_ok=True)
     store = Store(data / 'cowork.sqlite3', orca)
+    store.connections = Connections(store, data)
     orca_owner = orca_owner or os.environ.get('COWORK_ORCA_OWNER', '')
     secret_path = data / 'invitation.txt'
     if invite is None:
@@ -360,12 +435,13 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             if worker:
                 thread.join(timeout=10)
             store.recover()
+            store.connections.close()
             for job in list(store.orca_jobs.values()):
                 job.join(timeout=9)
         finally:
             lock.close()
 
-    app = FastAPI(title='함께 Cowork MVP', lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title='Dorka', lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
     attempts = {}
     attempts_lock = threading.Lock()
@@ -424,6 +500,92 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         if not orca_owner or user['username'] != orca_owner:
             fail(403, '서버의 COWORK_ORCA_OWNER로 지정된 계정만 Orca 대화를 조회하고 연결할 수 있습니다.')
 
+    @app.exception_handler(ProviderError)
+    async def provider_error(request, exc):
+        from fastapi.responses import JSONResponse
+        return JSONResponse({'detail': str(exc)}, status_code=409)
+
+    @app.get('/api/connections')
+    def connections(user=Depends(actor)):
+        return store.connections.list(user['id'])
+
+    @app.post('/api/connections')
+    def create_connection(body: ConnectionInput, user=Depends(actor)):
+        return store.connections.create(user['id'], body.name, body.mode, body.cwd, body.client_id)
+
+    @app.post('/api/connections/{cid}/refresh')
+    def refresh_connection(cid: str, user=Depends(actor)):
+        return store.connections.refresh(cid, user['id'])
+
+    @app.post('/api/connections/{cid}/login')
+    def login_connection(cid: str, user=Depends(actor)):
+        return store.connections.login(cid, user['id'])
+
+    @app.delete('/api/connections/{cid}')
+    def disconnect_connection(cid: str, user=Depends(actor)):
+        return store.connections.disconnect(cid, user['id'])
+
+    @app.get('/api/connections/{cid}/targets')
+    def connection_targets(cid: str, cursor: str | None = Query(default=None, max_length=1000), user=Depends(actor)):
+        return store.connections.targets(cid, user['id'], cursor)
+
+    @app.post('/api/connections/{cid}/targets')
+    def new_connection_target(cid: str, user=Depends(actor)):
+        return store.connections.new_target(cid, user['id'])
+
+    @app.post('/api/rooms/{rid}/connections/{cid}/deploy')
+    def deploy_connection(rid: str, cid: str, body: ConnectionDeploy, user=Depends(actor)):
+        # Persist profile, binding, membership and receipt in one transaction.
+        with store.db(True) as c:
+            store.room(c,rid,user['id'],True)
+            payload=encode({'room_id':rid,'connection_id':cid,**body.model_dump(exclude={'client_id'})})
+            prior=store.connections.operation(c,user['id'],'deploy',body.client_id,payload)
+            if prior is not None:
+                return prior
+            target=store.connections.target(c,body.target_id,user['id'])
+            if target['connection_id']!=cid:
+                fail(422,'연결과 대화가 일치하지 않습니다.')
+            connection=c.execute('SELECT status FROM connections WHERE id=?',(cid,)).fetchone()
+            if connection['status']!='connected':
+                fail(409,'먼저 Codex 계정을 확인하세요.')
+            aid=body.agent_id or uid()
+            if body.agent_id:
+                agent=c.execute('SELECT * FROM agents WHERE id=? AND owner_id=?',(aid,user['id'])).fetchone()
+                if not agent:
+                    fail(403,'소유한 작업자만 연결할 수 있습니다.')
+                if agent['revision']!=body.revision:
+                    fail(409,'작업자 설정이 바뀌었습니다. 다시 확인하세요.')
+                if c.execute("SELECT 1 FROM tasks WHERE agent_id=? AND state IN ('queued','running','stop_requested')",(aid,)).fetchone():
+                    fail(409,'진행 중인 작업이 끝난 뒤 연결을 변경하세요.')
+            for other in c.execute('SELECT id,binding FROM agents WHERE id!=?',(aid,)):
+                if json.loads(other['binding']).get('target_id')==body.target_id:
+                    fail(409,'이 대화는 이미 다른 작업자에 연결되어 있습니다. 해당 작업자를 선택하세요.')
+            if not body.agent_id:
+                c.execute('INSERT INTO agents(id,owner_id,name,role,avatar,shared,spec,binding,character_id) VALUES(?,?,?,?,?,?,?,?,?)',
+                          (aid,user['id'],body.name,body.role,'fox',False,AgentSpec().model_dump_json(),'{}','sora'))
+                store.audit(c,rid,user['id'],'agent.created',aid)
+            binding={'provider':'codex','connection_id':cid,'target_id':body.target_id,'connected':True}
+            c.execute('UPDATE agents SET binding=?,revision=revision+1 WHERE id=?',(encode(binding),aid))
+            store.add_agent(c,rid,aid,user['id'])
+            store.audit(c,rid,user['id'],'agent.binding.changed',aid)
+            receipt={'id':aid,'room_id':rid,'target_id':body.target_id}
+            store.connections.record_operation(c,user['id'],'deploy',body.client_id,payload,receipt)
+            return receipt
+
+    @app.post('/api/approvals/{approval_id}')
+    def answer_approval(approval_id: str, body: ApprovalInput, user=Depends(actor)):
+        return store.connections.answer(approval_id, user['id'], body.decision)
+
+    @app.get('/api/tasks/{tid}/events')
+    def task_events(tid: str, user=Depends(actor)):
+        with store.db() as c:
+            task = c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone()
+            if not task:
+                fail(404, '작업을 찾을 수 없습니다.')
+            store.room(c, task['room_id'], user['id'])
+            return {'events': [dict(r) | {'payload': json.loads(r['payload'])} for r in c.execute(
+                'SELECT * FROM provider_events WHERE task_id=? ORDER BY id DESC LIMIT 100', (tid,))]}
+
     @app.get('/api/orca/sessions')
     def orca_sessions(user=Depends(actor)):
         require_orca_owner(user)
@@ -469,12 +631,23 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
     def agent_view(row, user, detail=False):
         a = dict(row)
         a['spec'] = json.loads(a['spec'])
+        with store.db() as skill_db:
+            a['skill_config'] = store.skills.config(skill_db,a['id'])
         a['binding'] = json.loads(a['binding'])
         a['capability_status'] = 'orca' if a['binding'].get('provider') == 'orca' and a['binding'].get('orca_session_id') else 'configured_only'
+        if a['binding'].get('provider') == 'local_api' and a['binding'].get('connection_id'):
+            a['capability_status'] = 'local_api'
+        if a['binding'].get('provider') == 'codex' and a['binding'].get('target_id'):
+            a['capability_status'] = 'codex'
         if a['owner_id'] != user:
             a['spec'] = {'skills': a['spec']['skills'], 'persona': a['spec']['persona']}
             a['binding'] = {'connected': False}
         return a
+
+    @app.get('/api/protocol')
+    def protocol(user=Depends(actor)):
+        from protocol import contract
+        return contract()
 
     @app.get('/api/state')
     def state(user=Depends(actor)):
@@ -482,7 +655,9 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             rooms = [dict(r) for r in c.execute("SELECT r.* FROM rooms r JOIN members m ON m.room_id=r.id WHERE m.kind='human' AND m.participant_id=? AND m.active=1 ORDER BY r.created", (user['id'],))]
             agents = [agent_view(r, user['id']) for r in c.execute('SELECT a.*,u.name owner_name FROM agents a JOIN users u ON u.id=a.owner_id WHERE a.shared=1 OR a.owner_id=? ORDER BY a.name', (user['id'],))]
             humans = [dict(r) for r in c.execute('SELECT id,name FROM users ORDER BY name')]
-        return {'me': user, 'rooms': rooms, 'agents': agents, 'humans': humans, 'can_connect_orca': user['username'] == orca_owner}
+        return {'me': user, 'rooms': rooms, 'agents': agents, 'humans': humans, 'can_connect_orca': user['username'] == orca_owner, 'common_skills': __import__('agent_skills').COMMON,
+                **store.connections.list(user['id']), 'local_connections': store.local_api.list(user['id']),
+                'history': store.history.summary(user['id'])}
 
     @app.post('/api/agents')
     def create_agent(body: AgentInput, user=Depends(actor)):
@@ -491,7 +666,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         if any(len(s) > 500 for s in body.spec.skills):
             fail(422, '스킬 설명은 각각 500자 이내로 작성하세요.')
         with store.db(True) as c:
-            c.execute('INSERT INTO agents(id,owner_id,name,role,avatar,shared,spec,binding) VALUES(?,?,?,?,?,?,?,?)', (aid, user['id'], body.name, body.role, avatar, body.shared, body.spec.model_dump_json(), '{}'))
+            c.execute('INSERT INTO agents(id,owner_id,name,role,avatar,shared,spec,binding,character_id) VALUES(?,?,?,?,?,?,?,?,?)', (aid, user['id'], body.name, body.role, avatar, body.shared, body.spec.model_dump_json(), '{}', body.character_id or 'sora'))
             store.audit(c, None, user['id'], 'agent.created', aid)
         return {'id': aid}
 
@@ -506,7 +681,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 fail(403, '프로필은 소유자만 수정할 수 있습니다.')
             if a['revision'] != body.revision:
                 fail(409, '다른 곳에서 변경되었습니다. 다시 열어 주세요.')
-            c.execute('UPDATE agents SET name=?,role=?,avatar=?,shared=?,spec=?,revision=revision+1 WHERE id=?', (body.name, body.role, avatar, body.shared, body.spec.model_dump_json(), aid))
+            c.execute('UPDATE agents SET name=?,role=?,avatar=?,shared=?,spec=?,character_id=?,revision=revision+1 WHERE id=?', (body.name, body.role, avatar, body.shared, body.spec.model_dump_json(), body.character_id or a['character_id'], aid))
             store.audit(c, None, user['id'], 'agent.edited', aid)
         return {'ok': True}
 
@@ -533,6 +708,17 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 for row in c.execute('SELECT id,binding FROM agents WHERE id!=?', (aid,)):
                     if json.loads(row['binding']).get('orca_session_id') == body.orca_session_id:
                         fail(409, '이 Orca 대화는 이미 다른 프로필에 연결되어 있습니다.')
+            if body.provider == 'local_api':
+                store.local_api.binding(c, body.model_dump(), user['id'])
+                connected = True
+            if body.provider == 'codex':
+                target = store.connections.target(c, body.target_id, user['id'])
+                if target['connection_id'] != body.connection_id:
+                    fail(422, '연결과 대화가 일치하지 않습니다.')
+                for row in c.execute('SELECT binding FROM agents WHERE id!=?', (aid,)):
+                    if json.loads(row['binding']).get('target_id') == body.target_id:
+                        fail(409, '이 대화는 이미 다른 프로필에 연결되어 있습니다.')
+                connected = True
             value = body.model_dump(exclude={'revision'}) | {'connected': connected}
             c.execute('UPDATE agents SET binding=?,revision=revision+1 WHERE id=?', (encode(value), aid))
             store.audit(c, None, user['id'], 'agent.binding.changed', aid)
@@ -590,24 +776,29 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                     participant = dict(c.execute('SELECT id,name FROM users WHERE id=?', (m['participant_id'],)).fetchone()) | {'avatar': 'human', 'role': '방 관리자' if room['owner_id'] == m['participant_id'] else '협업 참여자'}
                 members.append(dict(m) | {'profile': participant})
             tasks = []
-            for t in c.execute('SELECT t.*,u.name requester_name FROM tasks t JOIN users u ON u.id=t.requester_id WHERE room_id=? ORDER BY created DESC LIMIT 100', (rid,)):
-                d = dict(t)
-                d.pop('body')
-                snap = json.loads(d.pop('snapshot'))
-                d['agent_name'] = snap['name']
-                d['owner_name'] = snap['owner_name']
-                d['result'] = json.loads(d['result'])
-                d['can_stop'] = user['id'] in (d['requester_id'], d['owner_id'], room['owner_id'])
-                d['elapsed_seconds'] = round(max(0, (d['ended'] or time.time()) - d['created']), 1)
-                d['active_seconds'] = round(max(0, (d['ended'] or time.time()) - d['started']), 1) if d['started'] else 0
-                tasks.append(d)
+            positions = queue_positions(c)
+            for t in c.execute('''SELECT t.*,u.name requester_name FROM tasks t JOIN users u ON u.id=t.requester_id
+                WHERE t.room_id=? AND (t.state IN ('queued','running','stop_requested') OR t.id IN
+                (SELECT id FROM tasks WHERE room_id=? ORDER BY updated DESC,id DESC LIMIT 100) OR t.id IN
+                (SELECT worker_task_id FROM collaborations WHERE room_id=? AND state IN ('held','blocked')
+                 UNION SELECT review_task_id FROM collaborations WHERE room_id=? AND state IN ('held','blocked')))
+                ORDER BY t.created DESC''', (rid,rid,rid,rid)):
+                tasks.append(task_view(t, user['id'], room['owner_id'], positions))
+            draft = store.drafts.read(c, rid, user['id'])
+            scoreboard = store.scoreboard.board(c,rid)
+            scoreboard['assessments'] = store.assessment.rows(c,rid)
+            scoreboard['feedback'] = store.feedback.rows(c,rid)
+            collaborations = store.collaboration.rows(c, rid, user['id'], room['owner_id'])
+            approvals = [dict(r) for r in c.execute("SELECT p.* FROM provider_approvals p JOIN tasks t ON t.id=p.task_id WHERE t.room_id=? AND p.owner_id=? AND t.state='running' AND p.status='pending' AND p.expires>?", (rid,user['id'],time.time()))]
+            for approval in approvals:
+                approval['details'] = json.loads(approval['details'])
             messages = message_rows(c, rid, newest=True) if include_messages else []
             latest_message_seq = c.execute('SELECT COALESCE(MAX(seq),0) FROM messages WHERE room_id=?', (rid,)).fetchone()[0]
             objects = [dict(r) for r in c.execute('SELECT * FROM objects WHERE room_id=? ORDER BY position', (rid,))]
             audit = [dict(r) for r in c.execute('SELECT * FROM audit WHERE room_id=? ORDER BY id DESC LIMIT 30', (rid,))]
-        return {'room': room, 'members': members, 'objects': objects, 'tasks': tasks,
+        return {'protocol_version': 'dorka.collaboration.v1', 'room': room, 'members': members, 'objects': objects, 'tasks': tasks,
                 'messages': messages, 'message_cursor': messages[-1]['seq'] if messages else 0,
-                'latest_message_seq': latest_message_seq, 'audit': audit, 'server_time': time.time()}
+                'draft': draft, 'latest_message_seq': latest_message_seq, 'audit': audit, 'collaborations': collaborations, 'approvals': approvals, 'scoreboard': scoreboard, 'server_time': time.time()}
 
     @app.post('/api/rooms/{rid}/members')
     def add_member(rid: str, body: MemberInput, user=Depends(actor)):
@@ -692,42 +883,68 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             store.audit(c, rid, user['id'], 'object.edited', oid)
         return {'ok': True}
 
+    def enqueue_task(c, rid, body, user):
+        tid = uid()
+        store.room(c, rid, user['id'])
+        old = c.execute('SELECT * FROM tasks WHERE requester_id=? AND client_id=?', (user['id'], body.client_id)).fetchone()
+        if old:
+            if any(old[k] != v for k, v in {'room_id': rid, 'agent_id': body.agent_id, 'object_id': body.object_id, 'title': body.title, 'body': body.text}.items()):
+                fail(409, '같은 요청 ID에 다른 내용을 보낼 수 없습니다.')
+            return {'id': old['id']}
+        m = c.execute("SELECT * FROM members WHERE room_id=? AND kind='agent' AND participant_id=? AND active=1", (rid, body.agent_id)).fetchone()
+        if not m or m['draining']:
+            fail(409, '에이전트가 없거나 작업 수신을 중지했습니다.')
+        obj = c.execute('SELECT * FROM objects WHERE id=? AND room_id=?', (body.object_id, rid)).fetchone()
+        if not obj or obj['kind'] not in ('table', 'studio'):
+            fail(409, '로컬 문서 검토는 협업 테이블 또는 작업실에서 실행할 수 있습니다.')
+        a = c.execute('SELECT a.*,u.name owner_name FROM agents a JOIN users u ON u.id=a.owner_id WHERE a.id=?', (body.agent_id,)).fetchone()
+        if a['owner_id'] != user['id'] and not a['shared']:
+            fail(403, '소유자가 다른 참가자의 작업 요청을 허용하지 않았습니다.')
+        if c.execute("SELECT count(*) FROM tasks WHERE state IN ('queued','running','stop_requested')").fetchone()[0] >= 100:
+            fail(409, '작업 대기열이 가득 찼습니다.')
+        now = time.time()
+        a = dict(a)
+        a['skill_config'] = store.skills.config(c,a['id'])
+        execution = json.loads(a['binding'])
+        store.skills.validate(a['skill_config'],execution)
+        is_orca = execution.get('provider') == 'orca' and execution.get('orca_session_id')
+        is_api = execution.get('provider') == 'local_api'
+        if is_api:
+            store.local_api.binding(c, execution, a['owner_id'])
+        is_codex = execution.get('provider') == 'codex' and execution.get('target_id')
+        if execution.get('provider') in ('claude','gemini'):
+            fail(409, '이 제공자의 직접 연결 어댑터는 아직 구현되지 않았습니다. 로컬 검사로 대신 실행하지 않습니다.')
+        if is_codex:
+            target = store.connections.target(c, execution['target_id'], a['owner_id'])
+            if target.get('cwd'):
+                a['execution'] = {'provider': 'codex', 'cwd': target['cwd'],
+                                  'connection_id': target['connection_id'], 'external_id': target['external_id']}
+            if user['id'] != a['owner_id']:
+                fail(403, '직접 연결한 에이전트 작업은 현재 연결 소유자만 요청할 수 있습니다.')
+        if is_orca:
+            owner = c.execute('SELECT username FROM users WHERE id=?', (a['owner_id'],)).fetchone()
+            if not orca_owner or owner['username'] != orca_owner:
+                fail(403, '현재 서버에서 이 Orca 연결을 사용할 수 없습니다.')
+            probe = {'id': tid, 'snapshot': encode(dict(a)), 'title': body.title, 'body': body.text}
+            if len(task_prompt(probe).encode('utf-16-le')) // 2 > 24000:
+                fail(422, 'Orca 요청과 프로필 맥락을 합쳐 24,000자 이내로 줄여 주세요.')
+        c.execute('INSERT INTO tasks(id,room_id,agent_id,object_id,requester_id,owner_id,title,body,state,total,created,updated,client_id,snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (tid, rid, body.agent_id, body.object_id, user['id'], a['owner_id'], body.title, body.text, 'queued', (len(body.text)+499)//500, now, now, body.client_id, encode(dict(a))))
+        if is_api:
+            c.execute('UPDATE tasks SET total=1,result=? WHERE id=?', (encode({'engine': 'local_api'}), tid))
+        if is_orca:
+            c.execute('UPDATE tasks SET total=1,result=? WHERE id=?', (encode({'engine': 'orca'}), tid))
+        if is_codex:
+            c.execute('UPDATE tasks SET total=1,result=? WHERE id=?', (encode({'engine': 'codex'}), tid))
+        store.audit(c, rid, user['id'], 'task.requested', tid)
+        return {'id': tid}
+
+    install_task_control(app, store, actor, orca_owner)
+    install_git_review(app, store, actor)
+
     @app.post('/api/rooms/{rid}/tasks')
     def task(rid: str, body: TaskInput, user=Depends(actor)):
-        tid = uid()
         with store.db(True) as c:
-            store.room(c, rid, user['id'])
-            old = c.execute('SELECT * FROM tasks WHERE requester_id=? AND client_id=?', (user['id'], body.client_id)).fetchone()
-            if old:
-                if any(old[k] != v for k, v in {'room_id': rid, 'agent_id': body.agent_id, 'object_id': body.object_id, 'title': body.title, 'body': body.text}.items()):
-                    fail(409, '같은 요청 ID에 다른 내용을 보낼 수 없습니다.')
-                return {'id': old['id']}
-            m = c.execute("SELECT * FROM members WHERE room_id=? AND kind='agent' AND participant_id=? AND active=1", (rid, body.agent_id)).fetchone()
-            if not m or m['draining']:
-                fail(409, '에이전트가 없거나 작업 수신을 중지했습니다.')
-            obj = c.execute('SELECT * FROM objects WHERE id=? AND room_id=?', (body.object_id, rid)).fetchone()
-            if not obj or obj['kind'] not in ('table', 'studio'):
-                fail(409, '로컬 문서 검토는 협업 테이블 또는 작업실에서 실행할 수 있습니다.')
-            a = c.execute('SELECT a.*,u.name owner_name FROM agents a JOIN users u ON u.id=a.owner_id WHERE a.id=?', (body.agent_id,)).fetchone()
-            if a['owner_id'] != user['id'] and not a['shared']:
-                fail(403, '소유자가 다른 참가자의 작업 요청을 허용하지 않았습니다.')
-            if c.execute("SELECT count(*) FROM tasks WHERE state IN ('queued','running','stop_requested')").fetchone()[0] >= 100:
-                fail(409, '작업 대기열이 가득 찼습니다.')
-            now = time.time()
-            execution = json.loads(a['binding'])
-            is_orca = execution.get('provider') == 'orca' and execution.get('orca_session_id')
-            if is_orca:
-                owner = c.execute('SELECT username FROM users WHERE id=?', (a['owner_id'],)).fetchone()
-                if not orca_owner or owner['username'] != orca_owner:
-                    fail(403, '현재 서버에서 이 Orca 연결을 사용할 수 없습니다.')
-                probe = {'id': tid, 'snapshot': encode(dict(a)), 'title': body.title, 'body': body.text}
-                if len(task_prompt(probe).encode('utf-16-le')) // 2 > 24000:
-                    fail(422, 'Orca 요청과 프로필 맥락을 합쳐 24,000자 이내로 줄여 주세요.')
-            c.execute('INSERT INTO tasks(id,room_id,agent_id,object_id,requester_id,owner_id,title,body,state,total,created,updated,client_id,snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', (tid, rid, body.agent_id, body.object_id, user['id'], a['owner_id'], body.title, body.text, 'queued', (len(body.text)+499)//500, now, now, body.client_id, encode(dict(a))))
-            if is_orca:
-                c.execute('UPDATE tasks SET total=1,result=? WHERE id=?', (encode({'engine': 'orca'}), tid))
-            store.audit(c, rid, user['id'], 'task.requested', tid)
-        return {'id': tid}
+            return enqueue_task(c, rid, body, user)
 
     @app.post('/api/tasks/{tid}/stop')
     def stop_task(tid: str, user=Depends(actor)):
@@ -764,6 +981,25 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             mid = uid()
             c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?,?)', (mid, rid, seq, user['id'], body.body, body.target_kind, body.target_id, time.time(), body.client_id))
         return {'id': mid, 'seq': seq}
+
+    from drafts import Drafts
+    store.drafts = Drafts(app, store, actor)
+    from local_api import LocalAPI
+    store.local_api = LocalAPI(app, store, actor)
+    from history_import import History
+    store.history = History(app, store, actor)
+    from collaboration import Collaboration
+    store.collaboration = Collaboration(app, store, actor, enqueue_task, TaskInput)
+    from moderation import Moderation
+    from scoreboard import Scoreboard
+    store.moderation = Moderation(store,store.collaboration)
+    store.scoreboard = Scoreboard(app,store,actor)
+    from assessment import Assessment
+    store.assessment = Assessment(app,store,actor)
+    from feedback import Feedback
+    store.feedback = Feedback(app,store,actor)
+    from agent_skills import Skills
+    store.skills = Skills(app,store,actor)
 
     app.mount('/static', StaticFiles(directory=ROOT / 'static'), name='static')
 

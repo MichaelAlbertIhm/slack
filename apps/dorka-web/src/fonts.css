@@ -1,0 +1,5 @@
+@font-face{font-family:'Noto Sans KR';src:url('./assets/fonts/NotoSansKR.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:'Intel One Mono';src:url('./assets/fonts/IntelOneMono-Regular.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
+:root{--font-ui:'Noto Sans KR','Noto Sans',sans-serif;--font-mono:'Intel One Mono','Noto Sans KR',monospace}
+code,pre,kbd,samp,.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.summary-row:has([aria-label='기본 URL 편집']) .summary-value,.summary-row:has([aria-label='모델 편집']) .summary-value,.model-add input{font-family:var(--font-mono)}

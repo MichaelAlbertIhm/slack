@@ -1,0 +1,146 @@
+"""Task history and receipt-only recovery, shared by native and web transports."""
+import json
+import time
+
+from fastapi import Depends, HTTPException, Query
+
+
+def execution_key(task):
+    """Snapshots, not mutable profiles, define a task's execution lane."""
+    snapshot = json.loads(task['snapshot'])
+    binding = snapshot.get('binding') or '{}'
+    binding = json.loads(binding) if isinstance(binding, str) else binding
+    if binding.get('provider') == 'orca' and binding.get('orca_session_id'):
+        return ('orca', binding['orca_session_id'])
+    if binding.get('provider') == 'codex' and binding.get('target_id'):
+        # Targets are unique per connection/external thread in external_targets.
+        return ('codex', binding['target_id'])
+    return ('agent', task['agent_id'])
+
+
+def recoverable(task):
+    result = json.loads(task['result'])
+    receipt = (result.get('engine') == 'orca' and isinstance(result.get('request_id'), str)
+               and bool(result['request_id']))
+    codex = (result.get('engine') == 'codex' and all(isinstance(result.get(k), str)
+             and bool(result[k]) for k in ('thread_id', 'turn_id')))
+    return (task['state'] in ('interrupted', 'detached', 'failed')
+            and bool(receipt or codex) and result.get('phase') != 'completed')
+
+
+def queue_positions(c):
+    lanes, positions = {}, {}
+    rows = c.execute("""SELECT * FROM tasks WHERE state IN ('queued','running','stop_requested')
+        ORDER BY CASE WHEN state='queued' THEN 1 ELSE 0 END,created,id""")
+    for row in rows:
+        lane = execution_key(row)
+        lanes[lane] = lanes.get(lane, 0) + 1
+        if row['state'] == 'queued':
+            positions[row['id']] = lanes[lane]
+    return positions
+
+
+def task_view(task, user_id, room_owner, positions=None):
+    d = dict(task)
+    d.pop('body')
+    snapshot = json.loads(d.pop('snapshot'))
+    d['agent_name'] = snapshot['name']
+    d['owner_name'] = snapshot['owner_name']
+    d['result'] = json.loads(d['result'])
+    d['can_stop'] = user_id in (d['requester_id'], d['owner_id'], room_owner)
+    d['can_recover'] = bool(d['can_stop'] and recoverable(task))
+    if d['result'].get('engine') == 'codex':
+        d['can_recover'] = d['can_recover'] and user_id == d['owner_id']
+    d['can_inspect_changes'] = bool(snapshot.get('execution', {}).get('cwd') and user_id == d['owner_id'])
+    d['queue_position'] = (positions or {}).get(d['id'])
+    d['elapsed_seconds'] = round(max(0, (d['ended'] or time.time()) - d['created']), 1)
+    d['active_seconds'] = round(max(0, (d['ended'] or time.time()) - d['started']), 1) if d['started'] else 0
+    return d
+
+
+def install(app, store, actor, orca_owner):
+    @app.get('/api/tasks/{tid}')
+    def detail(tid: str, user=Depends(actor)):
+        with store.db() as c:
+            task = c.execute('SELECT t.*,u.name requester_name FROM tasks t JOIN users u ON u.id=t.requester_id WHERE t.id=?', (tid,)).fetchone()
+            if not task:
+                raise HTTPException(404, '작업을 찾을 수 없습니다.')
+            room = store.room(c, task['room_id'], user['id'])
+            return task_view(task, user['id'], room['owner_id'], queue_positions(c))
+
+    @app.get('/api/rooms/{rid}/tasks')
+    def history(rid: str, q: str = Query(default='', max_length=200),
+                state: str = Query(default='', max_length=30),
+                before: str = Query(default='', max_length=64),
+                limit: int = Query(default=40, ge=1, le=100), user=Depends(actor)):
+        if state not in ('', 'queued', 'running', 'stop_requested', 'completed',
+                         'stopped', 'failed', 'interrupted', 'detached'):
+            raise HTTPException(422, '작업 상태를 확인하세요.')
+        with store.db() as c:
+            room = store.room(c, rid, user['id'])
+            clauses, args = ['t.room_id=?'], [rid]
+            if q:
+                clauses.append("instr(lower(t.title || char(10) || t.body || char(10) || t.result),lower(?))>0")
+                args.append(q)
+            if state:
+                clauses.append('t.state=?')
+                args.append(state)
+            if before:
+                cursor = c.execute('SELECT created,id FROM tasks WHERE room_id=? AND id=?', (rid, before)).fetchone()
+                if not cursor:
+                    raise HTTPException(409, '기록 커서가 유효하지 않습니다. 처음부터 다시 조회하세요.')
+                clauses.append('(t.created<? OR (t.created=? AND t.id<?))')
+                args.extend((cursor['created'], cursor['created'], cursor['id']))
+            rows = c.execute('SELECT t.*,u.name requester_name FROM tasks t JOIN users u ON u.id=t.requester_id WHERE '
+                             + ' AND '.join(clauses) + ' ORDER BY t.created DESC,t.id DESC LIMIT ?', args + [limit + 1]).fetchall()
+            positions = queue_positions(c)
+            tasks = [task_view(t, user['id'], room['owner_id'], positions) for t in rows[:limit]]
+        return {'room_id': rid, 'owner_id': user['id'], 'tasks': tasks, 'query': q, 'state': state,
+                'before': before, 'has_more': len(rows) > limit,
+                'next_cursor': tasks[-1]['id'] if len(rows) > limit else ''}
+
+    @app.post('/api/tasks/{tid}/recover')
+    def recover(tid: str, user=Depends(actor)):
+        # Same lock order as tick: a stopped collector must finish before reattachment.
+        with store.orca_guard, store.db(True) as c:
+            task = c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone()
+            if not task:
+                raise HTTPException(404, '작업을 찾을 수 없습니다.')
+            room = store.room(c, task['room_id'], user['id'])
+            if user['id'] not in (task['requester_id'], task['owner_id'], room['owner_id']):
+                raise HTTPException(403, '요청자·소유자·방 관리자만 결과 수신을 재개할 수 있습니다.')
+            result = json.loads(task['result'])
+            codex = result.get('engine') == 'codex'
+            if codex:
+                if user['id'] != task['owner_id']:
+                    raise HTTPException(403, 'Codex 연결 소유자만 결과를 복구할 수 있습니다.')
+                binding = json.loads(json.loads(task['snapshot'])['binding'])
+                target = store.connections.target(c, binding.get('target_id'), user['id'])
+                if target['external_id'] != result.get('thread_id') or target['connection_id'] != binding.get('connection_id'):
+                    raise HTTPException(409, '저장된 실행 대화와 현재 연결이 일치하지 않습니다.')
+            else:
+                owner = c.execute('SELECT username FROM users WHERE id=?', (task['owner_id'],)).fetchone()
+                if not orca_owner or not owner or owner['username'] != orca_owner:
+                    raise HTTPException(409, '현재 서버의 Orca 연결 소유자를 확인하세요.')
+            if task['state'] == 'completed' and result.get('recovery_count'):
+                return {'id': tid, 'state': 'completed', 'resent': False}
+            if task['state'] == 'running' and result.get('recovery_count') and result.get('phase') in ('waiting', 'recovering'):
+                return {'id': tid, 'state': 'running', 'resent': False}
+            if not recoverable(task):
+                raise HTTPException(409, '복구할 실행 접수증이 없습니다. 자동 재전송하지 않습니다.')
+            lane = execution_key(task)
+            for row in c.execute("SELECT * FROM tasks WHERE state IN ('running','stop_requested') OR id=?", (tid,)):
+                if row['id'] != tid and (execution_key(row) == lane or row['agent_id'] == task['agent_id']):
+                    raise HTTPException(409, '같은 실행 대화의 작업이 끝난 뒤 결과 수신을 재개하세요.')
+            for job_id, thread in store.orca_jobs.items():
+                if thread.is_alive():
+                    row = c.execute('SELECT * FROM tasks WHERE id=?', (job_id,)).fetchone()
+                    if row and (execution_key(row) == lane or row['agent_id'] == task['agent_id']):
+                        raise HTTPException(409, '이전 결과 수신이 종료되는 중입니다. 잠시 후 다시 시도하세요.')
+            result.update(phase='recovering' if codex else 'waiting', observation_started=time.time(),
+                          recovery_count=result.get('recovery_count', 0) + 1)
+            result.pop('reason', None)
+            c.execute("UPDATE tasks SET state='running',ended=NULL,updated=?,result=? WHERE id=?",
+                      (time.time(), json.dumps(result, ensure_ascii=False), tid))
+            store.audit(c, task['room_id'], user['id'], 'task.recovery_requested', tid)
+        return {'id': tid, 'state': 'running', 'resent': False}

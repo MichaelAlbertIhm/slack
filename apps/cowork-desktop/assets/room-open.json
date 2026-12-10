@@ -1,0 +1,20 @@
+{
+  "blender": "5.2.0 LTS",
+  "source": "blender-pixel-lab/v3/output/spacecraft-workshop.blend",
+  "source_sha256": "e33a9a4b0b39ee849bc9ef97e8433b61182e5bf2c47121533acbd160ec376d85",
+  "camera_unchanged": true,
+  "floor_dimensions": [
+    82.0,
+    82.0,
+    0.054999999701976776
+  ],
+  "hidden_front_edges": [
+    "deck.edge_inlay",
+    "deck.edge_inlay.001",
+    "deck.edge_inlay.002",
+    "deck.edge_inlay.003",
+    "deck.outer_trim",
+    "deck.structural_base"
+  ],
+  "output_sha256": "ab27de6eb183a5230ef7edf9a659d13695beec32953da2cf869aba6d59a9b096"
+}

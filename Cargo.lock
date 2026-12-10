@@ -1181,6 +1181,7 @@ dependencies = [
  "gpui",
  "image",
  "serde_json",
+ "unicode-segmentation",
  "workspace-gpui",
 ]
 

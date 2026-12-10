@@ -1,0 +1,5 @@
+html[data-style=ship] .mantine-Drawer-body.task-archive .mantine-Button-root{width:auto}
+html[data-style=ship] .mantine-Drawer-body.task-archive .task-archive-list .mantine-Button-root{width:100%}
+.task-archive-list .mantine-Button-label{width:100%;justify-content:space-between;gap:16px}
+.task-archive-list .mantine-Badge-root{flex-shrink:0}
+.task-archive pre{font-family:'Intel One Mono',monospace;font-size:12px;line-height:1.6}

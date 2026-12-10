@@ -1,5 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 use cowork_client::{Activity, Client, activity, label};
+use field::{self as input, TextInput};
 use gpui::{prelude::*, *};
 use serde_json::{Value, json};
 use std::{
@@ -8,10 +9,32 @@ use std::{
     sync::{Arc, Mutex, mpsc},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-use workspace_gpui::{
-    Panel, Row, Selected,
-    input::{self, Submitted, TextInput},
-};
+use workspace_gpui::{Panel, Row, Selected};
+mod attention;
+mod characters;
+mod connections;
+mod conversation;
+mod drafts;
+#[allow(dead_code)]
+mod editor;
+#[allow(dead_code)]
+mod editor_buffer;
+#[allow(dead_code)]
+mod field;
+mod history;
+mod keyboard;
+mod local_api;
+mod mission_hud;
+mod navigation;
+mod shell;
+mod task_browser;
+mod theme;
+mod ui;
+mod worker_status;
+mod workroom;
+mod world_view;
+use characters::Characters;
+use ui::{Disclosure, primary_button, quiet_button};
 
 fn text(v: &Value, key: &str) -> String {
     v[key].as_str().unwrap_or("").to_owned()
@@ -30,26 +53,43 @@ fn key() -> String {
     )
 }
 fn button(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Stateful<Div> {
+    button_base(id, title)
+        .when(theme::mantine(), |d| {
+            d.bg(rgb(0xffffff))
+                .border_color(rgb(theme::current().border))
+        })
+        .hover(|s| s.bg(rgb(theme::current().hover)))
+}
+fn button_base(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Stateful<Div> {
     div()
         .id(id)
+        .tab_index(0)
+        .border_2()
+        .border_color(gpui::transparent_black())
+        .focus(|s| s.border_color(rgb(theme::current().primary)))
         .px_3()
-        .py_2()
-        .rounded_md()
-        .bg(rgb(0xe6f2ee))
-        .text_color(rgb(0x166653))
-        .text_size(px(13.))
+        .py(px(theme::current().button_py))
+        .when(theme::mantine(), |d| d.border_1())
+        .rounded(px(theme::current().control_radius))
+        .bg(gpui::transparent_black())
+        .text_color(rgb(theme::current().text))
+        .text_size(px(theme::current().ui_font))
         .cursor_pointer()
-        .hover(|s| s.bg(rgb(0xcce8dd)))
         .child(title.into())
 }
 fn caption(t: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(12.))
-        .text_color(rgb(0x64748b))
+        .text_color(rgb(theme::current().muted))
         .child(t.into())
 }
 
 enum Command {
+    Draft {
+        owner: String,
+        room: String,
+        body: Value,
+    },
     Refresh,
     Sessions,
     Request {
@@ -60,6 +100,11 @@ enum Command {
     },
 }
 enum Update {
+    Draft {
+        owner: String,
+        room: String,
+        result: Result<Value, String>,
+    },
     Auth(Value),
     Snapshot(Value, Option<Value>),
     Sessions(Value),
@@ -74,6 +119,21 @@ fn worker(
 ) {
     loop {
         match commands.recv_timeout(Duration::from_secs(1)) {
+            Ok(Command::Draft { owner, room, body }) => {
+                let result = client
+                    .request("PUT", &format!("/api/rooms/{room}/draft"), body)
+                    .map_err(|e| e.to_string());
+                if updates
+                    .send(Update::Draft {
+                        owner,
+                        room,
+                        result,
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
             Ok(Command::Request {
                 method,
                 path,
@@ -136,11 +196,26 @@ fn worker(
 }
 
 struct Desktop {
-    rooms: Entity<Panel>,
+    keyboard: keyboard::Navigation,
     team: Entity<Panel>,
     feed: Entity<Panel>,
     sessions: Entity<Panel>,
-    composer: Entity<TextInput>,
+    composer: Entity<editor::TextArea>,
+    chat: conversation::Conversation,
+    drafts: ui::DraftBook,
+    disclosure: Disclosure,
+    pending_chat_room: String,
+    close_requested: bool,
+    logout_requested: bool,
+    local_api: local_api::Settings,
+    api_drafts: HashMap<String, local_api::Draft>,
+    connection_setup: connections::Setup,
+    profile_details: bool,
+    attention_open: bool,
+    attention_task: String,
+    attention_scroll: ScrollHandle,
+    history: history::History,
+    task_browser: task_browser::TaskBrowser,
     fields: HashMap<&'static str, Entity<TextInput>>,
     catalog: Value,
     auth: Value,
@@ -151,6 +226,14 @@ struct Desktop {
     selected_agent: String,
     selected_task: String,
     selected_session: String,
+    characters: Characters,
+    selected_character: String,
+    preview_clip: String,
+    editing_agent: Value,
+    scene_page: usize,
+    navigation: navigation::Navigation,
+    last_navigation: Instant,
+    world_zoom: f32,
     document: Option<String>,
     tx: mpsc::SyncSender<Command>,
     rx: mpsc::Receiver<Update>,
@@ -167,6 +250,8 @@ struct Desktop {
     frame: usize,
     last_frame: Instant,
     smoke: bool,
+    workroom_smoke: bool,
+    collaboration_smoke: bool,
     smoke_stage: u8,
     evidence: Option<PathBuf>,
     trace: Vec<Value>,
@@ -182,13 +267,19 @@ impl Desktop {
         cx: &mut Context<Self>,
     ) -> Self {
         let shared = workspace_gpui::shared_workspace();
-        let rooms = cx.new(|_| Panel::new("작업실", shared.clone()));
         let team = cx.new(|_| Panel::new("함께하는 팀", shared.clone()));
         let feed = cx.new(|_| Panel::new("대화 · 방 참가자에게 공개", shared.clone()));
         let sessions = cx.new(|_| Panel::new("이 컴퓨터의 Orca 대화", shared));
-        let composer =
-            cx.new(|cx| TextInput::new(String::new(), "팀에게 전할 메시지 · Enter로 보내기", cx));
-        let fields = [
+        let composer = cx
+            .new(|cx| editor::TextArea::new(String::new(), "메시지나 작업 요청을 입력하세요…", cx));
+        let fields: HashMap<&'static str, Entity<TextInput>> = [
+            "task_search",
+            "history_search",
+            "connection_name",
+            "connection_path",
+            "api_name",
+            "api_url",
+            "api_model",
             "name",
             "role",
             "persona",
@@ -197,23 +288,37 @@ impl Desktop {
             "title",
             "body",
             "oauth_path",
+            "custom_skill_name",
+            "custom_skill_instructions",
+            "chat_search",
+            "metric_name",
+            "metric_baseline",
+            "metric_target",
+            "metric_criterion",
+            "score_value",
+            "score_evidence",
+            "feedback_rating",
+            "feedback_quote",
+            "feedback_improvement",
+            "dispute_text",
         ]
         .into_iter()
         .map(|name| (name, cx.new(|cx| TextInput::new(String::new(), "", cx))))
         .collect();
+        for name in [
+            "history_search",
+            "chat_search",
+            "api_name",
+            "api_url",
+            "api_model",
+        ] {
+            cx.observe(&fields[name], |_, _, cx| cx.notify()).detach();
+        }
         let selected = Arc::new(Mutex::new(String::new()));
         let (tx, commands) = mpsc::sync_channel(8);
         let (updates, rx) = mpsc::sync_channel(8);
         let worker_selection = selected.clone();
         std::thread::spawn(move || worker(client, worker_selection, commands, updates));
-        cx.subscribe(&rooms, |this, _, event: &Selected, cx| {
-            *this.selected.lock().unwrap() = event.0.clone();
-            this.room = None;
-            this.selected_agent.clear();
-            this.selected_task.clear();
-            this.refresh(cx);
-        })
-        .detach();
         cx.subscribe(&team, |this, _, event: &Selected, cx| {
             this.selected_agent = event.0.clone();
             cx.notify();
@@ -231,8 +336,6 @@ impl Desktop {
             cx.notify();
         })
         .detach();
-        cx.subscribe(&composer, |this, _, _: &Submitted, cx| this.send_chat(cx))
-            .detach();
         cx.spawn(async move |entity, cx| {
             loop {
                 cx.background_executor()
@@ -245,7 +348,12 @@ impl Desktop {
         })
         .detach();
         let mut images = HashMap::new();
-        for folder in [assets.clone(), assets.join("sora")] {
+        let characters = Characters::load();
+        let mut folders = vec![assets.clone()];
+        for character in characters.entries() {
+            folders.push(assets.join("characters").join(text(character, "id")));
+        }
+        for folder in folders {
             if let Ok(files) = std::fs::read_dir(folder) {
                 for file in files.flatten() {
                     if file.path().extension().is_some_and(|e| e == "png") {
@@ -255,7 +363,11 @@ impl Desktop {
                                 pixel.0.swap(0, 2);
                             }
                             images.insert(
-                                file.file_name().to_string_lossy().to_string(),
+                                file.path()
+                                    .strip_prefix(&assets)
+                                    .unwrap()
+                                    .to_string_lossy()
+                                    .replace('\\', "/"),
                                 Arc::new(RenderImage::new(vec![image::Frame::new(pixels)])),
                             );
                         }
@@ -264,11 +376,36 @@ impl Desktop {
             }
         }
         Self {
-            rooms,
+            navigation: navigation::Navigation::new(),
+            last_navigation: Instant::now(),
+            world_zoom: 1.0,
+            collaboration_smoke: std::env::args().any(|a| a == "--collaboration-smoke"),
+            workroom_smoke: std::env::args().any(|a| a == "--workroom-smoke"),
+            characters,
+            selected_character: "sora".into(),
+            preview_clip: "idle".into(),
+            editing_agent: Value::Null,
+            scene_page: 0,
             team,
             feed,
             sessions,
             composer,
+            chat: conversation::Conversation::default(),
+            drafts: ui::DraftBook::default(),
+            disclosure: Disclosure::None,
+            pending_chat_room: String::new(),
+            close_requested: false,
+            logout_requested: false,
+            local_api: local_api::Settings::default(),
+            api_drafts: HashMap::new(),
+            connection_setup: connections::Setup::default(),
+            profile_details: false,
+            keyboard: keyboard::Navigation::new(cx),
+            attention_open: false,
+            attention_task: String::new(),
+            attention_scroll: ScrollHandle::new(),
+            history: history::History::default(),
+            task_browser: task_browser::TaskBrowser::default(),
             fields,
             catalog: Value::Null,
             auth: Value::Null,
@@ -282,7 +419,7 @@ impl Desktop {
             document: None,
             tx,
             rx,
-            view: "scene".into(),
+            view: "chat".into(),
             modal: String::new(),
             notice: "Dorka 로그인 상태를 확인하는 중…".into(),
             online: false,
@@ -314,6 +451,13 @@ impl Desktop {
         kind: &str,
         cx: &mut Context<Self>,
     ) {
+        if kind == "auth-logout" && !self.drafts_settled(cx) {
+            self.logout_requested = true;
+            self.autosave_drafts(true, cx);
+            self.notice = "초안을 저장한 뒤 로그아웃합니다.".into();
+            cx.notify();
+            return;
+        }
         if self.pending || !self.online {
             self.notice = "연결과 이전 요청의 응답을 기다려 주세요.".into();
             cx.notify();
@@ -355,15 +499,33 @@ impl Desktop {
         self.fields[name].update(cx, |f, cx| f.set(value, cx));
     }
     fn open(&mut self, mode: &str, cx: &mut Context<Self>) {
+        self.disclosure = Disclosure::None;
         self.modal = mode.into();
         if mode == "room" {
-            self.set_field("name", String::new(), cx);
+            self.set_field("name", "내 작업실".into(), cx);
         }
-        if matches!(mode, "agent" | "edit") {
-            let a = if mode == "edit" {
+        if matches!(mode, "agent" | "edit" | "appearance") {
+            self.profile_details = false;
+            let a = if mode != "agent" {
                 self.agent()
             } else {
                 Value::Null
+            };
+            self.editing_agent = a.clone();
+            self.preview_clip = "idle".into();
+            self.selected_character = if mode == "agent" {
+                let used: Vec<String> = array(&self.catalog, "agents")
+                    .iter()
+                    .map(|a| text(a, "character_id"))
+                    .collect();
+                self.characters
+                    .entries()
+                    .iter()
+                    .find(|c| !used.contains(&text(c, "id")))
+                    .map(|c| text(c, "id"))
+                    .unwrap_or_else(|| "sora".into())
+            } else {
+                text(self.characters.get(&text(&a, "character_id")), "id")
             };
             for name in ["name", "role"] {
                 self.set_field(name, text(&a, name), cx);
@@ -380,6 +542,9 @@ impl Desktop {
                     .join(", "),
                 cx,
             );
+        }
+        if mode == "agent" {
+            self.profile_template("build", cx);
         }
         if mode == "task" {
             self.document = None;
@@ -407,9 +572,9 @@ impl Desktop {
                 "room",
                 cx,
             ),
-            "agent" | "edit" => {
-                let a = self.agent();
-                let editing = self.modal == "edit";
+            "agent" | "edit" | "appearance" => {
+                let a = self.editing_agent.clone();
+                let editing = self.modal != "agent";
                 let mut spec = if editing {
                     a["spec"].clone()
                 } else {
@@ -425,6 +590,7 @@ impl Desktop {
                         .collect::<Vec<_>>()
                 );
                 let mut body = json!({"name":self.field("name",cx),"role":self.field("role",cx),"spec":spec,"shared":a["shared"].as_i64()==Some(1),"avatar":"fox"});
+                body["character_id"] = self.selected_character.clone().into();
                 if editing {
                     body["revision"] = a["revision"].clone();
                     body["avatar"] = a["avatar"].clone();
@@ -432,7 +598,7 @@ impl Desktop {
                 self.request(
                     if editing { "PUT" } else { "POST" },
                     if editing {
-                        format!("/api/agents/{}", self.selected_agent)
+                        format!("/api/agents/{}", text(&a, "id"))
                     } else {
                         "/api/agents".into()
                     },
@@ -473,17 +639,7 @@ impl Desktop {
         }
     }
     fn send_chat(&mut self, cx: &mut Context<Self>) {
-        let body = self.composer.read(cx).value();
-        if body.trim().is_empty() || self.room_id().is_empty() {
-            return;
-        }
-        self.request(
-            "POST",
-            format!("/api/rooms/{}/messages", self.room_id()),
-            json!({"body":body,"client_id":key(),"target_kind":"all"}),
-            "message",
-            cx,
-        );
+        self.send_conversation(cx);
     }
     fn add_member(&mut self, id: String, cx: &mut Context<Self>) {
         self.request(
@@ -495,11 +651,6 @@ impl Desktop {
         );
     }
     fn rebuild(&mut self, cx: &mut Context<Self>) {
-        let rows = array(&self.catalog, "rooms")
-            .iter()
-            .map(|r| Row::new(text(r, "id"), format!("# {}", text(r, "name"))))
-            .collect();
-        self.rooms.update(cx, |p, cx| p.set_rows(rows, cx));
         let members = self
             .room
             .as_ref()
@@ -534,11 +685,7 @@ impl Desktop {
                                     format!(
                                         "소유자 {} · {}",
                                         text(a, "owner_name"),
-                                        if a["capability_status"] == "orca" {
-                                            "Orca 연결"
-                                        } else {
-                                            "로컬 집계"
-                                        }
+                                        connections::capability(a)
                                     )
                                 }
                             ),
@@ -549,7 +696,7 @@ impl Desktop {
             )
         });
         let rows = if self.view == "tasks" {
-            self.tasks()
+            self.task_rows()
                 .iter()
                 .map(|t| {
                     let r = &t["result"];
@@ -559,15 +706,22 @@ impl Desktop {
                         text(r, "text")
                     } else if t["state"] == "completed" {
                         format!("{}자 처리 · 확인 항목 {}개", r["characters"], r["findings"])
+                    } else if t["can_recover"] == true {
+                        "저장된 접수증으로 결과 수신을 재개할 수 있습니다.".into()
                     } else {
                         format!("{}", text(r, "phase"))
                     };
+                    let queue = t["queue_position"]
+                        .as_u64()
+                        .map(|n| format!(" · 실행 대화 대기 순번 {n}"))
+                        .unwrap_or_default();
                     Row::new(
                         text(t, "id"),
                         format!(
-                            "{}   {}\n{} → {} · 소유자 {}\n{}",
+                            "{}   {}{}\n{} → {} · 소유자 {}\n{}",
                             label(t["state"].as_str().unwrap_or("")),
                             text(t, "title"),
+                            queue,
                             text(t, "requester_name"),
                             text(t, "agent_name"),
                             text(t, "owner_name"),
@@ -597,7 +751,7 @@ impl Desktop {
         };
         self.feed.update(cx, |p, cx| {
             p.title = if self.view == "tasks" {
-                "작업 결과 · 최근 100개"
+                "작업 결과 · 전체 기록은 검색으로 탐색"
             } else {
                 "대화 · 방 참가자에게 공개"
             }
@@ -608,11 +762,31 @@ impl Desktop {
     fn tick(&mut self, cx: &mut Context<Self>) {
         while let Ok(update) = self.rx.try_recv() {
             match update {
+                Update::Draft {
+                    owner,
+                    room,
+                    result,
+                } => self.draft_result(&owner, &room, result, cx),
                 Update::Auth(auth) => {
                     if self.auth.is_null() {
                         self.notice = text(&auth["google"], "message");
                     }
+                    if auth["authenticated"] == true && self.auth["authenticated"] != true {
+                        self.notice = "Dorka에 로그인했습니다.".into();
+                    }
                     if self.auth["me"]["id"] != auth["me"]["id"] || auth["authenticated"] != true {
+                        self.chat = conversation::Conversation::default();
+                        self.drafts = ui::DraftBook::default();
+                        self.disclosure = Disclosure::None;
+                        self.pending_chat_room.clear();
+                        self.logout_requested = false;
+                        self.local_api = local_api::Settings::default();
+                        self.api_drafts.clear();
+                        self.attention_open = false;
+                        self.attention_task.clear();
+                        self.connection_setup = connections::Setup::default();
+                        self.history = history::History::default();
+                        self.task_browser = task_browser::TaskBrowser::default();
                         self.catalog = Value::Null;
                         self.room = None;
                         self.selected.lock().unwrap().clear();
@@ -621,6 +795,9 @@ impl Desktop {
                         self.selected_session.clear();
                         self.session_rows.clear();
                         self.document = None;
+                        self.editing_agent = Value::Null;
+                        self.selected_character = "sora".into();
+                        self.scene_page = 0;
                         self.modal.clear();
                         self.composer.update(cx, |f, cx| f.set(String::new(), cx));
                         for (name, field) in &self.fields {
@@ -635,11 +812,26 @@ impl Desktop {
                 }
                 Update::Snapshot(catalog, room) => {
                     self.catalog = catalog;
+                    self.online = true;
+                    self.sync_local_api_check();
+                    self.sync_history(cx);
                     if room
                         .as_ref()
                         .is_none_or(|r| text(&r["room"], "id") == self.room_id())
                     {
+                        let id = self.room_id();
+                        if self.drafts.room != id {
+                            self.task_browser = task_browser::TaskBrowser::default();
+                            self.set_field("task_search", String::new(), cx);
+                            self.restore_room_draft(&id, cx);
+                        }
+                        let saved = room
+                            .as_ref()
+                            .map(|r| r["draft"].clone())
+                            .unwrap_or(Value::Null);
                         self.room = room;
+                        self.sync_task_page();
+                        self.load_draft(&saved, cx);
                     }
                     self.online = true;
                     self.last_success = Instant::now();
@@ -669,10 +861,35 @@ impl Desktop {
                 }
                 Update::Mutation(kind, v) => {
                     self.pending = false;
-                    self.modal.clear();
+                    if !kind.starts_with("history-") {
+                        self.modal.clear();
+                    }
                     self.notice = "저장했습니다.".into();
-                    if !kind.starts_with("auth") {
-                        self.trace.push(json!({"event":kind,"result":v}));
+                    if kind == "task-history" {
+                        self.task_page_result(&v, cx);
+                    }
+                    if kind == "task-recover" {
+                        self.notice = "저장된 접수증으로 결과 수신을 재개했습니다. 요청은 재전송하지 않았습니다.".into();
+                    }
+                    if kind.starts_with("connection-") {
+                        self.connection_result(&kind, &v, cx);
+                    }
+                    if kind.starts_with("api-") {
+                        self.local_api_result(&kind, &v, cx);
+                    }
+                    if kind.starts_with("history-") {
+                        self.history_result(&kind, &v, cx);
+                    }
+                    if !kind.starts_with("auth")
+                        && !kind.starts_with("history-")
+                        && kind != "task-history"
+                    {
+                        let result = if kind == "connection-refresh" {
+                            json!({"status":v["status"],"account_available":!v["account"].is_null()})
+                        } else {
+                            v.clone()
+                        };
+                        self.trace.push(json!({"event":kind,"result":result}));
                     }
                     if kind.starts_with("auth") {
                         self.notice = text(&v, "message");
@@ -680,15 +897,42 @@ impl Desktop {
                             self.auth_setup = false;
                         }
                     }
-                    if kind == "message" {
-                        self.composer.update(cx, |f, cx| f.set(String::new(), cx));
+                    if kind == "message" || kind == "collaboration" {
+                        if self.pending_chat_room == self.drafts.room {
+                            let mut input = self.composer.read(cx).value();
+                            ui::acknowledge(&mut self.chat, &mut input);
+                            if self.composer.read(cx).value() != input {
+                                self.composer.update(cx, |f, cx| f.set(input, cx));
+                            }
+                            self.chat.scroll.scroll_to_bottom();
+                        } else {
+                            self.drafts.acknowledge(&self.pending_chat_room);
+                        }
+                        self.pending_chat_room.clear();
+                    }
+
+                    if matches!(
+                        kind.as_str(),
+                        "metric" | "assessment" | "feedback" | "skills"
+                    ) {
+                        self.chat.form.clear();
+                        self.chat.picker.clear();
                     }
                     if kind == "task" {
+                        self.task_browser = task_browser::TaskBrowser::default();
                         self.view = "tasks".into();
                         self.selected_task = text(&v, "id");
                     }
-                    if kind == "agent" && !self.room_id().is_empty() {
-                        self.add_member(text(&v, "id"), cx);
+                    if kind == "room" {
+                        self.room = None;
+                        self.open("members", cx);
+                    }
+                    if kind == "agent" {
+                        self.selected_agent = text(&v, "id");
+                        if !self.room_id().is_empty() {
+                            self.add_member(text(&v, "id"), cx);
+                        }
+                        self.open_connections(cx);
                     }
                 }
                 Update::Error(message, mutation) => {
@@ -706,12 +950,36 @@ impl Desktop {
             self.online = false;
             cx.notify();
         }
+        let requests: Vec<_> = self
+            .room
+            .as_ref()
+            .map(|r| array(r, "members"))
+            .unwrap_or_default()
+            .iter()
+            .filter(|m| m["kind"] == "agent")
+            .map(|m| {
+                let a = &m["profile"];
+                let id = text(a, "id");
+                let s = worker_status::status(&self.tasks(), &id, &text(a, "role"), self.online);
+                (id, s.zone.to_string())
+            })
+            .collect();
+        self.navigation.sync(&self.room_id(), &requests);
+        let elapsed = self.last_navigation.elapsed().as_secs_f32();
+        self.last_navigation = Instant::now();
+        if self.online && self.auth["authenticated"] == true {
+            self.navigation.tick(elapsed);
+            if self.view == "scene" {
+                cx.notify();
+            }
+        }
         let active = self
             .tasks()
             .iter()
             .any(|t| matches!(t["state"].as_str(), Some("running" | "queued")));
-        if self.view == "scene"
-            && active
+        if ((self.view == "scene"
+            && (active || self.navigation.actors.iter().any(|a| a.cell != a.next)))
+            || matches!(self.modal.as_str(), "agent" | "edit" | "appearance"))
             && self.online
             && !self.reduced_motion
             && self.last_frame.elapsed() > Duration::from_millis(200)
@@ -720,18 +988,49 @@ impl Desktop {
             self.last_frame = Instant::now();
             cx.notify();
         }
+        self.autosave_drafts(self.close_requested || self.logout_requested, cx);
+        if self.close_requested && self.drafts_settled(cx) {
+            cx.quit();
+            return;
+        }
+        if self.logout_requested && self.drafts_settled(cx) && !self.pending {
+            self.logout_requested = false;
+            self.request(
+                "POST",
+                "/api/auth/logout".into(),
+                Value::Null,
+                "auth-logout",
+                cx,
+            );
+        }
         if self.smoke {
-            self.smoke_step(cx);
+            if std::env::args().any(|a| a == "--task-history-smoke") {
+                self.task_history_smoke_step(cx);
+            } else if self.collaboration_smoke {
+                self.conversation_smoke_step(cx);
+            } else if self.workroom_smoke {
+                self.workroom_smoke_step(cx);
+            } else {
+                self.smoke_step(cx);
+            }
         }
         if let Some(path) = &self.evidence {
             let report = json!({"online":self.online,"authenticated":self.auth["authenticated"],"view":self.view,"modal":self.modal,"rooms":array(&self.catalog,"rooms").len(),
                 "agents":array(&self.catalog,"agents").len(),"tasks":self.tasks(),"orca_sessions":self.session_rows.len(),
-                "trace":self.trace,"smoke_stage":self.smoke_stage,"notice":self.notice,"native_frames":self.feed.read(cx).paints,"captured_stages":self.captured});
+                "ui_style":theme::style().name(),"trace":self.trace,"smoke_stage":self.smoke_stage,"notice":self.notice,"native_frames":self.feed.read(cx).paints,"captured_stages":self.captured,
+                "characters":self.characters.evidence(),"selected_character":self.selected_character,"navigation":self.navigation.evidence()});
             if let Ok(s) = serde_json::to_string_pretty(&report) {
                 let _ = std::fs::write(path, s);
             }
         }
-        if self.smoke && self.started.elapsed() > Duration::from_secs(40) {
+        if self.smoke
+            && self.started.elapsed()
+                > Duration::from_secs(if std::env::args().any(|a| a == "--ui-smoke") {
+                    60
+                } else {
+                    40
+                })
+        {
             cx.quit();
         }
     }
@@ -844,6 +1143,8 @@ impl Desktop {
             "room" => "새 작업실",
             "agent" => "에이전트 프로필 만들기",
             "edit" => "프로필 편집",
+            "appearance" => "작업자 캐릭터 선택",
+            "crew" => "작업자 현황",
             "sessions" => "Orca 대화 연결",
             "task" => "작업 요청",
             "members" => "팀원 추가",
@@ -851,17 +1152,64 @@ impl Desktop {
         };
         let mut content = div().flex().flex_col().gap_3();
         match self.modal.as_str() {
+            "crew" => {
+                content = content.child(self.agent_cards(cx));
+            }
             "room" => content = content.child(self.field_view("name", "작업실 이름")),
             "agent" | "edit" => {
-                for (name, title) in [
-                    ("name", "이름"),
-                    ("role", "역할"),
-                    ("persona", "페르소나"),
-                    ("skills", "특화 스킬 · 쉼표로 구분"),
-                    ("context", "지속 컨텍스트"),
-                ] {
-                    content = content.child(self.field_view(name, title));
+                if self.modal == "agent" {
+                    let mut templates = div().flex().flex_wrap().gap_2();
+                    for (id, title) in [
+                        ("build", "구현 담당"),
+                        ("review", "품질 검토"),
+                        ("research", "조사 담당"),
+                    ] {
+                        templates = templates.child(
+                            button(SharedString::from(format!("template-{id}")), title).on_click(
+                                cx.listener(move |this, _, _, cx| this.profile_template(id, cx)),
+                            ),
+                        );
+                    }
+                    content = content
+                        .child(caption("역할 템플릿으로 시작하고 필요한 설정만 바꾸세요."))
+                        .child(templates);
                 }
+                content = content
+                    .child(self.field_view("name", "이름"))
+                    .child(self.field_view("role", "역할"))
+                    .child(
+                        button(
+                            "profile-details",
+                            if self.profile_details {
+                                "외형 · 세부 지침 ▴"
+                            } else {
+                                "외형 · 세부 지침 ▾"
+                            },
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.profile_details = !this.profile_details;
+                            cx.notify();
+                        })),
+                    );
+                if self.profile_details {
+                    content = content.child(self.character_picker(cx));
+                    for (name, title) in [
+                        ("persona", "작업 방식"),
+                        ("skills", "특화 지침 · 쉼표로 구분"),
+                        ("context", "항상 참고할 내용"),
+                    ] {
+                        content = content.child(self.field_view(name, title));
+                    }
+                    content=content.child(caption("지침은 실제 도구 권한을 추가하지 않습니다. 실행 도구는 연결한 서비스의 설정을 따릅니다."));
+                }
+            }
+            "appearance" => {
+                content = content
+                    .child(caption(format!(
+                        "{}의 작업실 외형",
+                        text(&self.editing_agent, "name")
+                    )))
+                    .child(self.character_picker(cx));
             }
             "task" => {
                 let a = self.agent();
@@ -870,11 +1218,7 @@ impl Desktop {
                         .child(caption(format!(
                             "{} · {}",
                             text(&a, "name"),
-                            if a["capability_status"] == "orca" {
-                                "선택한 Orca 대화에서 실행"
-                            } else {
-                                "로컬 문서 집계"
-                            }
+                            connections::capability(&a)
                         )))
                         .child(self.field_view("title", "제목"))
                         .child(self.field_view("body", "요청 내용 · 한 줄"))
@@ -973,9 +1317,9 @@ impl Desktop {
                         cx.notify();
                     })),
                 );
-        if self.modal != "members" {
+        if !matches!(self.modal.as_str(), "members" | "crew") {
             actions = actions.child(
-                button(
+                primary_button(
                     "modal-save",
                     if self.pending {
                         "처리 중…"
@@ -1014,176 +1358,15 @@ impl Desktop {
             )
             .into_any_element()
     }
-    fn scene(&self, cx: &mut Context<Self>) -> AnyElement {
-        let members = self
-            .room
-            .as_ref()
-            .map(|r| array(r, "members"))
-            .unwrap_or_default();
-        let tasks = self.tasks();
-        let mut cards = div().flex().flex_wrap().gap_3();
-        let room_image = self
-            .images
-            .get("room.png")
-            .cloned()
-            .map(ImageSource::from)
-            .unwrap_or_else(|| self.assets.join("room.png").into());
-        let mut stage = div()
-            .relative()
-            .w_full()
-            .h(px(320.))
-            .flex_shrink_0()
-            .bg(rgb(0x0e1721))
-            .rounded_lg()
-            .overflow_hidden()
-            .child(
-                img(room_image)
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .w_full()
-                    .h(px(320.))
-                    .object_fit(ObjectFit::Contain),
-            );
-        for (index, m) in members.iter().filter(|m| m["kind"] == "agent").enumerate() {
-            let a = &m["profile"];
-            let id = text(a, "id");
-            let activity = activity(&tasks, &id);
-            let (clip, status, color) = if !self.online {
-                ("idle", "연결 끊김 · 마지막 상태", 0x8b95a5)
-            } else {
-                match activity {
-                    Activity::Working => ("work", "실행 중", 0x16846a),
-                    Activity::Queued => ("walk", "요청 대기", 0xb37b24),
-                    Activity::Attention => ("blocked", "확인 필요", 0xb74c57),
-                    Activity::Complete => ("success", "완료", 0x3776b4),
-                    Activity::Detached => ("idle", "수신 중지", 0x8b95a5),
-                    Activity::Idle => ("idle", "대기 중", 0x8b95a5),
-                }
-            };
-            let count = if clip == "walk" {
-                8
-            } else if clip == "idle" {
-                1
-            } else {
-                4
-            };
-            let frame = if self.reduced_motion
-                || !self.online
-                || !matches!(activity, Activity::Working | Activity::Queued)
-            {
-                0
-            } else {
-                self.frame % count
-            };
-            let path = self.assets.join("sora").join(format!("{clip}-{frame}.png"));
-            let sprite = self
-                .images
-                .get(&format!("{clip}-{frame}.png"))
-                .cloned()
-                .map(ImageSource::from)
-                .unwrap_or_else(|| path.into());
-            let actor_id = id.clone();
-            stage = stage.child(
-                div()
-                    .absolute()
-                    .left(relative(0.38 + (index % 4) as f32 * 0.12))
-                    .top(px(118. + (index / 4) as f32 * 65.))
-                    .child(img(sprite.clone()).w(px(72.)).h(px(84.)))
-                    .child(
-                        button(
-                            SharedString::from(format!("stage-{id}")),
-                            format!("{} · {status}", text(a, "name")),
-                        )
-                        .text_size(px(10.))
-                        .px_1()
-                        .py_1()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.selected_agent = actor_id.clone();
-                            cx.notify();
-                        })),
-                    ),
-            );
-            let skills = array(&a["spec"], "skills")
-                .iter()
-                .filter_map(Value::as_str)
-                .take(3)
-                .collect::<Vec<_>>()
-                .join(" · ");
-            cards = cards.child(
-                div()
-                    .w(px(200.))
-                    .bg(rgb(0xffffff))
-                    .border_1()
-                    .border_color(rgb(color))
-                    .rounded_lg()
-                    .p_3()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(img(sprite).w(px(96.)).h(px(112.)))
-                    .child(
-                        button(SharedString::from(format!("actor-{id}")), text(a, "name"))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.selected_agent = id.clone();
-                                cx.notify();
-                            })),
-                    )
-                    .child(caption(text(a, "role")))
-                    .child(caption(skills))
-                    .child(
-                        div()
-                            .text_color(rgb(color))
-                            .text_size(px(12.))
-                            .child(status),
-                    ),
-            );
-        }
-        div()
-            .id("scene-scroll")
-            .size_full()
-            .overflow_y_scroll()
-            .bg(rgb(0xf1f5f4))
-            .p_5()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .child(div().text_size(px(23.)).child("함께하는 작업실"))
-                    .child(
-                        button(
-                            "motion",
-                            if self.reduced_motion {
-                                "움직임 켜기"
-                            } else {
-                                "움직임 줄이기"
-                            },
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.reduced_motion = !this.reduced_motion;
-                            cx.notify();
-                        })),
-                    ),
-            )
-            .child(caption(
-                "실제 작업 상태로 동작을 표시합니다. 소라 v11은 교체 가능한 임시 외형입니다.",
-            ))
-            .child(stage)
-            .child(cards)
-            .child(if members.len() < 2 {
-                caption("팀원을 추가하고 Orca 대화를 연결해 첫 작업을 시작하세요.")
-            } else {
-                caption("작업 선택과 상세 결과는 ‘작업·결과’에서 확인할 수 있습니다.")
-            })
-            .into_any_element()
-    }
 }
 impl Render for Desktop {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_keyboard(window, cx);
+        self.keyboard_smoke_frame(window, cx);
         if self.smoke {
+            if matches!(self.smoke_stage, 80 | 84 | 86) {
+                self.composer.read(cx).focus(window);
+            }
             if let Some(frame) = window.take_capture() {
                 if let (Some(stage), Some(evidence)) =
                     (self.capture_pending.take(), self.evidence.as_ref())
@@ -1202,7 +1385,54 @@ impl Render for Desktop {
                     }
                 }
             }
-            if matches!(self.smoke_stage, 0 | 5 | 9 | 10 | 11 | 13)
+            if matches!(
+                self.smoke_stage,
+                0 | 5
+                    | 9
+                    | 10
+                    | 11
+                    | 13
+                    | 20
+                    | 21
+                    | 22
+                    | 24
+                    | 27
+                    | 28
+                    | 29
+                    | 30
+                    | 40
+                    | 41
+                    | 43
+                    | 44
+                    | 45
+                    | 47
+                    | 48
+                    | 49
+                    | 50
+                    | 52
+                    | 60
+                    | 62
+                    | 64
+                    | 66
+                    | 68
+                    | 70
+                    | 71
+                    | 72
+                    | 73
+                    | 74
+                    | 75
+                    | 76
+                    | 77
+                    | 78
+                    | 80
+                    | 84
+                    | 86
+                    | 90..=99
+                    | 110..=117
+                    | 120..=132
+                    | 140..=145
+            ) && (self.smoke_stage < 90 || !self.pending)
+                && self.keyboard_capture_ready(cx)
                 && self.online
                 && !self.auth.is_null()
                 && !self.captured.contains(&self.smoke_stage)
@@ -1216,8 +1446,9 @@ impl Render for Desktop {
         if self.auth["authenticated"] != true {
             let google = &self.auth["google"];
             let waiting = matches!(google["phase"].as_str(), Some("waiting" | "verifying"));
-            return div().size_full().bg(rgb(0xf1f5f2)).font_family("Malgun Gothic")
-                .text_color(rgb(0x233348)).flex().items_center().justify_center()
+            return div().tab_group().track_focus(&self.keyboard.root)
+                .on_key_down(cx.listener(Self::navigation_key)).size_full().bg(rgb(0xfafafa)).font_family("Noto Sans KR")
+                .text_color(rgb(0x18181b)).flex().items_center().justify_center()
                 .child(div().w(px(580.)).p_8().rounded_xl().bg(rgb(0xffffff))
                     .flex().flex_col().gap_4()
                     .child(caption("사람과 에이전트가 함께하는 작업실"))
@@ -1250,22 +1481,15 @@ impl Render for Desktop {
         }
         let a = self.agent();
         let have_agent = !a.is_null();
-        let title = self
-            .room
-            .as_ref()
-            .map(|r| text(&r["room"], "name"))
-            .unwrap_or("새 작업실을 만들어 보세요".into());
         let mut toolbar = div().flex().gap_2();
-        for (id, title) in [
-            ("scene", "작업실"),
-            ("chat", "대화"),
-            ("tasks", "작업·결과"),
-        ] {
+        for (id, title) in [("scene", "작업실"), ("chat", "대화")] {
             toolbar = toolbar.child(
                 button(id, title)
-                    .when(self.view == id, |d| d.bg(rgb(0xb8dfce)))
+                    .when(self.view == id, |d| d.bg(rgb(0xe4e4e7)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.view = id.into();
+                        this.disclosure = Disclosure::None;
+                        this.selected_task.clear();
                         this.rebuild(cx);
                         cx.notify();
                     })),
@@ -1287,97 +1511,47 @@ impl Render for Desktop {
         if have_agent {
             right = right
                 .child(caption(format!("선택: {}", text(&a, "name"))))
-                .child(
-                    button("profile", "프로필 편집")
-                        .on_click(cx.listener(|this, _, _, cx| this.open("edit", cx))),
-                )
-                .child(
-                    button("orca", "Orca 대화 연결")
-                        .on_click(cx.listener(|this, _, _, cx| this.open("sessions", cx))),
-                )
-                .child(
-                    button("new-task", "작업 요청")
-                        .on_click(cx.listener(|this, _, _, cx| this.open("task", cx))),
-                )
-                .child(
-                    button("drain", "수신 중지").on_click(cx.listener(|this, _, _, cx| {
-                        this.request(
-                            "POST",
-                            format!(
-                                "/api/rooms/{}/agents/{}/drain",
-                                this.room_id(),
-                                this.selected_agent
-                            ),
-                            Value::Null,
-                            "drain",
-                            cx,
-                        )
-                    })),
-                )
-                .child(
-                    button("ready", "수신 재개").on_click(cx.listener(|this, _, _, cx| {
-                        this.request(
-                            "POST",
-                            format!(
-                                "/api/rooms/{}/agents/{}/ready",
-                                this.room_id(),
-                                this.selected_agent
-                            ),
-                            Value::Null,
-                            "ready",
-                            cx,
-                        )
-                    })),
-                )
-                .child(
-                    button("remove", "방에서 제외").on_click(cx.listener(|this, _, _, cx| {
-                        this.request(
-                            "DELETE",
-                            format!(
-                                "/api/rooms/{}/members/agent/{}",
-                                this.room_id(),
-                                this.selected_agent
-                            ),
-                            Value::Null,
-                            "remove",
-                            cx,
-                        )
-                    })),
-                );
+                .child(self.worker_actions(cx));
+        }
+        if matches!(self.view.as_str(), "tasks" | "board") {
+            toolbar = toolbar.child(caption(if self.view == "tasks" {
+                "작업 · 결과"
+            } else {
+                "팀 목표 · 기여"
+            }));
+        }
+        if self.view == "tasks" {
+            toolbar = div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(toolbar)
+                .child(self.task_browser_toolbar(cx));
         }
         let main = if self.view == "scene" {
-            self.scene(cx)
+            self.scene(window, cx)
+        } else if self.view == "chat" {
+            self.conversation_view(cx)
+        } else if self.view == "board" {
+            self.board_view(cx)
         } else {
             self.feed.clone().into_any_element()
         };
-        let mut center = div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .child(toolbar)
-            .child(div().flex_1().min_h_0().child(main));
-        if self.view == "chat" {
-            center = center
-                .child(caption(
-                    "방 전체에게 · Orca 실행은 작업 요청으로 시작합니다.",
-                ))
-                .child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(div().flex_1().child(self.composer.clone()))
-                        .child(
-                            button("send", "보내기")
-                                .on_click(cx.listener(|this, _, _, cx| this.send_chat(cx))),
-                        ),
-                );
-        }
+        let mut center = if self.view == "scene" {
+            div().flex_1().min_w_0().relative().child(main)
+        } else {
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .when(self.view != "chat", |d| d.p_3().child(toolbar))
+                .child(div().flex_1().min_h_0().flex().flex_col().child(main))
+        };
         if self.view == "tasks" {
             let selected = self
-                .tasks()
+                .task_rows()
                 .into_iter()
                 .find(|t| text(t, "id") == self.selected_task);
             if let Some(task) = selected {
@@ -1390,7 +1564,7 @@ impl Render for Desktop {
                     .child(button("copy-result", "결과 복사").on_click(cx.listener(
                         |this, _, _, cx| {
                             if let Some(t) = this
-                                .tasks()
+                                .task_rows()
                                 .iter()
                                 .find(|t| text(t, "id") == this.selected_task)
                             {
@@ -1400,10 +1574,27 @@ impl Render for Desktop {
                             }
                         },
                     )));
-                if matches!(
-                    task["state"].as_str(),
-                    Some("queued" | "running" | "stop_requested")
-                ) {
+                if task["can_recover"] == true {
+                    center = center.child(
+                        button("recover-task", "접수증으로 결과 수신 재개").on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.request(
+                                    "POST",
+                                    format!("/api/tasks/{}/recover", this.selected_task),
+                                    Value::Null,
+                                    "task-recover",
+                                    cx,
+                                );
+                            },
+                        )),
+                    );
+                }
+                if task["can_stop"] == true
+                    && matches!(
+                        task["state"].as_str(),
+                        Some("queued" | "running" | "stop_requested")
+                    )
+                {
                     center = center.child(button("stop-task", "선택 작업 수신 중지").on_click(
                         cx.listener(|this, _, _, cx| {
                             this.request(
@@ -1418,99 +1609,111 @@ impl Render for Desktop {
                 }
             }
             center = center.child(caption(
-                "Orca의 실행 중지는 Orca에서 직접 수행하세요. 토큰·비용은 아직 수집하지 않습니다.",
+                "Orca 실행 중지는 Orca에서 수행합니다. 결과 수신 재개는 새 요청을 전송하지 않습니다.",
             ));
         }
-        let mut root = div()
-            .size_full()
-            .relative()
-            .flex()
-            .flex_col()
-            .bg(rgb(0xf3f6f8))
-            .text_color(rgb(0x233348))
-            .font_family("Malgun Gothic")
-            .child(
+        let mut root = self.app_shell(center.into_any_element(), right.into_any_element(), cx);
+        if self.disclosure == Disclosure::App {
+            root = root.child(
                 div()
-                    .h(px(64.))
-                    .flex_shrink_0()
-                    .bg(rgb(0x173c36))
-                    .text_color(rgb(0xffffff))
-                    .px_5()
+                    .when(self.keyboard_surface() == "app-menu", |d| {
+                        d.tab_group().track_focus(&self.keyboard.scope)
+                    })
+                    .absolute()
+                    .bottom(px(82.))
+                    .left(px(12.))
+                    .w(px(210.))
+                    .p_3()
+                    .rounded_lg()
+                    .shadow_lg()
+                    .bg(rgb(0xffffff))
+                    .occlude()
                     .flex()
-                    .items_center()
-                    .justify_between()
+                    .flex_col()
+                    .gap_2()
+                    .child(caption("설정 · 계정"))
                     .child(
-                        div()
-                            .flex()
-                            .gap_4()
-                            .child(div().text_size(px(24.)).child("Dorka"))
-                            .child(div().text_size(px(16.)).child(title)),
+                        button("llm-settings", "작업자 · 계정 연결").on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.disclosure = Disclosure::None;
+                                this.open_connections(cx);
+                            },
+                        )),
+                    )
+                    .child(
+                        button("refresh", "새로고침").on_click(cx.listener(|this, _, _, cx| {
+                            this.disclosure = Disclosure::None;
+                            this.refresh(cx);
+                        })),
                     )
                     .child(
                         div()
-                            .flex()
-                            .gap_3()
-                            .items_center()
-                            .child(text(&self.auth["me"], "name"))
-                            .child(button("logout", "로그아웃").on_click(cx.listener(
-                                |this, _, _, cx| {
-                                    this.request(
-                                        "POST",
-                                        "/api/auth/logout".into(),
-                                        Value::Null,
-                                        "auth-logout",
-                                        cx,
-                                    );
-                                },
-                            )))
-                            .child(if self.online {
-                                "● 연결됨"
-                            } else {
-                                "○ 연결 확인 중"
-                            })
+                            .pt_2()
+                            .border_t_1()
+                            .border_color(rgb(theme::current().border))
+                            .child(caption("화면 스타일 비교"))
                             .child(
-                                button("refresh", "새로고침")
-                                    .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                                div()
+                                    .flex()
+                                    .gap_1()
+                                    .child(
+                                        button("style-t3", "T3")
+                                            .when(!theme::mantine(), |d| {
+                                                d.bg(rgb(theme::current().selected))
+                                            })
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.set_style(theme::Style::T3, cx)
+                                            })),
+                                    )
+                                    .child(
+                                        button("style-mantine", "Mantine")
+                                            .when(theme::mantine(), |d| {
+                                                d.bg(rgb(theme::current().selected))
+                                            })
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.set_style(theme::Style::Mantine, cx)
+                                            })),
+                                    ),
                             ),
-                    ),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .child(
-                        div()
-                            .w(px(225.))
-                            .flex_shrink_0()
-                            .p_3()
-                            .bg(rgb(0xe9efed))
-                            .flex()
-                            .flex_col()
-                            .gap_3()
-                            .child(caption("사람과 에이전트의 작업실"))
-                            .child(div().flex_1().min_h_0().child(self.rooms.clone()))
-                            .child(
-                                button("new-room", "+ 작업실 만들기")
-                                    .on_click(cx.listener(|this, _, _, cx| this.open("room", cx))),
-                            )
-                            .child(caption("Dorka 계정 · 연결은 사용자별로 관리")),
                     )
-                    .child(center)
-                    .child(right),
-            )
-            .child(
-                div()
-                    .h(px(38.))
-                    .px_4()
-                    .flex()
-                    .items_center()
-                    .bg(rgb(0xe8eeeb))
-                    .text_size(px(12.))
-                    .child(self.notice.clone()),
+                    .child(
+                        button("logout", "로그아웃").on_click(cx.listener(|this, _, _, cx| {
+                            this.disclosure = Disclosure::None;
+                            this.request(
+                                "POST",
+                                "/api/auth/logout".into(),
+                                Value::Null,
+                                "auth-logout",
+                                cx,
+                            );
+                        })),
+                    ),
             );
+        }
+        if self.history.open {
+            root = root.child(self.keyboard_layer("history", self.history_view(cx)));
+        }
+        if self.local_api.open {
+            root = root.child(self.keyboard_layer("api", self.local_api_view(cx)));
+        }
+        if self.connection_setup.open {
+            root = root.child(self.keyboard_layer("connections", self.connections_view(cx)));
+        }
         if !self.modal.is_empty() {
-            root = root.child(self.modal_view(cx));
+            root = root
+                .child(self.keyboard_layer(&format!("modal-{}", self.modal), self.modal_view(cx)));
+        }
+        if self.attention_open {
+            root = root.child(self.keyboard_layer("attention", self.attention_view(cx)));
+        }
+        if self.close_requested {
+            root=root.child(div().tab_group().track_focus(&self.keyboard.scope).absolute().inset_0().occlude().bg(rgba(0x102026bb))
+                .flex().items_center().justify_center().child(div().w(px(460.)).p_5().rounded_lg().bg(rgb(0xffffff))
+                .flex().flex_col().gap_3().child("초안을 저장한 뒤 종료합니다")
+                .child(caption("저장 확인 전에는 창을 닫지 않습니다. 연결 오류가 있으면 종료를 취소하고 초안을 확인하세요."))
+                .child(button("cancel-close","종료 취소").on_click(cx.listener(|this,_,_,cx|{this.close_requested=false;cx.notify();})))
+                .when(!self.online || self.draft_errors(),|d|d.child(button("discard-close","저장하지 않고 종료")
+                    .text_color(rgb(0xa33e36)).on_click(|_,_,cx|cx.quit())))));
         }
         root
     }
@@ -1545,7 +1748,12 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|| resource("assets"));
     let evidence = value("--evidence").map(PathBuf::from);
-    let smoke = args.iter().any(|a| a == "--smoke");
+    let smoke = args.iter().any(|a| {
+        a == "--smoke"
+            || a == "--workroom-smoke"
+            || a == "--collaboration-smoke"
+            || a == "--task-history-smoke"
+    });
     let client = match Client::start(&PathBuf::from(python), &host, &data) {
         Ok(c) => c,
         Err(e) => {
@@ -1556,10 +1764,31 @@ fn main() {
             return;
         }
     };
+    let smoke_width = value("--smoke-width")
+        .and_then(|v| v.parse::<f32>().ok())
+        .filter(|v| v.is_finite())
+        .unwrap_or(1360.)
+        .clamp(1024., 1920.);
+    let smoke_height = value("--smoke-height")
+        .and_then(|v| v.parse::<f32>().ok())
+        .filter(|v| v.is_finite())
+        .unwrap_or(900.)
+        .clamp(768., 1440.);
+    let initial_style = if value("--ui-style").as_deref() == Some("mantine") {
+        theme::Style::Mantine
+    } else {
+        theme::Style::T3
+    };
     Application::new().run(move |cx| {
+        theme::set(initial_style);
         input::bind(cx);
+        editor::bind(cx);
+        conversation::bind(cx);
         let bounds = if smoke {
-            Bounds::new(point(px(-12000.), px(200.)), size(px(1360.), px(900.)))
+            Bounds::new(
+                point(px(-12000.), px(200.)),
+                size(px(smoke_width), px(smoke_height)),
+            )
         } else {
             Bounds::centered(None, size(px(1360.), px(900.)), cx)
         };
@@ -1573,7 +1802,23 @@ fn main() {
                 }),
                 ..Default::default()
             },
-            |_, cx| cx.new(|cx| Desktop::new(client, assets, smoke, evidence, cx)),
+            |window, cx| {
+                let entity = cx.new(|cx| Desktop::new(client, assets, smoke, evidence, cx));
+                let weak = entity.downgrade();
+                window.on_window_should_close(cx, move |_, cx| {
+                    weak.update(cx, |this, cx| {
+                        if this.drafts_settled(cx) {
+                            return true;
+                        }
+                        this.close_requested = true;
+                        this.autosave_drafts(true, cx);
+                        cx.notify();
+                        false
+                    })
+                    .unwrap_or(true)
+                });
+                entity
+            },
         )
         .unwrap();
         cx.on_window_closed(|cx| {

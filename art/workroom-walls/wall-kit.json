@@ -1,0 +1,1244 @@
+{
+  "version": 1,
+  "generator": "scripts/workroom_wall_kit.py",
+  "cell_size": 1.6,
+  "height": 0.93,
+  "door_clear_width": 3.2,
+  "coordinates": "X east, Y north, Z up; pivot at cell center on floor",
+  "layers": [
+    {
+      "name": "base",
+      "width": 0.26,
+      "bottom": 0.025,
+      "top": 0.115
+    },
+    {
+      "name": "body",
+      "width": 0.18,
+      "bottom": 0.115,
+      "top": 0.875
+    },
+    {
+      "name": "cap",
+      "width": 0.24,
+      "bottom": 0.875,
+      "top": 0.93
+    }
+  ],
+  "modules": {
+    "EW": {
+      "kind": "straight",
+      "quarter_turns": 0,
+      "collection": "Wall.EW",
+      "preview": "EW.png",
+      "image_size": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128.0,
+        163.611
+      ]
+    },
+    "NS": {
+      "kind": "straight",
+      "quarter_turns": 1,
+      "collection": "Wall.NS",
+      "preview": "NS.png",
+      "image_size": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128.0,
+        163.611
+      ]
+    },
+    "EN": {
+      "kind": "corner",
+      "quarter_turns": 0,
+      "collection": "Wall.EN",
+      "preview": "EN.png",
+      "image_size": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128.0,
+        163.611
+      ]
+    },
+    "NW": {
+      "kind": "corner",
+      "quarter_turns": 1,
+      "collection": "Wall.NW",
+      "preview": "NW.png",
+      "image_size": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128.0,
+        163.611
+      ]
+    },
+    "SW": {
+      "kind": "corner",
+      "quarter_turns": 2,
+      "collection": "Wall.SW",
+      "preview": "SW.png",
+      "image_size": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128.0,
+        163.611
+      ]
+    },
+    "ES": {
+      "kind": "corner",
+      "quarter_turns": 3,
+      "collection": "Wall.ES",
+      "preview": "ES.png",
+      "image_size": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128.0,
+        163.611
+      ]
+    },
+    "E": {
+      "kind": "jamb",
+      "quarter_turns": 0,
+      "collection": "Wall.E",
+      "preview": "E.png",
+      "image_size": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128.0,
+        163.611
+      ]
+    },
+    "N": {
+      "kind": "jamb",
+      "quarter_turns": 1,
+      "collection": "Wall.N",
+      "preview": "N.png",
+      "image_size": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128.0,
+        163.611
+      ]
+    },
+    "W": {
+      "kind": "jamb",
+      "quarter_turns": 2,
+      "collection": "Wall.W",
+      "preview": "W.png",
+      "image_size": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128.0,
+        163.611
+      ]
+    },
+    "S": {
+      "kind": "jamb",
+      "quarter_turns": 3,
+      "collection": "Wall.S",
+      "preview": "S.png",
+      "image_size": [
+        256,
+        256
+      ],
+      "pivot_px": [
+        128.0,
+        163.611
+      ]
+    }
+  },
+  "instances": [
+    {
+      "room": "development",
+      "cell": [
+        2,
+        2
+      ],
+      "module": "ES"
+    },
+    {
+      "room": "development",
+      "cell": [
+        2,
+        3
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "development",
+      "cell": [
+        2,
+        4
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "development",
+      "cell": [
+        2,
+        5
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "development",
+      "cell": [
+        2,
+        6
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "development",
+      "cell": [
+        2,
+        7
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "development",
+      "cell": [
+        2,
+        8
+      ],
+      "module": "EN"
+    },
+    {
+      "room": "development",
+      "cell": [
+        3,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "development",
+      "cell": [
+        3,
+        8
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "development",
+      "cell": [
+        4,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "development",
+      "cell": [
+        4,
+        8
+      ],
+      "module": "W"
+    },
+    {
+      "room": "development",
+      "cell": [
+        5,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "development",
+      "cell": [
+        6,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "development",
+      "cell": [
+        7,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "development",
+      "cell": [
+        7,
+        8
+      ],
+      "module": "E"
+    },
+    {
+      "room": "development",
+      "cell": [
+        8,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "development",
+      "cell": [
+        8,
+        8
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "development",
+      "cell": [
+        9,
+        2
+      ],
+      "module": "SW"
+    },
+    {
+      "room": "development",
+      "cell": [
+        9,
+        3
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "development",
+      "cell": [
+        9,
+        4
+      ],
+      "module": "N"
+    },
+    {
+      "room": "development",
+      "cell": [
+        9,
+        7
+      ],
+      "module": "S"
+    },
+    {
+      "room": "development",
+      "cell": [
+        9,
+        8
+      ],
+      "module": "NW"
+    },
+    {
+      "room": "research",
+      "cell": [
+        12,
+        2
+      ],
+      "module": "ES"
+    },
+    {
+      "room": "research",
+      "cell": [
+        12,
+        3
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "research",
+      "cell": [
+        12,
+        4
+      ],
+      "module": "N"
+    },
+    {
+      "room": "research",
+      "cell": [
+        12,
+        7
+      ],
+      "module": "S"
+    },
+    {
+      "room": "research",
+      "cell": [
+        12,
+        8
+      ],
+      "module": "EN"
+    },
+    {
+      "room": "research",
+      "cell": [
+        13,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "research",
+      "cell": [
+        13,
+        8
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "research",
+      "cell": [
+        14,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "research",
+      "cell": [
+        14,
+        8
+      ],
+      "module": "W"
+    },
+    {
+      "room": "research",
+      "cell": [
+        15,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "research",
+      "cell": [
+        16,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "research",
+      "cell": [
+        17,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "research",
+      "cell": [
+        17,
+        8
+      ],
+      "module": "E"
+    },
+    {
+      "room": "research",
+      "cell": [
+        18,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "research",
+      "cell": [
+        18,
+        8
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "research",
+      "cell": [
+        19,
+        2
+      ],
+      "module": "SW"
+    },
+    {
+      "room": "research",
+      "cell": [
+        19,
+        3
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "research",
+      "cell": [
+        19,
+        4
+      ],
+      "module": "N"
+    },
+    {
+      "room": "research",
+      "cell": [
+        19,
+        7
+      ],
+      "module": "S"
+    },
+    {
+      "room": "research",
+      "cell": [
+        19,
+        8
+      ],
+      "module": "NW"
+    },
+    {
+      "room": "review",
+      "cell": [
+        22,
+        2
+      ],
+      "module": "ES"
+    },
+    {
+      "room": "review",
+      "cell": [
+        22,
+        3
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "review",
+      "cell": [
+        22,
+        4
+      ],
+      "module": "N"
+    },
+    {
+      "room": "review",
+      "cell": [
+        22,
+        7
+      ],
+      "module": "S"
+    },
+    {
+      "room": "review",
+      "cell": [
+        22,
+        8
+      ],
+      "module": "EN"
+    },
+    {
+      "room": "review",
+      "cell": [
+        23,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "review",
+      "cell": [
+        23,
+        8
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "review",
+      "cell": [
+        24,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "review",
+      "cell": [
+        24,
+        8
+      ],
+      "module": "W"
+    },
+    {
+      "room": "review",
+      "cell": [
+        25,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "review",
+      "cell": [
+        26,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "review",
+      "cell": [
+        27,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "review",
+      "cell": [
+        27,
+        8
+      ],
+      "module": "E"
+    },
+    {
+      "room": "review",
+      "cell": [
+        28,
+        2
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "review",
+      "cell": [
+        28,
+        8
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "review",
+      "cell": [
+        29,
+        2
+      ],
+      "module": "SW"
+    },
+    {
+      "room": "review",
+      "cell": [
+        29,
+        3
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "review",
+      "cell": [
+        29,
+        4
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "review",
+      "cell": [
+        29,
+        5
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "review",
+      "cell": [
+        29,
+        6
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "review",
+      "cell": [
+        29,
+        7
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "review",
+      "cell": [
+        29,
+        8
+      ],
+      "module": "NW"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        2,
+        14
+      ],
+      "module": "ES"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        2,
+        15
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        2,
+        16
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        2,
+        17
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        2,
+        18
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        2,
+        19
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        2,
+        20
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        2,
+        21
+      ],
+      "module": "EN"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        3,
+        14
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        3,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        4,
+        14
+      ],
+      "module": "W"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        4,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        5,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        6,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        7,
+        14
+      ],
+      "module": "E"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        7,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        8,
+        14
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        8,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        9,
+        14
+      ],
+      "module": "SW"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        9,
+        15
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        9,
+        16
+      ],
+      "module": "N"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        9,
+        19
+      ],
+      "module": "S"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        9,
+        20
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "meeting",
+      "cell": [
+        9,
+        21
+      ],
+      "module": "NW"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        12,
+        14
+      ],
+      "module": "ES"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        12,
+        15
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        12,
+        16
+      ],
+      "module": "N"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        12,
+        19
+      ],
+      "module": "S"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        12,
+        20
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        12,
+        21
+      ],
+      "module": "EN"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        13,
+        14
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        13,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        14,
+        14
+      ],
+      "module": "W"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        14,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        15,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        16,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        17,
+        14
+      ],
+      "module": "E"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        17,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        18,
+        14
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        18,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        19,
+        14
+      ],
+      "module": "SW"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        19,
+        15
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        19,
+        16
+      ],
+      "module": "N"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        19,
+        19
+      ],
+      "module": "S"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        19,
+        20
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "lounge",
+      "cell": [
+        19,
+        21
+      ],
+      "module": "NW"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        22,
+        14
+      ],
+      "module": "ES"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        22,
+        15
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        22,
+        16
+      ],
+      "module": "N"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        22,
+        19
+      ],
+      "module": "S"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        22,
+        20
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        22,
+        21
+      ],
+      "module": "EN"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        23,
+        14
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        23,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        24,
+        14
+      ],
+      "module": "W"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        24,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        25,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        26,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        27,
+        14
+      ],
+      "module": "E"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        27,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        28,
+        14
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        28,
+        21
+      ],
+      "module": "EW"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        29,
+        14
+      ],
+      "module": "SW"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        29,
+        15
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        29,
+        16
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        29,
+        17
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        29,
+        18
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        29,
+        19
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        29,
+        20
+      ],
+      "module": "NS"
+    },
+    {
+      "room": "operations",
+      "cell": [
+        29,
+        21
+      ],
+      "module": "NW"
+    }
+  ]
+}

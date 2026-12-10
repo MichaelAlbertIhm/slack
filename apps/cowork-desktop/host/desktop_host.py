@@ -18,13 +18,14 @@ from app import create_app, uid
 from google_login import GoogleLogin, LoginError
 
 MAX_LINE = 4 * 1024 * 1024
-ROUTES = re.compile(r'^/api/(?:state|orca/sessions|agents(?:/[a-f0-9]+(?:/binding)?)?|rooms(?:/[a-f0-9]+(?:/(?:messages|tasks|objects(?:/[a-f0-9]+)?|members(?:/(?:human|agent)/[a-f0-9]+)?|agents/[a-f0-9]+/(?:drain|ready)))?)?|tasks/[a-f0-9]+/stop)$')
+ROUTES = re.compile(r'^/api/(?:state|protocol|history/(?:scan|import|onboarding/complete|jobs/[a-f0-9]+(?:/cancel)?|candidates/[a-f0-9]+/preview|projects(?:/[a-f0-9]+)?|chats/[a-f0-9]+)|local-api(?:/[a-f0-9]+(?:/(?:models|test))?)?|orca/sessions|connections(?:/[a-f0-9]+(?:/(?:refresh|login|targets))?)?|feedback/[a-f0-9]+/disputes|assessments/[a-f0-9]+/confirm|metrics/[a-f0-9]+/evaluate|collaborations/[a-f0-9]+/stop|approvals/[a-f0-9]+|agents(?:/[a-f0-9]+(?:/(?:binding|skills))?)?|rooms(?:/[a-f0-9]+(?:/(?:connections/[a-f0-9]+/deploy|draft|messages|tasks|collaborations|metrics|assessments|objects(?:/[a-f0-9]+)?|members(?:/(?:human|agent)/[a-f0-9]+)?|agents/[a-f0-9]+/(?:drain|ready)))?)?|tasks/[a-f0-9]+(?:/(?:stop|events|feedback|recover|changes(?:/diff)?))?)$')
 
 
 class DesktopHost:
-    def __init__(self, data_dir, orca=None, worker=True, google=None):
-        self.app = create_app(data_dir, invite=secrets.token_urlsafe(32), orca=orca,
-                              worker=worker)
+    def __init__(self, data_dir, orca=None, worker=True, google=None, app=None):
+        # A web gateway shares one domain worker but owns an identity per browser session.
+        self.app = app if app is not None else create_app(
+            data_dir, invite=secrets.token_urlsafe(32), orca=orca, worker=worker)
         self.cookie = None
         self.token_hash = None
         self.google = google if google is not None else GoogleLogin(data_dir)

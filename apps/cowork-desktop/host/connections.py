@@ -1,0 +1,461 @@
+"""Owner-scoped provider connections, targets, dispatch events and approvals."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import queue
+import secrets
+import threading
+import time
+from urllib.parse import urlsplit
+import webbrowser
+
+from codex_direct import CodexRPC, ProviderError
+from orca_bridge import task_prompt
+
+
+def encode(value):
+    return json.dumps(value, ensure_ascii=False)
+
+
+class Connections:
+    def __init__(self, store, data, factory=CodexRPC):
+        self.store, self.data, self.factory = store, Path(data), factory
+        self.runtimes = {}
+        # A newly started thread may have no rollout until its first turn. Only
+        # the same runtime that created it can use this in-memory fast path.
+        self.fresh_targets = {}
+        self.lock = threading.RLock()
+        self.approvals = {}
+        with store.db(True) as c:
+            c.executescript('''
+            CREATE TABLE IF NOT EXISTS connections(id TEXT PRIMARY KEY,owner_id TEXT REFERENCES users(id),
+                provider TEXT NOT NULL,name TEXT NOT NULL,mode TEXT NOT NULL,home TEXT UNIQUE NOT NULL,
+                cwd TEXT NOT NULL,status TEXT NOT NULL,account TEXT NOT NULL DEFAULT '{}',
+                account_key TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 1,created REAL);
+            CREATE TABLE IF NOT EXISTS external_targets(id TEXT PRIMARY KEY,connection_id TEXT REFERENCES connections(id),
+                external_id TEXT NOT NULL,title TEXT,cwd TEXT,UNIQUE(connection_id,external_id));
+            CREATE TABLE IF NOT EXISTS provider_events(id INTEGER PRIMARY KEY AUTOINCREMENT,task_id TEXT REFERENCES tasks(id),
+                kind TEXT,payload TEXT,created REAL);
+            CREATE TABLE IF NOT EXISTS provider_approvals(id TEXT PRIMARY KEY,task_id TEXT REFERENCES tasks(id),
+                owner_id TEXT REFERENCES users(id),kind TEXT,details TEXT,status TEXT,expires REAL);
+            CREATE TABLE IF NOT EXISTS connection_operations(owner_id TEXT,operation TEXT,client_id TEXT,
+                payload TEXT NOT NULL,receipt TEXT NOT NULL,PRIMARY KEY(owner_id,operation,client_id));
+            ''')
+            c.execute("UPDATE provider_approvals SET status='expired' WHERE status='pending'")
+
+    def row(self, connection_id, owner):
+        with self.store.db() as c:
+            row = c.execute('SELECT * FROM connections WHERE id=? AND owner_id=? AND enabled=1',
+                            (connection_id, owner)).fetchone()
+        if not row:
+            raise ProviderError('내 계정에 연결된 제공자를 선택하세요.')
+        return dict(row)
+
+    def runtime(self, row):
+        with self.lock:
+            rpc = self.runtimes.get(row['id'])
+            if rpc is None or rpc.closed:
+                rpc = self.factory(row['home'], row['cwd'])
+                self.runtimes[row['id']] = rpc
+            return rpc
+
+    def list(self, owner):
+        with self.store.db() as c:
+            rows = [dict(r) for r in c.execute('SELECT id,name,provider,mode,cwd,status,account FROM connections WHERE owner_id=? AND enabled=1 ORDER BY created', (owner,))]
+            approvals = [dict(r) for r in c.execute("SELECT * FROM provider_approvals WHERE owner_id=? AND status='pending' AND expires>?", (owner, time.time()))]
+        for row in rows:
+            row['account'] = json.loads(row['account'])
+        for row in approvals:
+            row['details'] = json.loads(row['details'])
+        return {'connections': rows, 'approvals': approvals}
+
+    def create(self, owner, name, mode, cwd, client_id=''):
+        cwd = Path(cwd).expanduser().resolve()
+        if not cwd.is_dir():
+            raise ProviderError('사용할 프로젝트 폴더를 확인하세요.')
+        connection_id = secrets.token_hex(16)
+        home = (Path.home() / '.codex') if mode == 'existing' else self.data / 'providers' / owner / connection_id
+        home = str(home.resolve())
+        with self.store.db(True) as c:
+            payload = encode({'name':name, 'mode':mode, 'cwd':str(cwd)})
+            prior = self.operation(c,owner,'create',client_id,payload)
+            if prior is not None:
+                return prior
+            old = c.execute('SELECT id,owner_id,enabled FROM connections WHERE home=?', (home,)).fetchone()
+            if old:
+                if old['owner_id'] != owner:
+                    raise ProviderError('이 컴퓨터의 Codex 연결은 다른 Dorka 사용자가 소유하고 있습니다.')
+                c.execute('UPDATE connections SET enabled=1 WHERE id=?', (old['id'],))
+                receipt = {'id': old['id']}
+                self.record_operation(c,owner,'create',client_id,payload,receipt)
+                return receipt
+            Path(home).mkdir(parents=True, exist_ok=True)
+            c.execute('INSERT INTO connections(id,owner_id,provider,name,mode,home,cwd,status,created) VALUES(?,?,?,?,?,?,?,?,?)',
+                      (connection_id, owner, 'codex', name, mode, home, str(cwd), 'not_checked', time.time()))
+            self.record_operation(c,owner,'create',client_id,payload,{'id':connection_id})
+        # Persist before contacting the runtime so a failed probe is still manageable.
+        return {'id': connection_id}
+
+    def operation(self, c, owner, operation, client_id, payload):
+        if not client_id:
+            return None
+        old = c.execute('SELECT payload,receipt FROM connection_operations WHERE owner_id=? AND operation=? AND client_id=?',
+                        (owner,operation,client_id)).fetchone()
+        if old:
+            if old['payload'] != payload:
+                raise ProviderError('같은 요청 ID에 다른 연결 설정을 보낼 수 없습니다.')
+            return json.loads(old['receipt'])
+        return None
+
+    def record_operation(self,c,owner,operation,client_id,payload,receipt):
+        if client_id:
+            c.execute('INSERT INTO connection_operations VALUES(?,?,?,?,?)',
+                      (owner,operation,client_id,payload,encode(receipt)))
+
+    def refresh(self, connection_id, owner):
+        row = self.row(connection_id, owner)
+        rpc = self.runtime(row)
+        result = rpc.request('account/read', {'refreshToken': False})
+        account = result.get('account')
+        key = hashlib.sha256(encode([result.get('userId'), account]).encode()).hexdigest() if account else ''
+        # Plan changes are not account changes.
+        if account:
+            key = hashlib.sha256(str(result.get('userId') or account.get('email') or account.get('type')).encode()).hexdigest()
+        if row['account_key'] and key and key != row['account_key']:
+            raise ProviderError('Codex 로그인 계정이 바뀌었습니다. 기존 연결의 작업을 중지하고 계정을 확인하세요.')
+        safe = {k: account[k] for k in ('type', 'email', 'planType') if k in account} if account else {}
+        status = 'connected' if account else 'login_required'
+        with self.store.db(True) as c:
+            c.execute('UPDATE connections SET status=?,account=?,account_key=CASE WHEN account_key=\'\' THEN ? ELSE account_key END WHERE id=?',
+                      (status, encode(safe), key, connection_id))
+        return {'status': status, 'account': safe}
+
+    def login(self, connection_id, owner):
+        row = self.row(connection_id, owner)
+        if row['mode'] == 'existing':
+            raise ProviderError('기존 Codex 로그인은 Codex 앱에서 관리합니다. 별도 계정은 새 계정 연결을 선택하세요.')
+        response = self.runtime(row).request('account/login/start', {'type': 'chatgpt'})
+        url = response.get('authUrl', '')
+        parts = urlsplit(url)
+        if parts.scheme != 'https' or parts.hostname not in ('auth.openai.com', 'auth0.openai.com', 'chatgpt.com'):
+            raise ProviderError('Codex 로그인 주소를 확인하지 못했습니다.')
+        if not webbrowser.open(url):
+            raise ProviderError('시스템 브라우저를 열 수 없습니다.')
+        return {'message': '브라우저에서 Codex 로그인 후 연결 확인을 눌러 주세요.'}
+
+    def targets(self, connection_id, owner, cursor=None):
+        row = self.row(connection_id, owner)
+        if self.refresh(connection_id, owner)['status'] != 'connected':
+            raise ProviderError('먼저 Codex 계정에 로그인하세요.')
+        response = self.runtime(row).request('thread/list', {'limit': 50, 'cursor': cursor,
+            'currentAccountOnly': True, 'sortKey': 'updated_at', 'useStateDbOnly': True})
+        targets = []
+        with self.store.db(True) as c:
+            for item in response.get('data', []):
+                target_id = secrets.token_hex(16)
+                title = item.get('name') or item.get('preview') or item['id']
+                c.execute('INSERT INTO external_targets VALUES(?,?,?,?,?) ON CONFLICT(connection_id,external_id) DO UPDATE SET title=excluded.title,cwd=excluded.cwd',
+                          (target_id, connection_id, item['id'], title[:300], item.get('cwd', '')))
+                saved = c.execute('SELECT * FROM external_targets WHERE connection_id=? AND external_id=?', (connection_id, item['id'])).fetchone()
+                targets.append(dict(saved) | {'status': item.get('status')})
+        return {'targets': targets, 'next_cursor': response.get('nextCursor')}
+
+    def new_target(self, connection_id, owner):
+        row = self.row(connection_id, owner)
+        if self.refresh(connection_id, owner)['status'] != 'connected':
+            raise ProviderError('먼저 Codex 계정에 로그인하세요.')
+        rpc = self.runtime(row)
+        result = rpc.request('thread/start', {'cwd': row['cwd'], 'sandbox': 'read-only',
+            'approvalPolicy': 'on-request', 'ephemeral': False})
+        item = result['thread']
+        target_id = secrets.token_hex(16)
+        with self.store.db(True) as c:
+            c.execute('INSERT INTO external_targets VALUES(?,?,?,?,?)',
+                      (target_id, connection_id, item['id'], 'Dorka 새 대화', row['cwd']))
+        with self.lock:
+            self.fresh_targets[target_id] = rpc
+        return {'id': target_id, 'external_id': item['id']}
+
+    def target(self, c, target_id, owner):
+        row = c.execute('''SELECT t.*,n.owner_id,n.provider FROM external_targets t JOIN connections n
+            ON n.id=t.connection_id WHERE t.id=? AND n.owner_id=? AND n.enabled=1''', (target_id, owner)).fetchone()
+        if not row:
+            raise ProviderError('내 계정에 연결된 대화를 선택하세요.')
+        return dict(row)
+
+    def disconnect(self, connection_id, owner):
+        self.row(connection_id, owner)
+        with self.store.db(True) as c:
+            for task in c.execute("SELECT snapshot FROM tasks WHERE owner_id=? AND state IN ('queued','running','stop_requested')", (owner,)):
+                if json.loads(json.loads(task['snapshot'])['binding']).get('connection_id') == connection_id:
+                    raise ProviderError('진행 중인 작업을 중지한 뒤 연결을 해제하세요.')
+            c.execute('UPDATE connections SET enabled=0,status=\'disconnected\' WHERE id=?', (connection_id,))
+        with self.lock:
+            rpc = self.runtimes.pop(connection_id, None)
+        if rpc:
+            rpc.close()
+            with self.lock:
+                self.fresh_targets = {key: value for key, value in self.fresh_targets.items() if value is not rpc}
+        return {'ok': True}
+
+    def event(self, tid, kind, payload):
+        with self.store.db(True) as c:
+            c.execute('INSERT INTO provider_events(task_id,kind,payload,created) VALUES(?,?,?,?)',
+                      (tid, kind, encode(payload), time.time()))
+
+    def answer(self, approval_id, owner, decision):
+        with self.lock:
+            pending = self.approvals.get(approval_id)
+            with self.store.db(True) as c:
+                row = c.execute("SELECT p.* FROM provider_approvals p JOIN tasks t ON t.id=p.task_id WHERE p.id=? AND p.owner_id=? AND p.status='pending' AND p.expires>? AND t.state='running'",
+                                (approval_id, owner, time.time())).fetchone()
+                if not row or not pending:
+                    raise ProviderError('승인 요청이 종료되었거나 내 계정의 요청이 아닙니다.')
+                c.execute('UPDATE provider_approvals SET status=? WHERE id=?', (decision, approval_id))
+            rpc, request_id = self.approvals.pop(approval_id)
+            # Single-operation decision only. No session-wide or persistent grants.
+            rpc.send({'id': request_id, 'result': {'decision': 'accept' if decision == 'approve' else 'decline'}})
+        self.event(row['task_id'], 'approval.' + decision, {'approval_id': approval_id})
+        return {'ok': True}
+
+    def run(self, tid):
+        with self.store.db() as c:
+            saved = c.execute('SELECT result FROM tasks WHERE id=?', (tid,)).fetchone()
+        if saved and json.loads(saved['result']).get('phase') == 'recovering':
+            self.recover_result(tid)
+            return
+        rpc, thread_id, subscribed = None, None, False
+        try:
+            with self.store.db(True) as c:
+                t = c.execute("SELECT * FROM tasks WHERE id=? AND state='running'", (tid,)).fetchone()
+                if not t:
+                    return
+                t = dict(t)
+                result = json.loads(t['result'])
+                if result.get('phase'):
+                    raise ProviderError('전송 여부가 불확실합니다. 자동 재전송하지 않습니다.')
+                binding = json.loads(json.loads(t['snapshot'])['binding'])
+                target = self.target(c, binding['target_id'], t['owner_id'])
+                result['phase'] = 'preparing'
+                c.execute('UPDATE tasks SET result=? WHERE id=?', (encode(result), tid))
+            row = self.row(target['connection_id'], t['owner_id'])
+            if self.refresh(row['id'], t['owner_id'])['status'] != 'connected':
+                raise ProviderError('Codex 로그인이 필요합니다.')
+            rpc = self.runtime(row)
+            thread_id = target['external_id']
+            stream = rpc.subscribe(thread_id)
+            subscribed = True
+            with self.lock:
+                fresh = self.fresh_targets.get(target['id']) is rpc
+            if not fresh:
+                metadata = rpc.request('thread/read', {'threadId': thread_id, 'includeTurns': False})['thread']
+                if metadata.get('status', {}).get('type') == 'active':
+                    raise ProviderError('선택한 Codex 대화가 다른 곳에서 실행 중입니다.')
+                rpc.request('thread/resume', {'threadId': thread_id, 'excludeTurns': True,
+                                              'sandbox': 'read-only', 'approvalPolicy': 'on-request'})
+            usage_baseline = None
+            while True:
+                try:
+                    restored = stream.get_nowait()
+                except queue.Empty:
+                    break
+                if restored.get('method') == 'thread/tokenUsage/updated':
+                    usage_baseline = restored.get('params',{}).get('tokenUsage',{}).get('total')
+            with self.store.db(True) as c:
+                current = c.execute('SELECT state FROM tasks WHERE id=?', (tid,)).fetchone()
+                if current['state'] != 'running':
+                    return
+                result['phase'] = 'sending'
+                c.execute('UPDATE tasks SET result=? WHERE id=?', (encode(result), tid))
+            self.event(tid, 'dispatch.sending', {'thread_id': thread_id})
+            with self.lock:
+                self.fresh_targets.pop(target['id'], None)
+            reply = rpc.request('turn/start', {'threadId': thread_id, 'clientUserMessageId': tid,
+                'input': [{'type': 'text', 'text': task_prompt(t), 'text_elements': []}]})
+            turn_id = reply['turn']['id']
+            result.update({'phase': 'running', 'thread_id': thread_id, 'turn_id': turn_id, 'text': ''})
+            with self.store.db(True) as c:
+                current = c.execute('SELECT state,result FROM tasks WHERE id=?', (tid,)).fetchone()
+                if current['state'] in ('running', 'stop_requested'):
+                    c.execute('UPDATE tasks SET result=? WHERE id=?', (encode(result), tid))
+                else:
+                    saved = json.loads(current['result'])
+                    saved.update(thread_id=thread_id, turn_id=turn_id)
+                    c.execute('UPDATE tasks SET result=? WHERE id=?', (encode(saved), tid))
+            self.event(tid, 'turn.accepted', {'thread_id': thread_id, 'turn_id': turn_id})
+            deadline = time.monotonic() + 1800
+            cancel_sent = False
+            messages = {}
+            active_items = {}
+            while time.monotonic() < deadline:
+                self.expire_approvals(tid)
+                with self.store.db() as c:
+                    state = c.execute('SELECT state FROM tasks WHERE id=?', (tid,)).fetchone()['state']
+                if state not in ('running', 'stop_requested'):
+                    return
+                if state == 'stop_requested' and not cancel_sent:
+                    rpc.request('turn/interrupt', {'threadId': thread_id, 'turnId': turn_id})
+                    cancel_sent = True
+                    deadline = min(deadline, time.monotonic() + 15)
+                    self.event(tid, 'turn.interrupt_requested', {'turn_id': turn_id})
+                try:
+                    packet = stream.get(timeout=.25)
+                except queue.Empty:
+                    continue
+                if 'error' in packet:
+                    raise ProviderError('Codex 실행 연결이 종료되었습니다. 자동 재전송하지 않습니다.')
+                method, params = packet['method'], packet.get('params') or {}
+                packet_turn = params.get('turnId') or params.get('turn', {}).get('id')
+                if packet_turn and packet_turn != turn_id:
+                    if 'id' in packet:
+                        rpc.send({'id': packet['id'], 'error': {'code': -32601, 'message': 'Turn mismatch'}})
+                    continue
+                if 'id' in packet:
+                    if method not in ('item/commandExecution/requestApproval', 'item/fileChange/requestApproval') or cancel_sent:
+                        rpc.send({'id': packet['id'], 'error': {'code': -32601, 'message': 'This interaction is not supported in Dorka yet'}})
+                        self.event(tid, 'interaction.unsupported', {'method': method})
+                        continue
+                    approval_id = secrets.token_hex(16)
+                    with self.lock:
+                        with self.store.db(True) as c:
+                            c.execute('INSERT INTO provider_approvals VALUES(?,?,?,?,?,?,?)',
+                                (approval_id, tid, t['owner_id'], method, encode(params), 'pending', time.time() + 300))
+                        self.approvals[approval_id] = (rpc, packet['id'])
+                    result['phase'] = 'approval_required'
+                    self.event(tid, 'approval.requested', {'id': approval_id, 'method': method})
+                elif method == 'thread/tokenUsage/updated':
+                    from scoreboard import public_usage
+                    usage = public_usage(params,turn_id,usage_baseline)
+                    if usage is not None:
+                        result['usage'] = usage
+                elif method == 'item/started':
+                    item = params.get('item', {})
+                    kind = {'webSearch': 'searching', 'agentMessage': 'speaking'}.get(item.get('type'), 'working')
+                    active_items[item.get('id', 'unknown')] = kind
+                    result['activity'] = kind
+                    self.event(tid, 'item.started', {'type': item.get('type'), 'id': item.get('id')})
+                elif method == 'item/agentMessage/delta' and not cancel_sent:
+                    item_id = params.get('itemId', 'answer')
+                    messages[item_id] = (messages.get(item_id, '') + params.get('delta', ''))[:200000]
+                    result['text'] = '\n\n'.join(messages.values())[:500000]
+                    result['phase'] = 'running'
+                    result['activity'] = 'speaking'
+                elif method == 'item/completed':
+                    item = params.get('item', {})
+                    if item.get('type') == 'commandExecution':
+                        checks = result.setdefault('execution_checks', [])
+                        checks.append({k: item.get(k) for k in ('id', 'status', 'exitCode', 'durationMs')})
+                        result['execution_checks'] = checks[-100:]
+                    active_items.pop(item.get('id', 'unknown'), None)
+                    result['activity'] = next(reversed(active_items.values()), 'working')
+                    if item.get('type') == 'agentMessage' and not cancel_sent:
+                        messages[item['id']] = item.get('text', '')[:200000]
+                        result['text'] = '\n\n'.join(messages.values())[:500000]
+                    self.event(tid, 'item.completed', {'type': item.get('type'), 'id': item.get('id')})
+                elif method == 'turn/completed':
+                    turn = params['turn']
+                    status = turn['status']
+                    result['phase'] = status
+                    if turn.get('error'):
+                        result['reason'] = str(turn['error'].get('message', 'Codex 작업 실패'))[:2000]
+                    with self.store.db(True) as c:
+                        current = c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone()
+                        if current['state'] not in ('running', 'stop_requested'):
+                            return
+                        final = ('stopped' if status == 'interrupted' else 'detached') if current['state'] == 'stop_requested' else ('completed' if status == 'completed' else 'failed')
+                        if final in ('stopped', 'detached'):
+                            result['text'] = ''
+                        self.store.settle(c, current, final, result)
+                    self.event(tid, 'turn.completed', {'status': status, 'turn_id': turn_id})
+                    return
+                with self.store.db(True) as c:
+                    c.execute("UPDATE tasks SET result=?,updated=? WHERE id=? AND state='running'", (encode(result), time.time(), tid))
+                self.expire_approvals(tid)
+            raise ProviderError('완료를 확인하지 못했습니다. 원래 Codex 대화에서 상태를 확인하세요.')
+        except Exception as exc:
+            with self.store.db(True) as c:
+                current = c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone()
+                if current and current['state'] in ('running', 'stop_requested'):
+                    result = json.loads(current['result'])
+                    result['reason'] = str(exc)[:2000] if isinstance(exc, ProviderError) else 'Codex 연결 처리 중 오류가 발생했습니다.'
+                    state = 'detached' if current['state'] == 'stop_requested' else 'failed'
+                    self.store.settle(c, current, state, result)
+        finally:
+            self.expire_approvals(tid, all_pending=True)
+            if rpc and thread_id and subscribed:
+                rpc.unsubscribe(thread_id)
+
+    def recover_result(self, tid):
+        """Observe only the saved turn. Never resume a thread or start new inference."""
+        try:
+            with self.store.db() as c:
+                task = c.execute("SELECT * FROM tasks WHERE id=? AND state='running'", (tid,)).fetchone()
+                if not task:
+                    return
+                task = dict(task)
+                result = json.loads(task['result'])
+                binding = json.loads(json.loads(task['snapshot'])['binding'])
+                target = self.target(c, binding['target_id'], task['owner_id'])
+            if target['external_id'] != result['thread_id'] or target['connection_id'] != binding['connection_id']:
+                raise ProviderError('저장된 실행 대화와 현재 연결이 일치하지 않습니다.')
+            row = self.row(target['connection_id'], task['owner_id'])
+            rpc = self.runtime(row)
+            thread = rpc.request('thread/read', {'threadId': result['thread_id'], 'includeTurns': True})['thread']
+            if thread.get('id') != result['thread_id']:
+                raise ProviderError('다른 대화의 응답이므로 복구하지 않았습니다.')
+            turns = [t for t in thread.get('turns', []) if t.get('id') == result['turn_id']]
+            if len(turns) != 1:
+                raise ProviderError('저장된 실행 턴을 확인하지 못했습니다. 새 요청을 보내지 않았습니다.')
+            turn = turns[0]
+            status = turn.get('status')
+            if status == 'inProgress':
+                if time.time() - result['observation_started'] > 1800:
+                    raise ProviderError('기존 실행이 아직 완료되지 않았습니다. 원래 대화에서 상태를 확인하세요.')
+                return
+            if status not in ('completed', 'failed', 'interrupted'):
+                raise ProviderError('기존 실행의 완료 상태를 확인하지 못했습니다.')
+            result['text'] = '\n\n'.join(item.get('text', '') for item in turn.get('items', [])
+                if item.get('type') == 'agentMessage')[:500000]
+            result['execution_checks'] = [{k: item.get(k) for k in ('id', 'status', 'exitCode', 'durationMs')}
+                for item in turn.get('items', []) if item.get('type') == 'commandExecution'][-100:]
+            result['phase'] = status
+            result['recovery_mode'] = 'saved_turn_read_only'
+            result['reason'] = {'completed': '', 'failed': '원래 Codex 실행이 실패했습니다.',
+                                'interrupted': '원래 Codex 실행이 중단됐습니다.'}[status]
+            with self.store.db(True) as c:
+                current = c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone()
+                if current['state'] != 'running':
+                    return
+                self.store.settle(c, current, {'completed': 'completed', 'failed': 'failed',
+                                              'interrupted': 'stopped'}[status], result)
+            self.event(tid, 'turn.recovered', {'turn_id': result['turn_id'], 'status': status})
+        except Exception as exc:
+            with self.store.db(True) as c:
+                current = c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone()
+                if current and current['state'] == 'running':
+                    result = json.loads(current['result'])
+                    result['reason'] = str(exc)[:2000] if isinstance(exc, ProviderError) else 'Codex 결과 조회에 실패했습니다. 새 요청을 보내지 않았습니다.'
+                    self.store.settle(c, current, 'failed', result)
+
+    def expire_approvals(self, tid, all_pending=False):
+        with self.lock:
+            with self.store.db(True) as c:
+                rows = c.execute("SELECT id FROM provider_approvals WHERE task_id=? AND status='pending' AND (? OR expires<?)",
+                                 (tid, int(all_pending), time.time())).fetchall()
+                for row in rows:
+                    c.execute("UPDATE provider_approvals SET status='expired' WHERE id=?", (row['id'],))
+            for row in rows:
+                pending = self.approvals.pop(row['id'], None)
+                if pending:
+                    try:
+                        pending[0].send({'id': pending[1], 'result': {'decision': 'decline'}})
+                    except ProviderError:
+                        pass
+
+    def close(self):
+        with self.lock:
+            for rpc in self.runtimes.values():
+                rpc.close()
+            self.runtimes.clear()
+            self.fresh_targets.clear()

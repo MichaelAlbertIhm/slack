@@ -1,0 +1,110 @@
+/* Web grid: 12 / 8 / 4 equal columns. 8px vertical rhythm and 16px gutters. */
+:root{--u:8px;--row:calc(var(--u)*4);--column:calc(var(--u)*8);--line:calc(var(--u)*3);--gap:calc(var(--u)*2);--grid-cols:12;--grid-max:944px;--grid-edge:24px;--grid-gutter:16px;--shell-sidebar:256px;--shell-rail:256px;--shell-header:64px}
+.dorka.ship{--chat-width:var(--grid-max);--topbar:var(--shell-header)}
+.ship .mantine-AppShell-header{border:0;box-shadow:inset 0 -1px #31465b}
+.ship .mantine-AppShell-header>.mantine-Group-root{padding-inline:var(--gap);gap:var(--gap)}
+.ship .header-brand{width:calc(var(--u)*28);gap:var(--u);font-size:16px;line-height:var(--row)}
+.ship .crumb{padding-inline:var(--u)}
+.ship .header-title{max-width:none;line-height:var(--line)}
+.ship .mantine-AppShell-navbar{border:0;box-shadow:inset -1px 0 #2b4155}
+.ship .mantine-Button-root{height:var(--row);min-height:var(--row);padding-inline:var(--gap);border-radius:var(--u);line-height:var(--line)}
+.ship .deck-entry{width:calc(var(--u)*12)}.ship .attention-entry{width:calc(var(--u)*8)}
+.ship .mantine-ActionIcon-root,.ship .mantine-Burger-root{width:var(--row);height:var(--row);min-width:var(--row);min-height:var(--row)}
+.ship-location{height:calc(var(--u)*6);margin:var(--gap);gap:var(--gap);line-height:var(--line)}
+.ship-location .mantine-Text-root{margin-top:0;line-height:calc(var(--u)*2);font-size:12px}
+.ship .pixel-mark{width:var(--row);height:var(--row)}.ship .pixel-mark.small{width:var(--gap);height:var(--gap)}
+.ship .mantine-AppShell-navbar>.mantine-Stack-root{gap:var(--u);padding:var(--gap)}
+.ship .nav-scroll{padding-inline:var(--gap)}
+.ship .section-label{padding-inline:var(--u);margin-bottom:var(--u);line-height:calc(var(--u)*2)}
+.ship .project-group{margin-bottom:var(--gap)}
+.ship .project-row,.ship .chat-row{height:var(--row);min-height:var(--row);padding:0 var(--u);margin-top:0;border-radius:var(--u)}
+.ship .chat-row{padding-left:var(--row)}
+.ship .mantine-NavLink-label{line-height:var(--line)}
+.ship .mantine-NavLink-section[data-position=left]{margin-right:var(--u)}
+.ship .nav-footer{border:0;box-shadow:inset 0 1px #2b4155;padding:var(--gap)}
+.ship .nav-footer>.mantine-Text-root{padding-inline:var(--u);font-size:12px;line-height:calc(var(--u)*2)}
+.ship .crew-dock{padding:0 0 var(--gap)}
+.ship .crew-dock>.mantine-Group-root{margin-top:var(--u);gap:var(--u)}
+.ship .crew-button{height:var(--row);width:calc(var(--u)*10);gap:var(--u);padding:0 var(--u);border:0;box-shadow:inset 0 0 0 1px #375268;border-radius:var(--u);line-height:calc(var(--u)*2)}
+.ship .crew-button img{height:var(--row);width:calc(var(--u)*3)}
+.ship .timeline .chat-column{padding:calc(var(--u)*3) 0}
+.ship .chat-column,.layout-columns{display:grid;grid-template-columns:repeat(var(--grid-cols),minmax(0,1fr));column-gap:var(--grid-gutter);width:min(var(--grid-max),calc(100% - var(--grid-edge)*2));margin-inline:auto}
+.ship .chat-column{row-gap:calc(var(--u)*3)}
+.ship .chat-column>*{grid-column:1 / -1;min-width:0}
+.ship .chat-column>.message.agent{grid-column:2 / -2}
+.ship .chat-column>.message.user{grid-column:3 / -1}
+.ship .composer-zone .chat-column{row-gap:0}
+.ship .composer-zone .chat-column>*{grid-column:2 / -2}
+.ship .composer-zone{padding:0 0 var(--gap)}
+.ship .deck-preview{height:calc(var(--u)*16);margin-bottom:0;border:0;box-shadow:inset 0 0 0 1px #375268;border-radius:var(--u)}
+.ship .deck-preview-label{inset:var(--gap) auto auto var(--gap);gap:var(--u)}
+.ship .deck-eyebrow,.ship .deck-preview-label>span:last-child{line-height:calc(var(--u)*2)}
+.ship .deck-preview-label strong{font-size:16px;line-height:var(--line)}
+.ship .message{margin-bottom:0}
+.ship .message-content{width:100%}
+.ship .message.agent .message-content{padding:0}
+.ship .message.user .message-content{width:100%;max-width:none;padding:var(--gap);border:0;box-shadow:inset 0 0 0 1px #3b5267;border-radius:var(--u)}
+.ship .message-content>.mantine-Group-root{min-height:var(--line);margin-bottom:var(--u);gap:var(--u)}
+.ship .message-text{line-height:var(--line)}
+.ship .message-details{margin-top:var(--u);line-height:calc(var(--u)*2)}
+.ship .inline-crew{width:var(--row);height:var(--row);border:0;box-shadow:inset 0 0 0 1px #375268;border-radius:var(--u)}
+.ship .inline-crew img{width:var(--row);height:var(--row)}
+.ship .composer-box{padding:var(--gap);border:0;border-radius:var(--u);box-shadow:inset 0 0 0 1px #476075,0 8px 24px #02091244}
+.ship .composer-box:focus-within{box-shadow:inset 0 0 0 1px #83d9c9,0 0 0 1px #83d9c933}
+.ship .composer-input textarea{padding:0;line-height:var(--line);border:0;min-height:calc(var(--line)*3);font-size:16px}
+.ship .composer-toolbar{padding:0;height:var(--row);margin-top:var(--u);gap:var(--u)}
+.ship .mode-picker{width:calc(var(--u)*12)}.ship .worker-picker{width:calc(var(--u)*16)}
+.ship .mode-picker input,.ship .worker-picker input{height:var(--row);min-height:var(--row);padding-left:0;line-height:var(--line)}
+.ship .composer-options{padding:var(--gap) 0;gap:var(--gap)}
+.ship .composer-hint{padding-top:var(--u);font-size:12px!important;line-height:calc(var(--u)*2)}
+.ship .history-action{padding:var(--gap);gap:var(--gap);border:0;box-shadow:inset 0 0 0 1px #3b5267}
+html[data-style=ship] .mantine-Modal-content{border:0;border-radius:var(--u);box-shadow:inset 0 0 0 1px #3b5267}
+html[data-style=ship] .mantine-Modal-header,html[data-style=ship] .mantine-Drawer-header{min-height:var(--column);padding:var(--gap)}
+html[data-style=ship] .mantine-Modal-body,html[data-style=ship] .mantine-Drawer-body{padding:var(--gap)}
+html[data-style=ship] .mantine-Modal-close,html[data-style=ship] .mantine-Drawer-close{width:var(--row);height:var(--row)}
+html[data-style=ship] .mantine-Modal-body .mantine-Button-root,html[data-style=ship] .mantine-Drawer-body .mantine-Button-root{height:var(--row);min-height:var(--row);padding-inline:var(--gap);line-height:var(--line)}
+html[data-style=ship] .mantine-Modal-body .mantine-Button-root{width:calc(var(--u)*24)}
+html[data-style=ship] .mantine-Drawer-body .mantine-Button-root{width:100%}
+.ship .history-action .mantine-Button-root{width:calc(var(--u)*28);flex-shrink:0}
+html[data-style=ship] .setup-row{grid-template-columns:var(--column) 1fr;gap:var(--gap);padding:calc(var(--u)*3) 0}
+html[data-style=ship] .crew-profile{padding:var(--gap) 0;gap:var(--gap)}
+html[data-style=ship] .mantine-Input-input{min-height:var(--row)}
+.layout-layer-menu{border:1px solid #476075;background:#172a3b;color:#e5edf2;padding:var(--gap);border-radius:var(--u)}
+.layout-layer-trigger[aria-pressed=true]{color:#a7e4ff;background:#24465b}
+.layout-grid-layer{position:fixed;inset:0;z-index:150;pointer-events:none!important;user-select:none}
+.layout-grid-layer.grid-fine{background-image:linear-gradient(to bottom,#a6dcf51c 1px,transparent 1px);background-size:100% var(--u)}
+.layout-column-frame{position:absolute;left:var(--shell-sidebar);top:var(--shell-header);right:var(--shell-rail);bottom:0}
+.layout-columns{height:100%}
+.layout-columns>span{display:block;min-width:0;background:#7ec8ee16;box-shadow:inset 1px 0 #91d8fa50,inset -1px 0 #91d8fa50;color:#b9e5ff;text-align:center;font:11px/16px var(--font-mono);padding-top:var(--u)}
+.grid-breakpoint-label:before{content:"12열"}
+html[data-layout-bounds=true] .ship :is(.chat-column,.composer-box,.deck-preview,.mantine-AppShell-header,.mantine-AppShell-navbar){outline:1px dashed #f2bc66aa;outline-offset:-1px}
+@supports (width:round(down,100px,8px)){
+  .ship .mantine-AppShell-header>.mantine-Group-root{width:round(down,100%,var(--u))}
+  .ship .mantine-AppShell-main{height:round(down,100dvh,var(--u))}
+  .ship .conversation{height:calc(round(down,100dvh,var(--u)) - var(--topbar))}
+  .ship .mantine-AppShell-navbar{height:calc(round(down,100dvh,var(--u)) - var(--topbar))}
+  html[data-style=ship] .mantine-Modal-content{max-width:round(down,calc(100vw - var(--gap)*2),var(--u))}
+}
+@media(max-width:1279px){
+  :root{--shell-rail:0px;--grid-cols:8;--grid-max:944px}
+  .ship .chat-column>.message.agent,.ship .composer-zone .chat-column>*{grid-column:1 / -1}
+  .ship .chat-column>.message.user{grid-column:2 / -1}
+  .layout-columns>span:nth-child(n+9){display:none}
+  .grid-breakpoint-label:before{content:"8열"}
+}
+@media(max-width:767px){
+  :root{--grid-cols:4;--grid-edge:16px;--shell-sidebar:0px}
+  .ship .chat-column>.message.user{grid-column:1 / -1}
+  .layout-columns>span:nth-child(n+5){display:none}
+  .grid-breakpoint-label:before{content:"4열"}
+  .ship .mantine-AppShell-header>.mantine-Group-root{padding-inline:var(--u);gap:var(--u)}
+  .ship .header-title{line-height:calc(var(--u)*2)}
+  .ship .deck-entry,.ship .attention-entry{padding-inline:var(--u)}
+  .ship .mode-picker{width:calc(var(--u)*10)}.ship .worker-picker{width:calc(var(--u)*14)}
+  .ship .composer-box{padding:var(--u)}
+  .ship .composer-hint{font-size:10px!important;white-space:nowrap}
+  .ship .composer-input textarea{font-size:14px}
+  .ship .deck-preview{height:calc(var(--u)*12)}
+  .ship .deck-preview-label{inset:var(--u) auto auto var(--u);gap:var(--u)}
+  html[data-style=ship] .setup-row{grid-template-columns:1fr;gap:var(--gap);padding:var(--gap) 0}
+}

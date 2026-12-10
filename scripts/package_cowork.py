@@ -8,6 +8,7 @@ import shutil
 parser = argparse.ArgumentParser()
 parser.add_argument('--exe', type=Path, required=True)
 parser.add_argument('--output', type=Path, default=Path('dist/cowork-desktop'))
+parser.add_argument('--web-dir', type=Path, help='Include built production web assets (no fixture or account data)')
 args = parser.parse_args()
 app = Path(__file__).resolve().parents[1] / 'apps/cowork-desktop'
 output = args.output.resolve()
@@ -21,6 +22,22 @@ for folder in ('host', 'assets'):
                                                  '*.local.json', 'client_secret*.json', '.env*', 'data', 'tests'))
 for name in ('README.md', 'DESIGN.md', 'Run-Cowork.cmd'):
     shutil.copy2(app / name, output / name)
+docs = app.parents[1] / 'docs'
+shutil.copy2(docs / 'ORCA-RECOVERY-AND-REVIEW.md', output / 'ORCA-RECOVERY-AND-REVIEW.md')
+shutil.copy2(docs / 'THIRD-PARTY-INPUT.md', output / 'THIRD-PARTY-INPUT.md')
+for name in ('DORKA-DESIGN-GUIDE.md', 'DORKA-T3-UI-REFERENCE.md', 'DORKA-UI-COMPARISON.md', 'DORKA-UI-REMEDIATION.md', 'DORKA-SESSION-GOAL.md', 'ORCA-GAP-IMPLEMENTATION.md', 'VALIDATION.md'):
+    shutil.copy2(docs / name, output / name)
+shutil.copytree(docs / 'licenses', output / 'licenses', dirs_exist_ok=True)
+if args.web_dir:
+    web = output / 'web'
+    web.mkdir(exist_ok=True)
+    for name in ('dorka.js', 'dorka-web-design.css'):
+        shutil.copy2(args.web_dir / name, web / name)
+    (web / 'index.html').write_text('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Dorka</title>'
+        '<link rel="stylesheet" href="/dorka-web-design.css"></head><body><div id="root"></div>'
+        '<script src="/dorka.js" defer></script></body></html>', encoding='utf-8')
+    shutil.copy2(app.parent / 'dorka-web' / 'README.md', output / 'WEB-README.md')
 manifest = {str(p.relative_to(output)): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in output.rglob('*') if p.is_file() and p.name != 'manifest.json'
             and '__pycache__' not in p.parts and p.suffix != '.pyc'}

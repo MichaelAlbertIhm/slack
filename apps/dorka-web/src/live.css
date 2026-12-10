@@ -1,0 +1,7 @@
+.live-login{min-height:100dvh;display:flex;justify-content:center;align-items:center;padding:24px;background:#09131f}
+.live .header-title{flex:1;min-width:0}
+.live-task{background:#142334;border:1px solid #3b5267;border-radius:8px;padding:16px;color:inherit;text-align:left;cursor:pointer}
+.live-task:hover{background:#1b2d3f}
+.live-json{font-family:var(--font-mono);font-size:12px;line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}
+.live-connection-error{position:fixed;bottom:0;left:0;right:0;padding:8px 16px;background:#542522;color:#fff;z-index:250;font-size:12px}
+.live .composer-options>div{min-width:0}

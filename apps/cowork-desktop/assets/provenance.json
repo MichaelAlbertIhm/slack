@@ -1,26 +1,21 @@
 {
-  "source": "Cowork MVP / sibling slack workspace",
-  "sprites": "blender-pixel-lab/v11/output/sora; provisional, not final character art",
-  "room": "blender-pixel-lab/v3/output/room-2x.png; empty spacecraft scene",
-  "source_files": {
-    "app.py": "bffc5cd2f4655a95972cafa10a562be95473395b650d11ffdac2c9c21345da58",
-    "desktop_host.py": "c3eeaa895fdebe804a06a56e8220d30dd4774dd8825850436929fa1ddfdad109",
-    "orca_bridge.py": "d77dcaada916daf0c23f34980e612c22c5e7396ad0271ceb8f8fc13a2e9567f8"
-  },
-  "sprite_manifest_sha256": "cc6eb2e9f7f7884a986fb8eba4883bb02d004cbc93f95ca549d521351493cc61",
-  "canvas": [
-    96,
-    112
-  ],
-  "anchor": [
-    48,
-    104
-  ],
-  "clips": {
-    "idle": "idle/S",
-    "walk": "walk/SE",
-    "work": "work/SE",
-    "success": "success/S",
-    "blocked": "blocked/S"
+  "source": "Existing Dorka art lab, imagegen artwork and procedural Blender background",
+  "characters": "v11 Sora and v10 modular crew; 2D prototype artwork",
+  "room": "v3 20-seat spacecraft, pre-rendered 2D background",
+  "renderer": "scripts/build_workroom_assets.py; modular anatomy from v10/modular-sprites.js",
+  "source_sha256": {
+    "blender-pixel-lab/v11/output/crew.json": "05a0b2d0275ef3c5651f984158437e90e852318f272a2912e2b4cf77b8a9dbdf",
+    "blender-pixel-lab/v11/output/sora/actions-SE.png": "caaaa630c839bf3243bac52fb642837a4be12a1c59bb0919ee671da3432abafb",
+    "blender-pixel-lab/v11/output/sora/manifest.json": "cc6eb2e9f7f7884a986fb8eba4883bb02d004cbc93f95ca549d521351493cc61",
+    "blender-pixel-lab/v11/output/sora/reactions.png": "473a83ba3a8250e3dd185cc5325324e527f77bee7900a4b2e63b91570bccb2b4",
+    "blender-pixel-lab/v11/output/sora/walk-SE.png": "39563c7079f79ee566c7a7e7b54a2037908ab36cfff12797c36ba87b7405c18a",
+    "blender-pixel-lab/v11/output/sprites/Ari.png": "bd76172582050d9fc57a74e0fbbecc08d4ba9cfade13d14dd6bb0de888e9c48e",
+    "blender-pixel-lab/v11/output/sprites/Echo.png": "37d1bcdeb7828994290f7212fc320b8484cd27552ae140c4e039f2375f3eeb5d",
+    "blender-pixel-lab/v11/output/sprites/Kai.png": "77ca11b4a92b1006af923c7eb6955c7fd7052786f4cbb2d3d038956da0ee3e20",
+    "blender-pixel-lab/v11/output/sprites/metadata.json": "edd85d7f720ebf9c520682ce308bc1e1b13f786fee7dfc77219a9582fdc3cf00",
+    "blender-pixel-lab/v11/output/sprites/Patch.png": "fe20e98faba82869a89c50e13400b6c7f6a0b8debf6997a0b49dd9d02cc172ce",
+    "blender-pixel-lab/v11/output/sprites/unique-A.png": "659cfad12bdc6dda2980bb42c901e7a0d189c4649d24086ca5010aa7915d741c",
+    "blender-pixel-lab/v11/output/sprites/unique-B.png": "3d3ce689df71b12ee5a054207d90c7b735dd2c8e19d68950f5e842e984e94e73",
+    "blender-pixel-lab/v3/output/room-native.png": "1471f5b7ddc0c27b879e3f6905ea93c43d25bde4f441bf29de53c4ab9ce14822"
   }
 }

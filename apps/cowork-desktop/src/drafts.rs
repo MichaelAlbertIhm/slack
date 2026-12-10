@@ -1,0 +1,344 @@
+//! Autosave uses its own queue receipts, without blocking editing or replaying task requests.
+use super::*;
+
+pub(super) struct Sync {
+    pub loaded: bool,
+    pub revision: u64,
+    saved: Value,
+    observed: Value,
+    changed: Instant,
+    inflight: Option<Value>,
+    pub error: String,
+    pub recovered: Option<Value>,
+}
+impl Default for Sync {
+    fn default() -> Self {
+        Self {
+            loaded: false,
+            revision: 0,
+            saved: Value::Null,
+            observed: Value::Null,
+            changed: Instant::now(),
+            inflight: None,
+            error: String::new(),
+            recovered: None,
+        }
+    }
+}
+impl Sync {
+    fn prepare(&mut self, content: &Value, force: bool) -> Option<Value> {
+        if self.observed != *content {
+            self.observed = content.clone();
+            self.changed = Instant::now();
+        }
+        if !self.loaded
+            || self.inflight.is_some()
+            || !self.error.is_empty()
+            || self.recovered.is_some()
+            || self.saved == *content
+            || (!force && self.changed.elapsed() < Duration::from_millis(500))
+        {
+            return None;
+        }
+        Some(content.clone())
+    }
+    pub fn settled(&self, content: &Value) -> bool {
+        self.loaded && self.saved == *content && self.inflight.is_none() && self.recovered.is_none()
+    }
+    fn accepted(&mut self, result: &Value) {
+        if let Some(sent) = self.inflight.take() {
+            self.saved = sent;
+        }
+        self.revision = result["revision"].as_u64().unwrap_or(self.revision);
+        self.error.clear();
+    }
+}
+
+fn content(chat: &conversation::Conversation, mut editor: Value) -> Value {
+    for (name, value) in [
+        ("recipient", &chat.recipient),
+        ("reviewer", &chat.reviewer),
+        ("moderator", &chat.moderator),
+        ("source_message", &chat.source_message),
+        ("source_task", &chat.source_task),
+        ("history_chat_id", &chat.history_chat_id),
+    ] {
+        editor[name] = json!(value);
+    }
+    editor["mode"] = json!(chat.mode);
+    editor
+}
+
+pub(super) fn cached_content(chat: &conversation::Conversation, input: &str) -> Value {
+    let editor = chat.editor.as_ref().map(editor::snapshot_value).unwrap_or_else(||
+        json!({"text":input,"selection_start":input.len(),"selection_end":input.len(),"reversed":false,"scroll":0.}));
+    content(chat, editor)
+}
+
+impl Desktop {
+    pub(super) fn current_draft(&self, cx: &App) -> Value {
+        content(&self.chat, self.composer.read(cx).draft_value())
+    }
+    pub(super) fn editor_smoke_step(&mut self, cx: &mut Context<Self>) {
+        let restart = std::env::args().any(|a| a == "--draft-restart-smoke");
+        if restart {
+            if self.smoke_stage == 0 && self.chat.sync.loaded {
+                let target = array(&self.catalog, "rooms")
+                    .into_iter()
+                    .find(|r| text(r, "name").contains("협업"));
+                if let Some(target) = target {
+                    if text(&target, "id") != self.room_id() {
+                        self.select_room(text(&target, "id"), cx);
+                        return;
+                    }
+                }
+                let draft = self.current_draft(cx);
+                let restored = text(&draft, "text") == editor::smoke_text()
+                    && draft["mode"] == true
+                    && draft["reversed"] == true
+                    && draft["selection_start"] == json!("  첫 줄\n".len())
+                    && !text(&draft, "recipient").is_empty();
+                self.trace
+                    .push(json!({"event":"draft_process_restart_restored","passed":restored}));
+                self.view = "chat".into();
+                self.smoke_stage = 86;
+                cx.notify();
+            } else if self.smoke_stage == 86 && self.captured.contains(&86) {
+                self.close_requested = true;
+            }
+            return;
+        }
+        if !std::env::args().any(|a| a == "--editor-smoke") {
+            return;
+        }
+        match self.smoke_stage {
+            78 if self.captured.contains(&78) && self.chat.sync.loaded => {
+                let result = self.composer.update(cx, |f, cx| f.smoke_editing(cx));
+                self.chat.mode = true;
+                self.chat.recipient = self
+                    .chat_members()
+                    .first()
+                    .map(|a| text(a, "id"))
+                    .unwrap_or_default();
+                self.trace
+                    .push(json!({"event":"multiline_editor_model","result":result}));
+                self.smoke_stage = 80;
+                cx.notify();
+            }
+            80 if self.captured.contains(&80) => {
+                self.autosave_drafts(true, cx);
+                self.smoke_stage = 82;
+            }
+            82 if self.drafts_settled(cx) => {
+                self.trace
+                    .push(json!({"event":"draft_sqlite_saved","revision":self.chat.sync.revision}));
+                self.smoke_stage = 84;
+                cx.notify();
+            }
+            84 if self.captured.contains(&84) => {
+                self.close_requested = true;
+            }
+            _ => {}
+        }
+    }
+    pub(super) fn load_draft(&mut self, saved: &Value, cx: &mut Context<Self>) {
+        if self.chat.sync.loaded || saved.is_null() {
+            return;
+        }
+        let current = self.current_draft(cx);
+        self.chat.sync.loaded = true;
+        self.chat.sync.revision = saved["revision"].as_u64().unwrap_or(0);
+        self.chat.sync.saved = saved["content"].clone();
+        if self.chat.sync.revision > 0
+            && !text(&saved["content"], "text").is_empty()
+            && !text(&current, "text").is_empty()
+            && current != saved["content"]
+        {
+            self.chat.sync.recovered = Some(saved["content"].clone());
+        } else if text(&current, "text").is_empty() && self.chat.sync.revision > 0 {
+            self.apply_draft(&saved["content"], cx);
+        }
+    }
+    fn apply_draft(&mut self, content: &Value, cx: &mut Context<Self>) {
+        self.chat.mode = content["mode"] == true;
+        self.chat.recipient = text(content, "recipient");
+        self.chat.reviewer = text(content, "reviewer");
+        self.chat.moderator = text(content, "moderator");
+        self.chat.source_message = text(content, "source_message");
+        self.chat.source_task = text(content, "source_task");
+        self.chat.history_chat_id = text(content, "history_chat_id");
+        self.composer
+            .update(cx, |f, cx| f.restore_draft(content, cx));
+    }
+    pub(super) fn autosave_drafts(&mut self, force: bool, cx: &mut Context<Self>) {
+        if self.auth["authenticated"] != true || !self.online {
+            return;
+        }
+        if force && self.composer.read(cx).is_composing() {
+            self.composer.update(cx, |f, cx| f.commit_composition(cx));
+        }
+        let owner = text(&self.auth["me"], "id");
+        let current = self.current_draft(cx);
+        let id = self.drafts.room.clone();
+        let enqueue = |room: &str, sync: &mut Sync, content: Value| {
+            if room.is_empty() {
+                return;
+            }
+            if let Some(content) = sync.prepare(&content, force) {
+                if self
+                    .tx
+                    .try_send(Command::Draft {
+                        owner: owner.clone(),
+                        room: room.into(),
+                        body: json!({"owner_id":owner,"revision":sync.revision,"content":content}),
+                    })
+                    .is_ok()
+                {
+                    sync.inflight = Some(content);
+                }
+            }
+        };
+        if !self.composer.read(cx).is_composing() {
+            enqueue(&id, &mut self.chat.sync, current);
+        }
+        for (room, (chat, input)) in &mut self.drafts.entries {
+            let content = cached_content(chat, input);
+            enqueue(room, &mut chat.sync, content);
+        }
+    }
+    pub(super) fn draft_result(
+        &mut self,
+        owner: &str,
+        room: &str,
+        result: Result<Value, String>,
+        cx: &mut Context<Self>,
+    ) {
+        if text(&self.auth["me"], "id") != owner {
+            return;
+        }
+        let sync = if self.drafts.room == room {
+            Some(&mut self.chat.sync)
+        } else {
+            self.drafts
+                .entries
+                .get_mut(room)
+                .map(|(chat, _)| &mut chat.sync)
+        };
+        if let Some(sync) = sync {
+            match result {
+                Ok(value) => sync.accepted(&value),
+                Err(error) => {
+                    sync.inflight = None;
+                    sync.error = error;
+                }
+            }
+        }
+        cx.notify();
+    }
+    pub(super) fn draft_errors(&self) -> bool {
+        !self.chat.sync.error.is_empty()
+            || self
+                .drafts
+                .entries
+                .values()
+                .any(|(chat, _)| !chat.sync.error.is_empty())
+    }
+    pub(super) fn drafts_settled(&self, cx: &App) -> bool {
+        (self.drafts.room.is_empty() || self.chat.sync.settled(&self.current_draft(cx)))
+            && self
+                .drafts
+                .entries
+                .values()
+                .all(|(chat, input)| chat.sync.settled(&cached_content(chat, input)))
+    }
+    pub(super) fn draft_status(&self, cx: &mut Context<Self>) -> Div {
+        let sync = &self.chat.sync;
+        if let Some(saved) = &sync.recovered {
+            let saved = saved.clone();
+            return div()
+                .p_2()
+                .bg(rgb(0xfff2d6))
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(caption(
+                    "이 대화에 저장된 초안이 있습니다. 자동으로 덮어쓰지 않았습니다.",
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(button("draft-recover", "저장된 초안 불러오기").on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                // Keep the current draft available for a reversible swap.
+                                let current = this.current_draft(cx);
+                                this.apply_draft(&saved, cx);
+                                this.chat.sync.recovered = Some(current);
+                                cx.notify();
+                            }),
+                        ))
+                        .child(button("draft-keep", "현재 초안 사용").on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.chat.sync.recovered = None;
+                                cx.notify();
+                            },
+                        ))),
+                );
+        }
+        if !sync.error.is_empty() {
+            return div()
+                .p_2()
+                .bg(rgb(0xfff2d6))
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(caption(format!("초안 저장 실패 · {}", sync.error)))
+                .child(
+                    button("draft-reload", "저장된 버전 확인").on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.chat.sync.loaded = false;
+                            this.chat.sync.error.clear();
+                            this.refresh(cx);
+                        },
+                    )),
+                );
+        }
+        caption(if !sync.loaded {
+            "초안 불러오는 중…"
+        } else if sync.settled(&self.current_draft(cx)) {
+            "초안 저장됨"
+        } else {
+            "초안 저장 중…"
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Sync;
+    use serde_json::json;
+    #[test]
+    fn save_receipt_does_not_accept_newer_unsent_edits() {
+        let mut sync = Sync::default();
+        sync.loaded = true;
+        let first = json!({"text":"first"});
+        let next = json!({"text":"new edit"});
+        sync.inflight = sync.prepare(&first, true);
+        assert!(sync.prepare(&next, true).is_none());
+        sync.accepted(&json!({"revision":1}));
+        assert!(!sync.settled(&next));
+        assert_eq!(sync.prepare(&next, true), Some(next));
+    }
+    #[test]
+    fn conflicts_and_unloaded_drafts_are_never_blindly_saved() {
+        let mut sync = Sync::default();
+        let data = json!({"text":"draft"});
+        assert!(sync.prepare(&data, true).is_none());
+        sync.loaded = true;
+        sync.recovered = Some(json!({"text":"remote"}));
+        assert!(sync.prepare(&data, true).is_none());
+        sync.recovered = None;
+        sync.error = "conflict".into();
+        assert!(sync.prepare(&data, true).is_none());
+    }
+}

@@ -1,0 +1,92 @@
+"""Real domain/SQLite through the HTTP boundary; Google alone is a test double."""
+from fastapi.testclient import TestClient
+from test_desktop_host import VerifiedGoogle
+from web_host import create_web_app, COOKIE
+
+ORIGIN = 'http://127.0.0.1:14630'
+HEADERS = {'x-dorka-request': '1', 'origin': ORIGIN}
+
+
+def login(client):
+    assert client.get('/api/auth/status').json()['authenticated'] is False
+    assert client.post('/api/auth/google/start').status_code == 200
+    me = client.get('/api/auth/status').json()['me']
+    client.headers['x-dorka-owner'] = me['id']
+    return me
+
+
+def test_browser_accounts_drafts_and_restart(tmp_path):
+    identities = iter(['alice', 'bob', 'alice'])
+    factory = lambda _: VerifiedGoogle(next(identities))
+    app = create_web_app(tmp_path, tmp_path, worker=False, google_factory=factory)
+    with TestClient(app, base_url=ORIGIN, headers=HEADERS) as alice:
+        me = login(alice)
+        assert alice.cookies.get(COOKIE)
+        rid = alice.post('/api/rooms', json={'name': 'Web room'}).json()['id']
+        payload = {'owner_id': me['id'], 'revision': 0,
+                   'content': {'text': '첫 줄\n둘째 줄  '}}
+        assert alice.put(f'/api/rooms/{rid}/draft', json=payload).status_code == 200
+        assert alice.get(f'/api/rooms/{rid}/draft').json()['content']['text'] == '첫 줄\n둘째 줄  '
+        # A second browser identity must not inherit Alice's host cookie.
+        bob = TestClient(app, base_url=ORIGIN, headers=HEADERS)
+        other = login(bob)
+        assert other['id'] != me['id']
+        assert bob.get('/api/state').json()['rooms'] == []
+        assert bob.get(f'/api/rooms/{rid}/draft').status_code in (403, 404)
+        # Two tabs in one browser share authentication, but use optimistic revisions.
+        tab = TestClient(app, base_url=ORIGIN, headers=HEADERS, cookies=alice.cookies)
+        tab.headers['x-dorka-owner'] = me['id']
+        payload['content']['text'] = 'another tab'
+        assert tab.put(f'/api/rooms/{rid}/draft', json=payload).status_code == 409
+        assert alice.post('/api/auth/logout').status_code == 200
+        assert tab.get('/api/state').status_code == 401
+        tab.close(); bob.close()
+    again = create_web_app(tmp_path, tmp_path, worker=False, google_factory=factory)
+    with TestClient(again, base_url=ORIGIN, headers=HEADERS) as restarted:
+        assert login(restarted)['id'] == me['id']
+        assert restarted.get(f'/api/rooms/{rid}/draft').json()['content']['text'] == '첫 줄\n둘째 줄  '
+
+
+def test_boundary_rejects_cross_origin_forged_identity_and_large_body(tmp_path):
+    app = create_web_app(tmp_path, tmp_path, worker=False, google_factory=lambda _: VerifiedGoogle())
+    with TestClient(app, base_url=ORIGIN, headers=HEADERS) as client:
+        assert client.get('/api/auth/status', headers={'origin': 'https://other.test'}).status_code == 403
+        assert client.get('/api/auth/status', headers={'host': 'attacker.test'}).status_code == 403
+        assert client.get('/api/auth/status', headers={'x-dorka-request': ''}).status_code == 403
+        assert client.get('/api/auth/status').status_code == 200
+        assert client.post('/api/auth/accept', json={'subject': 'forged'}).status_code == 400
+        assert client.post('/api/register', json={}).status_code == 401
+        assert client.post('/api/rooms', content='x', headers={'content-length': '5000000'}).status_code == 413
+        assert client.post('/api/rooms', content='{').status_code == 400
+        assert client.get('/api/state').status_code == 401
+        response = client.get('/api/auth/status')
+        assert 'frame-ancestors' in response.headers['content-security-policy']
+        assert response.headers['cache-control'] == 'no-store'
+
+
+def test_stale_account_cannot_send_as_new_identity(tmp_path):
+    app = create_web_app(tmp_path, tmp_path, worker=False, google_factory=lambda _: VerifiedGoogle())
+    with TestClient(app, base_url=ORIGIN, headers=HEADERS) as client:
+        me = login(client)
+        response = client.post('/api/rooms', json={'name':'wrong identity'},
+                               headers={'x-dorka-owner':'previous-user'})
+        assert response.status_code == 409
+        assert response.json()['code'] == 'account_changed'
+        assert client.get('/api/state').json()['rooms'] == []
+        assert client.post('/api/rooms', json={'name':'correct identity'}).status_code == 200
+
+
+def test_managed_health_and_production_assets(tmp_path):
+    (tmp_path/'index.html').write_text('<title>Dorka</title><script src="/dorka.js"></script>')
+    (tmp_path/'dorka.js').write_text('/* production fixture */')
+    (tmp_path/'dorka-web-design.css').write_text('body{color:white}')
+    app=create_web_app(tmp_path/'data',tmp_path,origin='https://dorka.example:9449',worker=False,google_factory=lambda _:VerifiedGoogle())
+    with TestClient(app,base_url='http://127.0.0.1:14630') as probe:
+        response=probe.get('/healthz')
+        assert response.status_code==200 and response.json()['app']=='dorka-mvp'
+        assert not response.cookies
+        assert probe.get('/').status_code==403
+        assert probe.get('/healthz',headers={'host':'attacker.example'}).status_code==403
+        for path in ('/','/dorka.js','/dorka-web-design.css'):
+            assert probe.get(path,headers={'host':'dorka.example:9449'}).status_code==200
+        assert probe.get('/release.json',headers={'host':'dorka.example:9449'}).status_code==404
