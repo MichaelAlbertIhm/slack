@@ -1,0 +1,13 @@
+[package]
+name = "cowork-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gpui.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+workspace-gpui.workspace = true
+cowork-client = { path = "../../crates/cowork-client" }
+image = { version = "0.25", default-features = false, features = ["png"] }

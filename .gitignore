@@ -1,0 +1,22 @@
+# Publish this standalone application, not neighboring experiments or worktrees.
+/*
+!/.gitignore
+!/Cargo.toml
+!/Cargo.lock
+!/README.md
+!/apps/
+!/crates/
+!/scripts/
+!/docs/
+**/__pycache__/
+**/.pytest_cache/
+**/target/
+**/data/
+**/*.pyc
+**/*.db
+**/*.sqlite*
+**/*.log
+**/*.local.json
+**/.env
+**/.env.*
+**/instance.lock

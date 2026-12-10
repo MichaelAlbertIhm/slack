@@ -1,0 +1,17 @@
+[workspace]
+members = ["apps/cowork-desktop", "crates/cowork-client"]
+resolver = "2"
+
+[workspace.dependencies]
+gpui = { version = "=0.2.2", default-features = false, features = ["windows-manifest", "font-kit", "x11", "wayland"] }
+workspace-gpui = { git = "https://github.com/MichaelAlbertIhm/gpui", rev = "c40eb146ea2797ecdfbace3d443c5c72e58dba27" }
+serde_json = "1"
+anyhow = "1"
+
+[patch.crates-io]
+gpui = { git = "https://github.com/MichaelAlbertIhm/gpui", rev = "c40eb146ea2797ecdfbace3d443c5c72e58dba27" }
+xattr = { git = "https://github.com/MichaelAlbertIhm/gpui", rev = "c40eb146ea2797ecdfbace3d443c5c72e58dba27" }
+
+[profile.dev]
+debug = 0
+incremental = false

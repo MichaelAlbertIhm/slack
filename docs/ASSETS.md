@@ -1,0 +1,7 @@
+# Artwork provenance
+
+The provisional Sora frames were generated for this project with the image-generation tool, then normalized from the full-body sprite experiment to a 96 x 112 canvas with foot anchor (48, 104). Selected clips are idle/S, walk/SE, work/SE, success/S and blocked/S. They are provisional visual assets rather than a model capability claim.
+
+The spacecraft background is a rendering of original procedural Blender meshes authored for this project's spacecraft experiment. The source scene has twenty seats and modular equipment. No GPUI toolkit artwork is redistributed.
+
+`apps/cowork-desktop/assets/provenance.json` records source snapshot hashes and clip mapping. The optional `scripts/prepare_cowork.py` importer accepts explicit source paths and does not modify its inputs. The checked-in assets are sufficient for building; the original research directories are not required.
