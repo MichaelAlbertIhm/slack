@@ -1,7 +1,7 @@
-"""Private JSON-lines adapter for the native desktop; no TCP listener.
+"""Private JSON-lines adapter. Dorka login precedes authenticated domain requests.
 
-The parent process owns this local identity. All domain requests still pass through
-the same authenticated ASGI routes as the web client. No credentials cross stdout.
+Only the temporary Google OAuth callback uses a loopback listener. No session or
+provider credentials cross stdout; all workroom operations use domain authorization.
 """
 import argparse
 import asyncio
@@ -15,32 +15,46 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from app import create_app, uid
+from google_login import GoogleLogin, LoginError
 
 MAX_LINE = 4 * 1024 * 1024
 ROUTES = re.compile(r'^/api/(?:state|orca/sessions|agents(?:/[a-f0-9]+(?:/binding)?)?|rooms(?:/[a-f0-9]+(?:/(?:messages|tasks|objects(?:/[a-f0-9]+)?|members(?:/(?:human|agent)/[a-f0-9]+)?|agents/[a-f0-9]+/(?:drain|ready)))?)?|tasks/[a-f0-9]+/stop)$')
 
 
 class DesktopHost:
-    def __init__(self, data_dir, orca=None, worker=True):
+    def __init__(self, data_dir, orca=None, worker=True, google=None):
         self.app = create_app(data_dir, invite=secrets.token_urlsafe(32), orca=orca,
-                              orca_owner='desktop_owner', worker=worker)
+                              worker=worker)
         self.cookie = None
         self.token_hash = None
+        self.google = google if google is not None else GoogleLogin(data_dir)
+        with self.app.state.store.db(True) as c:
+            c.execute('''CREATE TABLE IF NOT EXISTS external_identities(
+                provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id),
+                email TEXT NOT NULL, PRIMARY KEY(provider,subject))''')
 
-    def open_identity(self):
+    def accept_google_identity(self, identity):
+        """Internal only: called with the one-shot result of Google token validation."""
+        self.close_identity()
         store = self.app.state.store
         token = secrets.token_urlsafe(32)
         self.token_hash = hashlib.sha256(token.encode()).hexdigest()
         with store.db(True) as c:
-            user = c.execute("SELECT id FROM users WHERE username='desktop_owner'").fetchone()
-            user_id = user['id'] if user else uid()
+            user = c.execute("SELECT user_id FROM external_identities WHERE provider='google' AND subject=?",
+                             (identity['subject'],)).fetchone()
+            user_id = user['user_id'] if user else uid()
             if not user:
-                # A random, discarded password prevents this local principal being
-                # usable as a password login if the database is later served over HTTP.
+                # No password login, email-based merging, or legacy-owner adoption.
                 salt = secrets.token_hex(16)
                 password = hashlib.scrypt(secrets.token_bytes(32), salt=salt.encode(), n=16384, r=8, p=1).hex()
                 c.execute('INSERT INTO users VALUES(?,?,?,?,?)',
-                          (user_id, 'desktop_owner', '나', salt, password))
+                          (user_id, 'google_' + user_id, identity['name'], salt, password))
+                c.execute('INSERT INTO external_identities VALUES(?,?,?,?)',
+                          ('google', identity['subject'], user_id, identity['email']))
+            else:
+                c.execute('UPDATE users SET name=? WHERE id=?', (identity['name'], user_id))
+                c.execute("UPDATE external_identities SET email=? WHERE provider='google' AND subject=?",
+                          (identity['email'], identity['subject']))
             c.execute('DELETE FROM sessions WHERE expires<?', (time.time(),))
             c.execute('INSERT INTO sessions VALUES(?,?,?)', (self.token_hash, user_id, time.time()+86400*7))
         self.cookie = 'cowork_session=' + token
@@ -49,13 +63,57 @@ class DesktopHost:
         if self.token_hash:
             with self.app.state.store.db(True) as c:
                 c.execute('DELETE FROM sessions WHERE token=?', (self.token_hash,))
+        self.cookie = None
+        self.token_hash = None
+
+    def auth_request(self, method, path, body):
+        try:
+            if method == 'GET' and path == '/api/auth/status':
+                identity = self.google.take_identity()
+                if identity:
+                    self.accept_google_identity(identity)
+                user = None
+                if self.token_hash:
+                    with self.app.state.store.db() as c:
+                        row = c.execute('''SELECT u.id,u.username,u.name,e.email FROM sessions s
+                            JOIN users u ON u.id=s.user_id
+                            LEFT JOIN external_identities e ON e.user_id=u.id AND e.provider='google'
+                            WHERE s.token=? AND s.expires>?''', (self.token_hash, time.time())).fetchone()
+                        user = dict(row) if row else None
+                    if not user:
+                        self.close_identity()
+                return {'status': 200, 'body': {'authenticated': bool(user), 'me': user,
+                                               'google': self.google.status()}}
+            if method == 'POST' and path == '/api/auth/logout':
+                self.google.cancel()
+                self.close_identity()
+                return {'status': 200, 'body': {'ok': True}}
+            if method == 'POST' and path == '/api/auth/google/cancel':
+                self.google.cancel()
+                return {'status': 200, 'body': {'ok': True}}
+            if method == 'POST' and path == '/api/auth/google/configure':
+                if self.cookie:
+                    return {'status': 409, 'body': {'detail': '설정을 변경하려면 먼저 로그아웃하세요.'}}
+                if not isinstance(body, dict) or set(body) != {'path'} or not isinstance(body['path'], str):
+                    return {'status': 400, 'body': {'detail': 'OAuth JSON 파일 경로가 필요합니다.'}}
+                self.google.configure(body['path'])
+                return {'status': 200, 'body': self.google.status()}
+            if method == 'POST' and path == '/api/auth/google/start':
+                if self.cookie:
+                    return {'status': 409, 'body': {'detail': '이미 로그인되어 있습니다.'}}
+                return {'status': 200, 'body': self.google.start()}
+        except LoginError as exc:
+            return {'status': 400, 'body': {'detail': str(exc)}}
+        return {'status': 400, 'body': {'detail': 'Unsupported authentication request'}}
 
     async def request(self, method, path, body=None):
         split = urlsplit(path)
+        if not split.scheme and not split.netloc and split.path.startswith('/api/auth/'):
+            return self.auth_request(method, split.path, body)
         if split.scheme or split.netloc or not ROUTES.fullmatch(split.path) or method not in ('GET', 'POST', 'PUT', 'DELETE'):
             return {'status': 400, 'body': {'detail': 'Unsupported desktop request'}}
         payload = json.dumps(body, ensure_ascii=False).encode('utf-8') if body is not None else b''
-        headers = [(b'host', b'desktop.local'), (b'cookie', self.cookie.encode()),
+        headers = [(b'host', b'desktop.local'), (b'cookie', (self.cookie or '').encode()),
                    (b'x-cowork-request', b'1'), (b'content-type', b'application/json'),
                    (b'content-length', str(len(payload)).encode())]
         scope = {'type': 'http', 'asgi': {'version': '3.0'}, 'http_version': '1.1',
@@ -91,7 +149,6 @@ class DesktopHost:
 
     async def serve(self):
         async with self.app.router.lifespan_context(self.app):
-            self.open_identity()
             try:
                 while True:
                     line = await asyncio.to_thread(sys.stdin.buffer.readline, MAX_LINE + 1)
@@ -109,6 +166,7 @@ class DesktopHost:
                     sys.stdout.write(json.dumps({'id': packet.get('id'), **result}, ensure_ascii=False) + '\n')
                     sys.stdout.flush()
             finally:
+                self.google.cancel()
                 self.close_identity()
 
 

@@ -1,4 +1,4 @@
-# Cowork
+# Dorka
 
 A standalone Windows desktop project for human and agent workrooms. This repository owns the application, its Python execution host, the Orca adapter, tests and artwork. GPUI is a version-pinned UI dependency; this is not an app inside the GPUI repository.
 
@@ -12,7 +12,8 @@ The screenshot shows a local deterministic task and a saved Orca binding. It is 
 - Select an existing local Orca conversation and bind it to a profile.
 - Submit tasks, inspect results, stop local work or detach remote result collection.
 - Activity animation driven by stored task state, with reduced motion support.
-- Private stdio communication with the execution host; no desktop HTTP listener.
+- Google sign-in creates a Dorka user before entering the workroom; LLM connections belong to that user.
+- Private stdio communication with the execution host. Google sign-in temporarily opens a loopback callback only.
 
 ## Build and run
 
@@ -27,6 +28,8 @@ python scripts/package_cowork.py --exe target/debug/cowork-desktop.exe
 ```
 
 Open Orca locally before connecting a conversation. The default database lives under `%LOCALAPPDATA%/CoworkDesktop/data`; `--data` selects another directory. `--python` selects a Python executable. Data, credentials, build output and research worktrees are excluded from version control.
+
+Configure the application's Desktop OAuth client once using the login screen or `DORKA_GOOGLE_CLIENT_FILE`. End users sign in with their own Google accounts; they do not create their own OAuth clients. See [Google login setup and limits](docs/GOOGLE-LOGIN.md). The legacy data path and executable name remain compatible; existing anonymous `desktop_owner` data is preserved without automatically assigning it to the first Google user.
 
 ## Validate
 

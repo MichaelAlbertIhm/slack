@@ -17,7 +17,8 @@ if not executable.exists() or hashlib.sha256(executable.read_bytes()).digest() !
     shutil.copy2(args.exe, executable)
 for folder in ('host', 'assets'):
     shutil.copytree(app / folder, output / folder, dirs_exist_ok=True,
-                    ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '*.db', '*.sqlite*', 'tests'))
+                    ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '*.db', '*.sqlite*',
+                                                 '*.local.json', 'client_secret*.json', '.env*', 'data', 'tests'))
 for name in ('README.md', 'DESIGN.md', 'Run-Cowork.cmd'):
     shutil.copy2(app / name, output / name)
 manifest = {str(p.relative_to(output)): hashlib.sha256(p.read_bytes()).hexdigest()

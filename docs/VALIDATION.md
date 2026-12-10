@@ -1,5 +1,11 @@
 # Validation scope
 
+## Dorka Google login
+
+The Google login change passed 40 Python tests, two Rust state tests, a locked desktop build and formatting checks. RSA-signed test tokens exercise the real verifier; network responses in those tests are fixtures. Loopback tests cover state/PKCE, denial, timeout, cancellation during verification and late-result fencing. Host tests cover explicit login, stable identity mapping, logout revocation and cross-account workroom/binding denial. No test-only authentication route is present in production.
+
+The native signed-out scenario captures the actual GPU-rendered Dorka login screen and verifies an empty user/session database; no anonymous owner is created. Existing workroom smoke evidence below predates required Google sign-in. Google Cloud OAuth registration and a real Google browser round trip remain separate, unfinished validation steps until the required account setup is completed. See [Google login](GOOGLE-LOGIN.md).
+
 The source was separated from the GPUI workspace into this repository. GPUI remains a Git dependency pinned to `c40eb146ea2797ecdfbace3d443c5c72e58dba27`; its private source/history is not part of this repository.
 
 The existing implementation passed 25 Python tests and two Rust state tests. Tests cover authorization, idempotency, stop behavior, receipt handling, restart fencing and the real stdio host protocol. A native integration run created a room, profile, message and two local tasks, observed persisted stopped/completed states, preserved multiline input, listed two real Orca conversations and saved a binding in an isolated test database. The run sent no Orca task.

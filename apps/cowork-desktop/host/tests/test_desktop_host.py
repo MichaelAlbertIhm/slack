@@ -8,18 +8,45 @@ from test_backend import backend
 from desktop_host import DesktopHost
 
 
+class VerifiedGoogle:
+    """Test-only provider boundary; production has no identity injection route."""
+    def __init__(self, subject='google-alice'):
+        self.subject = subject
+        self.identity = None
+
+    def status(self):
+        return {'configured': True, 'phase': 'idle', 'message': ''}
+
+    def start(self):
+        self.identity = {'subject': self.subject, 'name': 'Google user', 'email': 'same@example.test'}
+        return self.status()
+
+    def take_identity(self):
+        identity, self.identity = self.identity, None
+        return identity
+
+    def cancel(self):
+        self.identity = None
+
+
+async def sign_in(host):
+    assert (await host.request('POST', '/api/auth/google/start'))['status'] == 200
+    assert (await host.request('GET', '/api/auth/status'))['body']['authenticated'] is True
+
+
 def test_native_uses_authenticated_domain_routes_and_persists(tmp_path):
     async def run():
-        host = DesktopHost(tmp_path, worker=False)
+        host = DesktopHost(tmp_path, worker=False, google=VerifiedGoogle())
         async with host.app.router.lifespan_context(host.app):
-            host.open_identity()
+            assert (await host.request('GET', '/api/state'))['status'] == 401
+            await sign_in(host)
             async def call(method, path, body=None):
                 result = await host.request(method, path, body)
                 assert result['status'] == 200, result
                 return result['body']
             before = await call('GET', '/api/state')
-            assert before['me']['username'] == 'desktop_owner'
-            assert before['can_connect_orca'] is True
+            assert before['me']['username'].startswith('google_')
+            assert before['can_connect_orca'] is False
             aid = (await call('POST', '/api/agents', {'name': '소라', 'role': '검토자'}))['id']
             rid = (await call('POST', '/api/rooms', {'name': '원본 작업실', 'agents': [aid]}))['id']
             room = await call('GET', f'/api/rooms/{rid}')
@@ -35,9 +62,10 @@ def test_native_uses_authenticated_domain_routes_and_persists(tmp_path):
             assert (await host.request('POST', '/api/register', {}))['status'] == 400
             host.close_identity()
             assert (await host.request('GET', '/api/state'))['status'] == 401
-        again = DesktopHost(tmp_path, worker=False)
+        again = DesktopHost(tmp_path, worker=False, google=VerifiedGoogle())
         async with again.app.router.lifespan_context(again.app):
-            again.open_identity()
+            assert (await again.request('GET', '/api/auth/status'))['body']['authenticated'] is False
+            await sign_in(again)
             state = (await again.request('GET', '/api/state'))['body']
             assert state['me']['id'] == before['me']['id']
             assert state['rooms'][0]['id'] == rid
@@ -56,5 +84,33 @@ def test_real_stdio_host_protocol(tmp_path):
     frames = result.stdout.splitlines()
     assert len(frames) == 1
     packet = json.loads(frames[0])
-    assert packet['id'] == 7 and packet['status'] == 200
-    assert 'password' not in packet['body']['me']
+    assert packet['id'] == 7 and packet['status'] == 401
+
+
+def test_google_accounts_never_merge_by_email_or_adopt_legacy_owner(tmp_path):
+    async def run():
+        google = VerifiedGoogle()
+        host = DesktopHost(tmp_path, worker=False, google=google)
+        with host.app.state.store.db(True) as c:
+            c.execute('INSERT INTO users VALUES(?,?,?,?,?)', ('legacy', 'desktop_owner', 'Old user', 'salt', 'unusable'))
+        await sign_in(host)
+        alice = (await host.request('GET', '/api/auth/status'))['body']['me']['id']
+        assert alice != 'legacy'
+        aid = (await host.request('POST', '/api/agents', {'name': 'Private', 'role': 'Test', 'shared': False}))['body']['id']
+        rid = (await host.request('POST', '/api/rooms', {'name': 'Private', 'agents': [aid]}))['body']['id']
+        old_cookie = host.cookie
+        await host.request('POST', '/api/auth/logout')
+        assert host.cookie is None
+        assert (await host.request('GET', '/api/state'))['status'] == 401
+        google.subject = 'google-bob'
+        await sign_in(host)
+        state = (await host.request('GET', '/api/state'))['body']
+        assert state['me']['id'] != alice
+        assert state['rooms'] == [] and state['agents'] == []
+        assert (await host.request('GET', f'/api/rooms/{rid}'))['status'] in (403, 404)
+        assert (await host.request('PUT', f'/api/agents/{aid}/binding', {'provider': 'orca', 'orca_session_id': 'dummy', 'revision': 1}))['status'] in (403, 404)
+        assert (await host.request('POST', '/api/auth/google/complete', {'subject': 'google-alice'}))['status'] == 400
+        host.cookie = old_cookie
+        assert (await host.request('GET', '/api/state'))['status'] == 401
+        host.close_identity()
+    asyncio.run(run())

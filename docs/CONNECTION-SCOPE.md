@@ -4,7 +4,7 @@ Decision date: 2026-12-10. This is the proposed direct-connection design, not a 
 
 ## Product boundary
 
-Users connect their own Codex or Claude account/runtime and existing service agents or bots to Cowork. People select these participants in the workroom, send messages or assign work, review responses and answer approval requests there. Project/thread browsing is a secondary view over the same records, not a separate primary product.
+Users first sign in to **Dorka** with Google, then connect their own Codex or Claude account/runtime and existing service agents or bots under that Dorka user. Dorka authentication and provider authentication are distinct. People select these participants in the workroom, send messages or assign work, review responses and answer approval requests there. Project/thread browsing is a secondary view over the same records, not a separate primary product.
 
 Bot support means connecting an existing bot and preserving its external identity and conversation. It does not mean building another bot engine, memory service, scheduler or model harness. A Codex thread, a Desktop chat and a cloud dot are different kinds of target. Starting a new provider session is never a substitute for connecting the requested existing target.
 
@@ -25,7 +25,8 @@ One account-backed runtime per connection is enough initially. Additional accoun
 
 ## Connection model
 
-- `AccountConnection`: owner, provider, runtime location, opaque credential reference, authentication status, observed version.
+- `DorkaUser`: application user ID with a Google `(issuer, subject)` identity mapping; email is display metadata, not the ownership key. Current desktop authentication is implemented in `desktop_host.py`; a hosted cross-device identity service is a separate deployment step.
+- `AccountConnection`: Dorka user owner, provider, runtime location, opaque credential reference, authentication status, observed version. Queries, updates and dispatches must enforce this owner before resolving runtime credentials.
 - `ExternalTarget`: connection, kind (`provider_thread`, `desktop_chat`, `service_bot`), external identity, project/thread references, capability evidence and original-service link.
 - `RoomBinding`: workroom participant, target, visibility, allowed requesters and approvers. Adding a participant does not expose all of its old private history.
 - `Dispatch`: workroom task/message, target snapshot, client request key, provider receipt/turn references, delivery state and result state.

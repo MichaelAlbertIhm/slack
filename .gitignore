@@ -17,6 +17,7 @@
 **/*.sqlite*
 **/*.log
 **/*.local.json
+**/client_secret*.json
 **/.env
 **/.env.*
 **/instance.lock

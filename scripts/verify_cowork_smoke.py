@@ -8,9 +8,22 @@ import sqlite3
 parser = argparse.ArgumentParser()
 parser.add_argument('evidence', type=Path)
 parser.add_argument('--package', type=Path, default=Path('dist/cowork-desktop'))
+parser.add_argument('--signed-out', action='store_true')
 args = parser.parse_args()
 root = args.evidence.resolve()
 report = json.loads((root / 'result.json').read_text(encoding='utf-8'))
+if args.signed_out:
+    assert report['smoke_stage'] == 0 and report['online'] is True
+    assert report['authenticated'] is False
+    assert report['rooms'] == 0 and report['agents'] == 0 and report['tasks'] == []
+    assert report['captured_stages'] == [0]
+    assert (root / 'native-stage-0.png').stat().st_size > 10000
+    with sqlite3.connect((root / 'data/cowork.sqlite3').as_uri() + '?mode=ro', uri=True) as db:
+        assert db.execute('SELECT count(*) FROM users').fetchone()[0] == 0
+        assert db.execute('SELECT count(*) FROM sessions').fetchone()[0] == 0
+    print(json.dumps({'passed': True, 'scenario': 'signed-out', 'implicit_users': 0,
+                      'native_captures': [0], 'live_google_sign_in': False}))
+    raise SystemExit(0)
 assert report['smoke_stage'] == 13 and report['online'] is True
 assert set(report['captured_stages']) == {5, 9, 10, 11, 13}
 assert report['orca_sessions'] > 0

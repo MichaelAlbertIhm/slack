@@ -6,7 +6,7 @@ This application belongs to the standalone Cowork repository. The UI toolkit is 
 
 `GPUI Desktop -> cowork-client -> private JSON-lines stdio -> desktop_host -> authenticated ASGI routes -> SQLite / Orca CLI`
 
-The native UI reuses Panel, Row and TextInput from the toolkit. The Python child process calls the same domain routes as the browser client, preserving authorization and task transitions. It creates an internal local-user session; no password or cookie crosses the UI protocol. No TCP listener is opened.
+The native UI reuses Panel, Row and TextInput from the toolkit. The Python child process calls the same domain routes as the browser client, preserving authorization and task transitions. Dorka requires explicit Google sign-in before creating a Dorka session. The host validates the signed Google ID token, then maps its subject to a Dorka user. No password, provider token or Dorka cookie crosses the UI protocol. A temporary loopback listener receives the OAuth callback; workroom APIs remain private stdio. See `docs/GOOGLE-LOGIN.md` at the repository root.
 
 Requests are serialized and frames are bounded to 4 MiB with a 15-second response limit. Uncertain transport failures poison the connection instead of replaying mutations. Backend idempotency keys guard duplicate task requests. On restart, uncertain remote work is marked interrupted and is not sent again.
 

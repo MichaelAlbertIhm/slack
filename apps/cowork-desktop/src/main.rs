@@ -60,6 +60,7 @@ enum Command {
     },
 }
 enum Update {
+    Auth(Value),
     Snapshot(Value, Option<Value>),
     Sessions(Value),
     Mutation(String, Value),
@@ -106,6 +107,13 @@ fn worker(
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
         let result = (|| -> anyhow::Result<_> {
+            let auth = client.get("/api/auth/status")?;
+            let authenticated = auth["authenticated"] == true;
+            updates.send(Update::Auth(auth))?;
+            if !authenticated {
+                selected.lock().unwrap().clear();
+                return Ok(Update::Snapshot(Value::Null, None));
+            }
             let catalog = client.get("/api/state")?;
             let mut room_id = selected.lock().unwrap().clone();
             let rooms = array(&catalog, "rooms");
@@ -135,6 +143,8 @@ struct Desktop {
     composer: Entity<TextInput>,
     fields: HashMap<&'static str, Entity<TextInput>>,
     catalog: Value,
+    auth: Value,
+    auth_setup: bool,
     room: Option<Value>,
     session_rows: Vec<Value>,
     selected: Arc<Mutex<String>>,
@@ -179,7 +189,14 @@ impl Desktop {
         let composer =
             cx.new(|cx| TextInput::new(String::new(), "팀에게 전할 메시지 · Enter로 보내기", cx));
         let fields = [
-            "name", "role", "persona", "skills", "context", "title", "body",
+            "name",
+            "role",
+            "persona",
+            "skills",
+            "context",
+            "title",
+            "body",
+            "oauth_path",
         ]
         .into_iter()
         .map(|name| (name, cx.new(|cx| TextInput::new(String::new(), "", cx))))
@@ -254,6 +271,8 @@ impl Desktop {
             composer,
             fields,
             catalog: Value::Null,
+            auth: Value::Null,
+            auth_setup: false,
             room: None,
             session_rows: vec![],
             selected,
@@ -265,7 +284,7 @@ impl Desktop {
             rx,
             view: "scene".into(),
             modal: String::new(),
-            notice: "작업실에 연결하는 중…".into(),
+            notice: "Dorka 로그인 상태를 확인하는 중…".into(),
             online: false,
             pending: false,
             last_success: Instant::now(),
@@ -589,6 +608,31 @@ impl Desktop {
     fn tick(&mut self, cx: &mut Context<Self>) {
         while let Ok(update) = self.rx.try_recv() {
             match update {
+                Update::Auth(auth) => {
+                    if self.auth.is_null() {
+                        self.notice = text(&auth["google"], "message");
+                    }
+                    if self.auth["me"]["id"] != auth["me"]["id"] || auth["authenticated"] != true {
+                        self.catalog = Value::Null;
+                        self.room = None;
+                        self.selected.lock().unwrap().clear();
+                        self.selected_agent.clear();
+                        self.selected_task.clear();
+                        self.selected_session.clear();
+                        self.session_rows.clear();
+                        self.document = None;
+                        self.modal.clear();
+                        self.composer.update(cx, |f, cx| f.set(String::new(), cx));
+                        for (name, field) in &self.fields {
+                            if *name != "oauth_path" {
+                                field.update(cx, |f, cx| f.set(String::new(), cx));
+                            }
+                        }
+                        self.sessions.update(cx, |p, cx| p.set_rows(vec![], cx));
+                        self.trace.clear();
+                    }
+                    self.auth = auth;
+                }
                 Update::Snapshot(catalog, room) => {
                     self.catalog = catalog;
                     if room
@@ -627,7 +671,15 @@ impl Desktop {
                     self.pending = false;
                     self.modal.clear();
                     self.notice = "저장했습니다.".into();
-                    self.trace.push(json!({"event":kind,"result":v}));
+                    if !kind.starts_with("auth") {
+                        self.trace.push(json!({"event":kind,"result":v}));
+                    }
+                    if kind.starts_with("auth") {
+                        self.notice = text(&v, "message");
+                        if kind == "auth-configure" {
+                            self.auth_setup = false;
+                        }
+                    }
                     if kind == "message" {
                         self.composer.update(cx, |f, cx| f.set(String::new(), cx));
                     }
@@ -672,7 +724,7 @@ impl Desktop {
             self.smoke_step(cx);
         }
         if let Some(path) = &self.evidence {
-            let report = json!({"online":self.online,"view":self.view,"modal":self.modal,"rooms":array(&self.catalog,"rooms").len(),
+            let report = json!({"online":self.online,"authenticated":self.auth["authenticated"],"view":self.view,"modal":self.modal,"rooms":array(&self.catalog,"rooms").len(),
                 "agents":array(&self.catalog,"agents").len(),"tasks":self.tasks(),"orca_sessions":self.session_rows.len(),
                 "trace":self.trace,"smoke_stage":self.smoke_stage,"notice":self.notice,"native_frames":self.feed.read(cx).paints,"captured_stages":self.captured});
             if let Ok(s) = serde_json::to_string_pretty(&report) {
@@ -684,7 +736,7 @@ impl Desktop {
         }
     }
     fn smoke_step(&mut self, cx: &mut Context<Self>) {
-        if self.pending || !self.online {
+        if self.pending || !self.online || self.auth["authenticated"] != true {
             return;
         }
         match self.smoke_stage {
@@ -1150,7 +1202,9 @@ impl Render for Desktop {
                     }
                 }
             }
-            if matches!(self.smoke_stage, 5 | 9 | 10 | 11 | 13)
+            if matches!(self.smoke_stage, 0 | 5 | 9 | 10 | 11 | 13)
+                && self.online
+                && !self.auth.is_null()
                 && !self.captured.contains(&self.smoke_stage)
                 && self.capture_pending.is_none()
             {
@@ -1158,6 +1212,41 @@ impl Render for Desktop {
                 self.capture_pending = Some(self.smoke_stage);
                 cx.notify();
             }
+        }
+        if self.auth["authenticated"] != true {
+            let google = &self.auth["google"];
+            let waiting = matches!(google["phase"].as_str(), Some("waiting" | "verifying"));
+            return div().size_full().bg(rgb(0xf1f5f2)).font_family("Malgun Gothic")
+                .text_color(rgb(0x233348)).flex().items_center().justify_center()
+                .child(div().w(px(580.)).p_8().rounded_xl().bg(rgb(0xffffff))
+                    .flex().flex_col().gap_4()
+                    .child(caption("사람과 에이전트가 함께하는 작업실"))
+                    .child(div().text_size(px(40.)).child("Dorka"))
+                    .child(div().text_size(px(20.)).child("Google 계정으로 Dorka에 로그인"))
+                    .child(caption("Dorka 로그인과 LLM 계정 연결은 별도로 진행합니다."))
+                    .child(caption("처음 로그인하면 Dorka 계정이 생성됩니다."))
+                    .when(!waiting && google["configured"] == true, |d| d.child(
+                        button("google-sign-in", "Google로 계속하기").on_click(cx.listener(|this, _, _, cx| {
+                            this.request("POST", "/api/auth/google/start".into(), Value::Null, "auth-start", cx);
+                        }))))
+                    .when(waiting, |d| d.child(caption("시스템 브라우저에서 로그인 중…"))
+                        .child(button("google-cancel", "로그인 취소").on_click(cx.listener(|this, _, _, cx| {
+                            this.request("POST", "/api/auth/google/cancel".into(), Value::Null, "auth-cancel", cx);
+                        }))))
+                    .child(caption(text(google, "message")))
+                    .when(!waiting && google["configured"] == true, |d| d.child(
+                        button("google-settings", "로그인 설정").on_click(cx.listener(|this, _, _, cx| {
+                            this.auth_setup = !this.auth_setup;
+                            cx.notify();
+                        }))))
+                    .when(!waiting && (google["configured"] != true || self.auth_setup), |d| d.child(div().mt_4().flex().flex_col().gap_2()
+                        .child(caption("개발용 Google OAuth 설정 · 데스크톱 앱 클라이언트"))
+                        .child(self.field_view("oauth_path", "내려받은 OAuth JSON 파일 경로"))
+                        .child(button("google-configure", "설정 저장").on_click(cx.listener(|this, _, _, cx| {
+                            this.request("POST", "/api/auth/google/configure".into(),
+                                json!({"path":this.field("oauth_path", cx).trim().trim_matches('"')}), "auth-configure", cx);
+                        })))))
+                    .child(caption(self.notice.clone())));
         }
         let a = self.agent();
         let have_agent = !a.is_null();
@@ -1354,7 +1443,7 @@ impl Render for Desktop {
                         div()
                             .flex()
                             .gap_4()
-                            .child(div().text_size(px(24.)).child("함께"))
+                            .child(div().text_size(px(24.)).child("Dorka"))
                             .child(div().text_size(px(16.)).child(title)),
                     )
                     .child(
@@ -1362,6 +1451,18 @@ impl Render for Desktop {
                             .flex()
                             .gap_3()
                             .items_center()
+                            .child(text(&self.auth["me"], "name"))
+                            .child(button("logout", "로그아웃").on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    this.request(
+                                        "POST",
+                                        "/api/auth/logout".into(),
+                                        Value::Null,
+                                        "auth-logout",
+                                        cx,
+                                    );
+                                },
+                            )))
                             .child(if self.online {
                                 "● 연결됨"
                             } else {
@@ -1393,7 +1494,7 @@ impl Render for Desktop {
                                 button("new-room", "+ 작업실 만들기")
                                     .on_click(cx.listener(|this, _, _, cx| this.open("room", cx))),
                             )
-                            .child(caption("로컬 사용자 · Orca 연결은 이 컴퓨터에서 관리")),
+                            .child(caption("Dorka 계정 · 연결은 사용자별로 관리")),
                     )
                     .child(center)
                     .child(right),
@@ -1467,7 +1568,7 @@ fn main() {
                 focus: false,
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
-                    title: Some("함께 · Cowork Desktop".into()),
+                    title: Some("Dorka".into()),
                     ..Default::default()
                 }),
                 ..Default::default()
