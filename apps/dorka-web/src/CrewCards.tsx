@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Badge,Select,Text} from '@mantine/core';
 import {crewGroups,crewStates} from './crew';
 import type {CrewCardData} from './crew';
-import sora from './assets/sora.png';import ari from './assets/ari.png';
+import {characterImage} from './characters';
 import './agent-rail.css';
 
 export function CrewCards({agents,onSelect,onAttention}:{agents:CrewCardData[];onSelect:(id:string)=>void;onAttention:(id:string)=>void}){
@@ -10,7 +10,7 @@ export function CrewCards({agents,onSelect,onAttention}:{agents:CrewCardData[];o
  return <><Select className="crew-group-select" aria-label="에이전트 묶기" size="xs" value={group} allowDeselect={false} onChange={v=>setGroup(v==='role'?'role':'state')} data={[{value:'state',label:'상태별'},{value:'role',label:'역할별'}]}/>
  <div className="crew-groups">{crewGroups(agents,group).map(g=><section className="crew-group" key={g.key} aria-label={`${g.label} 에이전트`}><header><Text size="xs" c="dimmed" truncate>{g.label}</Text><span>{g.agents.length}</span></header>{g.agents.map(a=><section className={`crew-card crew-state-${a.state}`} key={a.id} aria-label={`${a.name} 상태`}>
   <button className="crew-open" onClick={()=>onSelect(a.id)} aria-label={`${a.name} 작업 상세`} title={`${a.role} · ${a.provider}\n${a.detail}`}>
-   <img src={a.character==='ari'?ari:sora} alt=""/>
+   <img src={characterImage(a.character)} alt=""/>
    <span className="crew-title"><strong>{a.name}</strong><Badge size="xs" color={crewStates[a.state].color} variant="light">{crewStates[a.state].label}</Badge></span>
    <span className={`crew-task ${a.attention?'has-attention':''}`}>{a.task}</span>
    <span className="crew-meter" role="img" aria-label={`${crewStates[a.state].label} 활동 표시 · 진행률 아님${a.tokens===null?'':` · 최근 작업 ${a.tokens} 토큰`}`} title={a.tokens===null?'활동 표시 · 사용량 미보고':`최근 작업 ${a.tokens.toLocaleString()} 토큰 · 활동 표시`}><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></span>

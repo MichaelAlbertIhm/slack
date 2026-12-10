@@ -10,7 +10,8 @@ let authenticated=false;
 const me={id:'fixture-alice',name:'검증 계정'};
 const agent={id:'fixture-agent',name:'소라',role:'문서 검토',owner_id:me.id,revision:0,character_id:'sora',capability_status:'configured_only',binding:{}};
 const agents:any[]=[agent];const connections:any[]=[];
-const rooms=[{id:'a',name:'첫 작업실'},{id:'b',name:'두 번째 작업실'}];
+const rooms=[{id:'a',name:'첫 작업실'},{id:'b',name:'두 번째 작업실'},{id:'c',name:'빈 작업실'}];
+const members=(id:string)=>id==='a'?agents:id==='b'?[agent]:[];
 const drafts=new Map<string,any>();const messages:any[]=[];const tasks:any[]=[];
 const approvals:any[]=[];
 if(location.search.includes('crew')){
@@ -31,7 +32,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(owner!==me.id)throw new ApiError(409,'계정 변경','account_changed');
  if(method==='GET'&&/^\/api\/tasks\/[^/]+$/.test(path)){const t=tasks.find(t=>t.id===path.split('/')[3]);if(!t)throw new ApiError(404,'작업 없음');return {...t,room_id:'a',can_stop:false,can_recover:false,can_inspect_changes:false};}
  if(method==='GET'&&/^\/api\/rooms\/[^/]+\/tasks\?/.test(path))return {room_id:path.split('/')[3],owner_id:me.id,tasks,query:'',state:'',before:'',next_cursor:'',has_more:false};
- if(path==='/api/state')return structuredClone({me,rooms,agents,connections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
+ if(path==='/api/state')return structuredClone({me,rooms:rooms.map(r=>({...r,participants:members(r.id).map(({id,name,role,character_id})=>({id,name,role,character_id}))})),agents,connections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
  if(path.startsWith('/api/history/')){
   if(path.startsWith('/api/history/projects?'))return {projects:historyProjects,total:historyProjects.length,offset:0};
   if(path==='/api/history/scan'){historyJob={id:'fixture-scan',kind:'scan',status:'completed',progress:1,result:{message:'기록 1개 찾음',candidates:[historyCandidate]}};return {id:historyJob.id};}
@@ -54,7 +55,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  }
  if(method==='POST'&&path.endsWith('/messages')){messages.push({id:body.client_id,sender_name:me.name,target_name:'모두',body:body.body});return {id:body.client_id};}
  if(method==='POST'&&path.endsWith('/collaborations')){tasks.unshift({id:body.client_id,title:body.text,agent_id:body.agent_id,state:'completed',can_stop:false,result:{text:'검증용 결과 · 실제 모델 호출 없음'}});return {id:body.client_id};}
- if(method==='GET'&&path.startsWith('/api/rooms/'))return {room:rooms.find(r=>r.id===id),members:agents.map(a=>({kind:'agent',participant_id:a.id,profile:a})),messages:id==='a'?messages:[],tasks:id==='a'?tasks:[],approvals:id==='a'?approvals:[],collaborations:[],objects:[]};
+ if(method==='GET'&&path.startsWith('/api/rooms/'))return {room:rooms.find(r=>r.id===id),members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a})),messages:id==='a'?messages:[],tasks:id==='a'?tasks:[],approvals:id==='a'?approvals:[],collaborations:[],objects:[]};
  throw new ApiError(400,`테스트에서 지원하지 않는 요청: ${path}`);
 }});
 createRoot(document.getElementById('root')!).render(<><div style={{position:'fixed',bottom:0,right:0,zIndex:10000,fontSize:10,background:'#542522',color:'white'}}>UI 검증 대역 · 실제 인증/실행 아님</div><LiveApp makeTransport={makeTransport}/></>);

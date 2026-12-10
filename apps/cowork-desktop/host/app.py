@@ -653,6 +653,16 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
     def state(user=Depends(actor)):
         with store.db() as c:
             rooms = [dict(r) for r in c.execute("SELECT r.* FROM rooms r JOIN members m ON m.room_id=r.id WHERE m.kind='human' AND m.participant_id=? AND m.active=1 ORDER BY r.created", (user['id'],))]
+            participants = {r['id']: [] for r in rooms}
+            for member in c.execute('''SELECT m.room_id,a.id,a.name,a.role,a.character_id
+                FROM members m JOIN agents a ON a.id=m.participant_id
+                JOIN members viewer ON viewer.room_id=m.room_id
+                WHERE m.kind='agent' AND m.active=1 AND viewer.kind='human'
+                AND viewer.participant_id=? AND viewer.active=1 ORDER BY a.name,a.id''', (user['id'],)):
+                profile = dict(member)
+                participants[profile.pop('room_id')].append(profile)
+            for room in rooms:
+                room['participants'] = participants[room['id']]
             agents = [agent_view(r, user['id']) for r in c.execute('SELECT a.*,u.name owner_name FROM agents a JOIN users u ON u.id=a.owner_id WHERE a.shared=1 OR a.owner_id=? ORDER BY a.name', (user['id'],))]
             humans = [dict(r) for r in c.execute('SELECT id,name FROM users ORDER BY name')]
         return {'me': user, 'rooms': rooms, 'agents': agents, 'humans': humans, 'can_connect_orca': user['username'] == orca_owner, 'common_skills': __import__('agent_skills').COMMON,
