@@ -22,6 +22,7 @@ if(location.search.includes('crew')){
  approvals.push({id:'fixture-approval',task_id:'task-wait',kind:'도구 실행 확인',details:{command:'fixture only'}});
 }
 const historyProjects:any[]=[];let historyJob:any=null;
+if(location.search.includes('cards'))historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',room_id:'b',chat_count:1});
 const historyCandidate={id:'fixture-candidate',title:'프로젝트 설계 검토',provider:'codex',project_path:'C:/fixture/dorka'};
 const historyMessages=[{role:'user',text:'작업실 설계를 확인해주세요.'},{role:'assistant',text:'정리된 레이아웃과 상태 표시를 우선 검토했습니다.'}];
 const makeTransport=(owner:string)=>({request:async(method:string,path:string,body?:any):Promise<any>=>{
@@ -32,7 +33,8 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(owner!==me.id)throw new ApiError(409,'계정 변경','account_changed');
  if(method==='GET'&&/^\/api\/tasks\/[^/]+$/.test(path)){const t=tasks.find(t=>t.id===path.split('/')[3]);if(!t)throw new ApiError(404,'작업 없음');return {...t,room_id:'a',can_stop:false,can_recover:false,can_inspect_changes:false};}
  if(method==='GET'&&/^\/api\/rooms\/[^/]+\/tasks\?/.test(path))return {room_id:path.split('/')[3],owner_id:me.id,tasks,query:'',state:'',before:'',next_cursor:'',has_more:false};
- if(path==='/api/state')return structuredClone({me,rooms:rooms.map(r=>({...r,participants:members(r.id).map(({id,name,role,character_id})=>({id,name,role,character_id}))})),agents,connections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
+ if(path==='/api/state')return structuredClone({me,rooms:rooms.map(r=>({...r,activity:{running:r.id==='a'?tasks.filter(t=>t.state==='running').length:0,queued:r.id==='a'?tasks.filter(t=>t.state==='queued').length:0,attention:r.id==='a'?tasks.filter(t=>t.state==='failed'||approvals.some(a=>a.task_id===t.id)).length:0,latest_title:r.id==='a'?tasks[0]?.title??'':''},participants:members(r.id).map(({id,name,role,character_id})=>({id,name,role,character_id}))})),agents,connections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
+ if(method==='POST'&&path.startsWith('/api/approvals/')){const index=approvals.findIndex(a=>a.id===path.split('/')[3]);if(index<0)throw new ApiError(409,'이미 처리됨');const [a]=approvals.splice(index,1);const t=tasks.find(t=>t.id===a.task_id);t.state=body.decision==='approve'?'completed':'stopped';t.result={text:'검증 대역 승인 처리 결과'};return {};}
  if(path.startsWith('/api/history/')){
   if(path.startsWith('/api/history/projects?'))return {projects:historyProjects,total:historyProjects.length,offset:0};
   if(path==='/api/history/scan'){historyJob={id:'fixture-scan',kind:'scan',status:'completed',progress:1,result:{message:'기록 1개 찾음',candidates:[historyCandidate]}};return {id:historyJob.id};}

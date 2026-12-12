@@ -4,7 +4,7 @@ import type {Task,Transport} from './api';
 import {TaskArchive} from './tasks';
 import './tasks.css';
 
-const labels:Record<string,string>={queued:'대기',running:'실행 중',stop_requested:'중지 요청',completed:'완료',stopped:'중지됨',failed:'실패',interrupted:'중단됨',detached:'수신 중지'};
+const labels:Record<string,string>={queued:'대기',running:'실행 중',stop_requested:'중지 요청',completed:'실행 완료',stopped:'중지됨',failed:'실패',interrupted:'중단됨',detached:'수신 중지'};
 export function TaskPanel({api,owner,room,opened,initial,onClose,onUpdated}:{api:Transport;owner:string;room:string;opened:boolean;initial:Task|null;onClose:()=>void;onUpdated:()=>Promise<unknown>}){
   const [,render]=useState(0);const archive=useMemo(()=>new TaskArchive(api,owner,room,()=>render(v=>v+1)),[api,owner,room]);
   const [query,setQuery]=useState(''),[filter,setFilter]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);

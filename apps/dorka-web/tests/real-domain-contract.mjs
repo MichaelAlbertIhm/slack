@@ -37,7 +37,9 @@ try{
   let approval;
   for(let n=0;n<200;n++){
    await client.request('$TICK','');await next.refresh();
-   approval=next.room.approvals[0];if(approval)break;
+   approval=next.room.approvals[0];
+   // The provider collector commits approval and public phase separately.
+   if(approval&&next.room.tasks.find(t=>t.id===approval.task_id)?.result?.phase==='approval_required')break;
    await new Promise(r=>setTimeout(r,10));
   }
   assert.ok(approval,'Provider approval must reach the current chat through the HTTP domain');

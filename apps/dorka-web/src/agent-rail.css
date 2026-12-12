@@ -26,6 +26,7 @@
 .crew-state-queued .crew-meter>i{opacity:.35}.crew-state-queued .crew-meter>i:nth-child(even){opacity:.12}
 .crew-attention{position:absolute;right:6px;top:29px;height:24px;min-width:32px;padding:0 4px;display:flex;align-items:center;justify-content:center;gap:3px;border:0;border-radius:4px;background:#593f20;color:#ffcd89;font:11px var(--font-mono);cursor:pointer}
 .crew-attention>span{font-weight:700}
+.crew-action{background:#293d50;color:#c7d4df;font-family:inherit;font-size:10px}.crew-task.has-attention{padding-right:44px}
 @keyframes crew-activity{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){.crew-state-working .crew-meter>i{animation:none}}
 .agent-rail-footnote{margin-top:auto;padding-top:16px;line-height:16px}

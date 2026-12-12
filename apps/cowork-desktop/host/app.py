@@ -663,6 +663,25 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 participants[profile.pop('room_id')].append(profile)
             for room in rooms:
                 room['participants'] = participants[room['id']]
+                room['activity'] = {'running': 0, 'queued': 0, 'attention': 0, 'latest_title': ''}
+            by_room = {r['id']: r for r in rooms}
+            for activity in c.execute('''WITH attention_tasks(id) AS (
+                SELECT p.task_id FROM provider_approvals p JOIN tasks pending ON pending.id=p.task_id
+                    WHERE p.status='pending' AND p.owner_id=? AND pending.state='running'
+                    AND p.expires>CAST(strftime('%s','now') AS REAL)
+                UNION SELECT worker_task_id FROM collaborations WHERE state IN ('held','blocked')
+                UNION SELECT review_task_id FROM collaborations WHERE state IN ('held','blocked')
+            ) SELECT t.room_id,
+                SUM(t.state IN ('running','stop_requested')) running,
+                SUM(t.state='queued') queued,
+                SUM(t.state IN ('failed','interrupted','detached') OR attention_tasks.id IS NOT NULL) attention,
+                (SELECT SUBSTR(recent.title,1,160) FROM tasks recent WHERE recent.room_id=t.room_id
+                    ORDER BY recent.updated DESC,recent.id DESC LIMIT 1) latest_title
+                FROM tasks t JOIN members viewer ON viewer.room_id=t.room_id
+                LEFT JOIN attention_tasks ON attention_tasks.id=t.id
+                WHERE viewer.kind='human' AND viewer.participant_id=? AND viewer.active=1 GROUP BY t.room_id''', (user['id'], user['id'])):
+                data = dict(activity)
+                by_room[data.pop('room_id')]['activity'] = data
             agents = [agent_view(r, user['id']) for r in c.execute('SELECT a.*,u.name owner_name FROM agents a JOIN users u ON u.id=a.owner_id WHERE a.shared=1 OR a.owner_id=? ORDER BY a.name', (user['id'],))]
             humans = [dict(r) for r in c.execute('SELECT id,name FROM users ORDER BY name')]
         return {'me': user, 'rooms': rooms, 'agents': agents, 'humans': humans, 'can_connect_orca': user['username'] == orca_owner, 'common_skills': __import__('agent_skills').COMMON,
