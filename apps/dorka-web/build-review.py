@@ -11,11 +11,11 @@ for destination in (output/'font-licenses', root/'dist/font-licenses'):
         copy2(source, destination/source.name)
 css = '\n'.join(p.read_text(encoding='utf-8') for p in (root/'dist').glob('*.css'))
 js = (root/'dist/dorka.js').read_text(encoding='utf-8')
-html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dorka · 함선 작업실</title><style>' + css.replace('</style', '<\\/style') + '</style></head><body><div id="root"></div><script>' + js.replace('</script', '<\\/script') + '</script></body></html>'
+html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><title>Dorka · 함선 작업실</title><style>' + css.replace('</style', '<\\/style') + '</style></head><body><div id="root"></div><script>' + js.replace('</script', '<\\/script') + '</script></body></html>'
 (output/'index.html').write_text(html,encoding='utf-8')
 # Review entry with columns enabled. Normal app entry keeps guides hidden.
 grid_html = html.replace('<div id="root"></div>', '<div id="root"></div><script>if(!location.search)history.replaceState(null,"","?grid=columns,bounds");</script>')
 (output/'grid.html').write_text(grid_html,encoding='utf-8')
 # The HTTP host uses self-only CSP; keep scripts external there, inline only for offline review.
-(root/'dist/index.html').write_text('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dorka · 함선 작업실</title><link rel="stylesheet" href="/dorka-web-design.css"></head><body><div id="root"></div><script src="/dorka.js"></script></body></html>',encoding='utf-8')
+(root/'dist/index.html').write_text('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><title>Dorka · 함선 작업실</title><link rel="stylesheet" href="/dorka-web-design.css"></head><body><div id="root"></div><script src="/dorka.js"></script></body></html>',encoding='utf-8')
 print(output/'index.html')

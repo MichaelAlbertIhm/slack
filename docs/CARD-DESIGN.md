@@ -17,4 +17,17 @@ Agent assignment preserves the composer text and references, selects its recipie
 
 Approval details open before an explicit approve/deny action. Cards do not approve on open. Completed model executions say `실행 완료`; reviewer work says `검토 중`. User acceptance and automatic restart after moderation are not implemented by these cards. Error, interrupted and detached states do not appear as completed.
 
-Validation: production TypeScript/Vite build; 17 card/crew/workspace unit tests; 6 HTTP/SQLite boundary and integration tests (Google/provider doubles). Browser fixture exercises assignment with draft preservation, approval to result, project browsing and linked-room navigation. Screenshots cover 1360 px desktop and 390 px mobile. This is not live OAuth/provider verification, and no service is activated by this change.
+## Mobile workspace
+
+Below 48em the bottom bar opens conversations, task history and agents. Project search and connection settings are in the conversation drawer. The header opens an attention list for the current conversation. Select one item to review an approval, inspect a hold or read a failure. Approval always requires an explicit choice.
+
+The participant row shows two or three profiles at phone widths and opens the full roster through the remaining count. At heights up to 540px the roster is accessible from the bottom bar. Task titles can occupy two lines on phones. Primary task buttons are at least 44px high. Opening a task shows its result first, with a return path to the list. Preserve the current search and page while inspecting a result.
+
+## Browser checks
+
+From `apps/dorka-web`, run `node tests/build-fixture.mjs`. Open `evidence/web-live-ui/index.html?crew&cards` from the repository root in a browser and use the fixture login. Append `&long` for long Korean task and agent names and an unbroken URL. The fixture has no real account or provider actions.
+
+- At 390 × 844 all four sample tasks and their actions fit above the composer. At 320 × 640 scroll the timeline to the fourth task or reach it from the header.
+- Inspect horizontal overflow in the participant row, composer and timeline at 320, 360, 390, 430, 768 and 1360 CSS pixels. At 320 × 410 focus the composer and open reviewer options.
+- Open an approval, confirm the command is visible before deciding, then approve in the fixture. Open its result and return to the list. Assign an idle agent and check the recipient without sending.
+- Select an imported project and read-only conversation, then attach it to a request. Check the target room and reference chip. Test real device keyboards and live OAuth/provider execution separately.

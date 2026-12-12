@@ -5,3 +5,112 @@
 .live-json{font-family:var(--font-mono);font-size:12px;line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}
 .live-connection-error{position:fixed;bottom:0;left:0;right:0;padding:8px 16px;background:#542522;color:#fff;z-index:250;font-size:12px}
 .live .composer-options>div{min-width:0}
+/* Live workspace layout, shared by the packaged client and its review fixture. */
+.live.ship .header-brand {color:#edf5fb; font-size:19px}
+.live .header-brand svg {color:#73dfca}
+.live.ship .header-title {font-size:17px; font-weight:600; color:#eff6ff; letter-spacing:-.02em}
+.live .attention-trigger {display:inline-flex; align-items:center; gap:6px; flex:none; background:#3b3024; color:#ffda9e; border:1px solid #765534; border-radius:8px; min-height:36px; padding:0 12px; font-size:13px; cursor:pointer}
+.live .attention-trigger:hover {background:#543e27}
+.live.ship .nav-scroll {padding-inline:12px}
+.live.ship .mantine-AppShell-navbar>.nav-tools,.mobile-chats .nav-tools {padding:16px 16px 8px; gap:4px}
+.live.ship .nav-tools .mantine-Button-root,html[data-style=ship] .mobile-chats .nav-tools .mantine-Button-root {
+  justify-content:flex-start; padding:0 12px; height:40px; color:#d1dfeb; font-weight:500; font-size:14px;
+}
+.nav-tools .mantine-Button-inner {justify-content:flex-start}
+.nav-tools .mantine-Button-section {color:#90aabe}
+.live.ship .nav-tools .mantine-Button-root:first-child,html[data-style=ship] .mobile-chats .nav-tools .mantine-Button-root:first-child {background:#1a4146; color:#a4f3e2}
+.nav-tools .mantine-Button-root:first-child .mantine-Button-section {color:#8ce5d1}
+.nav-caption {padding:12px 24px; color:#b5c8da; font-size:13px; font-weight:500; display:flex; gap:8px; align-items:center}
+.nav-caption span {font:12px var(--font-mono); color:#a8bece}
+.live.ship .nav-footer,.mobile-chats .nav-footer {padding:16px; border-top:1px solid #2b4155; box-shadow:none}
+.live.ship .nav-footer .mantine-Button-root,.mobile-chats .nav-footer .mantine-Button-root {font-size:13px; padding-inline:8px}
+.live.ship .timeline .mantine-ScrollArea-viewport>div,
+.live.ship .nav-scroll .mantine-ScrollArea-viewport>div,
+.mobile-chats .nav-scroll .mantine-ScrollArea-viewport>div {display:block!important}
+.live.ship .timeline .chat-column {row-gap:12px; padding-block:16px 24px}
+.live.ship .composer-zone {padding:8px 0 16px; background:linear-gradient(transparent,#09131fc9 55%)}
+.live.ship .composer-zone .chat-column>* {grid-column:1/-1}
+.live.ship .composer-box {padding:12px 16px; background:#192e42; border:1px solid #4e6a80; box-shadow:0 8px 32px #02091150}
+.live.ship .composer-box:focus-within {border-color:#73dfca}
+.live.ship .composer-input textarea {min-height:48px; line-height:24px; padding:0}
+.live.ship .composer-toolbar input {font-size:13px; color:#e6f0fa}
+.live.ship .composer-toolbar input::placeholder {color:#bbcedd}
+.live.ship .composer-toolbar .mantine-ActionIcon-root:enabled {color:#b9e2ea}
+.live.ship .composer-toolbar .mantine-ActionIcon-root[data-variant=filled]:enabled {background:#72dfc8; color:#0a2a29}
+.live.ship .composer-hint {color:#b3c8da}
+.live.ship .agent-rail-content {gap:8px; padding-inline:12px}
+.live .agent-rail-heading {padding-inline:4px}
+.live .crew-group>header,.agent-rail-drawer .crew-group>header {padding-inline:4px}
+.live .crew-group>header .mantine-Text-root,.agent-rail-drawer .crew-group>header .mantine-Text-root {color:#b8cddd}
+.live .crew-card,.agent-rail-drawer .crew-card {background:#182b3d; border-color:#354e63}
+.live .crew-open>img,.agent-rail-drawer .crew-open>img {transform:scale(1.35)}
+.live .crew-task,.agent-rail-drawer .crew-task {font-size:12px; color:#c1d3e3}
+.live .crew-title strong,.agent-rail-drawer .crew-title strong {font-size:14px}
+.live .crew-title .mantine-Badge-root,.agent-rail-drawer .crew-title .mantine-Badge-root {font-size:11px; height:20px}
+.live .crew-attention,.agent-rail-drawer .crew-attention {min-height:28px; top:27px; font-size:12px; border-radius:6px; min-width:36px}
+.live .crew-action,.agent-rail-drawer .crew-action {font-size:12px; background:#29475c; color:#e3f3ff}
+.live .crew-action:hover,.agent-rail-drawer .crew-action:hover {background:#3b6278}
+.live .crew-task.has-attention,.agent-rail-drawer .crew-task.has-attention {padding-right:48px}
+.issue-row {text-align:left; border:1px solid #3b546c; background:#1b3043; color:#f0f6fd; border-radius:8px; padding:12px 16px; font-size:14px; cursor:pointer; overflow-wrap:anywhere}
+.issue-row span {display:block; font-size:13px; margin-bottom:4px; color:#ffd193}
+.issue-row.failed span {color:#ffa6ab}
+.issue-row:hover {background:#294256}
+.room-start {display:grid; gap:8px; padding:clamp(16px,8dvh,88px) 16px 16px; text-align:center; justify-items:center; word-break:keep-all}
+.room-start svg {color:#7ddbc9}
+.approval-review {overflow-wrap:anywhere}
+.approval-details {display:grid; gap:12px}
+.approval-details .live-json {margin:4px 0 0; font-size:13px; color:#e3f2fb; background:#0b1826; border-radius:8px; padding:10px 12px}
+html[data-style=ship] .mantine-Drawer-body.task-archive .mantine-Title-root {overflow-wrap:anywhere; font-size:18px}
+html[data-style=ship] .mantine-Drawer-body.task-archive .task-archive-list .mantine-Button-root {min-height:44px; padding-inline:8px}
+html[data-style=ship] .mantine-Drawer-body.task-archive .task-archive-list .mantine-Button-inner {min-width:0}
+html[data-style=ship] .mantine-Drawer-body.task-archive .task-archive-list .mantine-Button-label {min-width:0}
+html[data-style=ship] .mantine-Drawer-body.mobile-chats {display:flex; flex-direction:column; min-height:0; flex:1; padding:0 12px}
+html[data-style=ship] .mantine-Drawer-content:has(.mobile-chats) {display:flex; flex-direction:column}
+html[data-style=ship] .mobile-chats .nav-tools {padding:4px 0}
+html[data-style=ship] .mobile-chats .nav-caption {padding:8px 12px}
+html[data-style=ship] .mobile-chats .nav-footer .mantine-Button-root {width:auto; min-height:40px}
+.mobile-dock {display:none}
+@media(max-width:47.99em){
+  .live.ship {--topbar:56px; --grid-edge:12px}
+  .live.ship .mantine-AppShell-header>.mantine-Group-root {padding-inline:16px; width:100%}
+  .live.ship .header-title {font-size:17px!important; line-height:24px}
+  .live.ship .attention-trigger {min-height:44px; font-weight:500}
+  .live.ship .timeline .chat-column {row-gap:8px; padding-block:12px 16px}
+  .live.ship .composer-zone {padding:8px 0; max-height:52dvh; overflow:auto; flex:none}
+  .live.ship .composer-box {padding:8px 10px 6px}
+  .live.ship .composer-input textarea {font-size:16px; min-height:32px; padding:4px 2px}
+  .live.ship .composer-toolbar {height:44px; gap:4px; margin:0}
+  .live.ship .composer-toolbar>.mantine-Group-root {min-width:0; gap:4px; flex:1}
+  .live.ship .composer-toolbar .mantine-ActionIcon-root {min-height:44px; min-width:44px; height:44px; width:44px}
+  .live.ship .composer-toolbar input {font-size:13px; height:44px; min-height:44px; padding-right:24px}
+  .live.ship .composer-toolbar .mantine-Input-section {width:24px}
+  .live.ship .mode-picker {width:84px; flex:none}
+  .live.ship .worker-picker {min-width:0; width:auto; flex:1; max-width:192px}
+  .live.ship .composer-hint {font-size:12px!important; white-space:normal; padding-top:4px}
+  .mobile-dock {display:grid; grid-template-columns:repeat(3,1fr); flex:none; padding:0 8px env(safe-area-inset-bottom); border-top:1px solid #30485c; background:#102032}
+  .mobile-dock button {display:flex; justify-content:center; align-items:center; gap:6px; height:52px; padding:0; font-size:13px; font-weight:500; color:#d3e3f2; border:0; background:transparent; cursor:pointer}
+  .mobile-dock button svg {color:#85d9cf}
+  .mobile-dock button:disabled {opacity:.5}
+  .mobile-dock button:active {background:#29475c}
+  .live.ship .chat-participants {padding-inline:12px; background:#112235}
+  .live.ship .composer-options {padding:8px 0; gap:8px}
+  .live.ship .composer-options input {min-height:44px}
+  html[data-style=ship] .mantine-Modal-body .mantine-Button-root,html[data-style=ship] .mantine-Drawer-body .mantine-Button-root {min-height:44px; font-size:14px; max-width:100%}
+  html[data-style=ship] .mantine-Modal-body .mantine-Button-root {width:auto}
+  html[data-style=ship] .mantine-Modal-close,html[data-style=ship] .mantine-Drawer-close {height:44px; width:44px; flex:none}
+  html[data-style=ship] .mantine-Modal-body .mantine-Input-input,html[data-style=ship] .mantine-Drawer-body .mantine-Input-input {font-size:16px; min-height:44px}
+  html[data-style=ship] .mantine-Drawer-header,html[data-style=ship] .mantine-Modal-header {padding:8px 12px; min-height:56px; background:#142334; overflow-wrap:anywhere}
+  .agent-rail-drawer .agent-rail-content {gap:12px; padding:0}
+  .agent-rail-drawer .agent-rail-heading {display:none}
+  .agent-rail-drawer .crew-attention {top:9px; min-height:44px; min-width:48px; font-size:13px}
+  .agent-rail-drawer .crew-title {padding-right:54px}
+  .agent-rail-drawer .crew-task.has-attention {padding-right:54px}
+  .agent-rail-drawer .crew-title .mantine-Badge-root {font-size:12px}
+  .agent-rail-drawer .crew-task {font-size:13px}
+}
+@media(max-width:47.99em) and (max-height:540px){
+  .live.ship .chat-participants {display:none}
+  .mobile-dock button {height:44px}
+  .live.ship .composer-zone {max-height:calc(100dvh - 156px)}
+  .live.ship .composer-input textarea {max-height:64px!important; overflow-y:auto!important}
+}

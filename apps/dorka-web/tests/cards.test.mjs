@@ -7,6 +7,15 @@ test('approval action belongs to this task and takes priority over running',()=>
  assert.equal(taskCard(task,r).action,'요청 검토');assert.equal(taskCard(task,r).approvalId,'approval');
  assert.equal(taskCard({...task,id:'other'},r).approvalId,'');
 });
+test('moderation opens the matched flow and an approval takes precedence',()=>{
+ const held={id:'flow-42',worker_task_id:'other',review_task_id:'t',state:'blocked',reason:'검토 범위 확인'};
+ const r={...room,collaborations:[{...held,id:'unrelated',review_task_id:'x'},held]};
+ assert.equal(taskCard(task,r).flowId,'flow-42');
+ const approval=taskCard(task,{...r,approvals:[{id:'a',task_id:'t'}]});
+ assert.equal(approval.approvalId,'a');
+ assert.equal(approval.flowId,'');
+ assert.equal(taskCard({...task,id:'unrelated-task'},r).flowId,'');
+});
 test('worker completion is not user acceptance or reviewer completion',()=>{
  const done={...task,state:'completed',result:{text:'구현했습니다'}};
  assert.equal(taskCard(done,room).label,'실행 완료');

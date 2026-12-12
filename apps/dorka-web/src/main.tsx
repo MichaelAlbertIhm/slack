@@ -9,6 +9,7 @@ import { IconArrowUp, IconCheck, IconChevronDown, IconChevronRight, IconFolder, 
 import '@mantine/core/styles.css';
 import './style.css';
 import './fonts.css';
+import './layout.css';
 import {AgentRail,agentSummaries} from './AgentRail';
 import {LiveApp} from './LiveApp';
 import shipDeck from './assets/ship-deck-v1.png';
@@ -16,7 +17,6 @@ import sora from './assets/sora.png';
 import ari from './assets/ari.png';
 import {layout} from './layout';
 import {LayoutLayers} from './LayoutLayers';
-import './layout.css';
 import './settings.css';
 import {ConnectionSettings} from './ConnectionSettings';
 

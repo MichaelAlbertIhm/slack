@@ -3,3 +3,9 @@ html[data-style=ship] .mantine-Drawer-body.task-archive .task-archive-list .mant
 .task-archive-list .mantine-Button-label{width:100%;justify-content:space-between;gap:16px}
 .task-archive-list .mantine-Badge-root{flex-shrink:0}
 .task-archive pre{font-family:'Intel One Mono',monospace;font-size:12px;line-height:1.6}
+@media(max-width:575px){
+  .archive-search>.mantine-Group-root{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .archive-search .mantine-TextInput-root{grid-column:1/-1}
+  .archive-search .mantine-Select-root{width:100%!important}
+  .archive-search button[type=submit]{min-width:84px}
+}

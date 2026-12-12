@@ -21,6 +21,12 @@ if(location.search.includes('crew')){
  }
  approvals.push({id:'fixture-approval',task_id:'task-wait',kind:'도구 실행 확인',details:{command:'fixture only'}});
 }
+if(location.search.includes('long')&&tasks.length){
+ rooms[0].name='모바일에서 프로젝트와 대화 가져오기 점검 회의';
+ agents[1].name='프로젝트연동검토담당';
+ tasks[0].title='프로젝트와 대화 내역을 불러온 다음 마지막 요청을 정상적으로 표시하는지 검토';
+ tasks[0].result={text:'https://example.test/'+ 'unbroken'.repeat(20)};
+}
 const historyProjects:any[]=[];let historyJob:any=null;
 if(location.search.includes('cards'))historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',room_id:'b',chat_count:1});
 const historyCandidate={id:'fixture-candidate',title:'프로젝트 설계 검토',provider:'codex',project_path:'C:/fixture/dorka'};

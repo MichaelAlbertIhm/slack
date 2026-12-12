@@ -1,8 +1,87 @@
-.chat-card,.project-card,.work-card{box-sizing:border-box;min-width:0;border:1px solid #293d50;border-radius:8px;background:#14233490;color:inherit;font:inherit;text-align:left}
-.chat-card{display:flex;flex-direction:column;gap:8px;width:calc(100% - 32px);margin:0 16px 8px;padding:12px;cursor:pointer;min-height:104px}.chat-card:hover,.chat-card.active{background:#1b2d3f;border-color:#40566c}.chat-card.active{border-left:3px solid #52c7b3;padding-left:10px}.chat-card:disabled{opacity:.6;cursor:wait}
-.card-heading,.card-footer,.card-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.card-heading>strong,.card-title-button{min-width:0;flex:1}.card-heading>strong,.card-title-button strong{font-size:13px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card-heading .mantine-Badge-root{flex-shrink:0}.card-summary{font-size:12px;line-height:16px;color:#a4b5c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.card-footer{min-height:24px;font-size:11px;color:#a4b5c4}.card-footer>button{flex-shrink:0}.card-assignee{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card-title-button{display:block;border:0;padding:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}.card-title-button:hover{color:#63e6be}.card-actions{justify-content:flex-start;flex-wrap:wrap}.project-card{padding:12px;display:flex;flex-direction:column;gap:8px;margin-bottom:8px}.project-card.active{border-color:#52c7b3}.work-card{padding:16px;margin-bottom:8px;display:flex;flex-direction:column;gap:8px;min-height:112px}.history-library nav .project-card button{width:auto;min-height:24px;padding:0 6px}.history-library nav .project-card .card-title-button{padding:0}.history-library nav .project-card .card-title-button strong{white-space:normal;overflow-wrap:anywhere}.history-library{grid-template-columns:minmax(200px,1fr) minmax(0,2fr)}
-@media(max-width:575px){.history-library{grid-template-columns:1fr}.history-library nav{max-height:240px}.work-card{padding:12px}}
-.history-chat-copy{display:flex;flex-direction:column;gap:8px;min-width:0}.history-chat-copy strong{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-chat-copy small,.history-chat-action{font-size:11px;color:#a4b5c4}.history-chat-action{flex-shrink:0}.history-chat{border:1px solid #293d50;margin-bottom:8px;min-height:72px}
-.chat-card .card-footer>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.chat-card{height:112px}.work-card{min-height:120px}
-html[data-style=ship] .mantine-Modal-body .history-panel .mantine-Button-root:not(.history-primary){width:auto;min-width:0;flex-shrink:0;font-size:12px}
-html[data-style=ship] .mantine-Modal-body .history-panel .project-card .mantine-Button-root{height:32px;min-height:32px;padding-inline:8px;font-size:11px}
+.chat-card,.project-card,.work-card {
+  box-sizing:border-box; min-width:0; border:1px solid #344c62; border-radius:10px;
+  background:#152638ed; color:#eaf2fa; font:inherit; text-align:left;
+}
+.card-heading,.card-footer,.work-info,.card-assignee,.card-state,.card-action {
+  display:flex; align-items:center; gap:8px; min-width:0;
+}
+.card-heading strong,.card-summary,.card-footer>span:last-child {
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
+}
+.card-heading strong {flex:1; font-size:14px; line-height:24px; font-weight:600}
+.card-heading svg,.card-action svg {flex:none; color:inherit}
+.card-summary {display:block; color:#b5c8da; font-size:13px; line-height:20px}
+.card-footer {justify-content:space-between; min-height:24px; font-size:12px; color:#b5c8da}
+.card-state {flex:none; font-size:12px; font-weight:500; line-height:20px; gap:6px; color:var(--tone,#b9cbde)}
+.card-state::before {content:''; width:7px; height:7px; border-radius:50%; background:currentColor; flex:none}
+[data-tone=teal] {--tone:#68e1c6}
+[data-tone=blue] {--tone:#91caff}
+[data-tone=orange] {--tone:#ffd193}
+[data-tone=red] {--tone:#ff9e9e}
+.chat-card {
+  display:flex; flex-direction:column; gap:4px; width:100%; margin:0 0 4px;
+  padding:10px 12px; min-height:96px; cursor:pointer; background:transparent; border-color:transparent;
+}
+.chat-card .card-heading svg {color:#93abbf}
+.chat-card .card-summary {font-size:12px}
+.chat-card:hover,.project-card:hover,.work-card:hover {background:#1c3146; border-color:#4c6981}
+.chat-card.active,.project-card.active {background:#1b3544; border-color:#427374; box-shadow:inset 3px 0 #62d6c0}
+.chat-card.active .card-heading svg,.project-card.active .card-heading svg {color:#7ce1ce}
+.chat-card:disabled,.project-card button:disabled {opacity:.65; cursor:wait}
+.work-card {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px;
+  padding:0 16px 0 0; min-height:88px; position:relative;
+}
+.work-card[data-tone=orange] {border-color:#89653e; background:#27292e; box-shadow:inset 3px 0 #efb76d}
+.work-card[data-tone=red] {border-color:#754f59; box-shadow:inset 3px 0 #e8878b}
+.work-detail,.project-browse {
+  display:grid; align-content:center; gap:6px; text-align:left; color:inherit;
+  background:transparent; cursor:pointer; min-width:0; padding:12px 0 12px 16px; border:0; border-radius:8px;
+}
+.work-detail {align-self:stretch}
+.work-detail .card-heading strong {font-size:15px}
+.work-detail .card-heading {gap:12px}
+.work-detail:hover strong,.project-browse:hover strong {color:#9aebdc}
+.work-info {gap:12px}
+.card-assignee {max-width:35%; flex:none; font-size:13px; color:#d4e4f3; gap:4px; line-height:24px; white-space:nowrap; overflow:hidden}
+.card-assignee>span {overflow:hidden; text-overflow:ellipsis}
+.card-assignee img {width:24px; height:24px; object-fit:contain; image-rendering:pixelated; transform:scale(1.35); flex:none}
+.work-info .card-summary {border-left:1px solid #4b6275; padding-left:12px}
+.card-action {
+  background:#253e54; color:#e2effa; border:1px solid #436077; border-radius:7px;
+  font-size:13px; font-weight:500; cursor:pointer; min-height:36px; justify-content:center;
+  padding:0 10px 0 12px; gap:4px; white-space:nowrap;
+}
+.work-card[data-tone=orange] .card-action {background:#ffd193; border-color:#ffd193; color:#35200b; font-weight:600}
+.work-card[data-tone=red] .card-action {color:#ffc2c2; border-color:#855461; background:#412f3a}
+.card-action:hover {filter:brightness(1.16)}
+.history-panel .history-library {grid-template-columns:minmax(244px,2fr) minmax(0,3fr)}
+.project-card {padding:12px; margin-bottom:8px; background:#122335}
+.history-library nav .project-browse {display:grid; padding:0; min-height:48px; width:100%; gap:4px}
+.history-library nav .project-browse .card-heading {width:100%}
+.history-library .project-browse .card-heading strong {white-space:normal; overflow-wrap:anywhere}
+.history-library nav .project-room .card-action {min-height:36px; padding:0 10px; font-size:13px; justify-content:center; background:#253e54; border:1px solid #436077}
+.project-room {display:grid; gap:8px; margin-top:8px}
+.history-chat-copy {display:grid; gap:4px; min-width:0}
+.history-chat-copy strong {font-size:14px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.history-chat-copy small,.history-chat-action {font-size:12px; color:#bdcede}
+.history-chat-action {flex-shrink:0; color:#8ee5d2}
+.history-panel .history-chat {border:1px solid #344c62; margin-bottom:8px; min-height:72px; padding:12px}
+.history-panel .history-chat.active {border-color:#62d6c0; background:#1b3544}
+html[data-style=ship] .mantine-Modal-body .history-panel .mantine-Button-root:not(.history-primary) {width:auto; min-width:0; flex-shrink:0; font-size:13px}
+@media(max-width:660px) {
+  .history-panel .history-library {grid-template-columns:minmax(0,1fr)}
+  .history-panel .history-library nav {max-height:208px; border-right:none; padding-right:0}
+}
+@media(max-width:575px) {
+  .work-card {display:flex; flex-direction:column; align-items:stretch; gap:4px; padding:8px 12px; min-height:104px}
+  .work-detail {display:flex; flex-direction:column; align-items:stretch; gap:4px; padding:0}
+  .work-detail .card-heading {gap:8px}
+  .work-info {display:contents}
+  .work-info .card-summary {border:none; padding:0; order:1}
+  .card-assignee {order:2; max-width:calc(100% - 112px); min-height:38px}
+  .work-card .card-action {position:absolute; bottom:6px; right:12px; min-height:44px}
+  .work-detail .card-heading strong {font-size:14px; line-height:22px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; white-space:normal}
+  .history-library nav .project-room .card-action {min-height:44px}
+  .chat-card {padding:10px 12px}
+}
