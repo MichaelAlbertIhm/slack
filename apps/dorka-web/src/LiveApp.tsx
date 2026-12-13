@@ -9,6 +9,7 @@ import {LayoutLayers} from './LayoutLayers';
 import {LocalSettings,ModelChooser} from './LocalSettings';
 import {CodexSettings} from './CodexSettings';
 import {HistoryPanel} from './HistoryPanel';
+import {ModerationPanel} from './ModerationPanel';
 import {TaskPanel} from './TaskPanel';
 import {AttentionPanel,ApprovalReview} from './AttentionPanel';
 import {attentionItems,approvalRoute} from './attention';
@@ -148,8 +149,6 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const recipientMissing=!!draft?.content.mode&&!draft.content.recipient&&!model.submissions.has(model.selected);
   const pickWorker=()=>picker.current?.click();
   const selectRoom=(id:string)=>run(async()=>{if(await model.selectRoom(id)){setMenu(false);setSelectedAgent(null);setSelectedTask(null);}});
-  const holds=room?.collaborations.filter(c=>['held','blocked'].includes(c.state))??[];
-  const selectedFlow=holds.find(c=>c.id===flowId);
   const issues=room?attentionItems(room):[];
   const knownIssues=model.state?.rooms.find(r=>r.id===model.selected)?.activity?.attention??0;
   const attentionCount=Math.max(issues.length,knownIssues);
@@ -160,11 +159,6 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     setError('');setApprovalPick(route.pick);
     if(route.pick)setAttentionOpen(true);
     else setApprovalId(route.id);
-  };
-  const taskLabel=(id:string)=>{
-    const task=room?.tasks.find(t=>t.id===id);
-    const name=agents.find(a=>a.id===task?.agent_id)?.name??task?.agent_name;
-    return [name,task?.title].filter(Boolean).join(' · ')||'작업 상세';
   };
   const assignAgent=(id:string,confirmed=false)=>{
     const plan=planFor(id);
@@ -248,13 +242,12 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     closeButtonProps={{'aria-label':'내 계정 닫기'}}>{navigation}</Modal>:
     mobile&&<Drawer opened={menu} onClose={()=>setMenu(false)} title="대화 목록" position="left" size="min(360px, 94vw)" classNames={{body:'mobile-chats'}}>{navigation}</Drawer>}
   {room&&<AttentionPanel room={room} pick={approvalPick} items={issues} opened={attentionOpen} extra={attentionCount-issues.length}
-    reviewing={!!approvalId||!!selectedFlow} onClose={()=>setAttentionOpen(false)}
+    reviewing={!!approvalId||!!flowId} onClose={()=>setAttentionOpen(false)}
     onTask={task=>{setAttentionOpen(false);setSelectedTask(task);}}
     onApproval={setApprovalId} onFlow={setFlowId}
     onArchive={()=>{setAttentionOpen(false);setArchiveFilter('attention');setTasksOpen(true);}}/>}
-  <Modal zIndex={350} opened={!!selectedFlow} onClose={()=>setFlowId('')} title="협업 보류" centered>
-    {selectedFlow&&<Stack><Text fw={600}>{taskLabel(selectedFlow.worker_task_id)}</Text><Text>{selectedFlow.reason||selectedFlow.note||'후속 작업이 보류됐습니다.'}</Text><details><summary>개입 근거</summary><pre className="live-json">{JSON.stringify(selectedFlow.moderation??selectedFlow,null,2)}</pre></details></Stack>}
-  </Modal>
+  {room&&flowId&&<ModerationPanel key={flowId} id={flowId} room={room} model={model} onClose={()=>setFlowId('')}
+    onTask={task=>{setFlowId('');setAttentionOpen(false);setSelectedAgent(null);setSelectedTask(task);}}/>}
   <ModelChooser model={model} opened={models==='choose'} onClose={()=>setModels('')}
     onCodex={()=>{setModels('');setCodexOpen(true);}} onLocal={()=>setModels('local')}/>
   {models==='local'&&<LocalSettings demo={demo} model={model} onClose={()=>setModels('')} onPlaced={id=>{setModels('');openProfile(id);}}/>}
@@ -267,7 +260,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   {room&&selectedCrew&&<AgentProfile key={selectedCrew.id} room={room} agent={selectedCrew} plan={planFor(selectedCrew.id)}
     onClose={()=>setSelectedAgent(null)} onAssign={()=>assignAgent(selectedCrew.id,true)}
     onReview={openReview} onTask={setSelectedTask} onFlow={setFlowId}/>}
-  <TaskPanel model={model} onRequest={()=>{setTasksOpen(false);setSelectedTask(null);setArchiveFilter('');requestAnimationFrame(()=>composer.current?.focus());}} key={'tasks:'+model.selected} live={room} initialFilter={archiveFilter} reviewing={attentionOpen||!!approvalId||!!selectedFlow} onApproval={openReview} onProblem={setFlowId} api={model.api} owner={model.owner} room={model.selected} opened={tasksOpen||!!selectedTask} initial={selectedTask} onClose={()=>{setTasksOpen(false);setArchiveFilter('');setSelectedTask(null);}} onUpdated={()=>model.refresh()}/>
+  <TaskPanel model={model} onRequest={()=>{setTasksOpen(false);setSelectedTask(null);setArchiveFilter('');requestAnimationFrame(()=>composer.current?.focus());}} key={'tasks:'+model.selected} live={room} initialFilter={archiveFilter} reviewing={attentionOpen||!!approvalId||!!flowId} onApproval={openReview} onProblem={setFlowId} api={model.api} owner={model.owner} room={model.selected} opened={tasksOpen||!!selectedTask} initial={selectedTask} onClose={()=>{setTasksOpen(false);setArchiveFilter('');setSelectedTask(null);}} onUpdated={()=>model.refresh()}/>
   {room&&approvalId&&<ApprovalReview key={approvalId} id={approvalId} onTask={task=>{setApprovalId('');setAttentionOpen(false);setSelectedTask(task);}} model={model} room={room} approval={selectedApproval}
     mobile={!!mobile} demo={demo} onClose={()=>setApprovalId(current=>current===approvalId?'':current)}/>}
   </>;

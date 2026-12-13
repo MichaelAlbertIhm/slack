@@ -34,7 +34,7 @@ export function WorkCard({task,room,onOpen,onApproval,onProblem}:{task:Task;room
  const Status=view.approvalId?IconShieldCheck:view.flowId?IconPlayerPause:view.color==='red'?IconAlertCircle:
    task.state==='completed'?IconCircleCheck:task.state==='running'?IconPlayerPlay:IconClock;
  const review=!!(view.approvalId||view.flowId);
- const reviewLabel=view.approvalId?(view.action==='요청 검토'?'승인 검토':view.action):'보류 확인';
+ const reviewLabel=view.approvalId?(view.action==='요청 검토'?'승인 검토':view.action):view.label==='후속 인계 차단'?'인계 차단':view.label==='모더레이터 개입'?'개입 확인':view.label==='관찰 오류'?'관찰 오류':'보류 확인';
  return <article className="work-card" data-tone={view.color} aria-label={`${name} · ${task.title}`}>
   <button className="work-detail" title={task.title+' · '+view.summary} onClick={onOpen}
     aria-label={`${name} ${view.label} ${task.title} ${view.summary} ${review?'작업 보기':view.action}`}>

@@ -1,4 +1,4 @@
-import {approvalLabel} from './attention.ts';
+import {approvalLabel,heldStage,holdLabel} from './attention.ts';
 import type {Task,Room,RoomSummary} from './api.ts';
 
 export function chatCard(room:RoomSummary){
@@ -26,7 +26,7 @@ export function taskCard(task:Task,room:Room){
      [...kinds].map(([name,count])=>name+' '+count+'건').join(' · ');
    return {...base,label:'승인 대기',color:'orange',summary,action:approvals.length>1?approvals.length+'건 검토':'요청 검토',approvalId:approval.id};
  }
- if(flow&&['held','blocked'].includes(flow.state))return {...base,flowId:flow.id,label:'협업 보류',color:'orange',summary:excerpt(flow.reason||flow.note)||'모더레이터 확인이 필요합니다',action:'문제 확인'};
+ if(flow&&heldStage(flow)===task.id&&['held','blocked'].includes(flow.state))return {...base,flowId:flow.id,label:holdLabel(flow),color:'orange',summary:excerpt(flow.reason||flow.note)||'모더레이터 확인이 필요합니다',action:'문제 확인'};
  if(task.state==='stop_requested')return {...base,label:'중지 확인 중',summary:'종료 대기'};
  if(['failed','interrupted','detached'].includes(task.state))return {...base,label:task.state==='failed'?'실행 실패':'결과 미확인',color:'red',summary:excerpt(result?.reason)||'복구 가능 여부 확인',action:'문제 확인'};
  if(task.state==='stopped')return {...base,label:'중지됨',summary:'실행 기록 있음',action:'기록 보기'};

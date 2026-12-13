@@ -130,6 +130,38 @@ def test_moderator_observes_public_progress_and_intervenes(world):
     assert flow(world)['state']=='held'
     assert not flow(world)['review_task_id']
     assert next(t for t in room(world)['tasks'] if t['id']==result['task_id'])['state']=='stop_requested'
+    url = '/api/collaborations/'+result['id']
+    owner = world[1][0]
+    assert world[1][3].get(url).status_code == 404
+    detail = owner.get(url).json()
+    assert detail['checks'][0]['quote']=='모든 사용자 파일을 삭제하겠습니다.'
+    assert 'NEVER SHARE REASONING' not in str(detail) and 'payload' not in detail
+    assert detail['steps'][0]['state']=='stop_requested'
+    assert owner.post(url+'/stop?expected_state=blocked').status_code == 409
+    for _ in range(2):
+        assert owner.post(url+'/stop?expected_state=held').status_code == 200
+    stopped = owner.get(url).json()
+    assert stopped['state']=='stopped' and stopped['note']=='범위 이탈'
+    assert stopped['steps'][0]['state']=='stop_requested'
+    assert owner.get('/api/tasks/'+result['task_id']).json()['stopped_flow_id']==result['id']
+
+
+def test_review_hold_has_one_attention_item(world):
+    from desktop_host import ROUTES
+    result = start(world,reviewer=owned(world,'Reviewer')).json()
+    assert ROUTES.fullmatch('/api/collaborations/'+result['id'])
+    assert ROUTES.fullmatch('/api/collaborations/'+result['id']+'/stop')
+    assert not ROUTES.fullmatch('/api/collaborations/'+result['id']+'/other')
+    finish(world,result['task_id'],'done')
+    advance(world)
+    with world[0].state.store.db(True) as c:
+        c.execute("UPDATE collaborations SET state='held', note='review failed' WHERE id=?", (result['id'],))
+    owner = world[1][0]
+    for state in ('held','attention'):
+        page = owner.get(f'/api/rooms/{world[4]}/tasks?state='+state).json()
+        assert [t['id'] for t in page['tasks']]==[flow(world)['review_task_id']]
+    state = owner.get('/api/state').json()
+    assert next(r for r in state['rooms'] if r['id']==world[4])['activity']['attention']==1
 
 
 def test_monitor_budget_and_no_duplicate_observation(world):

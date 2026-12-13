@@ -99,6 +99,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
     return ()=>observer.disconnect();
   },[opened,browsing,scrollArea,task?.id,!!live]);
   const view=task&&live?taskCard(task,live):null;
+  const closedFlow=task&&(task.stopped_flow_id||live?.collaborations.find(f=>f.state==='stopped'&&(f.review_task_id===task.id||f.worker_task_id===task.id))?.id);
   const page=archive.page;
   const resetPosition=()=>{position.current=0;prior.current='';if(area.current)area.current.scrollTop=0;};
   const search=(q:string,state:string)=>{
@@ -173,6 +174,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
             {task.elapsed_seconds!=null&&<span>경과 {duration(task.elapsed_seconds)}</span>}
           </div>}
         </header>
+        {closedFlow&&<button className="flow-record" onClick={()=>onProblem(closedFlow)}>후속 인계 종료 · 협업 기록<IconChevronRight size={14}/></button>}
         <TaskBody inspect={()=>{setError('');setReview(archive);}} model={model} onRequest={onRequest} key={task.id} task={task} summary={view.summary} archive={archive} busy={busy} run={run} onUpdated={onUpdated}/>
       </>}
     </div>

@@ -66,7 +66,12 @@ def install(app, store, actor, orca_owner):
             if not task:
                 raise HTTPException(404, '작업을 찾을 수 없습니다.')
             room = store.room(c, task['room_id'], user['id'])
-            return task_view(task, user['id'], room['owner_id'], queue_positions(c))
+            result = task_view(task, user['id'], room['owner_id'], queue_positions(c))
+            flow = c.execute("""SELECT id FROM collaborations WHERE room_id=? AND state='stopped'
+                AND ? IN (worker_task_id,review_task_id)""", (task['room_id'],tid)).fetchone()
+            if flow:
+                result['stopped_flow_id'] = flow['id']
+            return result
 
     @app.get('/api/rooms/{rid}/tasks')
     def history(rid: str, q: str = Query(default='', max_length=200),
@@ -89,7 +94,7 @@ def install(app, store, actor, orca_owner):
                     SELECT 1 FROM provider_approvals p WHERE p.task_id=t.id AND p.owner_id=?
                     AND p.status='pending' AND p.expires>?))"""
                 held = """EXISTS(SELECT 1 FROM collaborations f WHERE f.room_id=t.room_id
-                    AND f.state IN ('held','blocked') AND t.id IN (f.worker_task_id,f.review_task_id))"""
+                    AND f.state IN ('held','blocked') AND t.id=COALESCE(f.review_task_id,f.worker_task_id))"""
                 if state=='attention':
                     clauses.append(f"({waiting} OR {held} OR t.state IN ('failed','interrupted','detached'))")
                 else:

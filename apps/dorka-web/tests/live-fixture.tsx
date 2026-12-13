@@ -35,6 +35,20 @@ if(preview||location.search.includes('crew')){
  }
  approvals.push({id:'fixture-approval',task_id:'task-wait',kind:'명령 실행 승인',details:{command:'npm test',cwd:'Dorka / web',reason:'체험용 예시입니다. 승인해도 명령을 실행하지 않습니다.'}});
 }
+if(location.search.includes('moderation')){
+ const mismatch=location.search.includes('mod-error'),noRights=location.search.includes('member-view'),active=location.search.includes('pending-stop');
+ const text='작업실에서 접은 화면의 카드 높이만 줄여 주세요. 색과 버튼 순서는 유지하세요.';
+ const note=mismatch?'관찰 결과 확인 필요 · 개입 근거 발화와 수정 지시를 확인할 수 없습니다.':'요청에 없던 색상과 버튼 순서 변경을 제안했습니다.';
+ const task={room_id:'a',created:Date.now()/1000,can_stop:false};
+ tasks.push({...task,id:'work-done',agent_id:'work',title:'카드 높이 조절',state:'completed',result:{text:'카드 높이를 36px로 조절했습니다.'}},
+ {...task,id:'review-active',agent_id:'wait',title:'검토 · 카드 높이 조절',state:active?'stop_requested':'stopped',result:{text:'버튼 위치와 색도 바꾸겠습니다.'}},
+ {...task,id:'blocked-worker',agent_id:'queue',title:'대화 제목 변경',state:'completed',result:{text:'대화 제목 예시입니다.'}});
+ flows.push({id:'held-review',room_id:'a',state:'held',request_text:text,worker_task_id:'work-done',review_task_id:'review-active',
+   reviewer_id:'wait',moderator_id:'error',note,can_stop:!noRights,checks:[{action:'continue',source_task_id:'work-done',observed:'카드 높이를 36px로 조절했습니다.',reason:'요청 범위 안입니다.'},
+    {action:mismatch?'error':'hold',source_task_id:'review-active',observed:'1차 결과 검토가 끝났습니다. 버튼 위치와 색도 바꾸겠습니다.',reason:note,
+      correction:mismatch?'':'높이만 검토하고 색상과 버튼 순서는 유지하세요.'}]},
+ {id:'blocked-stage',room_id:'a',state:'blocked',worker_task_id:'blocked-worker',note:'검토자 설정 또는 연결이 변경되어 자동 인계를 보류했습니다.',request_text:'대화 제목을 변경하세요.',can_stop:!noRights,checks:[]});
+}
 if(attentionDemo&&approvals.length){
   const when=Date.now()/1000;
   const file='Dorka / web / '+('디자인가이드-'.repeat(16))+'설정';
@@ -128,7 +142,7 @@ function summary(room:typeof rooms[number]){
  return {...room,activity:{
   running:list.filter(t=>t.state==='running').length,
   queued:list.filter(t=>t.state==='queued').length,
-  attention:list.filter(t=>t.state==='failed'||approvals.some(a=>a.task_id===t.id)||flows.some(f=>f.worker_task_id===t.id&&['held','blocked'].includes(f.state))).length,
+  attention:list.filter(t=>t.state==='failed'||approvals.some(a=>a.task_id===t.id)||flows.some(f=>(f.review_task_id||f.worker_task_id)===t.id&&['held','blocked'].includes(f.state))).length,
   latest_title:list[0]?.title??''
  },participants:members(room.id).map(({id,name,role,character_id})=>({id,name,role,character_id}))};
 }
@@ -152,6 +166,19 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(path==='/api/auth/logout'){authenticated=false;return {};}
  if(!authenticated)throw new ApiError(401,'로그인이 필요합니다.');
  if(owner!==me.id)throw new ApiError(409,'계정 변경','account_changed');
+ if(method==='GET'&&path.startsWith('/api/collaborations/')){
+   const f=flows.find(f=>f.id===path.split('/')[3]);
+   if(!f)throw new ApiError(404,'협업 기록이 없습니다.');
+   const steps=tasks.filter(t=>t.id===f.worker_task_id||t.id===f.review_task_id);
+   return structuredClone({...f,room_id:'a',steps,checks:(f.checks??[]).map((c:any)=>c.action==='hold'?{...c,quote:'버튼 위치와 색도 바꾸겠습니다.'}:c)});
+ }
+ if(method==='POST'&&path.startsWith('/api/collaborations/')&&path.includes('/stop')){
+   const f=flows.find(f=>f.id===path.split('/')[3]);
+   if(!f?.can_stop)throw new ApiError(403,'종료 권한이 없습니다.');
+   f.state='stopped';for(const t of tasks)if(t.id===f.worker_task_id||t.id===f.review_task_id)t.stopped_flow_id=f.id;
+   if(location.search.includes('stop-lost'))throw new ApiError(0,'응답 유실');
+   return {ok:true};
+ }
  if(method==='GET'&&path==='/api/tasks/review/changes')return {...reviewRoot,files:reviewFiles,truncated:reviewFiles.length===500};
  if(method==='GET'&&path.startsWith('/api/tasks/review/changes/diff?')){
    const params=new URLSearchParams(path.split('?')[1]),name=params.get('path')||'',staged=params.get('staged')==='true';
@@ -180,7 +207,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const query=params.get('q')??'',state=params.get('state')??'',room_id=path.split('/')[3];
   const hits=roomTasks(room_id).filter(t=>{
    const pending=approvals.some(a=>a.task_id===t.id);
-   const held=flows.some(f=>['held','blocked'].includes(f.state)&&(f.worker_task_id===t.id||f.review_task_id===t.id));
+   const held=flows.some(f=>['held','blocked'].includes(f.state)&&(f.review_task_id||f.worker_task_id)===t.id);
    const attention=pending||held||['failed','interrupted','detached'].includes(t.state);
    return (!state||state===t.state||(state==='approval'&&pending)||(state==='active'&&!pending&&!held&&t.state==='running')||
      (state==='held'&&held&&!pending)||(state==='attention'&&attention))&&

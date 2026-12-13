@@ -48,9 +48,11 @@ export type LocalConnection={id:string;name:string;base_url:string;models:string
   revision:number;check:ModelCheck|null};
 export type State = {me:Identity;local_connections?:LocalConnection[];rooms:RoomSummary[];agents:Agent[];connections:Connection[];history:{projects:Project[];job:Job|null;onboarding_complete:boolean}};
 export type Message = {id:string;room_id:string;sender_id:string;created:number;target_kind?:string;target_id?:string;sender_name:string;body:string;seq:number;target_name:string};
-export type Task = {id:string;room_id?:string;title:string;state:string;agent_id:string;agent_name?:string;requester_name?:string;created?:number;ended?:number|null;updated?:number;elapsed_seconds?:number;active_seconds?:number;error?:string;can_stop:boolean;can_recover?:boolean;can_inspect_changes?:boolean;queue_position?:number|null;result:Record<string,unknown>|null};
+export type Task = {id:string;stopped_flow_id?:string;room_id?:string;title:string;state:string;agent_id:string;agent_name?:string;requester_name?:string;created?:number;ended?:number|null;updated?:number;elapsed_seconds?:number;active_seconds?:number;error?:string;can_stop:boolean;can_recover?:boolean;can_inspect_changes?:boolean;queue_position?:number|null;result:Record<string,unknown>|null};
 export type Approval = {id:string;expires?:number;task_id:string;kind:string;details:Record<string,unknown>};
-export type Collaboration = {id:string;message_id?:string;state:string;reason?:string;note?:string;worker_task_id:string;review_task_id?:string;moderation?:Record<string,unknown>};
+export type Check = {source_task_id:string;action:string;reason?:string;observed?:string;quote?:string;correction?:string};
+export type Step = Pick<Task,'id'|'state'|'agent_id'|'title'>;
+export type Collaboration = {id:string;room_id?:string;steps?:Step[];checks?:Check[];request_text?:string;can_stop?:boolean;moderator_id?:string;message_id?:string;state:string;reason?:string;note?:string;worker_task_id:string;review_task_id?:string;moderation?:Record<string,unknown>};
 export type Room = {room:RoomSummary;latest_message_seq?:number;server_time?:number;members:{kind:string;participant_id:string;draining?:boolean|number;profile:Agent}[];messages:Message[];tasks:Task[];approvals:Approval[];collaborations:Collaboration[];objects:{id:string;kind:string;name:string}[]};
 export type HistoryChat = {id:string;title:string;provider:string;room_id:string;context:string;imported?:number;reference?:string;body:{limited?:boolean;omitted_messages?:number;messages:{role:string;text:string}[]};total:number;offset:number};
 export type Candidate = {id:string;title:string;provider:string;project_path:string;modified?:number};

@@ -76,8 +76,43 @@ class Collaboration:
                     store.moderation.install(c,cid,body.moderator_id,rid,user)
             return {'id':cid,'task_id':task['id']}
 
+        @app.get('/api/collaborations/{cid}')
+        def details(cid: str,user=Depends(actor)):
+            with store.db() as c:
+                flow = c.execute('SELECT * FROM collaborations WHERE id=?',(cid,)).fetchone()
+                if not flow:
+                    raise HTTPException(404,'협업 기록을 찾을 수 없습니다.')
+                room = store.room(c,flow['room_id'],user['id'])
+                payload = json.loads(flow['payload'])
+                data = {key:flow[key] for key in ('id','room_id','state','worker_task_id','review_task_id','note')}
+                data.update(request_text=payload['text'],moderator_id=payload.get('moderator_id',''),
+                            can_stop=user['id'] in (flow['requester_id'],room['owner_id']),checks=[],steps=[])
+                for tid in (flow['worker_task_id'],flow['review_task_id']):
+                    step = c.execute('SELECT id,title,agent_id,state FROM tasks WHERE id=? AND room_id=?',
+                                     (tid,flow['room_id'])).fetchone()
+                    if step:
+                        data['steps'].append(dict(step))
+                for check in c.execute("""SELECT source_task_id,observed,action,reason,correction,t.result
+                    FROM moderation_checks m LEFT JOIN tasks t ON t.id=m.task_id AND t.room_id=?
+                    WHERE m.collaboration_id=? ORDER BY m.created""",(flow['room_id'],cid)):
+                    row = dict(check)
+                    raw = row.pop('result')
+                    if row['action']=='hold' and raw:
+                        # Older records retain the verified quote only in the original monitor response.
+                        try:
+                            report = json.loads(json.loads(raw)['text'])
+                            quote = report.get('quote')
+                            if (report.get('action')=='hold' and report.get('reason')==row['reason']
+                                    and report.get('correction')==row['correction'] and isinstance(quote,str)
+                                    and quote and quote in row['observed']):
+                                row['quote'] = quote
+                        except (ValueError,TypeError,AttributeError,KeyError):
+                            pass
+                    data['checks'].append(row)
+                return data
+
         @app.post('/api/collaborations/{cid}/stop')
-        def stop(cid: str,user=Depends(actor)):
+        def stop(cid: str,expected_state: str='',user=Depends(actor)):
             with store.db(True) as c:
                 row = c.execute('SELECT * FROM collaborations WHERE id=?',(cid,)).fetchone()
                 if not row:
@@ -85,6 +120,8 @@ class Collaboration:
                 room = store.room(c,row['room_id'],user['id'])
                 if user['id'] not in (row['requester_id'],room['owner_id']):
                     raise HTTPException(403,'요청자 또는 방 관리자만 전체 흐름을 중지할 수 있습니다.')
+                if expected_state and row['state'] not in (expected_state,'stopped'):
+                    raise HTTPException(409,'협업 상태가 바뀌었습니다. 기록을 다시 확인하세요.')
                 if row['state'] in ('completed','stopped'):
                     return {'ok':True}
                 monitor_tasks = [r[0] for r in c.execute('SELECT task_id FROM moderation_checks WHERE collaboration_id=?',(cid,))]
@@ -94,7 +131,8 @@ class Collaboration:
                         store.settle(c,task,'stopped')
                     elif task and task['state'] == 'running':
                         c.execute("UPDATE tasks SET state='stop_requested',updated=? WHERE id=?",(time.time(),tid))
-                self.update(c,row,'stopped','후속 인계를 중지했습니다. 진행 중인 외부 실행의 중지 여부는 각 작업 상태를 확인하세요.')
+                note = row['note'] if row['state'] in ('held','blocked') else ''
+                self.update(c,row,'stopped',note or '후속 인계를 중지했습니다. 진행 중인 외부 실행의 중지 여부는 각 작업 상태를 확인하세요.')
                 store.audit(c,row['room_id'],user['id'],'collaboration.stop_requested',cid)
             return {'ok':True}
 

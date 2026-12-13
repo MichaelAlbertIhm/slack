@@ -2,13 +2,17 @@ import type {Approval,Collaboration,Room,Task} from './api.ts';
 
 export type AttentionItem={task:Task;approvals:Approval[];holds:Collaboration[];problem:boolean};
 
+export const heldStage=(f:Collaboration)=>f.review_task_id||f.worker_task_id;
+export const holdLabel=(f:Collaboration)=>f.state==='blocked'?'후속 인계 차단':
+  f.checks?.some(c=>c.action==='hold')?'모더레이터 개입':f.checks?.some(c=>c.action==='error')?'관찰 오류':'협업 보류';
+
 export function attentionItems(room:Room):AttentionItem[]{
   const items:AttentionItem[]=[];
   const deadline=(a:Approval)=>a.expires??Number.MAX_SAFE_INTEGER;
   for(const task of room.tasks){
     const approvals=room.approvals.filter(a=>a.task_id===task.id).sort((a,b)=>deadline(a)-deadline(b));
     const holds=room.collaborations.filter(c=>['held','blocked'].includes(c.state)&&
-      (c.worker_task_id===task.id||c.review_task_id===task.id));
+      heldStage(c)===task.id);
     const problem=['failed','interrupted','detached'].includes(task.state);
     if(approvals.length||holds.length||problem)items.push({task,approvals,holds,problem});
   }

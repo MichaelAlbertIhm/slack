@@ -49,8 +49,10 @@ export function roomCrew(room:Room,owner=''):CrewCardData[]{
   const usage=current?.result?.usage as {totalTokens?:unknown}|undefined;
   const tokens=typeof usage?.totalTokens==='number'&&Number.isSafeInteger(usage.totalTokens)&&usage.totalTokens>=0?usage.totalTokens:null;
   const held=issue?.holds.some(h=>h.state==='held');
+  const intervention=issue?.holds.some(h=>h.state==='held'&&h.checks?.some(c=>c.action==='hold'));
+  const interrupted=issue?.holds.some(h=>h.checks?.some(c=>c.action==='error'));
   const attentionAction=issue?.approvals.length?'검토':issue?.holds.length?'보류':'오류';
-  const attentionLabel=issue?.approvals.length?'승인 '+issue.approvals.length:held?'개입 확인':issue?.holds.length?'보류 확인':'오류 확인';
+  const attentionLabel=issue?.approvals.length?'승인 '+issue.approvals.length:interrupted?'관찰 오류':intervention?'개입 확인':held?'보류 확인':issue?.holds.length?'인계 차단':'오류 확인';
   const provider=providerName(a),unavailable=requestLimit(m,owner);
   return {id:a.id,name:a.name,role:a.role,provider,character:a.character_id,state,unavailable,
    task:state==='idle'?unavailable||provider:current?.title||'작업 확인 필요',

@@ -22,6 +22,7 @@ export class Workspace {
   private navigation=0;
   private refreshRequest:Promise<void>|null=null;
   private sending=new Set<string>();
+  readonly closingFlows=new Map<string,'pending'|'unknown'|'accepted'>();
   readonly approvalAttempts=new Map<string,'sending'|'unknown'|'accepted'>();
   constructor(api:Transport,owner:string,notify=()=>{}){this.api=api;this.owner=owner;this.notify=notify;}
   get draft(){return this.drafts.get(this.selected);}

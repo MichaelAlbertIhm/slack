@@ -1,3 +1,4 @@
+import {readFlow} from '../src/moderation.ts';
 import {spawn} from 'node:child_process';import {createInterface} from 'node:readline';import assert from 'node:assert/strict';import path from 'node:path';
 import {Workspace} from '../src/workspace.ts';import {ApiError} from '../src/api.ts';
 import {newProfile,presets} from '../src/placement.ts';
@@ -54,6 +55,9 @@ try{
  const archive=new TaskArchive(client,me.id,first);await archive.load('TODO','queued');
  assert.equal(archive.page.tasks.length,1);await archive.select(archive.page.tasks[0].id);
  assert.equal(archive.selected.can_stop,true);await archive.act('stop');assert.equal(archive.selected.state,'stopped');
+ const activity=await readFlow(w,w.room.collaborations[0].id);
+ assert.equal(activity.steps[0].state,'stopped');assert.equal(activity.request_text,'TODO 확인');assert.equal(activity.can_stop,true);
+ assert.ok(!('payload' in activity));assert.ok(!('context_text' in activity));
  await archive.load('TODO','stopped');assert.equal(archive.page.tasks.length,1);
  w.draft.edit({text:'다시 이어갈 초안',selection_start:0,selection_end:0});await w.flushAll();
  await client.request('POST','/api/auth/logout');await assert.rejects(w.refresh(),e=>e.status===401);

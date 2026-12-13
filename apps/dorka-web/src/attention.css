@@ -83,3 +83,13 @@ html[data-style=ship] .decision-controls>.mantine-Button-root {width:100%}
 .decision-controls .decision-actions .mantine-Button-root {position:relative;overflow:visible}
 .decision-actions button::after {content:"";position:absolute;inset:-6px 0}
 .decision-controls {padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.attention-item[data-single=true] {position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:0 6px;gap:8px}
+.attention-item[data-single=true] header {margin:0;min-width:0}
+.attention-item[data-single=true] .issue-row {border:0;margin:0;gap:4px;font-size:var(--text-sub);padding:2px 0}
+.attention-item[data-single=true] .issue-row::after {content:'';position:absolute;inset:0}
+.attention-item[data-single=true]:has(.issue-row:hover) {background:#20364b}
+.attention-item[data-single=true] .issue-row:focus-visible::after {outline:2px solid #8de4d1;border-radius:6px}
+@media(max-width:369px){
+  .attention-item[data-single=true] .issue-row svg:first-child {display:none}
+  .attention-item[data-single=true] .attention-identity strong {display:none}
+}

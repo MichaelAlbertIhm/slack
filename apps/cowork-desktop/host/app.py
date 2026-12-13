@@ -687,8 +687,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 SELECT p.task_id FROM provider_approvals p JOIN tasks pending ON pending.id=p.task_id
                     WHERE p.status='pending' AND p.owner_id=? AND pending.state='running'
                     AND p.expires>CAST(strftime('%s','now') AS REAL)
-                UNION SELECT worker_task_id FROM collaborations WHERE state IN ('held','blocked')
-                UNION SELECT review_task_id FROM collaborations WHERE state IN ('held','blocked')
+                UNION SELECT COALESCE(review_task_id,worker_task_id) FROM collaborations WHERE state IN ('held','blocked')
             ) SELECT t.room_id,
                 SUM(t.state IN ('running','stop_requested')) running,
                 SUM(t.state='queued') queued,

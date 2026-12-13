@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Button,Drawer,Modal} from '@mantine/core';
 import {IconAlertCircle,IconChevronRight,IconClock,IconFile,IconPlayerPause,IconTerminal2} from '@tabler/icons-react';
 import type {Approval,Room,Task} from './api';
-import {approvalFields,approvalLabel,approvalSummary,permissionPaths,remainingSeconds,timeLeft} from './attention';
+import {holdLabel,approvalFields,approvalLabel,approvalSummary,permissionPaths,remainingSeconds,timeLeft} from './attention';
 import type {AttentionItem} from './attention';
 import {characterImage} from './characters';
 import type {Workspace} from './workspace';
@@ -60,7 +60,7 @@ export function AttentionPanel({room,pick,items,opened,reviewing,extra,onClose,o
     {(pick?!items.some(i=>i.task.id===pick&&i.approvals.length):items.length+extra===0)&&<div className="attention-empty" role="status">
       <strong>확인할 작업이 없습니다</strong><Button onClick={onClose}>대화로 돌아가기</Button>
     </div>}
-    {items.filter(i=>!pick||(i.task.id===pick&&i.approvals.length)).map(({task,approvals,holds,problem})=><article key={task.id} className="attention-item">
+    {items.filter(i=>!pick||(i.task.id===pick&&i.approvals.length)).map(({task,approvals,holds,problem})=><article key={task.id} className="attention-item" data-single={approvals.length+Number(problem)+holds.length===1&&!approvals[0]?.expires}>
       <header><TaskIdentity task={task} room={room}/><h3 title={task.title}>{task.title||'제목 없는 작업'}</h3></header>
       {approvals.map((approval,index)=>{
         const left=remainingSeconds(approval.expires,room.server_time,elapsed);
@@ -75,9 +75,9 @@ export function AttentionPanel({room,pick,items,opened,reviewing,extra,onClose,o
           </small>}
         </button>;
       })}
-      {!pick&&holds.map(flow=><button className="issue-row" key={flow.id} onClick={e=>{prior.current=e.currentTarget;onFlow(flow.id);}}>
-        <IconPlayerPause size={16}/><span>협업 보류</span><IconChevronRight size={16}/></button>)}
-      {!pick&&problem&&<button className="issue-row failed" onClick={()=>onTask(task)}>
+      {!pick&&holds.map(flow=><button className="issue-row" aria-label={task.title+' · '+holdLabel(flow)} key={flow.id} onClick={e=>{prior.current=e.currentTarget;onFlow(flow.id);}}>
+        <IconPlayerPause size={16}/><span>{holdLabel(flow)}</span><IconChevronRight size={16}/></button>)}
+      {!pick&&problem&&<button className="issue-row failed" aria-label={task.title+' · '+(task.state==='failed'?'실행 실패':'결과 미확인')+' · '+(task.can_recover?'복구 확인':'기록 확인')} onClick={()=>onTask(task)}>
         <IconAlertCircle size={16}/><span>{task.state==='failed'?'실행 실패':'결과 미확인'} · {task.can_recover?'복구 확인':'기록 확인'}</span><IconChevronRight size={16}/>
       </button>}
     </article>)}
