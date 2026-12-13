@@ -253,7 +253,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   <Modal zIndex={350} opened={!!selectedFlow} onClose={()=>setFlowId('')} title="협업 보류" centered>
     {selectedFlow&&<Stack><Text fw={600}>{taskLabel(selectedFlow.worker_task_id)}</Text><Text>{selectedFlow.reason||selectedFlow.note||'후속 작업이 보류됐습니다.'}</Text><details><summary>개입 근거</summary><pre className="live-json">{JSON.stringify(selectedFlow.moderation??selectedFlow,null,2)}</pre></details></Stack>}
   </Modal>
-  <CodexSettings model={model} opened={codexOpen} onClose={()=>setCodexOpen(false)} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
+  <CodexSettings demo={demo} model={model} opened={codexOpen} onClose={()=>setCodexOpen(false)} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
   <HistoryPanel model={model} opened={historyOpen} startImport={startImport} onNewRoom={first?()=>{setHistoryOpen(false);create();}:undefined} reference={historyReference} onClose={()=>setHistoryOpen(false)} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
   <NewRoomDialog model={model} opened={newRoom} onClose={()=>setNewRoom(false)} onExpired={onExpired}/>
   {team&&room&&model.selected===room.room.id&&<TeamPanel key={'team:'+room.room.id} model={model} room={room} onExpired={onExpired}

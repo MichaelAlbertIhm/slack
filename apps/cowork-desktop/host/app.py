@@ -556,12 +556,16 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             if connection['status']!='connected':
                 fail(409,'먼저 Codex 계정을 확인하세요.')
             aid=body.agent_id or uid()
+            unchanged=False
             if body.agent_id:
                 agent=c.execute('SELECT * FROM agents WHERE id=? AND owner_id=?',(aid,user['id'])).fetchone()
                 if not agent:
                     fail(403,'소유한 작업자만 연결할 수 있습니다.')
                 if agent['revision']!=body.revision:
                     fail(409,'작업자 설정이 바뀌었습니다. 다시 확인하세요.')
+                current=json.loads(agent['binding'])
+                unchanged=(current.get('provider')=='codex' and current.get('connection_id')==cid
+                           and current.get('target_id')==body.target_id and current.get('connected') is True)
                 if c.execute("SELECT 1 FROM tasks WHERE agent_id=? AND state IN ('queued','running','stop_requested')",(aid,)).fetchone():
                     fail(409,'진행 중인 작업이 끝난 뒤 연결을 변경하세요.')
             for other in c.execute('SELECT id,binding FROM agents WHERE id!=?',(aid,)):
@@ -571,10 +575,11 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 c.execute('INSERT INTO agents(id,owner_id,name,role,avatar,shared,spec,binding,character_id) VALUES(?,?,?,?,?,?,?,?,?)',
                           (aid,user['id'],body.name,body.role,'fox',False,AgentSpec().model_dump_json(),'{}','sora'))
                 store.audit(c,rid,user['id'],'agent.created',aid)
-            binding={'provider':'codex','connection_id':cid,'target_id':body.target_id,'connected':True}
-            c.execute('UPDATE agents SET binding=?,revision=revision+1 WHERE id=?',(encode(binding),aid))
+            if not unchanged:
+                binding={'provider':'codex','connection_id':cid,'target_id':body.target_id,'connected':True}
+                c.execute('UPDATE agents SET binding=?,revision=revision+1 WHERE id=?',(encode(binding),aid))
             store.add_agent(c,rid,aid,user['id'])
-            store.audit(c,rid,user['id'],'agent.binding.changed',aid)
+            store.audit(c,rid,user['id'],'agent.placed' if unchanged else 'agent.binding.changed',aid)
             receipt={'id':aid,'room_id':rid,'target_id':body.target_id}
             store.connections.record_operation(c,user['id'],'deploy',body.client_id,payload,receipt)
             return receipt

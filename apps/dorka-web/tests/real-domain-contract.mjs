@@ -58,7 +58,11 @@ try{
  await auth.request('POST','/api/auth/google/start');const secondAuth=await auth.request('GET','/api/auth/status');assert.equal(secondAuth.me.id,me.id);
  const next=new Workspace(api(me.id),me.id);await next.selectRoom(first);assert.equal(next.draft.content.text,'다시 이어갈 초안');
  const setup=new CodexSetup(next);setup.cwd=process.argv[3];setup.mode='isolated';await setup.create();assert.equal(setup.checked,true);
- await setup.newTarget();await setup.deploy();await setup.prepareRequest();
+ await setup.newTarget();await setup.deploy();
+ const beforeAssignment=structuredClone(next.draft.content);
+ await assert.rejects(setup.prepareRequest(),/담당자 변경/);
+ assert.deepEqual(next.draft.content,beforeAssignment);
+ await setup.prepareRequest(true);
  assert.equal(next.draft.content.text,'다시 이어갈 초안');assert.equal(next.draft.content.recipient,setup.deployed);
  await next.submit();assert.equal(next.room.tasks.length,2);
  assert.equal(next.room.members.find(m=>m.participant_id===setup.deployed).profile.capability_status,'codex');

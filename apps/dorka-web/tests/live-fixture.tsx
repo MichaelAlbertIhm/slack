@@ -18,6 +18,9 @@ const rooms=[{id:'a',name:'첫 작업실'},{id:'b',name:'두 번째 작업실'},
 
 let simulateConflict=location.search.includes('draft-conflict');
 let loseReceipt=location.search.includes('lost-receipt');
+const simulatedThreads:any[]=[];
+const simulatedDeployments=new Map<string,{id:string;room_id:string}>();
+const loggedInto=new Set<string>();
 const placements=new Map<string,{id:string;room_id:string}>();
 let receiptLost=location.search.includes('lost-placement');
 const drafts=new Map<string,any>();const messages:any[]=[];const tasks:any[]=[];
@@ -105,7 +108,7 @@ function summary(room:typeof rooms[number]){
  },participants:members(room.id).map(({id,name,role,character_id})=>({id,name,role,character_id}))};
 }
 const historyProjects:any[]=[];let historyJob:any=null;
-if(!firstVisit&&(preview||location.search.includes('cards')))historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',room_id:'b',chat_count:1});
+if(!firstVisit&&(preview||location.search.includes('cards')))historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',path:'C:/fixture',room_id:'b',chat_count:1});
 const historyCandidate={id:'fixture-candidate',title:'프로젝트 설계 검토',provider:'codex',project_path:'C:/fixture/dorka'};
 const library=[{id:'fixture-chat',title:historyCandidate.title,provider:'codex',project_id:'fixture-project',project_name:'Dorka 프로젝트'}];
 if(location.search.includes('many')){
@@ -182,7 +185,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   }
   if(path==='/api/history/import'){
     if(firstVisit&&!rooms.some(r=>r.id==='b')){rooms.unshift({id:'b',name:'Dorka 프로젝트'});memberships.set('b',new Set());}
-    if(!historyProjects.length)historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',room_id:'b',chat_count:1});
+    if(!historyProjects.length)historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',path:'C:/fixture',room_id:'b',chat_count:1});
     const failed=location.search.includes('import-error')?body.candidate_ids.slice(-1):[];
     const failures=failed.map((id:string)=>({id,message:'기록이 변경되었습니다. 다시 탐색하세요.'}));
     const imported=body.candidate_ids.filter((id:string)=>!failed.includes(id)).map((id:string)=>({id:library[candidates.findIndex(c=>c.id===id)].id,candidate_id:id}));
@@ -206,10 +209,49 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
     return {...chat,reference,room_id:'b',body:{messages:historyMessages.slice(offset,offset+40)},total:historyMessages.length,offset};
   }
  }
- if(method==='POST'&&path==='/api/connections'){connections.push({id:'fixture-connection',name:body.name,mode:body.mode,cwd:body.cwd,status:'not_checked',account:{}});return {id:'fixture-connection'};}
- if(method==='POST'&&path.endsWith('/refresh')){connections[0].status='connected';connections[0].account={email:'fixture@example.test'};return {status:'connected',account:connections[0].account};}
- if(path.endsWith('/targets'))return method==='GET'?{targets:[{id:'fixture-target',connection_id:'fixture-connection',external_id:'test-thread',title:'기존 Codex 대화',cwd:'C:/fixture'}],next_cursor:null}:{id:'fixture-target',external_id:'test-thread'};
- if(path.endsWith('/deploy')){const added={...agent,id:'fixture-connected',name:body.name,role:body.role,capability_status:'codex',binding:{provider:'codex',connection_id:'fixture-connection',target_id:body.target_id}};if(!agents.some(a=>a.id===added.id))agents.push(added);const room=path.split('/')[3],roster=memberships.get(room)??new Set<string>();roster.add(added.id);memberships.set(room,roster);return {id:added.id,room_id:room};}
+ if(method==='POST'&&path==='/api/connections'){
+  const id=connections.length?'fixture-connection-'+connections.length:'fixture-connection';
+  connections.push({id,name:body.name,mode:body.mode,cwd:body.cwd,status:'not_checked',account:{}});return {id};
+ }
+ if(path.startsWith('/api/connections/')){
+  const [,, ,cid,op]=path.split('?')[0].split('/');
+  const conn=connections.find(c=>c.id===cid);
+  if(!conn)throw new ApiError(404,'알 수 없는 연결입니다.');
+  if(op==='login'){loggedInto.add(cid);return {message:'체험판 로그인 완료 · 계정을 확인하세요.'};}
+  if(op==='refresh'){
+    const login=conn.mode==='isolated'&&!loggedInto.has(cid);
+    conn.status=login?'login_required':'connected';conn.account=login?{}:{email:cid==='fixture-connection'?'fixture@example.test':'sample@example.test'};
+    return {status:conn.status,account:conn.account};
+  }
+  if(op==='targets'){
+    if(method==='POST'){
+      const id=crypto.randomUUID();
+      simulatedThreads.unshift({id,external_id:id,connection_id:cid,cwd:conn.cwd,title:'Dorka 새 대화'});
+      return {id,external_id:id};
+    }
+    const targets=simulatedThreads.filter(t=>t.connection_id===cid);
+    targets.push({id:'target-'+cid,connection_id:cid,external_id:'test-thread',title:'기존 Codex 대화',cwd:'C:/fixture'});
+    if(location.search.includes('threads'))for(let i=1;i<40;i++)targets.push({
+       id:cid+'item'+i,connection_id:cid,external_id:'long-external-'+i,title:i<3?'모바일 작업실 검토':'실행 기록 '+i,
+       cwd:'C:/examples/'+(i===1?'design':'frontend'),status:{type:i===1?'active':'idle'}
+    });
+    return {targets,next_cursor:null};
+  }
+ }
+ if(path.endsWith('/deploy')){
+  if(simulatedDeployments.has(body.client_id))return simulatedDeployments.get(body.client_id);
+  const [, , ,room, ,cid]=path.split('/');
+  const existing=agents.find(a=>a.id===body.agent_id);
+  if(body.agent_id&&(!existing||existing.revision!==body.revision))throw new ApiError(409,'작업자가 변경되었습니다.');
+  const added=existing??{...agent,id:crypto.randomUUID(),name:body.name,role:body.role};
+  if(added.binding?.target_id!==body.target_id){
+    added.binding={provider:'codex',connection_id:cid,target_id:body.target_id,connected:true};
+    added.capability_status='codex';added.revision++;
+  }
+  if(!existing)agents.push(added);
+  const roster=memberships.get(room)??new Set<string>();roster.add(added.id);memberships.set(room,roster);
+  const receipt={id:added.id,room_id:room};simulatedDeployments.set(body.client_id,receipt);return receipt;
+ }
  const id=path.split('?')[0].split('/')[3];
  if(method==='POST'&&path==='/api/rooms'){
   if(body.client_id&&roomWrites.has(body.client_id))return roomWrites.get(body.client_id);

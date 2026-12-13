@@ -58,6 +58,14 @@ def test_deployment_ownership_revision_and_target_conflict_leave_no_extra_profil
     agent=next(a for a in owner.get('/api/state').json()['agents'] if a['id']==aid)
     assert agent['spec']['persona']=='Careful reviewer'
     assert agent['character_id']=='sora'
+    # Joining an additional room with the same binding is not a profile edit.
+    second=owner.post('/api/rooms',json={'name':'Second room'}).json()['id']
+    response=owner.post(f'/api/rooms/{second}/connections/{cid}/deploy',
+                        json={**body,'revision':agent['revision'],'client_id':'deploy-second-room'})
+    assert response.status_code==200
+    room=owner.get(f'/api/rooms/{second}').json()
+    joined=next(m['profile'] for m in room['members'] if m['participant_id']==aid)
+    assert joined['revision']==agent['revision'] and joined['binding']==agent['binding']
 
 
 def test_deployment_does_not_rebind_active_worker_or_cross_connection(world,tmp_path):

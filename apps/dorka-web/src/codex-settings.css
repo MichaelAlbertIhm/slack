@@ -1,0 +1,45 @@
+html[data-style=ship] .codex-sheet {display:flex;flex-direction:column;background:#101e2e;overflow:hidden}
+html[data-style=ship] .codex-sheet .mantine-Drawer-header {flex:none;border-bottom:1px solid #2a4054}
+html[data-style=ship] .codex-sheet .codex-body {display:flex;flex-direction:column;min-height:0;flex:1;padding:0}
+.codex-scroll {overflow:auto;flex:1;min-height:0;padding:8px 14px 14px;overscroll-behavior:contain}
+.codex-body p {margin:8px 0;word-break:keep-all;overflow-wrap:anywhere;line-height:1.55}
+.codex-scroll :is(span,small,p,summary),.codex-footer>div>span,.codex-footer p {font-size:var(--text-sub);color:#bacfe1}
+.codex-body strong {font-weight:500;color:#e1edf9;font-size:var(--text-main)}
+.codex-scroll button {min-width:0;min-height:var(--control-hit);border:0;padding:0 6px;background:transparent;cursor:pointer;font-size:var(--text-sub);color:#91e0d1;border-radius:5px}
+.codex-scroll button:hover:enabled {background-color:#213a50}
+.codex-scroll button:disabled {cursor:default;opacity:.6}
+.codex-tabs,.codex-worker {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 10px}
+.codex-tabs button {background:#1d3044;font-size:var(--text-main);color:#c5d9eb}
+.codex-tabs button[aria-pressed=true] {background:#1a4047;border:1px solid #44706a;color:#9bead8}
+.codex-field,.codex-row {width:100%;display:grid;align-items:center;text-align:left;grid-template-columns:66px minmax(0,1fr);gap:6px;min-height:var(--list-row);margin:5px 0}
+.codex-field>span,.codex-scroll .codex-row>span {padding-inline:6px;white-space:nowrap}
+.codex-field :is(input,select) {width:100%;min-width:0;color:#dfebf7;min-height:var(--control-hit);border-radius:5px;border:1px solid #3c556c;background:#1a2c40;padding:2px 7px;font-size:var(--text-main);text-overflow:ellipsis}
+.codex-field input::placeholder {color:#a9bfd2}
+.codex-path {font-family:var(--font-mono);overflow-wrap:anywhere}
+.codex-line,.codex-suggestion,.codex-footer>div {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.codex-suggestion {justify-content:flex-start;width:100%;white-space:nowrap}
+.codex-scroll .codex-row {grid-template-columns:66px minmax(0,1fr) auto auto;padding-inline:0 6px;border-block-end:1px solid #294056;border-radius:0;min-height:var(--list-row)}
+.codex-row>strong,.codex-line>strong,.codex-suggestion small,.codex-option>*,.codex-footer>div>span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.codex-body small[data-ok=true],.codex-line small {color:#89dccd}
+.codex-account,.codex-location {margin:4px 0 10px;padding:2px 6px 6px;border-bottom:1px solid #2b4357}
+.codex-account button {background:#213750}
+.codex-line {padding:2px 6px;min-height:var(--list-row)}
+.codex-line small {display:flex;gap:4px;align-items:center}
+.codex-location summary {cursor:pointer;overflow-wrap:anywhere;line-height:var(--control-hit)}
+.codex-targets>p {padding-inline:6px;margin-top:0}
+.codex-targets .mantine-TextInput-root {margin-bottom:6px}
+.codex-scroll .codex-option {width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,32%);gap:8px;align-items:center;text-align:left;min-height:var(--list-row);border-bottom:1px solid #253c52;border-radius:0}
+.codex-scroll .codex-option[data-flag=true] {grid-template-columns:minmax(0,1fr) minmax(0,26%) 54px}
+.codex-option>span {text-align:right}
+.codex-option[aria-pressed=true] {background:#153b44}
+.codex-option>small {text-align:right;font-family:var(--font-mono)}
+.codex-footer {flex:none;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#152637;border-top:1px solid #2c4356}
+.codex-footer p {max-height:18dvh;overflow:auto;margin:0 0 8px}
+.codex-body .codex-caution,.codex-body [role=alert] {color:#ffcc98}
+html[data-style=ship] .codex-footer .mantine-Button-root {width:auto;flex:none}
+@media(max-width:359px){.codex-scroll,.codex-footer{padding-inline:10px}}
+@media(max-height:400px){.codex-footer{padding-block:6px}.codex-scroll{padding-top:4px}}
+.codex-footer .codex-refresh {background:transparent;border:0;min-height:var(--control-hit);cursor:pointer;color:#92dacc;font-size:var(--text-sub)}
+.codex-targets .codex-line>span {display:flex;align-items:center}
+.codex-footer>div>span {flex:1}
+.codex-scroll .codex-row strong {font-weight:400}
