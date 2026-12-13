@@ -1,6 +1,7 @@
 """Owner-scoped OpenAI-compatible endpoints; secrets remain DPAPI-encrypted in SQLite."""
 import base64
 import ctypes
+import hashlib
 from ctypes import wintypes
 import json
 import os
@@ -47,13 +48,20 @@ class Config(BaseModel):
     clear_key: bool = False
     models: list[str] = Field(default_factory=list, max_length=200)
     revision: int = 0
+    client_id: str = Field(default='', pattern=r'^(?:[a-zA-Z0-9-]{8,80})?$')
 
 
-class Probe(BaseModel):
+class CheckInput(BaseModel):
+    revision: int | None = None
+
+
+class Probe(CheckInput):
     model: str = Field(min_length=1, max_length=200)
 
 
 def validate(body):
+    if body.clear_key and body.api_key:
+        raise HTTPException(422, '키 입력과 삭제 중 하나만 선택하세요.')
     u = urlsplit(body.base_url)
     if u.scheme not in ('http', 'https') or not u.hostname or u.username or u.password or u.query or u.fragment:
         raise HTTPException(422, 'HTTP(S) 기본 URL을 입력하세요. 키·쿼리·로그인 정보는 URL에 넣지 마세요.')
@@ -99,9 +107,20 @@ class LocalAPI:
             cid = secrets.token_hex(16)
             encrypted = protect(body.api_key)
             with store.db(True) as c:
+                # Never retain request bodies, plaintext keys or key digests in the receipt table.
+                owner = user['id']
+                intent = hashlib.sha256(json.dumps([body.name, url, models]).encode()).hexdigest()
+                prior = store.connections.operation(c, owner, 'local_create', body.client_id, intent)
+                if prior:
+                    saved = self.row(c, prior['id'], owner)
+                    if saved['revision'] != 1 or not secrets.compare_digest(protect(saved['secret'], True), body.api_key):
+                        raise HTTPException(409, '이미 처리한 연결입니다. 저장된 설정을 확인하세요.')
+                    return prior
                 c.execute('INSERT INTO local_api_connections VALUES(?,?,?,?,?,?,1,?)',
                           (cid, user['id'], body.name, url, encrypted, json.dumps(models), time.time()))
-            return {'id': cid, 'message': '연결 설정을 저장했습니다.'}
+                receipt = {'id': cid, 'message': '연결 설정을 저장했습니다.'}
+                store.connections.record_operation(c, owner, 'local_create', body.client_id, intent, receipt)
+            return receipt
 
         @app.put('/api/local-api/{cid}')
         def update(cid: str, body: Config, user=Depends(actor)):
@@ -117,8 +136,11 @@ class LocalAPI:
                 secret = '' if body.clear_key else protect(body.api_key) if body.api_key else old['secret']
                 c.execute('UPDATE local_api_connections SET name=?,base_url=?,secret=?,models=?,revision=revision+1 WHERE id=?',
                           (body.name, url, secret, json.dumps(models), cid))
-                for a in c.execute('SELECT id,binding FROM agents').fetchall():
-                    if json.loads(a['binding']).get('connection_id') == cid:
+                for a in c.execute('SELECT id,binding FROM agents WHERE owner_id=?', (user['id'],)).fetchall():
+                    binding = json.loads(a['binding'])
+                    if binding.get('connection_id') == cid and binding.get('provider') == 'local_api':
+                        if binding.get('model') in json.loads(old['models']) and binding.get('model') not in models:
+                            raise HTTPException(409, '작업자에 연결된 모델입니다. 다른 모델로 연결한 뒤 제외하세요.')
                         c.execute('UPDATE agents SET revision=revision+1 WHERE id=?', (a['id'],))
             return {'id': cid, 'message': '연결 설정을 갱신했습니다.'}
 
@@ -137,16 +159,18 @@ class LocalAPI:
             return {'ok': True}
 
         @app.post('/api/local-api/{cid}/models')
-        def models(cid: str, user=Depends(actor)):
-            return self.start_check(cid,user['id'],'models','')
+        def models(cid: str, body: CheckInput | None = None, user=Depends(actor)):
+            return self.start_check(cid,user['id'],'models','',body.revision if body else None)
 
         @app.post('/api/local-api/{cid}/test')
         def test(cid: str, body: Probe, user=Depends(actor)):
-            return self.start_check(cid,user['id'],'test',body.model)
+            return self.start_check(cid,user['id'],'test',body.model,body.revision)
 
-    def start_check(self,cid,owner,kind,model):
+    def start_check(self,cid,owner,kind,model,revision=None):
         with self.store.db(True) as c:
             row=self.row(c,cid,owner)
+            if revision is not None and revision!=row['revision']:
+                raise HTTPException(409,'API 설정이 바뀌었습니다. 다시 확인하세요.')
             if kind=='test':
                 self.model(row,model)
             previous=c.execute('SELECT * FROM local_api_checks WHERE connection_id=?',(cid,)).fetchone()
@@ -275,11 +299,19 @@ class LocalAPI:
                     for chunk in response.iter_content(chunk_size=1):
                         total += len(chunk)
                         pending.extend(chunk)
-                        if total > 2_000_000 or len(pending) > 262144 or time.monotonic() > deadline:
+                        if total > 2_000_000 or time.monotonic() > deadline:
                             raise HTTPException(502, '모델 응답 한도를 초과했습니다.')
-                        if chunk == b'\n':
-                            yield bytes(pending).rstrip(b'\r\n')
-                            pending.clear()
+                        # HTTP chunks need not line up with SSE boundaries. Decode
+                        # only after assembling a line, including split UTF-8.
+                        if b'\n' in chunk:
+                            lines = pending.split(b'\n')
+                            pending = lines.pop()
+                            for line in lines:
+                                if len(line) > 262144:
+                                    raise HTTPException(502, '모델 응답 한도를 초과했습니다.')
+                                yield bytes(line).rstrip(b'\r')
+                        if len(pending) > 262144:
+                            raise HTTPException(502, '모델 응답 한도를 초과했습니다.')
                     if pending:
                         yield bytes(pending)
                 for raw in lines():

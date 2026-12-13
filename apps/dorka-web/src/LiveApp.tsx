@@ -6,6 +6,7 @@ import {Api,ApiError} from './api';
 import type {Auth,Task,Transport} from './api';
 import {Workspace} from './workspace';
 import {LayoutLayers} from './LayoutLayers';
+import {LocalSettings,ModelChooser} from './LocalSettings';
 import {CodexSettings} from './CodexSettings';
 import {HistoryPanel} from './HistoryPanel';
 import {TaskPanel} from './TaskPanel';
@@ -109,6 +110,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const [approvalId,setApprovalId]=useState('');const [archiveFilter,setArchiveFilter]=useState('');
   const [historyOpen,setHistoryOpen]=useState(false);const [historyReference,setHistoryReference]=useState('');
   const [,render]=useState(0);const [error,setError]=useState('');
+  const [models,setModels]=useState<'choose'|'local'|''>('');
   const [codexOpen,setCodexOpen]=useState(false);const [menu,setMenu]=useState(false);const [rail,setRail]=useState(false);const [newRoom,setNewRoom]=useState(false);const [startImport,setStartImport]=useState(false);
   const [selectedTask,setSelectedTask]=useState<Task|null>(null);const [agentSelection,setSelectedAgent]=useState<{room:string;id:string}|null>(null);
   const [team,setTeam]=useState(false);
@@ -201,7 +203,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     {!standalone&&<div className="nav-caption">대화 <span>{model.state?.rooms.length??0}</span></div>}
     {!standalone&&<ScrollArea className="nav-scroll">{model.state?.rooms.map(r=><ChatCard key={r.id} room={r.id===room?.room.id?{...r,participants:agents}:r} active={r.id===model.selected} disabled={model.busy} onOpen={()=>void selectRoom(r.id)}/>)}</ScrollArea>}
     <div className="nav-footer"><Group justify="space-between" wrap="nowrap"><Text size="sm" truncate>{accountName}</Text>{mobile&&<LayoutLayers/>}</Group>
-      <Group gap={4}>{(!room||agents.length>0||room.tasks.length>0||room.messages.length>0||!canPlace)&&<Button variant="subtle" color="gray" onClick={()=>{setMenu(false);setCodexOpen(true);}}>Codex 연결</Button>}<Button variant="subtle" color="gray" onClick={onLogout}>로그아웃</Button></Group>
+      <Group gap={4}>{(!room||agents.length>0||room.tasks.length>0||room.messages.length>0||!canPlace)&&<Button variant="subtle" color="gray" onClick={()=>{setMenu(false);setModels('choose');}}>모델 연결</Button>}<Button variant="subtle" color="gray" onClick={onLogout}>로그아웃</Button></Group>
     </div></>;
   return <><AppShell className="dorka ship live" header={{height:36}} navbar={{width:narrowRail?204:256,breakpoint:'sm',collapsed:{mobile:true,desktop:standalone}}} aside={{width:256,breakpoint:1280,collapsed:{mobile:true,desktop:!room}}} padding={0} transitionDuration={0}>
     <AppShell.Header><Group h="100%" px={16} wrap="nowrap">
@@ -225,7 +227,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
         {draft?.content.history_chat_id&&draft.content.mode&&<Text size="sm" c="dimmed">아래에서 첨부할 내용을 확인하세요.</Text>}
         {!agents.length&&!canPlace?<Text size="sm" c="dimmed">작업실 관리자가 작업자를 배치하면 요청할 수 있습니다.</Text>
          :!agents.length?<div className="start-actions">
-           <Button onClick={()=>setCodexOpen(true)}>Codex 연결</Button>
+           <Button onClick={()=>setModels('choose')}>모델 연결</Button>
            <Button variant="light" onClick={()=>setTeam(true)}>작업자 배치</Button>
          </div>
          :recipientMissing&&agents.length===1?<Button onClick={()=>assignAgent(agents[0].id)}>{agents[0].name}에게 요청 작성</Button>
@@ -253,6 +255,9 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   <Modal zIndex={350} opened={!!selectedFlow} onClose={()=>setFlowId('')} title="협업 보류" centered>
     {selectedFlow&&<Stack><Text fw={600}>{taskLabel(selectedFlow.worker_task_id)}</Text><Text>{selectedFlow.reason||selectedFlow.note||'후속 작업이 보류됐습니다.'}</Text><details><summary>개입 근거</summary><pre className="live-json">{JSON.stringify(selectedFlow.moderation??selectedFlow,null,2)}</pre></details></Stack>}
   </Modal>
+  <ModelChooser model={model} opened={models==='choose'} onClose={()=>setModels('')}
+    onCodex={()=>{setModels('');setCodexOpen(true);}} onLocal={()=>setModels('local')}/>
+  {models==='local'&&<LocalSettings demo={demo} model={model} onClose={()=>setModels('')} onPlaced={id=>{setModels('');openProfile(id);}}/>}
   <CodexSettings demo={demo} model={model} opened={codexOpen} onClose={()=>setCodexOpen(false)} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
   <HistoryPanel model={model} opened={historyOpen} startImport={startImport} onNewRoom={first?()=>{setHistoryOpen(false);create();}:undefined} reference={historyReference} onClose={()=>setHistoryOpen(false)} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
   <NewRoomDialog model={model} opened={newRoom} onClose={()=>setNewRoom(false)} onExpired={onExpired}/>

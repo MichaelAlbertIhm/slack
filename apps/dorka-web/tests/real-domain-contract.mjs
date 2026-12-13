@@ -1,6 +1,7 @@
 import {spawn} from 'node:child_process';import {createInterface} from 'node:readline';import assert from 'node:assert/strict';import path from 'node:path';
 import {Workspace} from '../src/workspace.ts';import {ApiError} from '../src/api.ts';
 import {newProfile,presets} from '../src/placement.ts';
+import {LocalSetup} from '../src/local-model.ts';
 import {CodexSetup} from '../src/codex-setup.ts';
 import {HistoryBrowser} from '../src/history.ts';
 import {TaskArchive} from '../src/tasks.ts';
@@ -120,5 +121,26 @@ try{
  await client.request('POST','/api/auth/logout');await auth.request('POST','/api/auth/google/start');
  const saved=new TaskArchive(client,me.id,next.selected);await saved.select(completed);
  assert.equal(saved.selected.result.text,'Approved fixture response');
- console.log('REAL_DOMAIN_CONTROLLER_OK: account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
+ const localRoom=new Workspace(client,me.id);
+ await localRoom.createRoom('Local API contract');
+ const local=new LocalSetup(localRoom);local.edit();local.editing.base_url='http://127.0.0.1:1/v1';
+ await local.save('');
+ async function probe(kind){
+  await local.probe(kind);
+  for(let i=0;i<100&&local.check?.status==='running';i++)await localRoom.refresh();
+  assert.equal(local.check?.status,'completed');
+ }
+ await probe('models');assert.deepEqual(local.check.result.models,['bridge-small','bridge-large']);
+ assert.equal(local.current.models.length,0);assert.equal(local.verified,false);
+ local.edit();local.editing.models=['bridge-small'];await local.save('');
+ assert.equal(local.selectedModel,'bridge-small');assert.equal(local.verified,false);
+ await probe('test');assert.equal(local.verified,true);
+ const connected=await local.place();assert.ok(connected);
+ assert.equal(localRoom.room.members.find(m=>m.participant_id===connected).profile.binding.model,'bridge-small');
+ localRoom.draft.edit({text:'Verify local stream',mode:true,recipient:connected});
+ await localRoom.submit();await client.request('$TICK','');
+ for(let i=0;i<150&&localRoom.room.tasks[0].state!=='completed';i++)await localRoom.refresh();
+ const sample=localRoom.room.tasks[0];assert.equal(sample.state,'completed');
+ assert.equal(sample.result.text,'로컬 응답');assert.equal(sample.result.usage.totalTokens,18);
+ console.log('REAL_DOMAIN_CONTROLLER_OK: local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
 }finally{child.stdin.end();}

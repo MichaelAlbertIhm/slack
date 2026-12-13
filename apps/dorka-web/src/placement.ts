@@ -37,7 +37,8 @@ export function available(agents:Agent[],room:Room,owner:string){
   const used=new Set(room.members.filter(m=>m.kind==='agent').map(m=>m.participant_id));
   return agents.filter(a=>!used.has(a.id)&&(a.owner_id===owner||!!a.shared));
 }
-export type Selection={profile:ReturnType<typeof newProfile>}|{agent_id:string;revision:number};
+export type Selection=({profile:ReturnType<typeof newProfile>}|{agent_id:string;revision:number})&
+  {local_model?:{connection_id:string;model:string;revision:number}};
 type Receipt={id:string;room_id:string};
 
 // Keep the exact room and request across retries, including panel dismissal.

@@ -42,6 +42,25 @@ app = create_web_app(sys.argv[1], sys.argv[1], worker=False,
                      google_factory=lambda _: VerifiedGoogle('web-controller-test'))
 store = app.state.domain.state.store
 store.connections.factory = ApprovalRPC
+
+# Exercise the same JSON and SSE parsers without accessing a user's model.
+def local_reply(row, method, path, body=None, consume=None):
+    assert row['base_url']=='http://127.0.0.1:1/v1'
+    if path=='/models':
+        return {'data':[{'id':'bridge-small'},{'id':'bridge-large'}]}
+    assert path=='/chat/completions' and body['model']=='bridge-small'
+    if not consume:
+        return {'choices':[{'message':{'content':'OK'}}]}
+    class Stream:
+        def iter_content(self, chunk_size):
+            data={'choices':[{'delta':{'content':'로컬 응답'},'finish_reason':'stop'}],
+                  'usage':{'prompt_tokens':11,'completion_tokens':7,'total_tokens':18}}
+            raw=('data: '+json.dumps(data,ensure_ascii=False)+'\r\n\r\ndata: [DONE]\n\n').encode()
+            split=raw.index('로'.encode())+1
+            yield raw[:split]
+            yield raw[split:]
+    return consume(Stream())
+store.local_api.call=local_reply
 from test_history_import import write,codex
 history_root=Path(sys.argv[1])/'history-fixture'
 write(history_root/'sample.jsonl',codex())

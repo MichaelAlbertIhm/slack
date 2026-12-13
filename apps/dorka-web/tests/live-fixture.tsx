@@ -18,6 +18,7 @@ const rooms=[{id:'a',name:'첫 작업실'},{id:'b',name:'두 번째 작업실'},
 
 let simulateConflict=location.search.includes('draft-conflict');
 let loseReceipt=location.search.includes('lost-receipt');
+const localConnections:any[]=[];
 const simulatedThreads:any[]=[];
 const simulatedDeployments=new Map<string,{id:string;room_id:string}>();
 const loggedInto=new Set<string>();
@@ -155,7 +156,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   return structuredClone({room_id,owner_id:me.id,tasks:page,query,state,before,next_cursor:page.at(-1)?.id??'',has_more:hits.length>offset+limit});
  }
  if(path==='/api/state'&&(failedRead||location.search.includes('offline-state'))){failedRead=false;throw new ApiError(0,'목록을 불러오지 못했습니다.');}
- if(path==='/api/state')return structuredClone({me,rooms:rooms.map(summary),agents,connections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
+ if(path==='/api/state')return structuredClone({me,rooms:rooms.map(summary),agents,connections,local_connections:localConnections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
  if(method==='POST'&&path.startsWith('/api/approvals/')){const index=approvals.findIndex(a=>a.id===path.split('/')[3]);if(index<0)throw new ApiError(409,'이미 처리됨');
     if(location.search.includes('uncertain'))throw new ApiError(0,'전송 결과 불명');
     const [a]=approvals.splice(index,1);
@@ -208,6 +209,23 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
     const reference='[읽기 전용 과거 대화 · 실행 재개 아님 · '+chat.provider+' · '+chat.title+']\n'+selected.map(m=>'['+m.role+'] '+m.text).join('\n\n').slice(0,4000);
     return {...chat,reference,room_id:'b',body:{messages:historyMessages.slice(offset,offset+40)},total:historyMessages.length,offset};
   }
+ }
+ if(path.startsWith('/api/local-api')){
+  if(body?.api_key)throw new ApiError(422,'체험판에서는 키 입력을 지원하지 않습니다.');
+  const [, , ,cid,action]=path.split('/');
+  const existing=localConnections.find(c=>c.id===cid);
+  if(!cid&&method==='POST'){
+   const next={id:crypto.randomUUID(),name:body.name,base_url:body.base_url,models:body.models,has_key:0,revision:1,check:null};
+   localConnections.push(next);return {id:next.id};
+  }
+  if(!existing||body?.revision!==existing.revision)throw new ApiError(409,'설정을 다시 확인하세요.');
+  if(method==='PUT'){
+   Object.assign(existing,{name:body.name,base_url:body.base_url,models:body.models,revision:existing.revision+1,check:null});
+   return {id:cid};
+  }
+  const check={id:crypto.randomUUID(),connection_id:cid,current:true,revision:existing.revision,model:body.model??'',
+    kind:action,status:'completed',result:action==='models'?{models:['sample-small','sample-large','sample-code']}:{ok:true}};
+  existing.check=check;return {id:check.id};
  }
  if(method==='POST'&&path==='/api/connections'){
   const id=connections.length?'fixture-connection-'+connections.length:'fixture-connection';
@@ -267,6 +285,12 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   if(placements.has(body.client_id))return placements.get(body.client_id);
   const placed=body.profile?{...agent,...body.profile,id:crypto.randomUUID()}:agents.find(a=>a.id===body.agent_id);
   if(!placed)throw new ApiError(409,'프로필을 다시 선택하세요.');
+  if(body.local_model){
+    const b=body.local_model;
+    if(!localConnections.some(c=>c.id===b.connection_id&&c.revision===b.revision&&c.models.includes(b.model)))throw new ApiError(409,'모델을 다시 확인하세요.');
+    placed.binding={provider:'local_api',connection_id:b.connection_id,model:b.model,connected:true};
+    placed.capability_status='local_api';placed.revision++;
+  }
   if(body.profile)agents.push(placed);
   const roster=memberships.get(id)??new Set<string>();
   roster.add(placed.id);memberships.set(id,roster);

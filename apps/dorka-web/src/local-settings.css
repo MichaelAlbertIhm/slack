@@ -1,0 +1,43 @@
+html[data-style=ship] .local-sheet {display:flex;flex-direction:column;background:#101e2e;overflow:hidden}
+html[data-style=ship] .local-sheet .mantine-Drawer-header {flex:none;border-bottom:1px solid #2a4054}
+html[data-style=ship] .local-sheet .local-body {display:flex;flex-direction:column;min-height:0;flex:1;padding:0}
+.local-layout {display:flex;min-height:0;flex:1}
+.local-pane {display:flex;flex-direction:column;min-width:0;flex:1}
+.local-scroll {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 14px 14px}
+.local-list {display:none}
+.model-chooser button,.local-scroll button,.local-list button,.local-footer button:not(.mantine-Button-root) {display:flex;align-items:center;gap:8px;min-height:var(--control-hit);color:#8ae3d3;border:0;border-radius:5px;font-size:var(--text-sub);cursor:pointer;background:transparent;padding:2px 6px}
+.model-chooser button {width:100%;min-height:var(--list-row);font-size:var(--text-main);color:#e2effb}
+.model-chooser small {margin-left:auto;color:#aec4da;font-size:var(--text-sub)}
+.model-chooser button:first-child {border-bottom:1px solid #30465b}
+.model-chooser button:hover,.local-scroll button:enabled:hover,.local-list button:enabled:hover {background:#22384e}
+.local-body button:disabled {cursor:default;opacity:.65}
+.local-line,.local-footer>div {display:flex;align-items:center;justify-content:space-between;min-height:var(--list-row);gap:8px}
+.local-body :is(small,p,summary,label>span),.local-footer>div>span,.local-list span {color:#b6cbe0;font-size:var(--text-sub)}
+.local-body p {margin:6px 0;word-break:keep-all;overflow-wrap:anywhere;line-height:1.55}
+.local-body summary {cursor:pointer;line-height:var(--control-hit)}
+.local-body strong {font-weight:500;color:#e4f1ff;font-size:var(--text-main)}
+.local-body .local-warn,.local-body [role=alert]{color:#ffca92}
+.local-body .local-demo,.local-body small[data-ok=true] {color:#98e8db}
+.local-editor>label:not(.local-key) {display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;align-items:center;margin:6px 0}
+.local-editor .local-key {display:flex;align-items:center;gap:6px;min-height:var(--control-hit);font-size:var(--text-sub);color:#ffce94;cursor:pointer}
+.local-scroll :is(select,textarea),.local-editor>label input:not([type=checkbox]) {min-height:var(--control-hit);width:100%;min-width:0;padding:3px 8px;color:#dbeaf7;background:#192c40;border:1px solid #40586f;border-radius:5px;font:inherit}
+.local-scroll textarea,.local-scroll input[type=url] {font-family:var(--font-mono);font-size:var(--text-sub);line-height:18px}
+.local-scroll textarea {resize:vertical;max-height:35dvh}
+.local-body input::placeholder,.local-body textarea::placeholder {color:#a4bcd1}
+.local-scroll .mantine-TextInput-root {margin:6px 0}
+.local-scroll .local-model-row,.local-scroll .local-discovery {width:100%;justify-content:space-between;min-height:var(--list-row);border-bottom:1px solid #2a4258;border-radius:0;overflow-wrap:anywhere;text-align:left}
+.local-scroll .local-model-row {color:#d5e4f0;font-size:var(--text-main)}
+.local-scroll .local-model-row[aria-pressed=true],.local-list button[aria-current=true] {background:#1b4147;color:#a3f5e5}
+.local-list :is(span,strong),.local-line :is(small,strong),.local-footer>div>span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.local-footer {flex:none;border-top:1px solid #2c4356;background:#152637;padding:6px 14px calc(6px + env(safe-area-inset-bottom))}
+.local-footer p {max-height:16dvh;overflow:auto;margin:4px 0}
+html[data-style=ship] .local-footer .mantine-Button-root {width:auto;flex:none}
+@media(min-width:48em){
+ .local-layout[data-list=true] .local-list {display:block;width:258px;overflow:auto;padding:8px;border-right:1px solid #2b4156}
+ .local-list button {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;width:100%;text-align:left;gap:6px;min-height:var(--list-row)}
+ .local-list button:last-child {display:flex;justify-content:center}
+ .local-picker {display:none}
+}
+@media(max-height:400px){.local-scroll{padding-block:4px}.local-footer{padding-block:2px}}
+.local-line button {white-space:nowrap;flex:none}
+.local-body .local-editor>label>span{white-space:nowrap}

@@ -81,15 +81,21 @@ class AgentInput(Input):
     character_id: Literal['sora', 'patch', 'ari', 'kai', 'echo', 'yuna', 'index',
                           'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip'] | None = None
 
+class LocalModel(Input):
+    connection_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+    revision: int = Field(ge=1)
+    model: str = Field(min_length=1, max_length=200)
+
 class AgentPlacement(Input):
     client_id: str = Field(pattern=r'^[a-zA-Z0-9-]{8,80}$')
     agent_id: str = Field(default='', max_length=64)
     revision: int | None = Field(default=None, ge=0)
     profile: AgentInput | None = None
+    local_model: LocalModel | None = None
 
 class Binding(Input):
     provider: str = Field(default='', max_length=100)
-    model: str = Field(default='', max_length=100)
+    model: str = Field(default='', max_length=200)
     credential_ref: str = Field(default='', max_length=200)
     orca_session_id: str = Field(default='', max_length=80, pattern=r'^(?:[a-zA-Z0-9-]+)?$')
     revision: int
@@ -721,7 +727,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         with store.db(True) as c:
             store.room(c, rid, owner, True)
             # The receipt records intent without retaining a copy of profile text.
-            intent = encode([rid, body.model_dump(exclude={'client_id'})])
+            omitted = {'client_id'} if body.local_model else {'client_id', 'local_model'}
+            intent = encode([rid, body.model_dump(exclude=omitted)])
             fingerprint = hashlib.sha256(intent.encode()).hexdigest()
             try:
                 prior = store.connections.operation(c, owner, 'place_agent', body.client_id, fingerprint)
@@ -743,6 +750,23 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                     fail(403, '사용할 수 없는 작업자입니다.')
                 if current['revision'] != body.revision:
                     fail(409, '프로필이 변경되었습니다. 작업자를 다시 선택하세요.')
+            if body.local_model:
+                agent = c.execute('SELECT binding FROM agents WHERE id=? AND owner_id=?', (aid, owner)).fetchone()
+                if not agent:
+                    fail(403, '내 작업자만 모델에 연결할 수 있습니다.')
+                choice = body.local_model
+                value = {'provider': 'local_api', 'connection_id': choice.connection_id,
+                         'model': choice.model, 'connected': True}
+                config = store.local_api.row(c, choice.connection_id, owner)
+                if config['revision'] != choice.revision:
+                    fail(409, 'API 설정이 바뀌었습니다. 연결과 모델을 다시 확인하세요.')
+                store.local_api.model(config, choice.model)
+                current = json.loads(agent['binding'])
+                if any(current.get(k) != v for k, v in value.items()):
+                    if c.execute("SELECT 1 FROM tasks WHERE agent_id=? AND state IN ('queued','running','stop_requested')", (aid,)).fetchone():
+                        fail(409, '진행 중인 작업이 끝난 뒤 연결을 변경하세요.')
+                    c.execute('UPDATE agents SET binding=?,revision=revision+1 WHERE id=?', (encode(value), aid))
+                    store.audit(c, rid, owner, 'agent.binding.changed', aid)
             store.add_agent(c, rid, aid, owner)
             store.audit(c, rid, owner, 'member.added', aid)
             receipt = {'id': aid, 'room_id': rid}

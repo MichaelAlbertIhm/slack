@@ -31,6 +31,7 @@ export function AgentProfile({room,agent,plan,onClose,onAssign,onReview,onFlow,o
         <div><h2>{agent.name}</h2><p>{agent.role} · {agent.provider}</p></div>
         <Badge variant="light" color={state.color}>{state.label}</Badge>
       </header>
+      {profile.binding?.provider==='local_api'&&profile.binding.model&&<p className="profile-note">모델 · {profile.binding.model}</p>}
       {documentOnly&&<p className="profile-note">문서 검사 전용 · LLM 연결 없음</p>}
       {(profile.spec?.persona||!!profile.spec?.skills?.length)&&<details className="profile-history">
         <summary>역할과 작업 지침</summary>
