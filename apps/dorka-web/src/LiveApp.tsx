@@ -26,7 +26,8 @@ import {Participants} from './Participants';
 import {RoomList,type RoomTrail} from './RoomList';
 import {fullName,tagsFor} from './identity';
 import {Timeline} from './ConversationFeed';
-import {characterImage} from './characters';
+import {available} from './placement';
+import {roomStart} from './room-start';
 import './live.css';
 import './typography.css';
 
@@ -151,7 +152,6 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const planFor=(id:string)=>assignmentPlan(id,crew,draft?.content,model.submissions.has(model.selected),!!draft?.conflict);
   const openProfile=(id:string)=>{if(room){setRail(false);setSelectedAgent({room:room.room.id,id});}};
   const edit=(change:Parameters<NonNullable<typeof draft>['edit']>[0])=>{if(!draft?.loaded)return;draft.edit(change);clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>void run(()=>draft.flush()),500);};
-  const recipientMissing=!!draft?.content.mode&&!draft.content.recipient&&!model.submissions.has(model.selected);
   const pickWorker=()=>picker.current?.click();
   const selectRoom=(id:string)=>run(async()=>{
     if(await model.selectRoom(id)){setMenu(false);setSelectedAgent(null);setSelectedTask(null);}
@@ -188,6 +188,11 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     else setSelectedTask(current);
   };
   const canPlace=room?.room.owner_id===model.owner;
+  const start=room&&!room.messages.length&&!room.tasks.length?roomStart({
+    draft:draft?.loaded?draft.content:undefined,crew,canPlace:!!canPlace,demo:!!demo,
+    hasCandidates:!crew.length&&!!available(model.state?.agents??[],room,model.owner).length,
+    interrupted:!!draft?.conflict||!!draft?.error||model.submissions.has(model.selected)
+  }):null;
   const railContent=useRef<HTMLDivElement>(null);
   const showPeople=()=>{
     if(!showRail){setRail(true);return;}
@@ -241,18 +246,17 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
       {room&&(error||loadError)&&<Alert color="red" title="확인이 필요합니다">{error||loadError}</Alert>}
       {!room&&<Welcome model={model} error={loadError||error} retry={()=>{setLoadError('');setError('');void loadWorkspace();}}
         onCreate={create} onImport={()=>openHistory(true)}/>}
-      {room&&!room.messages.length&&!room.tasks.length&&<div className="room-start">
-        {agents.length?<span className="start-crew" aria-hidden>{agents.slice(0,3).map(a=><img key={a.id} src={characterImage(a.character_id)} alt=""/>)}</span>:<IconUsers size={24} aria-hidden/>}
-        <Text fw={500}>{draft?.content.history_chat_id&&draft.content.mode?'이전 대화를 참조합니다':agents.length||!canPlace?'첫 대화를 시작하세요':demo?'체험판에서는 모델을 호출하지 않습니다':'이 작업실에서 누구와 일할까요?'}</Text>
-        {draft?.content.history_chat_id&&draft.content.mode&&<Text size="sm" c="dimmed">아래에서 첨부할 내용을 확인하세요.</Text>}
-        {!agents.length&&!canPlace?<Text size="sm" c="dimmed">작업실 관리자가 작업자를 배치하면 요청할 수 있습니다.</Text>
-         :!agents.length?<div className="start-actions">
-           <Button onClick={()=>setModels('choose')}>모델 연결</Button>
-           <Button variant="light" onClick={()=>setTeam(true)}>작업자 배치</Button>
-         </div>
-         :recipientMissing&&agents.length===1?<Button onClick={()=>assignAgent(agents[0].id)}>{agents[0].name}에게 요청 작성</Button>
-         :recipientMissing?<Button onClick={pickWorker}>함께 일할 담당자 고르기</Button>
-         :<Text size="sm" c="dimmed">{draft?.content.mode?'아래에 맡길 일을 적어 주세요.':'아래에 첫 메시지를 적어 주세요.'}</Text>}
+      {start&&<div className="room-start">
+        {start.setup&&<IconUsers size={20} aria-hidden/>}
+        {start.title&&<Text fw={500}>{start.title}</Text>}
+        {start.setup&&<div className="start-actions">
+          {(start.setup==='connect'?['connect','place']:['place','connect']).map(action=>
+            <Button key={action} variant={action===start.setup?'filled':'light'}
+              onClick={action==='connect'?()=>setModels('choose'):()=>setTeam(true)}>
+              {action==='connect'?'모델 연결':'작업자 배치'}
+            </Button>)}
+        </div>}
+        {start.action&&<Button onClick={()=>start.agent?assignAgent(start.agent):pickWorker()}>{start.action}</Button>}
       </div>}
     </Timeline>
     {draft?.loaded&&<Composer key={draft.room} input={composer} picker={picker} draft={draft} model={model} crew={crew} mobile={!!mobile}

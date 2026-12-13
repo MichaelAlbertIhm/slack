@@ -60,12 +60,12 @@
 .live .agent-rail-heading {padding-inline:4px}
 .live .crew-group>header,.agent-rail-drawer .crew-group>header {padding-inline:4px}
 .live .crew-group>header .mantine-Text-root,.agent-rail-drawer .crew-group>header .mantine-Text-root {color:#b8cddd}
-.room-start {display:grid; gap:8px; padding:clamp(16px,8dvh,88px) 16px 16px; text-align:center; justify-items:center; word-break:keep-all}
+.room-start {display:grid; gap:8px; grid-template-columns:minmax(0,1fr); padding:clamp(16px,8dvh,88px) 16px 16px; text-align:center; justify-items:center; word-break:keep-all; overflow-wrap:anywhere}
 .room-start>svg {color:#7ddbc9}
 .room-start>.mantine-Button-root {max-width:100%; min-height:var(--control-hit); margin-top:8px; background:#82e2cb; color:#092c29; border-radius:10px}
-.room-start .mantine-Button-label {display:block; height:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:24px}
-.start-crew {display:flex; justify-content:center; align-items:flex-end; min-height:var(--control-hit)}
-.start-crew img {height:56px; width:auto; margin-inline:-8px; image-rendering:pixelated}
+.room-start .mantine-Button-inner {height:auto}
+/* Mantine trims block labels to Latin cap height, clipping Hangul and descenders. */
+html[data-style=ship] .room-start .mantine-Button-label {display:block; text-box-trim:none; height:auto; line-height:1.54; white-space:nowrap; text-overflow:ellipsis; overflow:hidden}
 html[data-style=ship] .mantine-Drawer-body.task-archive .mantine-Title-root {overflow-wrap:anywhere; font-size:var(--text-main)}
 html[data-style=ship] .mantine-Drawer-body.mobile-chats {display:flex; flex-direction:column; min-height:0; flex:1; padding:0 12px}
 html[data-style=ship] .mantine-Drawer-content:has(.mobile-chats) {display:flex; flex-direction:column}
