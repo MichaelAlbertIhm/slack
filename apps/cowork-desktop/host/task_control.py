@@ -67,6 +67,7 @@ def install(app, store, actor, orca_owner):
                 raise HTTPException(404, '작업을 찾을 수 없습니다.')
             room = store.room(c, task['room_id'], user['id'])
             result = task_view(task, user['id'], room['owner_id'], queue_positions(c))
+            result['peer_count'] = c.execute('SELECT COUNT(*) FROM peer_feedback WHERE task_id=?',(tid,)).fetchone()[0]
             flow = c.execute("""SELECT id FROM collaborations WHERE room_id=? AND state='stopped'
                 AND ? IN (worker_task_id,review_task_id)""", (task['room_id'],tid)).fetchone()
             if flow:

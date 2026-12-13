@@ -1,3 +1,4 @@
+import {PeerDesk} from '../src/feedback.ts';
 import {CreditDraft} from '../src/credit.ts';
 import {SkillDraft,switchCommon,putSkill} from '../src/skills.ts';
 import {Correction} from '../src/correction.ts';
@@ -138,6 +139,13 @@ try{
  assert.ok(context.includes('검토 결과입니다.'));assert.ok(context.includes('새 요청만 작성'));
  assert.ok(context.includes(JSON.stringify(history.chat.reference).slice(1,-1)),'Provider input must contain the preview verbatim');
  assert.ok(!context.includes('SECRET'),'Private/system/tool transcript content must not enter the provider request');
+ const desk=new PeerDesk(completed,next.selected,me.id);
+ assert.ok(await desk.read(next),desk.error);assert.equal(desk.page.request,'새 요청만 작성');
+ assert.equal(desk.page.result,'Approved fixture response');
+ desk.mode='give';desk.source='result';desk.rating=4;desk.quote='fixture response';desk.suggestion='근거 추가';
+ await desk.submit(next);assert.equal(desk.page.total,1,desk.error);
+ desk.dispute=desk.page.items[0];desk.mode='dispute';desk.response='추가 확인 요청';
+ await desk.submit(next);assert.equal(desk.page.items[0].disputes.length,1,desk.error);
  const score=next.room.scoreboard;
  const scorable=score.flows.find(f=>f.tasks.some(t=>t.task_id===completed));
  const credit=new CreditDraft(me.id,next.selected,scorable);
@@ -190,5 +198,5 @@ try{
  assert.equal(origin.room.tasks.filter(t=>t.title==='수정 요청 한 건').length,1);
  assert.deepEqual(origin.draft.content,preserved);
  assert.equal((await client.request('GET','/api/tasks/'+correction.sent)).corrects_flow_id,activity.id);
- console.log('REAL_DOMAIN_CONTROLLER_OK: direct credit, KPI prompt, skill settings, correction, result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
+ console.log('REAL_DOMAIN_CONTROLLER_OK: peer feedback, dispute, direct credit, KPI prompt, skill settings, correction, result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
 }finally{child.stdin.end();}

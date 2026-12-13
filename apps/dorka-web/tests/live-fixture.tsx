@@ -194,7 +194,7 @@ if(location.search.includes('score')){
 const assessments:any[]=[];
 const creditWrites=new Map<string,any>();
 let lostCredit=location.search.includes('credit-lost');
-if(location.search.includes('credit')){
+if(location.search.includes('credit')||location.search.includes('peer')){
  if(!goals.length)goals.push({room_id:'a',id:'quality',name:'검증 통과율',criterion:'같은 조건에서 다시 확인한 테스트',baseline:50,value:50,target:100,unit:'%',revision:1});
  for(const [id,agent_id,agent_name,title,totalTokens] of [['building','work','아리','프로젝트 열기 수정',2300],['reviewing','wait','노아','수정 내용 검토',720]]){
     tasks.push({id,room_id:'a',agent_id,agent_name,title,state:'completed',result:{text:'검증 10건 중 9건 통과',engine:'codex',usage:{totalTokens}}});
@@ -240,6 +240,18 @@ if(location.search.includes('many'))for(let i=3;i<=83;i++)historyMessages.push({
 const candidates=library.map((c,i)=>({id:i?'candidate-'+i:historyCandidate.id,title:c.title,provider:c.provider,
  project_path:i<10?historyCandidate.project_path:'C:/fixture/research/project-'+Math.floor(i/10),
  modified:1765000000-i*600}));
+let lostFeedback=location.search.includes('peer-lost'),lostDispute=location.search.includes('dispute-lost');
+const feedback:any[]=[],peerReceipts=new Map<string,string>();
+if(location.search.includes('peer')){
+ const first=tasks.find(t=>t.id==='building');
+ first.requester_name='유진';first.requester_id='human-1';
+ first.result.text='검증 10건 중 9건 통과\n화면 위치를 확인했습니다. 🙂\n'+Array.from({length:30},(_,i)=>'결과 '+(i+1)+' · 모바일 보기와 입력을 검토했습니다.').join('\n');
+ const count=location.search.includes('peer-many')?101:1;
+ first.peer_count=count;
+ for(let i=0;i<count;i++)feedback.push({id:'peer-'+i,task_id:'building',subject_id:'work',subject_kind:'agent',dimension:'execution',
+   author_id:'wait',author_name:'노아',author_kind:'agent',source:'result',rating:4,evidence:'검증 10건 중 9건 통과',
+   improvement:(count>1?(i+1)+'차 · ':'')+'실패한 조건과 재현 순서를 함께 남겨 주세요.',created:Date.now()/1000-i,disputes:[]});
+}
 const makeTransport=(owner:string)=>({request:async(method:string,path:string,body?:any):Promise<any>=>{
  if(path==='/api/auth/status')return {authenticated,me:authenticated?me:null,google:{configured:true,phase:loginPhase,message:''}};
  if(path==='/api/auth/google/start'){if(location.search.includes('wait-for-login'))loginPhase='waiting';else authenticated=true;return {};}
@@ -247,6 +259,36 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(path==='/api/auth/logout'){authenticated=false;return {};}
  if(!authenticated)throw new ApiError(401,'로그인이 필요합니다.');
  if(owner!==me.id)throw new ApiError(409,'계정 변경','account_changed');
+ if(/^\/api\/tasks\/[^/]+\/feedback/.test(path)){
+  const task=tasks.find(t=>t.id===path.split('/')[3]);
+  if(!task)throw new ApiError(404,'작업 없음');
+  const request=flows.find(f=>f.worker_task_id===task.id)?.request_text??'';
+  const result=task.result?.text??'';
+  if(method==='GET'){
+    const items=feedback.filter(f=>f.task_id===task.id);
+    const cursor=new URLSearchParams(path.split('?')[1]).get('before');
+    const offset=cursor?items.findIndex(f=>f.id===cursor)+1:0;
+    return structuredClone({room_id:task.room_id,task_id:task.id,owner_id:me.id,agent_id:task.agent_id,requester_id:task.requester_id||me.id,
+      request,result,total:items.length,items:items.slice(offset,offset+20),next_cursor:items.length>offset+20?items[offset+19].id:''});
+  }
+  if(peerReceipts.has(body.client_id))return {id:peerReceipts.get(body.client_id)};
+  const id=crypto.randomUUID();
+  feedback.unshift({...body,id,task_id:task.id,author_kind:'human',author_name:me.name,author_id:me.id,created:Date.now()/1000,disputes:[],
+     source:request.includes(body.evidence)?'request':'result'});
+  task.peer_count=(task.peer_count||0)+1;
+  peerReceipts.set(body.client_id,id);
+  if(lostFeedback){lostFeedback=false;throw new ApiError(0,'응답 유실');}
+  return {id};
+ }
+ if(method==='POST'&&path.startsWith('/api/feedback/')){
+   if(peerReceipts.has(body.client_id))return {id:peerReceipts.get(body.client_id)};
+   const id=crypto.randomUUID();
+   const f=feedback.find(i=>i.id===path.split('/')[3]);
+   f.disputes.push({id,author_name:me.name,author_id:me.id,text:body.text});
+   peerReceipts.set(body.client_id,id);
+   if(lostDispute){lostDispute=false;throw new ApiError(0,'응답 유실');}
+   return {id};
+ }
  if(method==='GET'&&path.startsWith('/api/collaborations/')){
    const f=flows.find(f=>f.id===path.split('/')[3]);
    if(!f)throw new ApiError(404,'협업 기록이 없습니다.');

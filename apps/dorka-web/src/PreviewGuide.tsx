@@ -9,10 +9,10 @@ export function PreviewGuide({model}:{model:Workspace}){
   const [selected,setSelected]=useState(false);
   const select=()=>{field.current?.focus();field.current?.select();setSelected(true);};
   const home=location.protocol==='https:'&&location.pathname==='/preview'?new URL('/',location.href).href:'';
-  const pending=[...model.credits.values()].some(c=>c.locked)||[...model.goalEntries.values()].some(g=>g.locked)||model.busy||model.creating||model.approvalAttempts.size>0||model.submissions.size>0||
+  const pending=[...model.peers.values()].some(d=>d.locked)||[...model.credits.values()].some(c=>c.locked)||[...model.goalEntries.values()].some(g=>g.locked)||model.busy||model.creating||model.approvalAttempts.size>0||model.submissions.size>0||
     [...model.corrections.values()].some(c=>c.sending||c.request.pending)||
     [...model.placements.values()].some(p=>p.pending);
-  const draft=[...model.credits.values()].some(c=>c.dirty)||[...model.goalEntries.values()].some(g=>g.dirty)||[...model.drafts.values()].some(d=>d.content.text||d.dirty||d.conflict)||
+  const draft=[...model.peers.values()].some(d=>d.dirty)||[...model.credits.values()].some(c=>c.dirty)||[...model.goalEntries.values()].some(g=>g.dirty)||[...model.drafts.values()].some(d=>d.content.text||d.dirty||d.conflict)||
     [...model.corrections.values()].some(c=>c.changed&&!c.sent);
   return <>
     <button className="demo-tag" aria-label="체험판 안내" aria-haspopup="dialog" onClick={()=>{setSelected(false);setOpen(true);}}>

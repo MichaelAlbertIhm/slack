@@ -1,3 +1,4 @@
+import {FeedbackPanel} from './FeedbackPanel';
 import {ScorePanel} from './ScorePanel';
 import {roomLabel} from './identity';
 import {onInputEnter} from './enter';
@@ -46,7 +47,8 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   const [overflow,setOverflow]=useState(false);
   const [atBottom,setAtBottom]=useState(false);
   const [scores,showScores]=useState(false);
-  const suspended=useOverlayGuard(reviewing||scores);
+  const [feedback,discuss]=useState('');
+  const suspended=useOverlayGuard(reviewing||scores||!!feedback);
   const area=useRef<HTMLDivElement|null>(null);
   const [scrollArea,setScrollArea]=useState<HTMLDivElement|null>(null);
   const mountArea=useCallback((el:HTMLDivElement|null)=>{area.current=el;setScrollArea(el);},[]);
@@ -63,7 +65,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   };
   useEffect(()=>{
     if(!opened||!room)return;
-    showScores(false);setQuery('');setFilter(initialFilter);setBrowsing(!initial);setAtBottom(false);
+    discuss('');showScores(false);setQuery('');setFilter(initialFilter);setBrowsing(!initial);setAtBottom(false);
     position.current=0;prior.current='';restoreFocus.current=false;
     void run(()=>initial?archive.select(initial.id):archive.load('',initialFilter));
     return ()=>{++ticket.current;};
@@ -178,6 +180,9 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
             {task.elapsed_seconds!=null&&<span>경과 {duration(task.elapsed_seconds)}</span>}
           </div>}
         </header>
+        <button className="peer-entry" onClick={()=>discuss(task.id)}>동료 피드백
+          <span>{model.peers.get(task.id)?.dirty?'작성 중':task.peer_count?`${task.peer_count}건`:''}</span><IconChevronRight size={14}/>
+        </button>
         {task.corrects_flow_id&&<button className="flow-record" onClick={()=>onProblem(task.corrects_flow_id!)}>수정 전 협업 기록<IconChevronRight size={14}/></button>}
         {closedFlow&&<button className="flow-record" onClick={()=>onProblem(closedFlow)}>후속 인계 종료 · 협업 기록<IconChevronRight size={14}/></button>}
         <TaskBody inspect={()=>{setError('');setReview(archive);}} model={model} onRequest={onRequest} key={task.id} task={task} summary={view.summary} archive={archive} busy={busy} run={run} onUpdated={onUpdated}/>
@@ -195,6 +200,8 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
         const el=area.current;if(el)el.scrollTop=atBottom?0:el.scrollHeight;
       }}>{atBottom?'처음으로':'결과 끝으로'}</button></footer>}
   </Drawer>
+  {opened&&feedback===task?.id&&task&&live&&<FeedbackPanel key={task.id} model={model} task={task} live={live}
+    onRequest={()=>{discuss('');onRequest();}} onClose={()=>discuss('')}/>}
   {opened&&scores&&live?.room.id===room&&live.scoreboard&&<ScorePanel model={model} live={live} board={live.scoreboard} onClose={()=>showScores(false)}/>}
   </>;
 }

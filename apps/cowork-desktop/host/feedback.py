@@ -3,7 +3,7 @@ import json
 import time
 from typing import Literal
 from uuid import uuid4
-from fastapi import Depends,HTTPException
+from fastapi import Depends,HTTPException,Query
 from pydantic import BaseModel,ConfigDict,Field,ValidationError
 
 
@@ -12,7 +12,7 @@ class PeerInput(BaseModel):
     subject_kind: Literal['human','agent']
     subject_id: str
     dimension: Literal['delegation','execution','review','cooperation']
-    rating: int = Field(ge=1,le=5)
+    rating: int = Field(ge=1,le=5,strict=True)
     evidence: str = Field(min_length=1,max_length=2000)
     improvement: str = Field(min_length=1,max_length=2000)
 
@@ -22,6 +22,7 @@ class HumanFeedback(PeerInput):
 
 
 class DisputeInput(BaseModel):
+    client_id: str | None = Field(default=None,min_length=8,max_length=80)
     model_config = ConfigDict(extra='forbid',str_strip_whitespace=True)
     text: str = Field(min_length=1,max_length=2000)
 
@@ -35,7 +36,37 @@ class Feedback:
                 evidence TEXT,improvement TEXT,source_task_id TEXT,created REAL,client_id TEXT,
                 UNIQUE(author_kind,author_id,client_id));
                 CREATE TABLE IF NOT EXISTS feedback_disputes(id TEXT PRIMARY KEY,feedback_id TEXT REFERENCES peer_feedback(id),
-                author_id TEXT,text TEXT,created REAL);''')
+                author_id TEXT,text TEXT,created REAL);
+                CREATE INDEX IF NOT EXISTS peer_feedback_task ON peer_feedback(task_id,created,id);
+                CREATE INDEX IF NOT EXISTS feedback_disputes_feedback ON feedback_disputes(feedback_id,created);
+                CREATE TABLE IF NOT EXISTS dispute_receipts(
+                author_id TEXT,client_id TEXT,dispute_id TEXT REFERENCES feedback_disputes(id),
+                PRIMARY KEY(author_id,client_id));''')
+
+        @app.get('/api/tasks/{tid}/feedback')
+        def page(tid: str,before: str=Query('',max_length=64),limit: int=Query(20,ge=1,le=50),user=Depends(actor)):
+            with store.db() as c:
+                task=c.execute('SELECT * FROM tasks WHERE id=?',(tid,)).fetchone()
+                if not task:
+                    raise HTTPException(404,'과업을 찾을 수 없습니다.')
+                rid=task['room_id']
+                store.room(c,rid,user['id'])
+                params=[rid,tid]
+                scope='room_id=? AND task_id=?'
+                total=c.execute('SELECT COUNT(*) FROM peer_feedback WHERE '+scope,params).fetchone()[0]
+                if before:
+                    cursor=c.execute('SELECT created,id FROM peer_feedback WHERE '+scope+' AND id=?',params+[before]).fetchone()
+                    if not cursor:
+                        raise HTTPException(400,'이 과업의 피드백 위치를 다시 확인하세요.')
+                    scope+=' AND (created,id)<(?,?)'
+                    params.extend(cursor)
+                rows=c.execute('SELECT * FROM peer_feedback WHERE '+scope+' ORDER BY created DESC,id DESC LIMIT ?',params+[limit+1]).fetchall()
+                sources=self.sources(c,task)
+                return {'task_id':tid,'room_id':rid,'owner_id':user['id'],'total':total,
+                        'requester_id':task['requester_id'],'agent_id':task['agent_id'],
+                        'request':sources[0],'result':sources[1],
+                        'items':[self.public(c,r,sources) for r in rows[:limit]],
+                        'next_cursor':rows[limit-1]['id'] if len(rows)>limit else ''}
 
         @app.post('/api/tasks/{tid}/feedback')
         def give(tid: str,body: HumanFeedback,user=Depends(actor)):
@@ -54,23 +85,53 @@ class Feedback:
                 if not row:
                     raise HTTPException(404,'평가를 찾을 수 없습니다.')
                 store.room(c,row['room_id'],user['id'])
+                if body.client_id:
+                    old=c.execute('''SELECT d.* FROM dispute_receipts r JOIN feedback_disputes d ON d.id=r.dispute_id
+                                     WHERE r.author_id=? AND r.client_id=?''',(user['id'],body.client_id)).fetchone()
+                    if old:
+                        if old['feedback_id']!=fid or old['text']!=body.text:
+                            raise HTTPException(409,'같은 의견 ID에 다른 내용을 보낼 수 없습니다.')
+                        return {'id':old['id']}
                 did = uuid4().hex
                 c.execute('INSERT INTO feedback_disputes VALUES(?,?,?,?,?)',(did,fid,user['id'],body.text,time.time()))
+                if body.client_id:
+                    c.execute('INSERT INTO dispute_receipts VALUES(?,?,?)',(user['id'],body.client_id,did))
                 store.audit(c,row['room_id'],user['id'],'feedback.disputed',fid)
             return {'id':did}
+
+    @staticmethod
+    def sources(c,task):
+        # task.body may include imported references, context or generated review prompts.
+        row=c.execute('SELECT payload FROM collaborations WHERE worker_task_id=? AND room_id=?',(task['id'],task['room_id'])).fetchone()
+        request=json.loads(row[0]).get('text') if row else ''
+        result=json.loads(task['result']).get('text')
+        return (request if isinstance(request,str) else '',result if isinstance(result,str) else '')
+
+    @staticmethod
+    def public(c,source,sources):
+        row=dict(source)
+        row.pop('client_id',None)
+        row['source']='request' if row['evidence'] in sources[0] else 'result' if row['evidence'] in sources[1] else ''
+        if not row['source']:
+            row['evidence']=''
+        row['disputes']=[dict(r) for r in c.execute('''SELECT d.*,u.name author_name FROM feedback_disputes d
+            LEFT JOIN users u ON u.id=d.author_id WHERE d.feedback_id=? ORDER BY d.created,d.id''',(row['id'],))]
+        table='agents' if row['author_kind']=='agent' else 'users'
+        author=c.execute('SELECT name FROM '+table+' WHERE id=?',(row['author_id'],)).fetchone()
+        row['author_name']=author[0] if author else ''
+        return row
 
     def save(self,c,task,body,kind,author,source,key):
         # The task's actual requester and executor are the only attributable subjects.
         if (body.subject_kind,body.subject_id) not in {('human',task['requester_id']),('agent',task['agent_id'])}:
             raise HTTPException(422,'이 과업의 요청자 또는 수행자를 평가 대상으로 선택하세요.')
-        public = task['body']+'\n'+json.loads(task['result']).get('text','')
-        if body.evidence not in public:
-            raise HTTPException(422,'과업 요청 또는 공개 결과의 실제 문장을 근거로 인용하세요.')
         old = c.execute('SELECT * FROM peer_feedback WHERE author_kind=? AND author_id=? AND client_id=?',(kind,author,key)).fetchone()
         if old:
             if old['task_id']!=task['id'] or any(old[k]!=v for k,v in body.model_dump().items()):
                 raise HTTPException(409,'같은 평가 ID에 다른 내용을 보낼 수 없습니다.')
             return {'id':old['id']}
+        if not any(body.evidence in text for text in self.sources(c,task)):
+            raise HTTPException(422,'공개 요청 또는 공개 결과에서 인용하세요.')
         fid = uuid4().hex
         c.execute('INSERT INTO peer_feedback VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                   (fid,task['room_id'],task['id'],kind,author,body.subject_kind,body.subject_id,body.dimension,
@@ -92,7 +153,13 @@ class Feedback:
                 self.store.audit(c,flow['room_id'],review['agent_id'],'feedback.rejected',review['id'])
 
     def rows(self,c,rid):
-        rows = [dict(r) for r in c.execute('SELECT * FROM peer_feedback WHERE room_id=? ORDER BY created DESC LIMIT 100',(rid,))]
+        rows=c.execute('SELECT * FROM peer_feedback WHERE room_id=? ORDER BY created DESC,id DESC LIMIT 100',(rid,))
+        cache={}
+        results=[]
         for row in rows:
-            row['disputes'] = [dict(r) for r in c.execute('SELECT * FROM feedback_disputes WHERE feedback_id=? ORDER BY created',(row['id'],))]
-        return rows
+            tid=row['task_id']
+            if tid not in cache:
+                task=c.execute('SELECT id,room_id,result FROM tasks WHERE id=? AND room_id=?',(tid,rid)).fetchone()
+                cache[tid]=self.sources(c,task) if task else ('','')
+            results.append(self.public(c,row,cache[tid]))
+        return results

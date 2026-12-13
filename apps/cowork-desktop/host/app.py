@@ -891,7 +891,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 members.append(dict(m) | {'profile': participant})
             tasks = []
             positions = queue_positions(c)
-            for t in c.execute('''SELECT t.*,u.name requester_name FROM tasks t JOIN users u ON u.id=t.requester_id
+            for t in c.execute('''SELECT t.*,u.name requester_name,
+                (SELECT count(*) FROM peer_feedback f WHERE f.task_id=t.id) peer_count FROM tasks t JOIN users u ON u.id=t.requester_id
                 WHERE t.room_id=? AND (t.state IN ('queued','running','stop_requested') OR t.id IN
                 (SELECT id FROM tasks WHERE room_id=? ORDER BY updated DESC,id DESC LIMIT 100) OR t.id IN
                 (SELECT worker_task_id FROM collaborations WHERE room_id=? AND state IN ('held','blocked')

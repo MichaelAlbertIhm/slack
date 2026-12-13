@@ -8,6 +8,7 @@ PRESERVE = (
     'agent_skill_configs', 'local_api_connections', 'local_api_checks', 'connections',
     'external_targets', 'provider_approvals', 'collaborations', 'collaboration_corrections',
     'kpi_metrics', 'kpi_creations', 'kpi_evaluations', 'credit_assessments', 'credit_publications',
+    'peer_feedback', 'feedback_disputes', 'dispute_receipts',
     'history_jobs', 'history_projects', 'history_chats',
 )
 # On boot a worker cannot silently resume in-flight operations.
@@ -26,6 +27,7 @@ ROUTES = [
     ('POST','/api/local-api/{cid}/models'), ('POST','/api/local-api/{cid}/test'),
     ('GET','/api/collaborations/{cid}'), ('POST','/api/collaborations/{cid}/stop'),
     ('POST','/api/rooms/{rid}/collaborations/{cid}/correction'),
+    ('GET','/api/tasks/{tid}/feedback'), ('POST','/api/tasks/{tid}/feedback'), ('POST','/api/feedback/{fid}/disputes'),
     ('GET','/api/tasks/{tid}/changes'), ('GET','/api/tasks/{tid}/changes/diff'),
 ]
 
