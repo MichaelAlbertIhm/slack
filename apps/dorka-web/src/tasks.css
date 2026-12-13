@@ -35,7 +35,7 @@ html[data-style=ship] .archive-drawer .task-archive {display:flex;flex:1;flex-di
 .archive-row time {display:none}
 .archive-title {grid-area:1/3;font-size:var(--text-main);font-weight:400;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @container (min-width:470px){
- .task-archive .task-archive-list .archive-row {grid-template-columns:18px 12% minmax(0,1fr) 96px 80px}
+ .task-archive .task-archive-list .archive-row {grid-template-columns:18px 12% minmax(0,1fr) 102px 80px}
  .archive-row time {display:inline;grid-area:1/4}
  .archive-row .archive-meta .card-state {grid-area:1/5}
 }
@@ -43,7 +43,7 @@ html[data-style=ship] .archive-drawer .task-archive {display:flex;flex:1;flex-di
 .archive-meta strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500}
 .archive-meta .task-portrait {width:18px;height:18px}
 .archive-meta .card-state {border-radius:6px;background:color-mix(in srgb,var(--tone,#c2d8ea) 10%,transparent);padding:0 5px;font-size:var(--text-sub)}
-.archive-meta time {font-size:var(--text-sub);margin-left:auto;white-space:nowrap;color:#a7bed3}
+.archive-meta time {font:400 var(--text-sub)/1.5 var(--font-mono);margin-left:auto;white-space:nowrap;color:#a7bed3}
 .archive-pages,.archive-review {flex:none;border-top:1px solid #30465b;background:#142638;padding:8px 16px calc(8px + env(safe-area-inset-bottom));font-size:var(--text-main)}
 .archive-pages {justify-content:space-between}
 .archive-pages button:only-child {width:100%}
@@ -60,7 +60,7 @@ html[data-style=ship] .archive-drawer .task-archive {display:flex;flex:1;flex-di
 .archive-result {font-size:var(--text-main);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
 .archive-note {font-size:var(--text-main);color:#b9cde0;line-height:1.65}
 .archive-body .mantine-Button-root {min-height:var(--control-hit)}
-.archive-body pre {font:var(--text-main)/1.6 "Intel One Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.archive-body pre {font:400 var(--text-main)/1.6 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .archive-body summary {cursor:pointer;font-size:var(--text-main);padding:12px 0;color:#9cded1}
 .archive-confirm {padding:12px;background:#32252e;border-radius:8px;display:grid;gap:12px;font-size:var(--text-main)}
 .task-archive .archive-body .archive-stop {border:1px solid #674751;color:#ffb3b3;font-size:var(--text-main)}

@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {taskCard,chatCard} from '../src/cards.ts';
+import {taskCard,chatCard,taskHint,archiveLabel} from '../src/cards.ts';
 const task={id:'t',title:'구현',state:'running',agent_id:'a',result:null};
 const room={approvals:[],collaborations:[]};
 test('approval action belongs to this task and takes priority over running',()=>{
@@ -39,4 +39,22 @@ test('multiple decisions on the same task are counted and distinguished',()=>{
    .map((kind,i)=>({id:String(i),task_id:'t',kind}));
  const card=taskCard(task,{...room,approvals});
  assert.equal(card.action,'3건 검토');assert.equal(card.summary,'파일 변경 1건 · 명령 실행 2건');
+});
+test('the one-line task hint omits boilerplate but retains action-specific information',()=>{
+ const hint=(patch,r=room)=>taskHint({...task,...patch},taskCard({...task,...patch},r));
+ assert.equal(hint({}),'');
+ assert.equal(hint({state:'queued'}),'');
+ assert.equal(hint({state:'queued',queue_position:7}),'순번 7');
+ assert.equal(hint({state:'failed',result:{reason:'권한이 없습니다.'}}),'권한이 없습니다.');
+ assert.equal(hint({state:'running',result:{text:'범위 확인\n계속 진행'}}),'범위 확인 계속 진행');
+ assert.equal(hint({},{...room,approvals:[{task_id:'t',kind:'item/commandExecution/requestApproval',id:'request'}]}),'명령 실행');
+});
+test('only a public completed answer offers result navigation and never masks review',()=>{
+ const done={...task,state:'completed',result:{text:'저장됨'}};
+ const label=(patch,r=room)=>archiveLabel({...done,...patch},taskCard({...done,...patch},r));
+ assert.equal(label({}),'결과 보기');
+ assert.equal(label({result:{text:' '}}),'실행 완료');
+ assert.equal(label({state:'failed'}),'실행 실패');
+ assert.equal(label({},{...room,collaborations:[{worker_task_id:'t',state:'reviewing'}]}),'검토 중');
+ assert.equal(label({},{...room,approvals:[{task_id:'t',kind:'item/commandExecution/requestApproval',id:'request'}]}),'승인 대기');
 });

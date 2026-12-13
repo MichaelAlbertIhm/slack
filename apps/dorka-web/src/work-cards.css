@@ -29,6 +29,7 @@
   display:flex;min-width:0;align-items:center;gap:8px;flex:1;min-height:calc(var(--list-row) - 1px);
   padding:3px 8px;color:inherit;text-align:left;background:transparent;cursor:pointer;border:0;border-radius:4px
 }
+.work-detail .task-title {font-weight:400}
 .work-detail:hover .task-title,.project-browse:hover strong {color:#99e9d9}
 .task-meta {display:flex;align-items:center;gap:4px;flex:none;max-width:26%;font-size:var(--text-sub);color:#bdcfe0;line-height:16px}
 .card-summary,.project-browse small {color:#aebfd1;font-size:var(--text-sub);line-height:16px}
@@ -37,9 +38,9 @@
 .work-card .card-action {color:#ffda9f;font-weight:500}
 .work-card .card-action:is(:hover,:focus-visible) {background:#413729}
 @container (min-width:530px){
-  .task-meta {width:92px}
+  .task-meta {width:84px}
   .card-summary {display:block;max-width:37%;margin-left:8px}
-  .task-state,.card-action {min-width:84px;justify-content:flex-end}
+  .work-card :is(.task-state,.card-action) {min-width:84px;justify-content:flex-end}
 }
 @container (max-width:340px) {
   .work-detail {padding-inline:5px;gap:5px}

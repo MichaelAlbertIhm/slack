@@ -1,5 +1,5 @@
 .result-content,.result-reader {display:grid;gap:8px;grid-template-columns:minmax(0,1fr);min-width:0;font-size:var(--text-main);line-height:1.6;overflow-wrap:anywhere;user-select:text;color:#e6f1fc}
-.result-content p {margin:0;white-space:pre-wrap}
+.result-content p {margin:0;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;font-weight:var(--reading-weight,400)}
 .result-content h4 {font-size:var(--text-main);color:#a1e4d6;margin:2px 0 0;font-weight:500}
 .result-reader small,.result-manual span,.result-confirm span {font-size:var(--text-sub);color:#b9cedf}
 .result-actions,.result-code>div,.result-confirm,.result-manual>div {display:flex;align-items:center;gap:6px;justify-content:space-between}
@@ -11,7 +11,7 @@
 .result-code {background:#091625;border:1px solid #2a4056;border-radius:5px;min-width:0;overflow:hidden}
 .result-code>div {background:#172b40;padding:2px 8px;font-family:var(--font-mono);font-size:var(--text-sub);color:#bdd0e4}
 .result-code>div button {background:transparent}
-.result-content .result-code pre {font:var(--text-sub)/1.65 var(--font-mono);white-space:pre;overflow:auto;overflow-wrap:normal;tab-size:4;margin:0;padding:8px 10px;scrollbar-width:thin}
+.result-content .result-code pre {font:400 var(--text-sub)/1.65 var(--font-mono);white-space:pre;overflow:auto;overflow-wrap:normal;tab-size:4;margin:0;padding:8px 10px;scrollbar-width:thin}
 .result-code code {font:inherit}
 .result-table {overflow:auto;min-width:0;scrollbar-width:thin}
 .result-table table {width:100%;border-collapse:collapse;font-size:var(--text-sub);color:#d6e7f4}

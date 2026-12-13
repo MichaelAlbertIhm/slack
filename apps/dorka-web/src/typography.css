@@ -2,6 +2,7 @@
    Keep rem units so browser font preferences and zoom remain effective. */
 :root {
   --text-main:.8125rem;
+  --reading-weight:350;
   --text-sub:.75rem;
   --control:24px;
   --list-row:32px;

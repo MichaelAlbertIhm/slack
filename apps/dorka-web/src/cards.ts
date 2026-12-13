@@ -35,3 +35,20 @@ export function taskCard(task:Task,room:Room){
  if(task.state==='completed')return {...base,label:flow?.state==='reviewing'?'검토 중':'실행 완료',color:flow?.state==='reviewing'?'blue':'gray',summary:flow?.state==='reviewing'?'작업 결과를 검토자에게 전달했습니다':excerpt(result?.text)||'결과가 준비됐습니다 · 내용 확인이 필요합니다',action:'결과 보기'};
  return base;
 }
+
+// Reserve the secondary column for information that cannot be inferred from the state.
+export function taskHint(task:Task,view:ReturnType<typeof taskCard>){
+ const brief=(v:unknown)=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,160):'';
+ if(view.approvalId)return view.summary.replace(/ 승인 필요$/,'');
+ if(view.flowId)return view.summary;
+ if(task.state==='queued'&&task.queue_position)return '순번 '+task.queue_position;
+ if(view.color==='red')return brief(task.result?.reason)||brief(task.error);
+ return task.state==='running'||task.state==='completed'?brief(task.result?.text):'';
+}
+
+export function archiveLabel(task:Task,view:ReturnType<typeof taskCard>){
+ if(view.approvalId||view.flowId)return view.label;
+ if(task.state==='completed'&&view.label==='실행 완료'&&typeof task.result?.text==='string'&&task.result.text.trim())return '결과 보기';
+ if(task.state==='queued'&&task.queue_position)return view.label+' · '+task.queue_position+'번';
+ return view.label;
+}

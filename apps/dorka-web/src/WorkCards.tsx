@@ -3,7 +3,7 @@ import {IconChevronRight,IconFolder,IconCircleCheck,IconAlertCircle,IconClock,Ic
 import type {RoomSummary,Project,Task,Room} from './api';
 import {ParticipantStack} from './Participants';
 import {characterImage} from './characters';
-import {chatCard,taskCard} from './cards';
+import {chatCard,taskCard,taskHint} from './cards';
 import './work-cards.css';
 
 export function ChatCard({room,tag,resume,active,disabled,onOpen}:{room:RoomSummary;tag?:string;resume?:boolean;active:boolean;disabled:boolean;onOpen:()=>void}){
@@ -31,6 +31,7 @@ export function ProjectCard({project,room,active,disabled,onBrowse,onOpen}:{proj
 
 export function WorkCard({task,room,onOpen,onApproval,onProblem}:{task:Task;room:Room;onOpen:()=>void;onApproval:(id:string)=>void;onProblem:(id:string)=>void}){
  const view=taskCard(task,room);
+ const hint=taskHint(task,view);
  const agent=room.members.find(m=>m.kind==='agent'&&m.participant_id===task.agent_id)?.profile;
  const name=roomLabel(room,task.agent_id,agent?.name??task.agent_name??'에이전트');
  const Status=view.approvalId?IconShieldCheck:view.flowId?IconPlayerPause:view.color==='red'?IconAlertCircle:
@@ -45,7 +46,7 @@ export function WorkCard({task,room,onOpen,onApproval,onProblem}:{task:Task;room
     <span className="task-owner" title={name}>{name}</span>
    </span>
    <strong className="task-title">{task.title||'제목 없는 작업'}</strong>
-   <span className="card-summary">{view.summary}</span>
+   {hint&&<span className="card-summary">{hint}</span>}
    {!review&&<span className="task-state"><Status size={13} aria-hidden/>{view.label}</span>}
   </button>
   {review&&<button className="card-action" aria-label={reviewLabel} aria-description={name+' · '+task.title+' · '+view.label}

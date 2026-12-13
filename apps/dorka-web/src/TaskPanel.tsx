@@ -8,7 +8,7 @@ import {Alert,Button,Drawer,Group,Loader,TextInput} from '@mantine/core';
 import {IconArrowLeft,IconChevronLeft,IconChevronRight,IconListCheck,IconRefresh,IconSearch,IconX} from '@tabler/icons-react';
 import type {Room,Task,Transport} from './api';
 import {TaskArchive} from './tasks';
-import {taskCard} from './cards';
+import {archiveLabel,taskCard} from './cards';
 import {characterImage} from './characters';
 import {useOverlayGuard} from './useOverlayGuard';
 import './tasks.css';
@@ -27,13 +27,13 @@ type Run=(fn:()=>Promise<unknown>)=>Promise<void>;
 const timestamp=new Intl.DateTimeFormat('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
 const duration=(seconds:number)=>seconds<60?Math.floor(seconds)+'초':seconds<3600?
   Math.floor(seconds/60)+'분 '+Math.floor(seconds%60)+'초':Math.floor(seconds/3600)+'시간 '+Math.floor(seconds/60%60)+'분';
-function Meta({task,live}:{task:Task;live:Room}){
+function Meta({task,live,row=false}:{task:Task;live:Room;row?:boolean}){
   const agent=live.members.find(m=>m.kind==='agent'&&m.participant_id===task.agent_id)?.profile;
   const view=taskCard(task,live);
   return <span className="archive-meta" data-tone={view.color}>
     {agent&&<span className="task-portrait"><img alt="" src={characterImage(agent.character_id)}/></span>}
     <strong>{roomLabel(live,task.agent_id,task.agent_name||agent?.name||'에이전트')}</strong>
-    <span className="card-state">{view.label}{task.state==='queued'&&task.queue_position?' · '+task.queue_position+'번':''}</span>
+    <span className="card-state">{row?archiveLabel(task,view):view.label+(task.state==='queued'&&task.queue_position?' · '+task.queue_position+'번':'')}</span>
     {task.created&&<time dateTime={new Date(task.created*1000).toISOString()}>{timestamp.format(task.created*1000)}</time>}
   </span>;
 }
@@ -166,7 +166,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
         </div>
         <div className="task-archive-list">{page.tasks.map(t=>
           <button className="archive-row" key={t.id} data-task={t.id} disabled={busy} onClick={()=>select(t.id)}>
-            <Meta task={t} live={live}/>
+            <Meta task={t} live={live} row/>
             <span className="archive-title" title={t.title}>{t.title||'제목 없는 작업'}</span>
           </button>)}</div>
         {!page.tasks.length&&<div className="archive-empty"><IconListCheck/><strong>{page.query||page.state?'조건에 맞는 작업이 없습니다':'아직 작업이 없습니다'}</strong>

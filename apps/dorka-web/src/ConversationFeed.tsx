@@ -173,7 +173,8 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
               <div className="feed-bubble" data-inline={!m.body.includes('\n')&&m.body.length<=64&&!links.length}>
                 <div className="feed-meta">
                   <strong>{me?'나':m.sender_name}</strong>
-                  {m.target_kind!=='all'&&recipient&&<span title={recipient}>→ {recipient}</span>}
+                  {m.target_kind!=='all'&&recipient&&<span className="feed-to" dir="auto" title={recipient}>→ {recipient}{entry.linked.length?'에게':''}</span>}
+                  {!!entry.linked.length&&<span className="feed-request">요청</span>}
                   {compact&&linked(links[0],room,true)}
                   <Time value={entry.time}/>
                 </div>

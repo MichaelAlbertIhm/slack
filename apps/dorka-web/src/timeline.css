@@ -10,10 +10,11 @@
 .feed-meta strong,.feed-meta span:not(.task-portrait) {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .feed-meta strong {font-weight:500;color:#bcdcff}
 .feed-message[data-mine=true] .feed-meta strong,.feed-answer .feed-meta strong {color:#92ead7}
-.feed-meta time {font-size:var(--text-sub);line-height:20px;flex:none;color:#b1c6d7}
+.feed-meta span.feed-request {font-size:var(--text-sub);color:#93dacc;flex:none}
+.feed-meta time {font:400 var(--text-sub)/20px var(--font-mono);flex:none;color:#b1c6d7}
 .feed-bubble .feed-meta {margin-bottom:3px}
 .feed-bubble time {margin-left:auto}
-.feed-text {white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font-size:var(--text-main);line-height:1.54;color:#edf6ff;user-select:text}
+.feed-text {font-weight:var(--reading-weight,400);white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;font-size:var(--text-main);line-height:1.54;color:#edf6ff;user-select:text}
 .feed-text[data-limited=true] {display:-webkit-box;-webkit-line-clamp:10;-webkit-box-orient:vertical;overflow:hidden}
 .live-feed button:is(.feed-expand,.feed-progress,.feed-earlier,.feed-jump,.feed-origin),.live-feed .feed-meta button {
   display:flex;gap:6px;align-items:center;justify-content:center;background:transparent;cursor:pointer;color:#9be9da;
@@ -48,6 +49,18 @@
 .feed-meta .feed-progress .card-state {margin:0;color:#9de5d7}
 .feed-meta .feed-progress .card-state::before {display:none}
 .feed-bubble:has(.feed-progress) .feed-meta {gap:5px}
+.feed-meta:has(.feed-request) strong {flex-shrink:0;max-width:24%;font-size:var(--text-sub)}
+.feed-meta .feed-to {font-size:var(--text-sub)}
+.live-feed .feed-meta button.feed-progress {font-size:var(--text-sub);margin-left:auto}
+.feed-meta:has(.feed-progress) time {margin-left:4px}
+.feed-meta .feed-to:has(+.feed-request) {color:#c5deda}
+.feed-meta .feed-to+.feed-request {margin-left:-2px}
+@media(max-width:359px){
+ .feed-bubble .feed-meta:has(.feed-progress) {gap:3px}
+ .feed-meta:has(.feed-progress) time {margin-left:0}
+ .feed-bubble .feed-meta .feed-to+.feed-request {margin-left:0}
+}
+
 .answer-copy {display:flex;flex-direction:column;min-width:0}
 .answer-copy .feed-expand {align-self:start}
 .answer-copy .feed-expand[aria-expanded=false] {order:1}
