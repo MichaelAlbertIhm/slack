@@ -71,3 +71,22 @@ test('answer title suffix stays distinct for repeated reports or versions',()=>{
  assert.deepEqual(answerTitleParts('검토서 · v2.03'),['검토서',' · v2.03']);
  assert.deepEqual(answerTitleParts('전체\n요청 내용'),['전체 요청 내용','']);
 });
+test('a reference waits for the current submission and checks the destination again before changing a draft',async()=>{
+ const w=fixture(),source={...task,agent_id:'writer',agent_name:'소라'};
+ w.room.members=[{kind:'agent',profile:{id:'worker',name:'아리',revision:1}}];
+ w.draft.edit({mode:true,text:'다음 질문',recipient:'worker',files:[{id:'example'}]});
+ w.isSending=()=>true;
+ await assert.rejects(attachResult(w,source),/전송/);
+ assert.equal(w.draft.content.source_task,'');
+ w.isSending=()=>false;
+ const before=resultPlan(w,source);
+ assert.match(before.changes,/소라의 답변 → 아리/);
+ w.room.members[0].profile.revision++;
+ await assert.rejects(attachResult(w,source,before.key),/변경/);
+ assert.equal(w.saves.length,0);
+ assert.ok(await attachResult(w,source,resultPlan(w,source).key));
+ assert.equal(w.draft.content.recipient,'worker');
+ assert.equal(w.draft.content.files[0].id,'example');
+ assert.equal(w.draft.content.text,'다음 질문');
+ assert.equal(w.draft.content.source_task,source.id);
+});

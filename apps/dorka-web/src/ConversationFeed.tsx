@@ -1,10 +1,11 @@
 import {CrewName} from './Roster';
 import {textShift} from './reading';
 import {roomTags,fullName} from './identity';
-import {answerPreview,answerTitleParts,collapsedText,foldAnswer} from './results';
+import {Modal,Button} from '@mantine/core';
+import {attachResult,resultPlan,answerPreview,answerTitleParts,collapsedText,foldAnswer} from './results';
 import {ReadableText} from './ResultReader';
 import {Fragment,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {IconArrowDown,IconArrowBackUp,IconChevronRight,IconChevronDown,IconFileDescription,IconMessages,IconPaperclip} from '@tabler/icons-react';
+import {IconArrowDown,IconArrowBackUp,IconChevronRight,IconChevronDown,IconFileDescription,IconMessages,IconPaperclip,IconQuote} from '@tabler/icons-react';
 import type {ReactNode} from 'react';
 import type {Room,Task} from './api';
 import type {Workspace} from './workspace';
@@ -18,7 +19,7 @@ import './timeline.css';
 type Props={
   model:Workspace;room:Room|null;children:ReactNode;
   onOpen:(task:Task)=>void;onApproval:(id:string)=>void;onProblem:(id:string)=>void;
-  earlier:()=>void;
+  earlier:()=>void;onRequest:()=>void;
 };
 const format=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
 function Time({value}:{value:number}){
@@ -111,7 +112,46 @@ function FeedText({text,preserve}:{text:string;preserve:()=>void}){
     {long&&<button className="feed-expand" aria-expanded={open} onClick={()=>{preserve();setOpen(!open);}}>{open?'접기':'전체 읽기'}</button>}
   </>;
 }
-export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlier}:Props){
+function QuickReference({model,task,onRequest,onOpen}:Pick<Props,'model'|'onRequest'|'onOpen'>&{task:Task}){
+  const [busy,lock]=useState(false);
+  const [notice,say]=useState('');
+  const [confirmation,confirm]=useState('');
+  const button=useRef<HTMLButtonElement>(null);
+  const plan=resultPlan(model,task);
+  const reset=()=>{confirm('');say('');};
+  const attach=async()=>{
+    if(busy)return;
+    if(plan.long){onOpen(task);return;}
+    if(plan.reason){say(plan.reason);return;}
+    if(plan.changes&&confirmation!==plan.key){confirm(plan.key);return;}
+    lock(true);
+    try{
+      if(await attachResult(model,task,confirmation)){reset();onRequest();}
+    }catch(e){say(e instanceof Error?e.message:'초안에 붙이지 못했습니다.');}
+    finally{lock(false);}
+  };
+  const label=plan.long?'부분 선택':plan.already?'참조 중':'답변 참조';
+  const changed=!!confirmation&&confirmation!==plan.key;
+  return <>
+    <button className="answer-reference" aria-label={label} aria-description={task.title} ref={button}
+      title={label} disabled={busy} onClick={()=>void attach()}>
+      <IconQuote size={15}/><span>{label}</span>
+    </button>
+    <Modal opened={!!confirmation||!!notice} onClose={()=>{reset();button.current?.focus({preventScroll:true});}}
+      title="답변 참조" classNames={{content:'compose-sheet'}} size="sm" centered returnFocus={false} closeButtonProps={{'aria-label':'답변 참조 닫기'}}>
+      <div className="compose-panel">
+        <bdi>{task.title}</bdi>
+        {notice||changed||plan.reason?<p role="alert">{notice||plan.reason||'요청 설정이 바뀌었습니다. 다시 확인하세요.'}</p>:
+          <><span>{plan.changes}</span><small>답변을 현재 초안에 붙입니다. 이전 파일은 따라오지 않습니다.</small></>}
+        <div className="public-actions">
+          <Button variant="default" onClick={()=>{reset();button.current?.focus({preventScroll:true});}}>닫기</Button>
+          {!notice&&!changed&&!plan.reason&&<Button disabled={busy} onClick={()=>void attach()}>초안에 추가</Button>}
+        </div>
+      </div>
+    </Modal>
+  </>;
+}
+export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlier,onRequest}:Props){
   const id=room?.room.id??'';
   const root=useRef<HTMLDivElement>(null);
   const content=useRef<HTMLDivElement>(null);
@@ -129,6 +169,9 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
   const identity=(name:string,id?:string)=>fullName({name,tag:id?tags.get(id):undefined});
   const entries=useMemo(()=>room?timelineEntries(room):[],[room]);
 
+  const lastAnswer=useMemo(()=>{
+    for(let i=entries.length-1;i>=0;i--)if(entries[i].kind==='answer')return entries[i].key;
+  },[entries]);
   const items=()=>root.current!.querySelectorAll<HTMLElement>('[data-entry]');
   const position=()=>visibleAnchor(root.current!,items());
   const locate=(key:string)=>Array.from(items()).find(item=>item.dataset.entry===key);
@@ -305,9 +348,11 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
                 }}>
                 <IconChevronDown size={14} aria-hidden/><AnswerTitle text={title||sourceLabel}/>
               </button>:title&&<h3 title={title} aria-label={title}><AnswerTitle text={title}/></h3>}
+              <div className="answer-actions">
+              {lastAnswer===entry.key&&<QuickReference model={model} task={task} onRequest={onRequest} onOpen={onOpen}/>}
               <button className="answer-detail" onClick={()=>onOpen(task)} title="작업 상세" aria-label="작업 상세" aria-description={task.title}>
                 <IconFileDescription size={16} aria-hidden/>
-              </button>
+              </button></div>
             </div>
             {revealed&&<div id={requestId} className="feed-original">
               <span>{sourceLabel}</span><div className="feed-text" dir="auto">{original.text}</div>

@@ -58,6 +58,7 @@ export class Workspace {
   private navigation=0;
   private refreshRequest:Promise<void>|null=null;
   private sending=new Set<string>();
+  isSending(room:string){return this.sending.has(room);}
   readonly corrections=new Map<string,Correction>();
   readonly closingFlows=new Map<string,'pending'|'unknown'|'accepted'>();
   readonly approvalAttempts=new Map<string,'sending'|'unknown'|'accepted'>();
@@ -329,7 +330,7 @@ export class Workspace {
         throw new Error('담당자 연결이 변경됐습니다. 첨부 대상을 다시 확인하세요.');
     }
     this.sending.add(selected);
-    try{return await this.performSubmit(retryId,checkOnly,review?.client,review?.fileRevision,review?.external);}finally{this.sending.delete(selected);}
+    try{return await this.performSubmit(retryId,checkOnly,review?.client,review?.fileRevision,review?.external);}finally{this.sending.delete(selected);this.notify();}
   }
   private async performSubmit(retryId?:string,checkOnly=false,client?:string,fileRevision?:number,external?:ExternalRoute[]){
     const room=this.selected;const draft=this.draft;

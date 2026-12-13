@@ -130,7 +130,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
   const connectDraft=useRef<Workspace['draft']>(undefined);
   const [models,setModels]=useState<'choose'|ApiKind|''>('');
   const [codexOpen,setCodexOpen]=useState(false);const [menu,setMenu]=useState(false);const [rail,setRail]=useState(false);const [newRoom,setNewRoom]=useState(false);const [startImport,setStartImport]=useState(false);
-  const [selectedTask,setSelectedTask]=useState<Task|null>(null);const [agentSelection,setSelectedAgent]=useState<ProfileOrigin|null>(null);
+  const [selectedTask,setSelectedTask]=useState<Pick<Task,'id'>|null>(null);const [agentSelection,setSelectedAgent]=useState<ProfileOrigin|null>(null);
   const [team,setTeam]=useState(false);
   const [teamQuery,setTeamQuery]=useState('');
   const composer=useRef<HTMLTextAreaElement>(null);const saveTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
@@ -327,6 +327,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
     {!accountDrawer&&<AppShell.Navbar>{navigation}</AppShell.Navbar>}
     {room&&showRail&&<AppShell.Aside className="agent-rail"><ScrollArea h="100%">{agentRail}</ScrollArea></AppShell.Aside>}
     <AppShell.Main><section className="conversation" aria-label="대화">{room&&(agents.length>0||room.tasks.length>0||room.messages.length>0)&&<Participants recipient={draft?.content.recipient} onAll={showPeople} agents={crew} onSelect={openProfile} onManage={canPlace?()=>setTeam(true):undefined}/>}<Timeline room={room} model={model} earlier={()=>void run(()=>model.loadEarlier())}
+      onRequest={()=>requestAnimationFrame(()=>{if(model.draft===draft)composer.current?.focus();})}
       onOpen={setSelectedTask} onApproval={openReview} onProblem={setFlowId}>
       {room&&(error||loadError)&&<Alert color="red" title="확인이 필요합니다">{error||loadError}</Alert>}
       {!room&&<Welcome model={model} error={loadError||error||model.restoreError} retry={()=>{setLoadError('');setError('');void loadWorkspace(undefined,true);}}
@@ -345,7 +346,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
       </div>}
     </Timeline>
     {draft?.loaded&&<Composer demo={demo} roomTitle={title} key={draft.room} input={composer} picker={picker} draft={draft} model={model} crew={crew} mobile={!!mobile}
-      edit={edit} onExpired={onExpired} connect={()=>{connectDraft.current=draft;setModels('choose');}} showTeam={q=>{setTeamQuery(q??'');setTeam(true);}} showHistory={id=>{rememberLibraryOrigin();setStartImport(false);setHistoryReference(id);setHistoryOpen(true);}}/>}
+      showResult={id=>setSelectedTask({id})} edit={edit} onExpired={onExpired} connect={()=>{connectDraft.current=draft;setModels('choose');}} showTeam={q=>{setTeamQuery(q??'');setTeam(true);}} showHistory={id=>{rememberLibraryOrigin();setStartImport(false);setHistoryReference(id);setHistoryOpen(true);}}/>}
     {mobile&&room&&<nav className="mobile-dock" aria-label="작업실 메뉴">
       <button ref={mobileChats} onClick={()=>setMenu(true)}><IconMessages size={15}/>대화</button>
       <button disabled={!model.selected} onClick={()=>setTasksOpen(true)}><IconListCheck size={15}/>작업 기록</button>

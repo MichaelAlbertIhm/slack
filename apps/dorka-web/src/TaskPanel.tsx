@@ -23,7 +23,7 @@ const labels:Record<string,string>={'':'전체 상태',attention:'확인 필요'
 type Props={
   model:Workspace;onRequest:()=>void;
   api:Transport;owner:string;room:string;live:Room|null;reviewing:boolean;initialFilter?:string;
-  opened:boolean;initial:Task|null;onClose:()=>void;onUpdated:()=>Promise<unknown>;
+  opened:boolean;initial:Pick<Task,'id'>|null;onClose:()=>void;onUpdated:()=>Promise<unknown>;
   onApproval:(id:string)=>void;onProblem:(id:string)=>void;
 };
 type Run=(fn:()=>Promise<unknown>)=>Promise<void>;

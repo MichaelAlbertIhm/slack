@@ -1,3 +1,4 @@
+import {roomLabel} from './identity.ts';
 import type {Task} from './api.ts';
 import type {Workspace} from './workspace.ts';
 
@@ -98,22 +99,35 @@ export function resultPlan(w:Workspace,task:Task){
   const reason=task.state!=='completed'||typeof text!=='string'||!text.trim()?'완료된 결과만 참조할 수 있습니다.':
     !w.selected||task.room_id!==w.selected||w.room?.room.id!==w.selected?'이 작업실의 결과만 참조할 수 있습니다.':
     !c||!w.draft?.loaded?'작업실을 불러오는 중입니다.':w.draft.conflict?'먼저 초안 충돌을 해결하세요.':
-    w.submissions.has(w.selected)?'이전 전송을 먼저 확인하세요.':'';
+    (w.isSending?.(w.selected)||w.submissions.has(w.selected))?'이전 전송을 먼저 확인하세요.':'';
   const long=typeof text==='string'&&text.length>12000&&(text.length>24000||Array.from(text).length>12000);
   const previous=c?.history_chat_id?'지난 대화':c?.source_message?'메시지':c?.source_task&&c.source_task!==task.id?'작업 결과':'';
   const switchMode=!!c&&!c.mode&&!!c.text.trim();
-  const key=JSON.stringify([w.selected,task.id,c?.mode,c?.history_chat_id,c?.source_message,c?.source_task]);
-  return {reason,long,previous,switchMode,key,already:c?.source_task===task.id&&c.mode};
+  const target=w.draft?.taskRecipient;
+  const member=(id?:string)=>w.room?.members?.find(m=>m.kind==='agent'&&m.profile.id===id)?.profile;
+  const label=(id?:string,fallback?:string)=>{
+    const name=fallback||member(id)?.name;
+    return id&&name&&w.room?.members?roomLabel(w.room,id,name):'이전 작업자';
+  };
+  const roles=[c?.reviewer,c?.moderator].filter(Boolean);
+  const already=c?.source_task===task.id&&c.mode;
+  const changes=[previous&&previous+' 참조 교체',switchMode&&'일반 대화를 작업 요청으로 전환',
+    target&&target!==task.agent_id&&label(task.agent_id,task.agent_name)+'의 답변 → '+label(target),
+    c?.files?.length&&'현재 첨부 '+c.files.length+'개 유지',
+    roles.length&&'검토·관리 역할 유지 · '+roles.map(id=>label(id)).join(', ')].filter(Boolean).join(' · ');
+  const key=JSON.stringify([w.selected,task.id,c?.mode,c?.history_chat_id,c?.source_message,c?.source_task,
+    c?.files?.map(f=>f.id),c?.run_model,[target,c?.reviewer,c?.moderator].map(id=>[id,member(id)?.revision]),changes]);
+  return {reason,long,previous,switchMode,key,already,changes:already?'':changes};
 }
 export async function attachResult(w:Workspace,task:Task,confirmed=''){
   const plan=resultPlan(w,task);
   if(plan.reason)throw new Error(plan.reason);
   if(plan.long)throw new Error('12,000자를 넘습니다. 필요한 부분을 직접 선택하세요.');
-  if((plan.switchMode||plan.previous)&&plan.key!==confirmed)throw new Error('초안의 참조 변경을 먼저 확인하세요.');
+  if(plan.changes&&plan.key!==confirmed)throw new Error('초안의 참조 변경을 먼저 확인하세요.');
   const draft=w.draft!;
   if(!plan.already)draft.edit({mode:true,source_task:task.id,source_message:'',history_chat_id:''});
   if(!await draft.flush())throw new Error('참조를 저장하지 못했습니다. 초안을 확인하세요.');
-  return w.draft===draft&&draft.content.source_task===task.id&&draft.content.mode;
+  return w.draft===draft&&w.selected===task.room_id&&draft.content.source_task===task.id&&draft.content.mode;
 }
 
 export function foldAnswer(text:string){

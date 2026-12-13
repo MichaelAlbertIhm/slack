@@ -31,6 +31,7 @@ export class DraftSession {
   saveStatus=0;
   error=''; conflict=false; remote:DraftRecord|null=null; generation=0;
   private modeRecipients=false;
+  get taskRecipient(){return this.content.mode?this.content.recipient:this.content.inactive_recipient??this.legacyRecipient;}
   private legacyRecipient='';
   atomicSend=false;
   requestOptions=false;

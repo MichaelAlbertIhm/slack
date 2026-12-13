@@ -73,7 +73,7 @@ export function ResultReader({model,task,onRequest,hit}:{hit?:TaskHit;model:Work
       setManual({label:'부분 선택',text,message:'12,000자를 넘습니다. 필요한 부분만 선택해 복사하세요.'});
       return;
     }
-    if((plan.previous||plan.switchMode)&&confirm!==plan.key){setConfirm(plan.key);return;}
+    if(plan.changes&&confirm!==plan.key){setConfirm(plan.key);return;}
     setBusy(true);setStatus('');
     try{if(await attachResult(model,task,confirm))onRequest();}
     catch(e){setStatus(e instanceof Error?e.message:'초안을 확인하세요.');}
@@ -88,7 +88,7 @@ export function ResultReader({model,task,onRequest,hit}:{hit?:TaskHit;model:Work
     </div>
     {plan.reason&&task.state==='completed'&&<small>{plan.reason}</small>}
     {confirm===plan.key&&<div className="result-confirm" role="status">
-      <span>{[plan.previous&&plan.previous+' 참조 교체',plan.switchMode&&'일반 대화를 작업 요청으로 전환'].filter(Boolean).join(' · ')}</span>
+      <span>{plan.changes}</span>
       <button onClick={()=>setConfirm('')}>취소</button></div>}
     {status&&<small role="status">{status}</small>}
     {manual&&<ManualCopy value={manual} close={()=>{setManual(null);anchor.current?.focus();}}/>}

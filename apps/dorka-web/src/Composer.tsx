@@ -20,7 +20,7 @@ type Props={
   demo:boolean;roomTitle:string; model:Workspace; draft:DraftSession; crew:CrewCardData[]; mobile:boolean;
   input:React.RefObject<HTMLTextAreaElement|null>; picker:React.RefObject<HTMLButtonElement|null>;
   edit:(patch:Partial<DraftContent>)=>void; showTeam:(query?:string)=>void; showHistory:(id:string)=>void;
-  connect:()=>void;onExpired:()=>void;
+  showResult:(id:string)=>void;connect:()=>void;onExpired:()=>void;
 };
 
 function ReferenceSummary({model,value}:{model:Workspace;value:DraftContent}){
@@ -31,7 +31,7 @@ function ReferenceSummary({model,value}:{model:Workspace;value:DraftContent}){
     task?.title||message?.body.slice(0,80)||'원문 확인 필요 · '+(value.source_task||value.source_message).slice(-6)}</small>;
 }
 
-export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,edit,showTeam,showHistory,onExpired,connect}:Props){
+export function Composer({showResult,demo,roomTitle,model,draft,crew,mobile,input,picker,edit,showTeam,showHistory,onExpired,connect}:Props){
   const [panel,setPanel]=useState<Panel>('');
   const [review,showReview]=useState<PublicReview>();
   const [busy,setBusy]=useState(false);
@@ -190,7 +190,9 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
       {files.chip}
       {task&&c.history_chat_id&&<HistoryReference key={c.history_chat_id} id={c.history_chat_id} model={model}
         active open={()=>showHistory(c.history_chat_id)} remove={()=>change({history_chat_id:''})}/>}
-      {task&&(c.source_message||c.source_task)&&<div className="history-reference"><Badge color="gray">{c.source_task?'작업 결과 · '+(model.room?.tasks.find(t=>t.id===c.source_task)?.title||'이전 작업'):'기존 메시지 참조'}</Badge>
+      {task&&(c.source_message||c.source_task)&&<div className="history-reference">{c.source_task?<button className="reference-task" aria-label="참조 답변 원문 확인" onClick={()=>showResult(c.source_task)}>
+          <span>답변 참조 · {model.room?.tasks.find(t=>t.id===c.source_task)?.title||'이전 작업'}</span><IconChevronRight size={14}/>
+        </button>:<Badge color="gray">기존 메시지 참조</Badge>}
         <ActionIcon variant="subtle" aria-label="기존 참조 해제" size={28} onClick={()=>change({source_message:'',source_task:''})}><IconX size={18}/></ActionIcon></div>}
       {!task&&<div className="compose-scope"><span>모두에게 공개{c.recipient?' · '+name(c.recipient)+' 언급':''}</span>
         {(c.history_chat_id||c.source_message||c.source_task||c.run_model||!!c.files?.length)&&<small title={parked}>작업용 보관{parked&&' · '+parked}</small>}</div>}
