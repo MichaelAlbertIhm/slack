@@ -270,6 +270,9 @@ class Store:
             self.orca_jobs = {tid: thread for tid, thread in self.orca_jobs.items() if thread.is_alive()}
             live_jobs = set(self.orca_jobs)
         with self.db(True) as c:
+            if time.monotonic() >= getattr(self,'next_file_cleanup',0):
+                self.files.expire(c)
+                self.next_file_cleanup = time.monotonic()+300
             for t in c.execute("SELECT * FROM tasks WHERE state='stop_requested'").fetchall():
                 if json.loads(t['result']).get('engine') == 'codex' and t['id'] in self.orca_jobs:
                     continue
@@ -1046,6 +1049,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             if not member['active']:
                 return {'ok': True}
             c.execute('UPDATE members SET active=0 WHERE room_id=? AND kind=? AND participant_id=?', (rid, kind, pid))
+            if kind=='human':
+                store.files.leave(c,rid,pid)
             store.audit(c, rid, user['id'], 'member.removed', pid)
         return {'ok': True}
 
@@ -1183,6 +1188,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?,?)', (mid, rid, seq, user['id'], body.body, body.target_kind, body.target_id, time.time(), body.client_id))
         return {'id': mid, 'seq': seq}
 
+    from task_files import TaskFiles
+    store.files = TaskFiles(app, store, actor)
     from drafts import Drafts
     store.drafts = Drafts(app, store, actor)
     from local_api import LocalAPI

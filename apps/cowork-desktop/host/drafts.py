@@ -2,6 +2,7 @@
 import json
 import time
 
+from task_files import FileRef
 from fastapi import Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -18,6 +19,7 @@ class RunModel(BaseModel):
 
 
 class Content(BaseModel):
+    files: list[FileRef] | None = Field(default=None,max_length=4)
     run_model: RunModel | None = None
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=False)
     text: str = Field(default='', max_length=32000)
@@ -77,13 +79,15 @@ class Drafts:
         def read(rid: str, user=Depends(actor)):
             with store.db() as c:
                 store.room(c, rid, user['id'])
-                return {**self.read(c, rid, user['id']), 'consume_on_send': True, 'request_options': True}
+                return {**self.read(c, rid, user['id']), 'consume_on_send': True, 'request_options': True, 'task_files': True}
 
         @app.put('/api/rooms/{rid}/draft')
         def save(rid: str, body: Save, user=Depends(actor)):
             if body.owner_id != user['id']:
                 raise HTTPException(403, '로그인 계정이 바뀌어 이전 계정의 초안을 저장하지 않았습니다.')
             content = body.content.model_dump(exclude_none=True)
+            if not body.content.files:
+                content.pop('files',None)
             if not body.content.history_chat_id or not body.content.history_version:
                 content.pop('history_version')
             with store.db(True) as c:
@@ -91,12 +95,16 @@ class Drafts:
                 if body.content.history_chat_id:
                     store.history.owned(c,'history_chats',body.content.history_chat_id,user['id'])
                 previous = self.read(c, rid, user['id'])
+                if previous['content'].get('files') and 'files' not in body.content.model_fields_set:
+                    raise HTTPException(409, '첨부가 있는 초안입니다. 최신 작성창에서 변경하세요.')
                 if previous['content'].get('run_model') and 'run_model' not in body.content.model_fields_set:
                     raise HTTPException(409, '모델을 지정한 초안입니다. 최신 작성창에서 변경하세요.')
                 if previous['revision'] and previous['content'] == content:
                     return {'revision': previous['revision'], 'updated': previous['updated']}
                 if previous['revision'] != body.revision:
                     raise HTTPException(409, '다른 화면에서 초안이 변경됐습니다. 저장된 초안을 확인하세요.')
+                if previous['content'].get('files') != content.get('files'):
+                    store.files.save(c,rid,user['id'],body.content.files or [])
                 revision = body.revision + 1
                 updated = time.time()
                 c.execute('''INSERT INTO private_drafts VALUES(?,?,?,?,?)
@@ -115,7 +123,7 @@ class Drafts:
         """Run inside the original send transaction, after the replay check."""
         current = self.read(c, rid, owner)
         if body.draft_revision is None:
-            if task and (current['content'].get('run_model') or body.run_model):
+            if task and (current['content'].get('run_model') or body.run_model or current['content'].get('files') or body.file_ids):
                 raise DraftChanged()
             return
         draft = Content.model_validate(current['content'])
@@ -123,9 +131,9 @@ class Drafts:
             raise DraftChanged()
         if task:
             expected = (draft.text.strip(),draft.recipient,draft.reviewer,draft.moderator,
-                        draft.source_message,draft.source_task,draft.history_chat_id,draft.history_version,draft.run_model)
+                        draft.source_message,draft.source_task,draft.history_chat_id,draft.history_version,draft.run_model,[f.id for f in draft.files or []])
             actual = (body.text,body.agent_id,body.reviewer_id,body.moderator_id,
-                      body.source_message_id,body.source_task_id,body.history_chat_id,body.history_version,body.run_model)
+                      body.source_message_id,body.source_task_id,body.history_chat_id,body.history_version,body.run_model,body.file_ids or [])
         else:
             expected = (draft.text.strip(),'agent' if draft.recipient else 'all',draft.recipient)
             actual = (body.body,body.target_kind,body.target_id)
@@ -136,6 +144,7 @@ class Drafts:
             cleared.update(source_message='',source_task='',history_chat_id='')
             cleared.pop('history_version',None)
             cleared.pop('run_model',None)
+            cleared.pop('files',None)
         changed = c.execute("""UPDATE private_drafts SET content=?,revision=revision+1,updated=?
             WHERE user_id=? AND room_id=? AND revision=?""",
             (json.dumps(cleared,ensure_ascii=False),time.time(),owner,rid,body.draft_revision))

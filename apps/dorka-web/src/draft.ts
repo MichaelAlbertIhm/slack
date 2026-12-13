@@ -1,10 +1,11 @@
 import { ApiError } from './api.ts';
 import type { Transport } from './api.ts';
 
+export type FileRef = {id:string;name:string;kind:string;size:number};
 export type RunModel = {agent_id:string;agent_revision:number;connection_id:string;connection_revision:number;model:string};
-export type DraftContent = {run_model?:RunModel;text:string;mode:boolean;recipient:string;reviewer:string;moderator:string;
+export type DraftContent = {files?:FileRef[];run_model?:RunModel;text:string;mode:boolean;recipient:string;reviewer:string;moderator:string;
   source_message:string;source_task:string;history_chat_id:string;history_version?:string;selection_start:number;selection_end:number;reversed:boolean;scroll:number};
-export type DraftRecord = {request_options?:boolean;consume_on_send?:boolean;content:DraftContent;revision:number;updated:number|null};
+export type DraftRecord = {task_files?:boolean;request_options?:boolean;consume_on_send?:boolean;content:DraftContent;revision:number;updated:number|null};
 export const emptyDraft = ():DraftContent=>({text:'',mode:true,recipient:'',reviewer:'',moderator:'',
   source_message:'',source_task:'',history_chat_id:'',selection_start:0,selection_end:0,reversed:false,scroll:0});
 
@@ -26,11 +27,13 @@ export function assignmentError(c:DraftContent,members:string[]){
 export class DraftSession {
   api:Transport; owner:string; room:string; notify:()=>void;
   content = emptyDraft(); revision=0; loaded=false; dirty=false; saving=false;
+  saveStatus=0;
   error=''; conflict=false; remote:DraftRecord|null=null; generation=0;
   // The desktop draft format stores only the active addressee. Keep the
   // other mode's choice private to this room and signed-in session.
   atomicSend=false;
   requestOptions=false;
+  taskFiles=false;
   private sending:Promise<void>|null=null;
   // Serialize saves only until a send settles. Never block the editor itself.
   holdSaves(){
@@ -42,11 +45,22 @@ export class DraftSession {
   // An explicit reattachment is new intent even if both ID and version match.
   private referenceEdits={run_model:0,history_chat_id:0,source_task:0,source_message:0};
   consumed(revision:number|undefined,sent:DraftContent,generation:number){
-    if(this.conflict||(revision!==undefined&&this.revision!==revision))return;
+    if(this.conflict||(revision!==undefined&&this.revision!==revision)){
+      if(sent.mode&&sent.files?.length){
+        const used=new Set(sent.files.map(f=>f.id));
+        const kept=this.content.files?.filter(f=>!used.has(f.id));
+        if(kept&&kept.length!==this.content.files?.length)this.edit({files:kept});
+      }
+      return;
+    }
     if(revision!==undefined)this.revision=revision+1;
     const patch:Partial<DraftContent>={};
     let reselected=false;
     if(sent.mode){
+      if(sent.files?.length){
+        const ids=new Set(sent.files.map(f=>f.id));
+        patch.files=this.content.files?.filter(f=>!ids.has(f.id));
+      }
       if(this.referenceEdits.run_model>generation)reselected=true;
       else if(sent.run_model&&sent.run_model===this.content.run_model)patch.run_model=undefined;
       for(const key of ['history_chat_id','source_task','source_message'] as const){
@@ -55,7 +69,7 @@ export class DraftSession {
             (key!=='history_chat_id'||sent.history_version===this.content.history_version))patch[key]='';
       }
     }
-    const fields=['run_model','text','mode','recipient','reviewer','moderator','source_message','source_task','history_chat_id','history_version'] as const;
+    const fields=['files','run_model','text','mode','recipient','reviewer','moderator','source_message','source_task','history_chat_id','history_version'] as const;
     const unchanged=!reselected&&fields.every(key=>sent[key]===this.content[key]);
     if(unchanged)Object.assign(patch,{text:'',selection_start:0,selection_end:0,reversed:false,scroll:0});
     if(Object.keys(patch).length)this.edit(patch);
@@ -74,6 +88,7 @@ export class DraftSession {
     const record=await this.api.request<DraftRecord>('GET',this.path);
     this.atomicSend=record.consume_on_send===true;
     this.requestOptions=record.request_options===true;
+    this.taskFiles=record.task_files===true;
     this.inactiveRecipient='';
     this.content={...emptyDraft(),...record.content};this.revision=record.revision;this.loaded=true;this.notify();
   }
@@ -103,17 +118,18 @@ export class DraftSession {
     return this.inFlight;
   }
   private async saveLoop() {
-    this.error='';this.saving=true;this.notify();
+    this.saveStatus=0;this.error='';this.saving=true;this.notify();
     try {
       while(this.dirty) {
         const generation=this.generation;
         const result=await this.api.request<{revision:number}>('PUT',this.path,
-          {owner_id:this.owner,revision:this.revision,content:{...this.content,...(this.requestOptions?{run_model:this.content.run_model??null}:{})}});
+          {owner_id:this.owner,revision:this.revision,content:{...this.content,...(this.taskFiles?{files:this.content.files??[]}:{}),...(this.requestOptions?{run_model:this.content.run_model??null}:{})}});
         this.revision=result.revision;
         if(generation===this.generation)this.dirty=false;
       }
       return true;
     } catch(error) {
+      this.saveStatus=error instanceof ApiError?error.status:0;
       this.error=error instanceof Error?error.message:'초안을 저장하지 못했습니다.';
       this.conflict=error instanceof ApiError&&error.status===409&&error.code!=='account_changed';
       return false;

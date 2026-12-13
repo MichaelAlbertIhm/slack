@@ -291,6 +291,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
               {agent&&<span className="task-portrait"><img alt="" src={characterImage(agent.character_id)}/></span>}
               <strong><CrewName agent={{name:task.agent_name||agent?.name||'에이전트',tag:tags.get(task.agent_id)}}/></strong>
               <Time value={entry.time}/>
+              {task.requested_model&&<span className="feed-model" title={'요청 모델 · '+task.requested_model}>{task.requested_model}</span>}
               {entry.origin&&!adjacent?<button className="feed-origin" onClick={e=>jump(entry.origin,e.currentTarget)} aria-label={'원 요청으로 이동 · '+task.title}>
                 <IconArrowBackUp size={14}/><AnswerTitle text={title||'원 요청'}/>
               </button>:original?<button className="feed-origin" aria-expanded={revealed}

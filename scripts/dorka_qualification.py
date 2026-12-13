@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 
 PRESERVE = (
-    'users', 'rooms', 'members', 'agents', 'messages', 'tasks', 'private_drafts',
+    'users', 'rooms', 'members', 'agents', 'messages', 'tasks', 'private_drafts', 'task_files',
     'agent_skill_configs', 'local_api_connections', 'local_api_checks', 'connections',
     'external_targets', 'provider_approvals', 'collaborations', 'collaboration_history', 'collaboration_corrections',
     'kpi_metrics', 'kpi_creations', 'kpi_evaluations', 'credit_assessments', 'credit_publications',
@@ -24,6 +24,7 @@ ROUTES = [
     ('POST','/api/rooms/{rid}/assessments'), ('POST','/api/assessments/{aid}/confirm'),
     ('POST','/api/assessments/{aid}/dismiss'), ('GET','/api/state'), ('POST','/api/rooms/{rid}/metrics'), ('POST','/api/metrics/{mid}/evaluate'), ('GET','/api/history/projects'), ('GET','/api/history/chats/{cid}'),
     ('POST','/api/rooms/{rid}/messages/search'), ('POST','/api/rooms/{rid}/tasks/search'),
+    ('POST','/api/rooms/{rid}/files'), ('GET','/api/rooms/{rid}/files/{fid}'), ('DELETE','/api/rooms/{rid}/files/{fid}'),
     ('GET','/api/rooms/{rid}/receipts'), ('GET','/api/rooms/{rid}/draft'), ('PUT','/api/rooms/{rid}/draft'),
     ('POST','/api/rooms/{rid}/placements'), ('PUT','/api/agents/{aid}/skills'),
     ('GET','/api/local-api'), ('POST','/api/local-api'), ('PUT','/api/local-api/{cid}'),
@@ -60,6 +61,11 @@ def snapshot(c):
             continue
         expected=[]
         for row in records(c,name,fields):
+            # Crash recovery interrupts in-flight tasks and drops their transient inputs.
+            if name=='task_files' and row['task_id'] and c.execute(
+                "SELECT 1 FROM tasks WHERE id=? AND state IN ('queued','running','stop_requested')",
+                (row['task_id'],)).fetchone():
+                continue
             ignored=()
             if name in RECOVERY:
                 state,active,final,changes=RECOVERY[name]

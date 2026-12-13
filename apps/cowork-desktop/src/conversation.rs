@@ -859,6 +859,12 @@ impl Desktop {
         if self.pending || self.composer.read(cx).is_composing() {
             return;
         }
+        if self.chat.sync.needs_web() {
+            self.chat.public_review = None;
+            self.notice = "첨부 또는 요청 모델이 있습니다. 웹 작성창에서 확인하고 전송하세요.".into();
+            cx.notify();
+            return;
+        }
         let body = self.conversation_text(cx);
         if body.trim().is_empty() || self.room_id().is_empty() {
             return;
@@ -1567,6 +1573,8 @@ impl Desktop {
                         "chat-submit",
                         if self.pending {
                             "전송 중…"
+                        } else if self.chat.sync.needs_web() {
+                            "웹에서 확인"
                         } else if self.chat.mode
                             && !self.chat.history_chat_id.is_empty()
                             && !self.chat.sync.settled(&self.current_draft(cx))

@@ -73,3 +73,13 @@ test('one-shot model follows its worker, survives chat, clears on acceptance or 
   draft.edit({run_model});draft.consumed(undefined,second,gen);
   assert.deepEqual(draft.content.run_model,run_model);
 });
+test('a late receipt removes only claimed file IDs even if a concurrent save conflicted',async()=>{
+ const draft=new DraftSession({request:async()=>record()},'alice','a');
+ await draft.load();
+ draft.edit({mode:true,files:[{id:'sent'}],text:'original'});
+ const sent=draft.content,when=draft.generation;
+ draft.edit({text:'later',files:[{id:'sent'},{id:'next'}]});draft.conflict=true;
+ draft.consumed(1,sent,when);
+ assert.deepEqual(draft.content.files,[{id:'next'}]);
+ assert.equal(draft.content.text,'later');assert.equal(draft.conflict,true);
+});

@@ -4,7 +4,7 @@ param([string]$PythonPath='C:\Python312\python.exe',
 $ErrorActionPreference='Stop'
 $packageRoot=$PSScriptRoot
 if (-not (Test-Path -LiteralPath $PythonPath)) { $PythonPath=(Get-Command python -ErrorAction Stop).Source }
-& $PythonPath -c 'import sys,fastapi,uvicorn,PIL,google.auth,requests; assert sys.version_info >= (3,12)'
+& $PythonPath -c 'import sys,fastapi,uvicorn,PIL,pypdf,google.auth,requests; assert sys.version_info >= (3,12)'
 if ($LASTEXITCODE -ne 0) { throw 'Install Python 3.12+ and host/requirements.txt before activation.' }
 & $PythonPath (Join-Path $packageRoot 'release_tools.py') verify $packageRoot
 if ($LASTEXITCODE -ne 0) { throw 'Release verification failed.' }

@@ -46,6 +46,7 @@ const simulatedDeployments=new Map<string,{id:string;room_id:string}>();
 const loggedInto=new Set<string>();
 const placements=new Map<string,{id:string;room_id:string}>();
 let receiptLost=location.search.includes('lost-placement');
+const uploadedFiles=new Map<string,string>();
 const drafts=new Map<string,any>();const messages:any[]=[];const tasks:any[]=[];
 const approvals:any[]=[];
 const flows:any[]=[];
@@ -664,9 +665,23 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const roster=memberships.get(id)??new Set<string>();
   roster.add(body.participant_id);memberships.set(id,roster);return {};
  }
+ if(path.includes('/files')){
+  if(method==='POST'){
+    const key=crypto.randomUUID().replaceAll('-','');
+    const raw=Uint8Array.from(atob(body.data),c=>c.charCodeAt(0));
+    const ext=body.name.split('.').at(-1).toLowerCase();
+    const kind=({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp'} as Record<string,string>)[ext]||'text';
+    if(ext==='pdf')throw new ApiError(422,'PDF 추출은 로그인 서버에서 사용할 수 있습니다.');
+    uploadedFiles.set(key,kind==='text'?new TextDecoder('utf8',{fatal:true}).decode(raw):'data:'+kind+';base64,'+body.data);
+    return {id:key,name:body.name,size:raw.length,kind};
+  }
+  const key=path.split('/').at(-1)!;
+  if(method==='DELETE'){uploadedFiles.delete(key);return {ok:true};}
+  return {content:uploadedFiles.get(key)};
+ }
  if(path.endsWith('/draft')){
   const current=drafts.get(id)??{content:emptyDraft(),revision:0,updated:null};
-  if(method==='GET')return structuredClone({...current,request_options:true,consume_on_send:location.search.includes('slow-send')});
+  if(method==='GET')return structuredClone({...current,request_options:true,task_files:true,consume_on_send:location.search.includes('slow-send')});
   if(simulateConflict){
    simulateConflict=false;
    drafts.set(id,{content:{...emptyDraft(),recipient:agent.id,history_chat_id:library[0].id,text:'한글🙂 초안',selection_start:3,selection_end:10,reversed:true},revision:current.revision+1,updated:1});
@@ -701,9 +716,10 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
     const draft=drafts.get(id);
     if(draft?.revision!==body.draft_revision)throw new ApiError(409,'초안 변경','draft_changed');
     drafts.set(id,{...draft,revision:draft.revision+1,content:{...draft.content,text:'',selection_start:0,selection_end:0,
-      reversed:false,scroll:0,...(collab?{run_model:undefined,source_message:'',source_task:'',history_chat_id:'',history_version:undefined}:{})}});
+      reversed:false,scroll:0,...(collab?{files:[],run_model:undefined,source_message:'',source_task:'',history_chat_id:'',history_version:undefined}:{})}});
     await new Promise(resolve=>setTimeout(resolve,3600));
   }
+  if(collab)for(const key of body.file_ids??[])uploadedFiles.delete(key);
   const target=members(id).find(a=>a.id===(collab?body.agent_id:body.target_id));
   const m=appendMessage(id,collab?body.text:body.body,{id:body.client_id,client_id:collab?undefined:body.client_id,target_kind:target?'agent':'all',target_id:target?.id??'',target_name:target?.name??'모두'});
   if(collab){

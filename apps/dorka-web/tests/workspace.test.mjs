@@ -433,3 +433,48 @@ test('avoid warning on ordinary role labels, detect legacy footers without a hea
  w.draft.edit({text:legacy.slice(legacy.indexOf('[user]'))});
  assert.ok(w.reviewPublic());
 });
+
+test('file delivery requires exact recipient revision and keeps chat messages public-text only',async()=>{
+ const f=fixture(),w=new Workspace(f.api,'alice');await w.selectRoom('a');
+ const files=[{id:'file',name:'notes.txt',kind:'text',size:40}];
+ const agent=w.room.members[0].profile;agent.revision=2;
+ w.draft.edit({mode:true,recipient:'agent',files,text:'summarize'});
+ await assert.rejects(w.submit(),/공개 범위/);
+ const review=w.reviewPublic();agent.revision=3;
+ await assert.rejects(w.submit(undefined,false,review),/담당자 연결/);
+ assert.equal(f.calls.filter(c=>c.method==='POST').length,0);
+ w.draft.edit({mode:false,text:'chat'});
+ await w.submit();
+ assert.deepEqual(w.draft.content.files,files);
+ assert.equal(w.reviewPublic(),undefined);
+ assert.ok(!JSON.stringify(f.calls.find(c=>c.method==='POST').body).includes('file'));
+ w.draft.edit({mode:true,text:'summarize'});
+ w.room.members[0].profile.revision=3;
+ await w.submit(undefined,false,w.reviewPublic());
+ const submitted=f.calls.filter(c=>c.method==='POST').at(-1).body;
+ assert.equal(submitted.file_agent_revision,3);
+ assert.deepEqual(submitted.file_ids,['file']);assert.ok(!JSON.stringify(submitted).includes('notes.txt'));
+ assert.deepEqual(w.draft.content.files,[]);
+});
+
+test('a changed worker does not trap an unacknowledged request in a client retry loop',async()=>{
+ const f=fixture(),w=new Workspace(f.api,'alice');await w.selectRoom('a');
+ const files=[{id:'private',name:'notes.txt',kind:'text',size:40}];
+ w.room.members[0].profile.revision=5;
+ w.draft.edit({mode:true,recipient:'agent',files,text:'summarize'});
+ const send=f.api.request,attempts=[];
+ f.api.request=async(method,path,body)=>{
+   if(method==='POST'){
+     attempts.push(body);
+     if(attempts.length===1)throw new ApiError(503,'offline');
+     throw new ApiError(409,'changed');
+   }
+   return send(method,path,body);
+ };
+ const first=w.reviewPublic();
+ await assert.rejects(w.submit(undefined,false,first),/offline/);
+ w.room.members[0].profile.revision=6;
+ await assert.rejects(w.submit(first.client,false,w.reviewPublic(first.client)),/changed/);
+ assert.deepEqual(attempts[0],attempts[1]);assert.equal(w.submissions.size,0);
+ assert.deepEqual(w.draft.content.files,files);
+});

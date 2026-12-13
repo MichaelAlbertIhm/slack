@@ -30,6 +30,9 @@ impl Default for Sync {
     }
 }
 impl Sync {
+    pub fn needs_web(&self) -> bool {
+        web_options(&self.saved) || self.recovered.as_ref().is_some_and(web_options)
+    }
     fn prepare(&mut self, content: &Value, force: bool) -> Option<Value> {
         if self.observed != *content {
             self.observed = content.clone();
@@ -114,7 +117,15 @@ pub(super) fn matches_receipt(reply: &Value, owner: &str, room: &str, id: &str) 
             .all(|key| !text(&reply["receipt"], key).is_empty())
 }
 
+fn web_options(value: &Value) -> bool {
+    value["files"].as_array().is_some_and(|files| !files.is_empty())
+        || value["run_model"].is_object()
+}
+
 fn has_draft(value: &Value) -> bool {
+    if web_options(value) {
+        return true;
+    }
     ["text", "history_chat_id", "source_message", "source_task"]
         .iter()
         .any(|key| !text(value, key).is_empty())
@@ -133,6 +144,13 @@ fn content(chat: &conversation::Conversation, mut editor: Value) -> Value {
     }
     if !chat.history_chat_id.is_empty() && !chat.history_version.is_empty() {
         editor["history_version"] = json!(chat.history_version);
+    }
+    // GPUI cannot select or consume web-only inputs. Retain the current
+    // server revision's references, never resurrect IDs from an older backup.
+    for field in ["files", "run_model"] {
+        if !chat.sync.saved[field].is_null() {
+            editor[field] = chat.sync.saved[field].clone();
+        }
     }
     editor["mode"] = json!(chat.mode);
     editor
@@ -380,7 +398,9 @@ impl Desktop {
                     )),
                 );
         }
-        caption(if !sync.loaded {
+        caption(if sync.needs_web() {
+            "첨부 또는 요청 모델이 있습니다. 웹 작성창에서 확인하고 전송하세요."
+        } else if !sync.loaded {
             "초안 불러오는 중…"
         } else if sync.settled(&self.current_draft(cx)) {
             "초안 저장됨"
@@ -393,6 +413,23 @@ impl Desktop {
 #[cfg(test)]
 mod tests {
     use super::Sync;
+    #[test]
+    fn retain_web_inputs_without_restoring_spent_files() {
+        let mut chat = super::conversation::Conversation::default();
+        chat.sync.saved = json!({"files":[{"id":"uploaded"}],"run_model":{"model":"large"}});
+        assert!(chat.sync.needs_web());
+        for mode in [false, true] {
+            chat.mode = mode;
+            let cached = super::cached_content(&chat, "edited");
+            assert_eq!(cached["files"][0]["id"], "uploaded");
+            assert_eq!(cached["run_model"]["model"], "large");
+        }
+        chat.sync.recovered = Some(chat.sync.saved.take());
+        assert!(chat.sync.needs_web());
+        assert!(super::cached_content(&chat, "new").get("files").is_none());
+        chat.sync.recovered = None;
+        assert!(!chat.sync.needs_web());
+    }
     #[test]
     fn mobile_attachment_round_trips_without_inserting_text() {
         let mut chat = super::conversation::Conversation::default();

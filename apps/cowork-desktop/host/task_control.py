@@ -87,6 +87,14 @@ def task_view(task, user_id, room_owner, positions=None):
     snapshot = json.loads(d.pop('snapshot'))
     d['agent_name'] = snapshot['name']
     d['owner_name'] = snapshot['owner_name']
+    if user_id == d['requester_id'] == d['owner_id']:
+        binding = snapshot.get('binding') or {}
+        if isinstance(binding,str):
+            binding = json.loads(binding)
+        if binding.get('provider') == 'local_api':
+            d['requested_model'] = binding.get('model','')
+        if snapshot.get('file_ids'):
+            d['input_file_count'] = len(snapshot['file_ids'])
     d['result'] = json.loads(d['result'])
     d['can_stop'] = user_id in (d['requester_id'], d['owner_id'], room_owner)
     d['can_recover'] = bool(d['can_stop'] and recoverable(task,d['result']))

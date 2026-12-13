@@ -15,6 +15,8 @@ class HistoryChanged(Exception):
 
 
 class CollaborationInput(BaseModel):
+    file_ids: list[str] | None = Field(default=None,min_length=1,max_length=4)
+    file_agent_revision: int | None = Field(default=None,ge=1,strict=True)
     run_model: RunModel | None = None
     draft_revision: int | None = Field(default=None, ge=1, strict=True)
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
@@ -83,6 +85,8 @@ class Collaboration:
                 if not original:
                     store.drafts.consume(c,rid,user['id'],body,task=True)
                 if original:
+                    if body.file_ids:
+                        raise HTTPException(422,'교정 요청에는 첨부를 사용할 수 없습니다.')
                     if body.run_model:
                         raise HTTPException(422,'교정 요청은 기존 담당자의 기본 모델로 실행됩니다.')
                     source = c.execute('SELECT * FROM collaborations WHERE room_id=? AND id=?',(rid,original)).fetchone()
@@ -123,6 +127,7 @@ class Collaboration:
                 task = self.enqueue(c,rid,self.task_input(agent_id=body.agent_id,object_id=obj['id'],
                     title=body.text.splitlines()[0][:100],text=body.text+context,
                     client_id='collab-'+uuid4().hex),user,run_model=body.run_model)
+                store.files.claim(c,rid,user['id'],task['id'],body.file_ids,body.file_agent_revision)
                 mid,cid = uuid4().hex,uuid4().hex
                 seq = c.execute('SELECT COALESCE(MAX(seq),0)+1 FROM messages WHERE room_id=?',(rid,)).fetchone()[0]
                 c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?,?)',

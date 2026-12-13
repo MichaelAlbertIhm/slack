@@ -1,6 +1,7 @@
 import React,{useLayoutEffect,useEffect,useRef,useState} from 'react';
 import {ActionIcon,Badge,Button,Modal,Stack,Textarea} from '@mantine/core';
 import {IconAdjustmentsHorizontal,IconArrowUp,IconChevronDown,IconChevronRight,IconX} from '@tabler/icons-react';
+import {useTaskFiles,fileSummary} from './ComposerFiles';
 import {ApiError} from './api';
 import {characterImage} from './characters';
 import type {CrewCardData} from './crew';
@@ -13,9 +14,9 @@ import './composer.css';
 
 import {CrewName,RolePicker,roles,allRoles,type Role} from './Roster';
 import {fullName} from './identity';
-type Panel=Role|'public'|'options'|'retry'|'compare'|'';
+type Panel=Role|'files'|'public'|'options'|'retry'|'compare'|'';
 type Props={
-  roomTitle:string; model:Workspace; draft:DraftSession; crew:CrewCardData[]; mobile:boolean;
+  demo:boolean;roomTitle:string; model:Workspace; draft:DraftSession; crew:CrewCardData[]; mobile:boolean;
   input:React.RefObject<HTMLTextAreaElement|null>; picker:React.RefObject<HTMLButtonElement|null>;
   edit:(patch:Partial<DraftContent>)=>void; showTeam:(query?:string)=>void; showHistory:(id:string)=>void;
   connect:()=>void;onExpired:()=>void;
@@ -29,7 +30,7 @@ function ReferenceSummary({model,value}:{model:Workspace;value:DraftContent}){
     task?.title||message?.body.slice(0,80)||'원문 확인 필요 · '+(value.source_task||value.source_message).slice(-6)}</small>;
 }
 
-export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,showTeam,showHistory,onExpired,connect}:Props){
+export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,edit,showTeam,showHistory,onExpired,connect}:Props){
   const [panel,setPanel]=useState<Panel>('');
   const [review,showReview]=useState<PublicReview>();
   const [busy,setBusy]=useState(false);
@@ -56,16 +57,21 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
   });
   const unavailable=broken?crew.find(a=>a.id===c[broken]):undefined;
   const reason=broken==='moderator'?unavailable?.moderatorLimit:unavailable?.unavailable;
-  const issue=stale?'모델 연결이 변경됐습니다. 담당자를 다시 선택하세요.':broken?roles[broken]+' · '+(reason||'참여 종료'):assignmentError(c,crew.map(a=>a.id));
+  const hasFiles=!!(task&&c.files?.length);
+  const fileIssue=hasFiles&&!missing&&(worker?.owner_id!==model.owner||!['local_api','codex'].includes(worker?.capability_status??''))?
+    '첨부는 직접 연결한 Codex 또는 로컬 API 담당자를 선택하세요.':'';
+  const issue=fileIssue||(stale?'모델 연결이 변경됐습니다. 담당자를 다시 선택하세요.':
+    broken?roles[broken]+' · '+(reason||'참여 종료'):assignmentError(c,crew.map(a=>a.id)));
   const request=model.submissions.get(draft.room)?.request;
   const pending=request?.pending?.body;
   const unsent=pending&&!busy;
-  const ready=!busy&&!pending&&!issue&&!draft.conflict&&!!c.text.trim();
+  const files=useTaskFiles({model,draft,edit,demo,open:()=>setPanel('files'),close:()=>{refocus.current=true;close();},expired:onExpired,blocked:!!pending||busy||draft.conflict});
+  const ready=!files.busy&&!busy&&!pending&&!issue&&!draft.conflict&&!!c.text.trim();
   const extra=Number(!!c.reviewer)+Number(!!c.moderator);
   const role=allRoles.find(r=>r===panel);
-  const close=()=>{setPanel('');showReview(undefined);};
+  const close=()=>{if(files.uploading.current)return;if(files.active){files.back();return;}setPanel('');showReview(undefined);};
   useEffect(()=>{if(panel==='retry'&&!pending)close();},[panel,pending]);
-  const title=panel==='public'?'공개 범위 확인':role?(role==='recipient'?target:roles[role])+' 선택':panel==='retry'?'이전 전송 확인':panel==='compare'?'초안 비교':'역할 배정';
+  const title=panel==='files'?'파일 첨부':panel==='public'?'공개 범위 확인':role?(role==='recipient'?target:roles[role])+' 선택':panel==='retry'?'이전 전송 확인':panel==='compare'?'초안 비교':'역할 배정';
   const name=(id:string)=>{const a=crew.find(a=>a.id===id);return a?fullName(a):id?'참여 종료':'미지정';};
   const canPlace=model.room?.room.owner_id===model.owner;
   const emptyRoom=!crew.length&&!model.room?.messages.length&&!model.room?.tasks.length;
@@ -123,7 +129,7 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
     }finally{setBusy(false);}
   };
   const attempt=(retryId?:string,consent?:PublicReview)=>{
-    if(sending.current||busy)return;
+    if(sending.current||busy||files.uploading.current)return;
     if(!consent){
       const check=model.reviewPublic(retryId);
       if(check){showReview(check);setPanel('public');return;}
@@ -149,8 +155,12 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
     const next=selectionFromInput(el);
     if(next.text!==c.text||next.selection_start!==c.selection_start||next.selection_end!==c.selection_end||next.reversed!==c.reversed)change(next);
   };
+  const reviewWorker=workers.find(a=>a.id===review?.content.recipient);
+  const reviewProvider=crew.find(a=>a.id===review?.content.recipient)?.provider;
+  const reviewModel=review?.content.run_model?.model||(reviewWorker?.binding?.provider==='local_api'?reviewWorker.binding.model:'');
   const details=(value:DraftContent)=> <div className="compose-summary">
     <strong>{value.mode?'작업 요청 · '+name(value.recipient):'대화 · 모두에게 공개'+(value.recipient?' · '+name(value.recipient)+' 언급':'')}</strong>
+    {value.mode&&!!value.files?.length&&<small>첨부 · {fileSummary(value.files)}</small>}
     {value.mode&&value.run_model&&<small>이번 요청만 · {value.run_model.model}</small>}
     {value.mode&&value.reviewer&&<small>검토자 · {name(value.reviewer)}</small>}
     {value.mode&&value.moderator&&<small>모더레이터 · {name(value.moderator)}</small>}
@@ -168,20 +178,22 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
     })}>{draft.conflict?'다른 화면에서 변경됨 · 초안 비교':'초안 저장 실패 · 다시 저장'}<IconChevronRight size={16}/></button>}
     {!unsent&&!draft.error&&broken&&!notice&&<button className="compose-warning" onClick={()=>setPanel(broken)}>{issue} · 변경<IconChevronRight size={16}/></button>}
     {!unsent&&!draft.error&&(notice||issue&&!missing&&!broken)&&<div className="compose-warning" role="alert">{notice||issue}</div>}
-    <div className="composer-box">
+    <div className="composer-box" {...files.dropArea}>
+      {files.chip}
       {task&&c.history_chat_id&&<HistoryReference key={c.history_chat_id} id={c.history_chat_id} model={model}
         active open={()=>showHistory(c.history_chat_id)} remove={()=>change({history_chat_id:''})}/>}
       {task&&(c.source_message||c.source_task)&&<div className="history-reference"><Badge color="gray">{c.source_task?'작업 결과 · '+(model.room?.tasks.find(t=>t.id===c.source_task)?.title||'이전 작업'):'기존 메시지 참조'}</Badge>
         <ActionIcon variant="subtle" aria-label="기존 참조 해제" size={28} onClick={()=>change({source_message:'',source_task:''})}><IconX size={18}/></ActionIcon></div>}
       {!task&&<div className="compose-scope"><span>모두에게 공개{c.recipient?' · '+name(c.recipient)+' 언급':''}</span>
-        {(c.history_chat_id||c.source_message||c.source_task)&&<small>작업용 보관</small>}</div>}
+        {(c.history_chat_id||c.source_message||c.source_task||!!c.files?.length)&&<small>작업용 보관</small>}</div>}
       <Textarea ref={input} className="composer-input" aria-label="요청 작성" variant="unstyled" placeholder={task?'어떤 작업을 맡길까요?':'메시지를 입력하세요…'}
         autosize minRows={1} maxRows={mobile?4:7} maxLength={6000} value={c.text}
-        onChange={e=>update(e.currentTarget)} onSelect={e=>update(e.currentTarget)}
+        onPaste={files.paste} onChange={e=>update(e.currentTarget)} onSelect={e=>update(e.currentTarget)}
         onScroll={e=>{if(e.currentTarget.scrollTop!==draft.content.scroll)edit({scroll:e.currentTarget.scrollTop});}}
         onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}}
         onKeyDown={e=>sendShortcut(e,composing.current,send)}/>
       <div className="compose-actions">
+        {files.attach}
         <div className="compose-modes" role="group" aria-label="메시지 종류">
           <button aria-label="일반 대화" aria-pressed={!task} onClick={()=>change({mode:false})}>대화</button>
           <button aria-label="작업 요청" aria-pressed={task} onClick={()=>change({mode:true})}>작업</button>
@@ -194,7 +206,7 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
         {task&&(!!crew.length||!!extra)&&<button className="compose-roles" aria-label="작성 옵션" aria-haspopup="dialog" title="검토자와 모더레이터" onClick={()=>setPanel('options')}>
           <IconAdjustmentsHorizontal size={16}/>{extra>0&&<small>{extra}</small>}
         </button>}
-        <ActionIcon aria-label={containsImportedText(c.text)?'공개 범위 확인':task?'작업 요청 보내기':'메시지 보내기'} title={issue||undefined} loading={busy} disabled={!ready} onClick={send}><IconArrowUp size={16}/></ActionIcon>
+        <ActionIcon aria-label={hasFiles?'첨부 전송 확인':containsImportedText(c.text)?'공개 범위 확인':task?'작업 요청 보내기':'메시지 보내기'} title={issue||undefined} loading={busy} disabled={!ready} onClick={send}><IconArrowUp size={16}/></ActionIcon>
       </div>
     </div>
     {!mobile&&<div className="composer-hint">{draft.conflict?'초안 비교 필요':draft.error?'초안 저장 실패':draft.saving?'초안 저장 중':draft.dirty?'초안 저장 대기':'초안 저장됨'} · Ctrl+Enter로 전송</div>}
@@ -202,15 +214,25 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
   <Modal opened={!!panel} onClose={close} classNames={{content:'compose-sheet'}}
     returnFocus={false} title={title} centered size="sm" closeButtonProps={{'aria-label':'닫기'}}>
     <div className="compose-panel">
-      {panel==='public'&&review&&<section className="compose-public">
+      {(panel==='files'||panel==='public'&&files.active)&&files.sheet}
+      {panel==='public'&&review&&!files.active&&<section className="compose-public">
         <strong>{roomTitle}</strong>
-        <span>본문 속 과거 대화도 방 참여자 모두에게 보입니다.</span>
+        {containsImportedText(review.content.text)&&<span>본문 속 과거 대화도 방 참여자 모두에게 보입니다.</span>}
+        {review.content.mode&&!!review.content.files?.length&&<section className="file-review">
+          <span>파일 수신 · {name(review.content.recipient)}</span>
+          <bdi>{[reviewProvider,reviewModel].filter(Boolean).join(' · ')}</bdi>
+          {review.content.files.map(f=><button key={f.id} className="compose-role" onClick={()=>files.inspect(f)} aria-label={f.name+' 전달 내용 확인'}>
+            <bdi>{f.name}</bdi><span>{f.kind==='pdf'?'추출한 본문':f.kind==='text'?'텍스트':'이미지'}</span><IconChevronRight size={14}/>
+          </button>)}
+          <small>파일은 담당자에게만 전달합니다. 본문과 답변은 방 전체에 공개되며 연결된 서비스에 남을 수 있습니다.</small>
+          {review.content.files.some(f=>f.kind.startsWith('image/'))&&<small>이미지 입력을 지원하는 모델이 필요합니다.</small>}
+        </section>}
         <div tabIndex={0} aria-label="공개할 본문">{review.content.text}</div>
         <div className="public-actions">
           <Button data-autofocus variant="default" onClick={()=>{if(review.retryId){setPanel('retry');showReview(undefined);}else{refocus.current=true;close();}}}>
-            {review.retryId?'돌아가기':'본문 수정'}
+            {review.retryId?'돌아가기':review.content.files?.length?'돌아가서 수정':'본문 수정'}
           </Button>
-          <Button color="orange" variant="light" disabled={busy} onClick={()=>attempt(review.retryId,review)}>방에 공개 전송</Button>
+          <Button color="orange" variant="light" disabled={busy} onClick={()=>attempt(review.retryId,review)}>{review.content.mode&&review.content.files?.length?'첨부와 함께 전송':'방에 공개 전송'}</Button>
         </div>
       </section>}
       {panel==='options'&&<>
@@ -223,7 +245,7 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
         routes={task&&role==='recipient'?{workers,connections:draft.requestOptions?model.state?.local_connections??[]:[],connect:canPlace?()=>{close();connect();}:undefined}:undefined}
         place={canPlace?q=>{close();showTeam(q);}:undefined}/>}
       {panel==='retry'&&pending&&<Stack gap={12}>
-        {details({...c,run_model:pending.run_model as RunModel|undefined,text:String(pending.text??pending.body),recipient:String(pending.agent_id??pending.target_id??''),
+        {details({...c,files:model.submissions.get(draft.room)?.sent.files,run_model:pending.run_model as RunModel|undefined,text:String(pending.text??pending.body),recipient:String(pending.agent_id??pending.target_id??''),
           mode:!!pending.agent_id,reviewer:String(pending.reviewer_id??''),moderator:String(pending.moderator_id??''),
           history_chat_id:String(pending.history_chat_id??''),source_message:String(pending.source_message_id??''),source_task:String(pending.source_task_id??'')})}
         <span className="receipt-status" data-error={!!notice} role="status">{busy?'접수 확인 중…':notice||'재시도해도 같은 요청은 한 번만 처리됩니다.'}</span>

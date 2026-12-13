@@ -266,13 +266,15 @@ class Connections:
                 current = c.execute('SELECT state FROM tasks WHERE id=?', (tid,)).fetchone()
                 if current['state'] != 'running':
                     return
+                prompt,images = self.store.files.inputs(c,t,task_prompt(t))
                 result['phase'] = 'sending'
                 c.execute('UPDATE tasks SET result=? WHERE id=?', (encode(result), tid))
             self.event(tid, 'dispatch.sending', {'thread_id': thread_id})
             with self.lock:
                 self.fresh_targets.pop(target['id'], None)
             reply = rpc.request('turn/start', {'threadId': thread_id, 'clientUserMessageId': tid,
-                'input': [{'type': 'text', 'text': task_prompt(t), 'text_elements': []}]})
+                'input': [{'type':'text','text':prompt,'text_elements':[]},
+                          *({'type':'image','url':url} for url in images)]})
             turn_id = reply['turn']['id']
             result.update({'phase': 'running', 'thread_id': thread_id, 'turn_id': turn_id, 'text': ''})
             with self.store.db(True) as c:
@@ -358,7 +360,8 @@ class Connections:
                     status = turn['status']
                     result['phase'] = status
                     if turn.get('error'):
-                        result['reason'] = str(turn['error'].get('message', 'Codex 작업 실패'))[:2000]
+                        result['reason'] = ('첨부 요청에 실패했습니다. 모델 지원 여부를 확인하세요.'
+                            if json.loads(t['snapshot']).get('file_ids') else str(turn['error'].get('message', 'Codex 작업 실패'))[:2000])
                     with self.store.db(True) as c:
                         current = c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone()
                         if current['state'] not in ('running', 'stop_requested'):
@@ -379,6 +382,8 @@ class Connections:
                 if current and current['state'] in ('running', 'stop_requested'):
                     result = json.loads(current['result'])
                     result['reason'] = str(exc)[:2000] if isinstance(exc, ProviderError) else 'Codex 연결 처리 중 오류가 발생했습니다.'
+                    if json.loads(current['snapshot']).get('file_ids'):
+                        result['reason'] = '첨부 요청에 실패했습니다. 연결과 모델 지원 여부를 확인하세요.'
                     state = 'detached' if current['state'] == 'stop_requested' else 'failed'
                     self.store.settle(c, current, state, result)
         finally:

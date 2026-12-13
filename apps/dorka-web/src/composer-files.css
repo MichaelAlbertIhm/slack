@@ -1,0 +1,32 @@
+.compose-actions button.compose-attach:not(.mantine-ActionIcon-root) {display:grid;place-items:center;min-width:var(--control-hit);flex:none}
+.compose-actions:has(.compose-attach) {gap:4px}
+.composer-box[data-drag=true] {outline:1px solid #84ebdb;background:#183c46}
+.compose-files {grid-column:1/-1;display:flex;align-items:center;min-width:0;max-width:100%}
+.compose-files button,.compose-panel .file-entry button:not(.mantine-Button-root) {
+ display:flex;align-items:center;gap:6px;min-width:0;min-height:var(--control-hit);border:none;border-radius:5px;cursor:pointer;
+ font:inherit;font-size:var(--text-sub);padding:0 6px;background:transparent;color:#cfe3ef
+}
+.compose-files button:first-child,.compose-panel .file-entry button:first-child {min-width:0;overflow:hidden}
+.compose-files button:nth-child(2),.compose-panel .file-entry button:nth-child(2) {flex:none;min-width:var(--control-hit);justify-content:center}
+.compose-files button:hover,.file-entry {background:#1d3348}
+.compose-files bdi,.file-entry bdi {text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left}
+.compose-files :is(svg,small,span),.files-sheet svg,.file-entry small {flex:none}
+.files-sheet,.file-entry {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
+.file-entry {grid-template-columns:minmax(0,1fr) auto;border-radius:6px;gap:2px}
+.files-sheet small,.compose-files small,.file-review small {font-size:var(--text-sub);color:#acc5da}
+.files-sheet pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:42dvh;overflow:auto;margin:0;padding:8px;background:#0f1d2b;font-family:var(--font-mono);font-size:var(--text-sub)}
+.files-sheet img {max-width:100%;max-height:42dvh;object-fit:contain;justify-self:center}
+.files-sheet button.file-browse,.compose-files button:first-child {color:#92e7d5}
+.file-review {display:grid;gap:4px;overflow-wrap:anywhere}
+.file-review bdi {color:#c0e7e0;font-size:var(--text-sub)}
+.files-sheet .file-error {color:#ffca95}
+@container(min-width:552px) {
+ .live.ship .composer-zone .composer-box:has(.compose-attach) {grid-template-columns:minmax(0,1fr) 368px}
+}
+@container(max-width:355px) {
+ .compose-actions:has(.compose-attach) .compose-modes button:not(.mantine-ActionIcon-root) {min-width:32px}
+ .compose-actions:has(.compose-attach) button.compose-roles:not(.mantine-ActionIcon-root) {min-width:30px}
+}
+.file-review button.compose-role bdi {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-review button.compose-role span {flex:none}
+.compose-panel .files-sheet button.file-done {justify-content:center;background:#235052;color:#a9f4df}

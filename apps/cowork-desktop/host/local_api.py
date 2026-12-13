@@ -289,6 +289,10 @@ class LocalAPI:
                     return
                 binding = json.loads(json.loads(t['snapshot'])['binding'])
                 row = self.binding(c, binding, t['owner_id'])
+                prompt,images = self.store.files.inputs(c,t,task_prompt(t))
+                content = prompt if not images else [
+                    {'type':'text','text':prompt},
+                    *({'type':'image_url','image_url':{'url':url}} for url in images)]
 
             def consume(response):
                 completed = False
@@ -352,7 +356,7 @@ class LocalAPI:
                 return completed and bool(result['text'].strip())
 
             complete = self.call(row, 'POST', '/chat/completions', {
-                'model': binding['model'], 'messages': [{'role':'user', 'content':task_prompt(t)}],
+                'model': binding['model'], 'messages': [{'role':'user', 'content':content}],
                 'stream': True}, consume)
             with self.store.db(True) as c:
                 current = c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone()
