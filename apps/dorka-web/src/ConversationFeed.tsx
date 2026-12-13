@@ -1,3 +1,4 @@
+import {tagsFor,fullName} from './identity';
 import {answerPreview,collapsedText} from './results';
 import {ReadableText} from './ResultReader';
 import {Fragment,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -51,6 +52,8 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
   const current=useRef('');
   const unseen=useRef(new Set<string>());
   const [jumpLabel,setJumpLabel]=useState('');
+  const tags=useMemo(()=>tagsFor(room?.members.filter(m=>m.kind==='agent').map(m=>m.profile)??[]),[room]);
+  const identity=(name:string,id?:string)=>fullName({name,tag:id?tags.get(id):undefined});
   const entries=useMemo(()=>room?timelineEntries(room):[],[room]);
 
   const items=()=>root.current!.querySelectorAll<HTMLElement>('[data-entry]');
@@ -125,7 +128,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
       else onOpen(task);
     };
     return <button className="feed-progress" key={task.id} onClick={activate} data-tone={view.color}>
-      {!compact&&<span>{agent?.name||task.agent_name||'에이전트'}</span>}
+      {!compact&&<span>{identity(agent?.name||task.agent_name||'에이전트',task.agent_id)}</span>}
       <span className="card-state">{done&&!view.approvalId&&!view.flowId?'답변 보기':view.label}</span><IconChevronRight size={14}/>
     </button>;
   };
@@ -144,6 +147,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
             const me=m.sender_id===model.owner;
             const next=entries[index+1];
             const links=entry.linked.filter(t=>next?.kind!=='answer'||next.task.id!==t.id||taskCard(t,room).flowId);
+            const recipient=m.target_name&&identity(m.target_name,m.target_id);
             const compact=links.length===1&&m.target_kind==='agent'&&!!m.target_name&&m.target_id===links[0].agent_id;
             return <Fragment key={entry.key}>
             {entry.key===first&&model.hasEarlier&&<button className="feed-earlier" disabled={model.olderPending}
@@ -154,7 +158,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
               <div className="feed-bubble" data-inline={!m.body.includes('\n')&&m.body.length<=64&&!links.length}>
                 <div className="feed-meta">
                   <strong>{me?'나':m.sender_name}</strong>
-                  {m.target_kind!=='all'&&m.target_name&&<span title={m.target_name}>→ {m.target_name}</span>}
+                  {m.target_kind!=='all'&&recipient&&<span title={recipient}>→ {recipient}</span>}
                   {compact&&linked(links[0],room,true)}
                   <Time value={entry.time}/>
                 </div>
@@ -171,7 +175,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
           return <article key={entry.key} data-entry={entry.key} tabIndex={-1} className="feed-answer">
             <div className="feed-meta">
               {agent&&<span className="task-portrait"><img alt="" src={characterImage(agent.character_id)}/></span>}
-              <strong>{task.agent_name||agent?.name||'에이전트'}</strong>
+              <strong>{identity(task.agent_name||agent?.name||'에이전트',task.agent_id)}</strong>
               <Time value={entry.time}/>
               <button onClick={()=>onOpen(task)}>작업 상세<IconChevronRight size={15}/></button>
             </div>

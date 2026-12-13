@@ -1,0 +1,40 @@
+.roster-name {display:inline-flex;align-items:baseline;min-width:0;overflow:hidden;max-width:100%;white-space:nowrap;text-align:left;font-size:inherit;font-weight:500}
+.roster-name bdi:first-child {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.roster-name bdi+bdi,.roster-name em {flex:none}
+.roster-name em {margin-left:4px;font:var(--text-sub) var(--font-mono);color:#94d6d1}
+.roster-search {display:flex;align-items:center;gap:6px;padding-left:8px;font-size:var(--text-main);color:#a1bbc9;background:#122637;border:1px solid #344e64;border-radius:5px;min-height:var(--control-hit);flex:none;min-width:0}
+.roster-search:focus-within {border-color:#84dacf}
+.roster-search input {background:none;color:#eaf5ff;border:0;padding:0;flex:1;min-width:0;outline:none;height:calc(var(--control-hit) - 2px)}
+.roster-search input::placeholder {color:#aec6da}
+.roster-search button {display:grid;place-items:center;background:none;border:0;padding:0;min-height:var(--control);min-width:var(--control-hit);color:#b6d5dc;cursor:pointer}
+.roster-none {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;font-size:var(--text-sub);color:#bdcfe3;min-height:56px}
+.roster-none button {font:inherit;padding:0 8px;min-height:var(--control-hit);border:0;border-radius:5px;background:#193c48;color:#98e3d7;cursor:pointer}
+.role-picker {display:flex;flex-direction:column;min-width:0;min-height:0;gap:5px}
+.role-list {overflow:auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;scrollbar-width:thin;overscroll-behavior:contain}
+html[data-style=ship] .compose-sheet .mantine-Modal-body:has(.role-picker) {display:flex;flex-direction:column;overflow:hidden}
+.compose-panel:has(.role-picker) {min-height:0}
+.role-list .worker-option .roster-name {flex:0 1 auto;max-width:72%;font-size:var(--text-main);color:#ecf4fc}
+.role-list .worker-option-name small {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.role-list .worker-option [data-status] {font-size:var(--text-sub);flex:none}
+.role-list button.worker-option {gap:6px;padding:2px 6px}
+.role-list button.worker-option:disabled .roster-name {color:#afc2d6}
+.role-list button.worker-option:disabled [data-status] {color:#cfbb9a}
+.crew-title .roster-name {color:#e1edfb;font-size:var(--text-main)}
+.live.ship .compose-target .roster-name {min-width:0}
+.chat-participants .participant-chip[data-tagged=true] {min-width:96px}
+.chat-participants[data-compact=true] .participant-chip[data-tagged=true] {min-width:92px}
+.participant-chip .roster-name {flex-shrink:1}
+.agent-rail-content .roster-search {position:sticky;top:0;z-index:1;background:#142739}
+@media(max-width:360px){
+ .role-list button.worker-option {gap:4px;padding-inline:4px}
+ .role-list .worker-option-name .roster-name {max-width:87%}
+}
+.roster-name bdi {white-space:pre}
+.role-list button.worker-option .task-portrait {flex:none}
+.compose-actions .compose-target:has(.roster-name em) {padding:0;gap:3px}
+@media(max-width:350px){
+ .compose-actions .compose-target:has(.roster-name em) .task-portrait {display:none}
+}
+@container (min-width:552px) {
+ .composer-zone .composer-box:has(.compose-target em) {grid-template-columns:minmax(0,1fr) 300px}
+}

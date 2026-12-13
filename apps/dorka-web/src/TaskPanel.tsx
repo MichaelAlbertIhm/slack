@@ -1,3 +1,4 @@
+import {roomLabel} from './identity';
 import {onInputEnter} from './enter';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Button,Drawer,Group,Loader,TextInput} from '@mantine/core';
@@ -28,7 +29,7 @@ function Meta({task,live}:{task:Task;live:Room}){
   const view=taskCard(task,live);
   return <span className="archive-meta" data-tone={view.color}>
     {agent&&<span className="task-portrait"><img alt="" src={characterImage(agent.character_id)}/></span>}
-    <strong>{task.agent_name||agent?.name||'에이전트'}</strong>
+    <strong>{roomLabel(live,task.agent_id,task.agent_name||agent?.name||'에이전트')}</strong>
     <span className="card-state">{view.label}{task.state==='queued'&&task.queue_position?' · '+task.queue_position+'번':''}</span>
     {task.created&&<time dateTime={new Date(task.created*1000).toISOString()}>{timestamp.format(task.created*1000)}</time>}
   </span>;

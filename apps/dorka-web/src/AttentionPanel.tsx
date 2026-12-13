@@ -1,3 +1,4 @@
+import {roomLabel} from './identity';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Button,Drawer,Modal} from '@mantine/core';
 import {IconAlertCircle,IconChevronRight,IconClock,IconFile,IconPlayerPause,IconTerminal2} from '@tabler/icons-react';
@@ -19,7 +20,7 @@ function TaskIdentity({room,task}:{room:Room;task:Task}){
   const agent=room.members.find(m=>m.kind==='agent'&&m.participant_id===task.agent_id)?.profile;
   return <div className="attention-identity">
     {agent&&<span className="task-portrait"><img src={characterImage(agent.character_id)} alt=""/></span>}
-    <strong>{task.agent_name||agent?.name||'에이전트'}</strong>
+    <strong>{roomLabel(room,task.agent_id,task.agent_name||agent?.name||'에이전트')}</strong>
   </div>;
 }
 

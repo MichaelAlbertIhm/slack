@@ -141,6 +141,20 @@ if(location.search.includes('git-review')){
  tasks.push({id:'review',room_id:'a',agent_id:'work',state:'completed',title:'모바일 입력창 수정',requester_name:'한결',elapsed_seconds:78,
   can_inspect_changes:true,result:{text:'입력창 높이를 줄이고 폴드 화면 테스트를 추가했습니다. 일부 명령의 실패 원인을 확인해 주세요.',execution_checks},created:Date.now()/1000});
 }
+if(location.search.includes('roster')){
+ for(let n=1;n<=55;n++){
+   const duplicate=n<3;
+   const id='crew-'+n.toString().padStart(4,'0');
+   const profile={...agent,id,name:duplicate?'한별':n===55?'마지막 분석가':n===4?'문서 전담':n===5?'외부 코덱스':n===6?'연결 종료 예정':'모바일 화면 개발팀 작업자 '+n,
+     role:duplicate?'품질 검토':n%2?'검토':'개발',character_id:n%2?'ari':'noah',
+     owner_id:n===2||n===5?'other':me.id,owner_name:n===2||n===5?'협업 계정':'검증 계정',
+     shared:true,capability_status:n===4?'configured_only':duplicate?'local_api':'codex',
+     binding:n===2||n===5?{connected:false}:{provider:duplicate?'local_api':n===4?'':'codex'}};
+   if(n<=3)agents.splice(n-1,0,profile);
+   else agents.push(profile);
+ }
+}
+if(location.search.includes('invalid-role'))drafts.set('a',{content:{...emptyDraft(),mode:true,recipient:'work',text:'역할 변경 점검',moderator:'crew-0004'},revision:2,updated:1});
 if(location.search.includes('keyboard')){
   const text=Array.from({length:16},(_,i)=>`문단 ${i+1} · 폴드 두 화면에서 한글🙂 입력을 확인합니다.`).join('\n');
   const end=new TextEncoder().encode(text).length;
@@ -436,7 +450,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
    const next=page.at(-1)?.seq??after;
    return structuredClone({messages:page,next_seq:next,latest_seq:rows.length,has_more:next<rows.length});
   }
-  return structuredClone({room:{...rooms.find(r=>r.id===id),owner_id:location.search.includes('guest')?'someone':me.id},members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a,draining:location.search.includes('draining')&&a.id===agent.id})),
+  return structuredClone({room:{...rooms.find(r=>r.id===id),owner_id:location.search.includes('guest')?'someone':me.id},members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a,draining:a.id==='crew-0006'||location.search.includes('draining')&&a.id===agent.id})),
     messages:params.get('include_messages')==='false'?[]:rows.slice(-100),latest_message_seq:rows.length,tasks:roomTasks(id),
     approvals:id==='a'?approvals:[],collaborations:flows.filter(f=>(f.room_id??'a')===id),server_time:Date.now()/1000,objects:[]});
  }

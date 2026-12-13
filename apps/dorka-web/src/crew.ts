@@ -1,9 +1,10 @@
+import {tagsFor,fullName} from './identity.ts';
 import type {DraftContent} from './draft.ts';
 import type {Agent,Room,Task} from './api.ts';
 import {attentionItems} from './attention.ts';
 export type CrewState='waiting'|'attention'|'stopping'|'working'|'queued'|'idle';
 export const crewStates:Record<CrewState,{label:string;color:string}>={waiting:{label:'응답 대기',color:'orange'},attention:{label:'확인 필요',color:'red'},stopping:{label:'중지 확인 중',color:'orange'},working:{label:'일하는 중',color:'teal'},queued:{label:'시작 대기',color:'blue'},idle:{label:'쉬는 중',color:'gray'}};
-export type CrewCardData={id:string;name:string;role:string;provider:string;character:string;state:CrewState;task:string;attention:number;attentionLabel:string;attentionAction:string;tokens:number|null;detail:string;taskId?:string;reviewTaskId?:string;unavailable?:string};
+export type CrewCardData={tag?:string;ownerLabel?:string;moderatorLimit?:string;id:string;name:string;role:string;provider:string;character:string;state:CrewState;task:string;attention:number;attentionLabel:string;attentionAction:string;tokens:number|null;detail:string;taskId?:string;reviewTaskId?:string;unavailable?:string};
 const active=(t:Task)=>['running','stop_requested'].includes(t.state);
 const problems=['failed','interrupted','detached'];
 
@@ -21,6 +22,12 @@ export function requestLimit(m:Room['members'][number],owner:string){
  }
  if(['claude','gemini'].includes(a.binding?.provider??''))return '직접 연결 미지원';
  return '';
+}
+
+export function moderatorLimit(member:Room['members'][number],owner:string){
+ const limit=requestLimit(member,owner);
+ if(limit)return limit;
+ return ['codex','local_api','orca'].includes(member.profile.capability_status)?'':'모델 연결 필요';
 }
 
 export function agentActivity(room:Room,id:string,issues=attentionItems(room)){
@@ -43,6 +50,7 @@ export function agentActivity(room:Room,id:string,issues=attentionItems(room)){
 
 export function roomCrew(room:Room,owner=''):CrewCardData[]{
  const issues=attentionItems(room);
+ const tags=tagsFor(room.members.filter(m=>m.kind==='agent').map(m=>m.profile));
  return room.members.filter(m=>m.kind==='agent').map(m=>{
   const a=m.profile;
   const {current,state,issue,attention}=agentActivity(room,a.id,issues);
@@ -54,7 +62,8 @@ export function roomCrew(room:Room,owner=''):CrewCardData[]{
   const attentionAction=issue?.approvals.length?'검토':issue?.holds.length?'보류':'오류';
   const attentionLabel=issue?.approvals.length?'승인 '+issue.approvals.length:interrupted?'관찰 오류':intervention?'개입 확인':held?'보류 확인':issue?.holds.length?'인계 차단':'오류 확인';
   const provider=providerName(a),unavailable=requestLimit(m,owner);
-  return {id:a.id,name:a.name,role:a.role,provider,character:a.character_id,state,unavailable,
+  return {id:a.id,name:a.name,role:a.role,provider,tag:tags.get(a.id),ownerLabel:a.owner_name||(a.owner_id===owner?'나':'공유'),
+   moderatorLimit:moderatorLimit(m,owner),character:a.character_id,state,unavailable,
    task:state==='idle'?unavailable||provider:current?.title||'작업 확인 필요',
    taskId:state==='idle'?undefined:current?.id,reviewTaskId:issue?.task.id,
    attention:attention.length,attentionLabel,attentionAction,tokens,
@@ -73,7 +82,8 @@ export function assignmentPlan(id:string,crew:CrewCardData[],c:DraftContent|unde
  const reason=!agent||!c?'참여 상태를 다시 확인하세요.':agent.unavailable||
   (pending?'이전 전송 결과를 먼저 확인하세요.':conflict?'다른 화면의 초안을 먼저 확인하세요.':'');
  if(reason||!c)return {reason,change:''};
- const previousName=crew.find(a=>a.id===c.recipient)?.name;
+ const previousAgent=crew.find(a=>a.id===c.recipient);
+ const previousName=previousAgent&&fullName(previousAgent);
  const previous=c.mode?(previousName||'이전 담당자'):(previousName?'일반 대화 · '+previousName+' 언급':'일반 대화');
  const switching=!c.mode||c.recipient&&c.recipient!==id;
  const hasContent=c.text.trim()||c.source_message||c.source_task||c.history_chat_id;

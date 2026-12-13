@@ -1,3 +1,4 @@
+import {fullName} from './identity';
 import {useState} from 'react';
 import {Badge,Button,Drawer} from '@mantine/core';
 import {IconChevronRight} from '@tabler/icons-react';
@@ -28,7 +29,7 @@ export function AgentProfile({room,agent,plan,onClose,onAssign,onReview,onFlow,o
     <div className="profile-scroll">
       <header className="profile-person">
         <span className="task-portrait"><img alt="" src={characterImage(agent.character)}/></span>
-        <div><h2>{agent.name}</h2><p>{agent.role} · {agent.provider}</p></div>
+        <div><h2>{fullName(agent)}</h2><p>{agent.role} · {agent.provider}{agent.tag&&agent.ownerLabel?' · '+agent.ownerLabel:''}</p></div>
         <Badge variant="light" color={state.color}>{state.label}</Badge>
       </header>
       {profile.binding?.provider==='local_api'&&profile.binding.model&&<p className="profile-note">모델 · {profile.binding.model}</p>}
@@ -63,8 +64,8 @@ export function AgentProfile({room,agent,plan,onClose,onAssign,onReview,onFlow,o
     </div>
     <div className="profile-footer">
       {plan.reason?<div role="status">{plan.reason}</div>:(plan.change||plan.release)&&<div className="profile-change">
-        {plan.change&&<strong>{plan.change} → {agent.name}</strong>}
-        {plan.release&&<strong>이 초안에서 {agent.name}의 {releaseLabel} 역할을 해제합니다.</strong>}
+        {plan.change&&<strong>{plan.change} → {fullName(agent)}</strong>}
+        {plan.release&&<strong>이 초안에서 {fullName(agent)}의 {releaseLabel} 역할을 해제합니다.</strong>}
         <span>내용과 참조는 유지됩니다.</span>
       </div>}
       <Button disabled={!!plan.reason} onClick={onAssign}>{plan.release?releaseLabel+' 해제 후 담당자로 지정':plan.change?'대상 변경 후 작업 작성':'작업 요청 작성'}</Button>

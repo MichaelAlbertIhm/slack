@@ -1,13 +1,13 @@
 import type {Collaboration,Room,Transport} from './api.ts';
 import {Submission} from './draft.ts';
-import {requestLimit} from './crew.ts';
+import {requestLimit,moderatorLimit} from './crew.ts';
 
 export const roles=['agent_id','reviewer_id','moderator_id'] as const;
 export type Role=typeof roles[number];
 export const roleNames:Record<Role,string>={agent_id:'담당자',reviewer_id:'검토자',moderator_id:'모더레이터'};
 export function choices(room:Room,owner:string,role:Role){
-  return room.members.filter(m=>m.kind==='agent'&&!requestLimit(m,owner))
-    .map(m=>m.profile).filter(a=>role!=='moderator_id'||['codex','local_api','orca'].includes(a.capability_status));
+  return room.members.filter(m=>m.kind==='agent'&&!(role==='moderator_id'?moderatorLimit(m,owner):requestLimit(m,owner)))
+    .map(m=>m.profile);
 }
 
 export class Correction {

@@ -1,3 +1,4 @@
+import {tagsFor,fullName} from './identity';
 import {useLayoutEffect,useRef} from 'react';
 import {Button} from '@mantine/core';
 import {IconChevronLeft} from '@tabler/icons-react';
@@ -8,6 +9,7 @@ import {choices,roleNames,roles} from './correction';
 type Props={draft:Correction;flow:Collaboration;room:Room;suggestion:string;close:()=>void;send:()=>void;notify:()=>void;busy:boolean};
 
 export function CorrectionEditor({draft,flow,room,suggestion,close,send,notify,busy}:Props){
+  const tags=tagsFor(room.members.filter(m=>m.kind==='agent').map(m=>m.profile));
   const input=useRef<HTMLTextAreaElement>(null);
   const retry=!!draft.request.pending;
   const disabled=draft.locked||busy;
@@ -36,7 +38,7 @@ export function CorrectionEditor({draft,flow,room,suggestion,close,send,notify,b
               value={stale?'stale':id} onChange={e=>{draft.pick(role,e.target.value,room);notify();}}>
               {stale&&<option value="stale" disabled>다시 선택</option>}
               <option value="" disabled={role==='agent_id'}>{role==='agent_id'?'선택':'없음'}</option>
-              {profiles.map(a=><option key={a.id} value={a.id}>{a.name} · {a.role}</option>)}
+              {profiles.map(a=><option key={a.id} value={a.id}>{fullName({name:a.name,tag:tags.get(a.id)})} · {a.role}</option>)}
             </select>
             {original!==id&&original&&<small>기존 {originalName||'참여자'}</small>}
           </label>;

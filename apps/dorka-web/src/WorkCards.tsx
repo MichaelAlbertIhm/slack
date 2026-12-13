@@ -1,3 +1,4 @@
+import {roomLabel} from './identity';
 import {IconChevronRight,IconFolder,IconCircleCheck,IconAlertCircle,IconClock,IconPlayerPlay,IconPlayerPause,IconShieldCheck,IconMessageCircle} from '@tabler/icons-react';
 import type {RoomSummary,Project,Task,Room} from './api';
 import {ParticipantStack} from './Participants';
@@ -30,7 +31,7 @@ export function ProjectCard({project,room,active,disabled,onBrowse,onOpen}:{proj
 export function WorkCard({task,room,onOpen,onApproval,onProblem}:{task:Task;room:Room;onOpen:()=>void;onApproval:(id:string)=>void;onProblem:(id:string)=>void}){
  const view=taskCard(task,room);
  const agent=room.members.find(m=>m.kind==='agent'&&m.participant_id===task.agent_id)?.profile;
- const name=agent?.name??task.agent_name??'에이전트';
+ const name=roomLabel(room,task.agent_id,agent?.name??task.agent_name??'에이전트');
  const Status=view.approvalId?IconShieldCheck:view.flowId?IconPlayerPause:view.color==='red'?IconAlertCircle:
    task.state==='completed'?IconCircleCheck:task.state==='running'?IconPlayerPlay:IconClock;
  const review=!!(view.approvalId||view.flowId);

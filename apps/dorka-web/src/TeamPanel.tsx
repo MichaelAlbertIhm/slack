@@ -1,3 +1,4 @@
+import {tagsFor,fullName,searchRoster} from './identity';
 import {useState} from 'react';
 import {Button,Drawer,Textarea,TextInput} from '@mantine/core';
 import {IconCheck,IconChevronDown,IconSearch} from '@tabler/icons-react';
@@ -10,17 +11,17 @@ import type {Face,Block,Selection} from './placement';
 import type {Workspace} from './workspace';
 import './team.css';
 
-type Props={model:Workspace;room:Room;onClose:()=>void;onPlaced:(id:string)=>void;onExpired:()=>void};
+type Props={initialQuery?:string;model:Workspace;room:Room;onClose:()=>void;onPlaced:(id:string)=>void;onExpired:()=>void};
 const list=Object.keys(faces) as Face[];
 const blocks=Object.keys(instructions) as Block[];
 const portrait=(id:string)=><span className="task-portrait"><img alt="" src={characterImage(id)}/></span>;
 
-export function TeamPanel({model,room,onClose,onPlaced,onExpired}:Props){
+export function TeamPanel({initialQuery,model,room,onClose,onPlaced,onExpired}:Props){
   const all=model.state?.agents??[];
   const candidates=available(all,room,model.owner);
   const session=model.placement;
   const [create,setCreate]=useState(()=>!!model.state&&!candidates.length);
-  const [query,setQuery]=useState('');
+  const [query,setQuery]=useState(initialQuery??'');
   const [picked,setPicked]=useState<Agent|null>(null);
   const [preset,setPreset]=useState(0);
   const [name,setName]=useState('');
@@ -39,7 +40,9 @@ export function TeamPanel({model,room,onClose,onPlaced,onExpired}:Props){
   const admin=room.room.owner_id===model.owner;
   const placement=session.pending;
   const owner=(a:Agent)=>a.owner_id===model.owner?'나':a.owner_name||'공유';
-  const visible=candidates.filter(a=>[a.name,a.role,providerName(a),owner(a)].some(v=>v.toLowerCase().includes(query.trim().toLowerCase())));
+  const tags=tagsFor([...all,...room.members.filter(m=>m.kind==='agent').map(m=>m.profile)]);
+  const label=(a:Agent)=>fullName({name:a.name,tag:tags.get(a.id)});
+  const visible=searchRoster(candidates.map(a=>({...a,tag:tags.get(a.id),provider:providerName(a),ownerLabel:[owner(a),a.owner_name].join(' ')})),query);
   const switchTo=(mode:boolean)=>{setCreate(mode);setMessage('');};
   const selectedName=name.trim()||example;
   const selectedRole=role.trim()||p.role;
@@ -110,11 +113,11 @@ export function TeamPanel({model,room,onClose,onPlaced,onExpired}:Props){
         <div className="team-preview">{portrait(character)}<strong>{selectedName}</strong><span>{selectedRole}</span></div>
         <p className="team-note">지금은 글자 수와 TODO·FIXME·확인 필요·미정 표시를 집계합니다.</p>
       </>:<>
-        {candidates.length>5&&<TextInput aria-label="작업자 찾기" leftSection={<IconSearch size={14}/>} placeholder="이름·역할·서비스" value={query}
+        {(candidates.length>5||initialQuery)&&<TextInput aria-label="작업자 찾기" leftSection={<IconSearch size={14}/>} placeholder="이름·역할·서비스" value={query}
           onChange={e=>{setQuery(e.currentTarget.value);setPicked(null);}}/>}
         {visible.map(a=><button className="team-agent" key={a.id} aria-pressed={chosen?.id===a.id}
           title={[a.name,a.role,providerName(a),owner(a)].join(' · ')} onClick={()=>{setPicked(a);setMessage('');}}>
-          {portrait(a.character_id)}<strong>{a.name}</strong><span>{a.role}</span><small>{providerName(a)}</small><small>{owner(a)}</small>
+          {portrait(a.character_id)}<strong>{label(a)}</strong><span>{a.role}</span><small>{providerName(a)}</small><small>{owner(a)}</small>
         </button>)}
         {!visible.length&&<p>{candidates.length?'일치하는 작업자가 없습니다.':'추가할 기존 작업자가 없습니다.'}</p>}
         {picked&&!chosen&&<p role="status">참여 상태나 프로필이 바뀌었습니다. 다시 선택하세요.</p>}
@@ -122,7 +125,7 @@ export function TeamPanel({model,room,onClose,onPlaced,onExpired}:Props){
       </div>
       <footer className="team-footer">
         {!placement&&message&&<div role="alert">{message}</div>}
-        <div><span>{placement?placement.name:create?'문서 검사 전용 · LLM 미연결':differentOwner?'연결 소유자만 요청 가능':chosen?.name||'작업자를 선택하세요'}</span>
+        <div><span>{placement?placement.name:create?'문서 검사 전용 · LLM 미연결':differentOwner?'연결 소유자만 요청 가능':chosen?label(chosen):'작업자를 선택하세요'}</span>
           <Button loading={session.busy} disabled={!placement&&!create&&!chosen} onClick={()=>void submit()}>
             {placement?placement.receipt?'상태 새로고침':'같은 요청으로 재시도':create?'만들어 배치':'이 작업실에 배치'}
           </Button>

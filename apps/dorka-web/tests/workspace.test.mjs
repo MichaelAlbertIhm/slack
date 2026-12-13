@@ -6,7 +6,7 @@ import {ApiError} from '../src/api.ts';
 function fixture(){
  const records=new Map();const calls=[];
  const state={me:{id:'alice'},rooms:[{id:'a',name:'A'},{id:'b',name:'B'}],agents:[]};
- const room=id=>({room:{id,name:id},members:['agent','review','mod'].map(id=>({kind:'agent',profile:{id}})),tasks:[],messages:[],approvals:[],collaborations:[],objects:[]});
+ const room=id=>({room:{id,name:id},members:['agent','review','mod'].map(id=>({kind:'agent',profile:{id,capability_status:'codex'}})),tasks:[],messages:[],approvals:[],collaborations:[],objects:[]});
  const api={request:async(method,path,body)=>{calls.push({method,path,body:structuredClone(body)});
   if(path==='/api/state')return state;
   const id=path.split('/')[3];
@@ -140,4 +140,18 @@ test('forbidden room after creation does not open an unrelated room or reuse the
  }},'alice');
  await w.selectRoom('a');await assert.rejects(w.createRoom('B'),/access denied/);
  assert.equal(w.selected,'a');assert.equal(w.creating,null);assert.equal(w.busy,false);
+});
+test('role validation after a capability change protects drafts and preserves the second same-name id',async()=>{
+ const f=fixture(),w=new Workspace(f.api,'alice');await w.selectRoom('a');
+ const [a,b,m]=w.room.members;
+ a.profile.name=b.profile.name='한별';m.profile.name='문서 전담';
+ w.draft.edit({mode:true,recipient:'review',moderator:'mod',text:'작업'});
+ m.profile.capability_status='configured_only';
+ await assert.rejects(w.submit(),/모델 연결/);
+ const sent=()=>f.calls.filter(t=>t.method==='POST');
+ assert.equal(sent().length,0);assert.equal(w.draft.content.text,'작업');
+ m.profile.capability_status='local_api';b.draining=true;
+ await assert.rejects(w.submit(),/작업 수신 중지/);assert.equal(sent().length,0);
+ b.draining=false;await w.submit();
+ assert.equal(sent().length,1);assert.equal(sent()[0].body.agent_id,'review');assert.equal(sent()[0].body.moderator_id,'mod');
 });

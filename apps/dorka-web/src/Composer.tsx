@@ -1,9 +1,9 @@
 import React,{useLayoutEffect,useEffect,useRef,useState} from 'react';
 import {ActionIcon,Badge,Button,Modal,Stack,Textarea} from '@mantine/core';
-import {IconAdjustmentsHorizontal,IconArrowUp,IconCheck,IconChevronDown,IconChevronRight,IconX} from '@tabler/icons-react';
+import {IconAdjustmentsHorizontal,IconArrowUp,IconChevronDown,IconChevronRight,IconX} from '@tabler/icons-react';
 import {ApiError} from './api';
 import {characterImage} from './characters';
-import {crewStates,type CrewCardData} from './crew';
+import type {CrewCardData} from './crew';
 import {assignmentError,type DraftContent,type DraftSession} from './draft';
 import {HistoryReference,useHistoryTitle} from './HistoryPanel';
 import {restoreSelection,selectionFromInput,type Workspace} from './workspace';
@@ -11,14 +11,13 @@ import {sendShortcut} from './enter';
 import {revealCaret} from './viewport';
 import './composer.css';
 
-const roles={recipient:'담당자',reviewer:'검토자',moderator:'모더레이터'};
-type Role=keyof typeof roles;
-const allRoles=Object.keys(roles) as Role[];
+import {CrewName,RolePicker,roles,allRoles,type Role} from './Roster';
+import {fullName} from './identity';
 type Panel=Role|'options'|'retry'|'compare'|'';
 type Props={
   model:Workspace; draft:DraftSession; crew:CrewCardData[]; mobile:boolean;
   input:React.RefObject<HTMLTextAreaElement|null>; picker:React.RefObject<HTMLButtonElement|null>;
-  edit:(patch:Partial<DraftContent>)=>void; showTeam:()=>void; showHistory:(id:string)=>void;
+  edit:(patch:Partial<DraftContent>)=>void; showTeam:(query?:string)=>void; showHistory:(id:string)=>void;
   onExpired:()=>void;
 };
 
@@ -43,8 +42,13 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
   const selected=crew.find(a=>a.id===c.recipient);
   const target=task?'담당자':'언급할 에이전트';
   const missing=task&&!c.recipient;
-  const unavailable=task&&crew.find(a=>a.unavailable&&[c.recipient,c.reviewer,c.moderator].includes(a.id));
-  const issue=assignmentError(c,crew.map(a=>a.id))||(unavailable?unavailable.name+' · '+unavailable.unavailable:'');
+  const broken=task&&allRoles.find(role=>{
+    const person=crew.find(a=>a.id===c[role]);
+    return c[role]&&(!person||(role==='moderator'?person.moderatorLimit:person.unavailable));
+  });
+  const unavailable=broken?crew.find(a=>a.id===c[broken]):undefined;
+  const reason=broken==='moderator'?unavailable?.moderatorLimit:unavailable?.unavailable;
+  const issue=broken?roles[broken]+' · '+(reason||'참여 종료'):assignmentError(c,crew.map(a=>a.id));
   const pending=model.submissions.get(draft.room)?.request.pending?.body;
   const unsent=pending&&!busy;
   const ready=!busy&&!pending&&!issue&&!draft.conflict&&!!c.text.trim();
@@ -52,7 +56,7 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
   const role=allRoles.find(r=>r===panel);
   const close=()=>setPanel('');
   const title=role?(role==='recipient'?target:roles[role])+' 선택':panel==='retry'?'이전 전송 확인':panel==='compare'?'초안 비교':'역할 배정';
-  const name=(id:string)=>crew.find(a=>a.id===id)?.name??(id?'참여 종료':'미지정');
+  const name=(id:string)=>{const a=crew.find(a=>a.id===id);return a?fullName(a):id?'참여 종료':'미지정';};
   const canPlace=model.room?.room.owner_id===model.owner;
   const emptyRoom=!crew.length&&!model.room?.messages.length&&!model.room?.tasks.length;
   const hideTarget=emptyRoom&&!c.recipient&&(!task||!c.text.trim());
@@ -135,7 +139,8 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
       if(draft.conflict){await draft.inspectConflict();setPanel('compare');}
       else await draft.flush();
     })}>{draft.conflict?'다른 화면에서 변경됨 · 초안 비교':'초안 저장 실패 · 다시 저장'}<IconChevronRight size={16}/></button>}
-    {!unsent&&!draft.error&&(notice||issue&&!missing)&&<div className="compose-warning" role="alert">{notice||issue}</div>}
+    {!unsent&&!draft.error&&broken&&!notice&&<button className="compose-warning" onClick={()=>setPanel(broken)}>{issue} · 변경<IconChevronRight size={16}/></button>}
+    {!unsent&&!draft.error&&(notice||issue&&!missing&&!broken)&&<div className="compose-warning" role="alert">{notice||issue}</div>}
     <div className="composer-box">
       {task&&c.history_chat_id&&<HistoryReference key={c.history_chat_id} id={c.history_chat_id} model={model}
         active open={()=>showHistory(c.history_chat_id)} remove={()=>change({history_chat_id:''})}/>}
@@ -157,7 +162,7 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
         {!hideTarget&&<button ref={picker} className="compose-target" disabled={noWorker} data-required={missing&&!!c.text.trim()} onClick={pick}
           aria-label={c.recipient||!task?target+' 변경 · '+label:label} title={noWorker?'관리자만 작업자를 배치할 수 있습니다.':label} aria-haspopup="dialog">
           {selected&&<span className="task-portrait"><img src={characterImage(selected.character)} alt=""/></span>}
-          <span>{missing&&!noWorker?<>{crew.length?'담당자':'작업자'}<span className="compose-verb">{crew.length?' 선택':' 배치'}</span></>:label}</span>{!noWorker&&<IconChevronDown size={14}/>}
+          {selected?<CrewName agent={selected}/>:<span>{missing&&!noWorker?<>{crew.length?'담당자':'작업자'}<span className="compose-verb">{crew.length?' 선택':' 배치'}</span></>:label}</span>}{!noWorker&&<IconChevronDown size={14}/>}
         </button>}
         {task&&(!!crew.length||!!extra)&&<button className="compose-roles" aria-label="작성 옵션" aria-haspopup="dialog" title="검토자와 모더레이터" onClick={()=>setPanel('options')}>
           <IconAdjustmentsHorizontal size={16}/>{extra>0&&<small>{extra}</small>}
@@ -176,20 +181,8 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
         </button>)}
         <Button onClick={()=>{refocus.current=true;close();}}>완료</Button>
       </>}
-      {role&&<>
-        {(c[role]||!task)&&<button className="compose-role" onClick={()=>assign(role,'')}>
-          {task?roles[role]+' 선택 해제':'언급 없이 모두에게'}
-        </button>}
-        {crew.map(a=>{
-          const taken=task&&allRoles.find(r=>role!==r&&c[r]===a.id);
-          return <button key={a.id} aria-pressed={c[role]===a.id} disabled={!!taken||!!(task&&a.unavailable)} className="worker-option" onClick={()=>assign(role,a.id)}>
-            <span className="task-portrait"><img alt="" src={characterImage(a.character)}/></span>
-            <span className="worker-option-name"><strong>{a.name}</strong><small>{a.role} · {a.provider}</small></span>
-            {c[role]===a.id?<IconCheck size={19}/>:<span data-status={taken?'taken':a.state}>{task&&a.unavailable|| (taken?roles[taken]+' 배정됨':crewStates[a.state].label)}</span>}
-          </button>;
-        })}
-        {!crew.length&&canPlace&&<Button onClick={()=>{close();showTeam();}}>작업자 배치</Button>}
-      </>}
+      {role&&<RolePicker key={role} role={role} crew={crew} c={c} pick={id=>assign(role,id)}
+        place={canPlace?q=>{close();showTeam(q);}:undefined}/>}
       {panel==='retry'&&pending&&<Stack gap={12}>
         {details({...c,text:String(pending.text??pending.body),recipient:String(pending.agent_id??pending.target_id??''),
           mode:!!pending.agent_id,reviewer:String(pending.reviewer_id??''),moderator:String(pending.moderator_id??''),

@@ -2,7 +2,7 @@ import type {Correction} from './correction.ts';
 import {ApiError} from './api.ts';
 import type {Transport,State,Room,Message} from './api.ts';
 import {Placement} from './placement.ts';
-import {requestLimit} from './crew.ts';
+import {requestLimit,moderatorLimit} from './crew.ts';
 import {earlierRange,mergeMessages,readRange} from './messages.ts';
 import {assignmentError,DraftSession,Submission} from './draft.ts';
 import type {DraftContent} from './draft.ts';
@@ -222,7 +222,7 @@ export class Workspace {
       if(issue)throw new Error(issue);
       if(c.mode)for(const member of this.room.members){
         if(member.kind!=='agent'||![c.recipient,c.reviewer,c.moderator].includes(member.profile.id))continue;
-        const limit=requestLimit(member,this.owner);
+        const limit=member.profile.id===c.moderator?moderatorLimit(member,this.owner):requestLimit(member,this.owner);
         if(limit)throw new Error(member.profile.name+' · '+limit);
       }
       const body=c.mode?{text:c.text,agent_id:c.recipient,reviewer_id:c.reviewer,moderator_id:c.moderator,
