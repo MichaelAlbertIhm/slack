@@ -32,11 +32,34 @@ export class TaskArchive {
       this.selected=task;if(this.page)this.page.tasks=this.page.tasks.map(t=>t.id===id?task:t);this.notify();
     }
   }
-  async act(action:'recover'|'stop'){
+  sync(tasks:Task[]){
+    // The workspace already polls active tasks. Ignore older snapshots and other rooms.
+    const map=new Map(tasks.filter(t=>t.room_id===this.room).map(t=>[t.id,t]));
+    const current=(previous:Task)=>{
+      const latest=map.get(previous.id);
+      if(!latest||(latest.updated??0)<(previous.updated??0))return previous;
+      return latest;
+    };
+    if(this.selected){
+      const next=current(this.selected);
+      if(next!==this.selected){++this.refreshEpoch;this.selected=next;}
+    }
+    if(this.page)this.page.tasks=this.page.tasks.map(current);
+  }
+  async act(action:'recover'|'stop',expectedState?:string){
     const task=this.selected;if(!task||this.busy)return;
+    if(expectedState&&task.state!==expectedState)throw new Error('작업 상태가 바뀌었습니다. 현재 상태를 확인하세요.');
     if(action==='recover'&&!task.can_recover)return;
-    if(action==='stop'&&(!task.can_stop||!['queued','running','stop_requested'].includes(task.state)))return;
-    this.busy=true;this.notify();try{await this.api.request('POST',`/api/tasks/${task.id}/${action}`);if(this.selected?.id===task.id)await this.refresh();}finally{this.busy=false;this.notify();}
+    if(action==='stop'&&(!task.can_stop||!['queued','running'].includes(task.state)))return;
+    const guard=action==='stop'?'?expected_state='+encodeURIComponent(task.state):'';
+    this.busy=true;this.notify();
+    try{
+      await this.api.request('POST',`/api/tasks/${task.id}/${action}${guard}`);
+      if(this.selected?.id===task.id)await this.refresh();
+    }catch(e){
+      if(this.selected?.id===task.id)await this.refresh().catch(()=>{});
+      throw e;
+    }finally{this.busy=false;this.notify();}
   }
   async inspect(){
     const id=this.selected?.id,epoch=this.detailEpoch;if(!id||!this.selected?.can_inspect_changes)return;

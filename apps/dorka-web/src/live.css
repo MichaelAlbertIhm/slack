@@ -82,9 +82,6 @@
 .approval-details {display:grid; gap:12px}
 .approval-details .live-json {margin:4px 0 0; font-size:13px; color:#e3f2fb; background:#0b1826; border-radius:8px; padding:10px 12px}
 html[data-style=ship] .mantine-Drawer-body.task-archive .mantine-Title-root {overflow-wrap:anywhere; font-size:18px}
-html[data-style=ship] .mantine-Drawer-body.task-archive .task-archive-list .mantine-Button-root {min-height:44px; padding-inline:8px}
-html[data-style=ship] .mantine-Drawer-body.task-archive .task-archive-list .mantine-Button-inner {min-width:0}
-html[data-style=ship] .mantine-Drawer-body.task-archive .task-archive-list .mantine-Button-label {min-width:0}
 html[data-style=ship] .mantine-Drawer-body.mobile-chats {display:flex; flex-direction:column; min-height:0; flex:1; padding:0 12px}
 html[data-style=ship] .mantine-Drawer-content:has(.mobile-chats) {display:flex; flex-direction:column}
 html[data-style=ship] .mobile-chats .nav-tools {padding:4px 0}

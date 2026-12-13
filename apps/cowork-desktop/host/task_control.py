@@ -73,7 +73,7 @@ def install(app, store, actor, orca_owner):
                 state: str = Query(default='', max_length=30),
                 before: str = Query(default='', max_length=64),
                 limit: int = Query(default=40, ge=1, le=100), user=Depends(actor)):
-        if state not in ('', 'queued', 'running', 'stop_requested', 'completed',
+        if state not in ('', 'queued', 'running', 'active', 'approval', 'held', 'stop_requested', 'completed',
                          'stopped', 'failed', 'interrupted', 'detached'):
             raise HTTPException(422, '작업 상태를 확인하세요.')
         with store.db() as c:
@@ -82,7 +82,21 @@ def install(app, store, actor, orca_owner):
             if q:
                 clauses.append("instr(lower(t.title || char(10) || t.body || char(10) || t.result),lower(?))>0")
                 args.append(q)
-            if state:
+            # The archive filters match the same owner and lifetime as room.approvals.
+            # Keep 'running' as the raw provider state for existing clients.
+            if state in ('active','approval','held'):
+                waiting = """(t.state='running' AND EXISTS(
+                    SELECT 1 FROM provider_approvals p WHERE p.task_id=t.id AND p.owner_id=?
+                    AND p.status='pending' AND p.expires>?))"""
+                held = """EXISTS(SELECT 1 FROM collaborations f WHERE f.room_id=t.room_id
+                    AND f.state IN ('held','blocked') AND t.id IN (f.worker_task_id,f.review_task_id))"""
+                clauses.append(waiting if state=='approval' else 'NOT '+waiting)
+                args.extend((user['id'],time.time()))
+                if state=='held':
+                    clauses.append(held)
+                elif state=='active':
+                    clauses.extend(("t.state='running'", 'NOT '+held))
+            elif state:
                 clauses.append('t.state=?')
                 args.append(state)
             if before:

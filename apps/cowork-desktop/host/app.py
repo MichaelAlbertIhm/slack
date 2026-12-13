@@ -976,7 +976,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             return enqueue_task(c, rid, body, user)
 
     @app.post('/api/tasks/{tid}/stop')
-    def stop_task(tid: str, user=Depends(actor)):
+    def stop_task(tid: str, expected_state: Literal['queued','running'] | None = None, user=Depends(actor)):
         with store.db(True) as c:
             t = c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone()
             if not t:
@@ -984,6 +984,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             room = store.room(c, t['room_id'], user['id'])
             if user['id'] not in (t['requester_id'], t['owner_id'], room['owner_id']):
                 fail(403, '요청자·소유자·방 관리자만 중지할 수 있습니다.')
+            if expected_state is not None and t['state'] != expected_state:
+                fail(409, '작업 상태가 바뀌었습니다. 현재 상태를 확인하세요.')
             if t['state'] == 'queued':
                 store.settle(c, t, 'stopped')
             elif t['state'] == 'running':

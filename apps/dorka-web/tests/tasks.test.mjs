@@ -23,3 +23,33 @@ test('an older poll cannot overwrite the refreshed completion',async()=>{
  const old=a.refresh(),latest=a.refresh();waiting[1](task('one','completed'));await latest;
  waiting[0](task('one','running'));await old;assert.equal(a.selected.state,'completed');
 });
+test('live updates respect room and revision, keeping selection and list in sync',async()=>{
+ const a=new TaskArchive({},'owner','room');
+ const before={...task('one','running'),updated:13};
+ a.selected=before;a.page={tasks:[before]};
+ a.sync([{...before,updated:11,state:'queued'}]);
+ a.sync([{...before,room_id:'other',updated:14,state:'failed'}]);
+ assert.equal(a.selected.state,'running');
+ a.sync([{...before,updated:14,state:'completed'}]);
+ assert.equal(a.selected.state,'completed');assert.equal(a.page.tasks[0].state,'completed');
+});
+test('an accepted stop request is not sent again',async()=>{
+ const a=new TaskArchive({request:async()=>{throw Error('unexpected mutation');}},'owner','room');
+ a.selected={...task('one','stop_requested'),can_stop:true};
+ await a.act('stop');
+});
+test('queue cancellation cannot turn into a running stop without another confirmation',async()=>{
+ let calls=0;const a=new TaskArchive({request:async()=>{calls++;}},'owner','room');
+ a.selected=task('one','running');
+ await assert.rejects(a.act('stop','queued'),/상태가 바뀌었습니다/);
+ assert.equal(calls,0);
+});
+test('stop carries a server-side state guard and refreshes instead of retrying on conflict',async()=>{
+ const sent=[];
+ const a=new TaskArchive({request:async(method,path)=>{
+   if(method==='POST'){sent.push(path);throw Error('conflict');}
+   return task('one','running');
+ }},'owner','room');
+ a.selected=task('one','queued');await assert.rejects(a.act('stop','queued'),/conflict/);
+ assert.deepEqual(sent,['/api/tasks/one/stop?expected_state=queued']);assert.equal(a.selected.state,'running');
+});

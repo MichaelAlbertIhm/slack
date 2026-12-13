@@ -294,5 +294,15 @@ def test_room_approvals_only_visible_to_owner_while_active(world):
         c.execute('INSERT INTO provider_approvals VALUES(?,?,?,?,?,?,?)',('fixture-approval',result['task_id'],world[2][0],'command',json.dumps({'command':'echo safe'}),'pending',time.time()+60))
     assert room(world)['approvals'][0]['details']=={'command':'echo safe'}
     assert not world[1][2].get(f'/api/rooms/{world[4]}').json()['approvals']
+    archive=f'/api/rooms/{world[4]}/tasks?state='
+    owner,member=world[1][0],world[1][2]
+    assert [t['id'] for t in owner.get(archive+'approval').json()['tasks']]==[result['task_id']]
+    assert not member.get(archive+'approval').json()['tasks']
+    assert not owner.get(archive+'active').json()['tasks']
+    assert owner.get(archive+'running').json()['tasks']
+    with world[0].state.store.db(True) as c:
+        c.execute("UPDATE provider_approvals SET expires=? WHERE id='fixture-approval'",(time.time()-1,))
+    assert not owner.get(archive+'approval').json()['tasks']
+    assert owner.get(archive+'active').json()['tasks']
     finish(world,result['task_id'],'done')
     assert not room(world)['approvals']

@@ -40,6 +40,12 @@ def test_chat_participants_are_scoped_and_leave_updates_summary(tmp_path):
         assert snapshot['activity']['running'] == 1
         assert snapshot['activity']['attention'] == 1  # Held + approval is one task, not two.
         assert snapshot['activity']['latest_title']
+        archive = f'/api/rooms/{rooms[0]}/tasks?state='
+        assert not alice.get(archive+'held').json()['tasks']
+        with store.db(True) as c:
+            c.execute("UPDATE provider_approvals SET status='denied' WHERE id='card-approval'")
+        assert alice.get(archive+'held').json()['tasks'][0]['id']==submitted['task_id']
+        assert not alice.get(archive+'active').json()['tasks']
         with store.db(True) as c:
             c.execute("UPDATE tasks SET state='completed' WHERE id=?", (submitted['task_id'],))
             c.execute("UPDATE collaborations SET state='completed' WHERE id=?", (submitted['id'],))

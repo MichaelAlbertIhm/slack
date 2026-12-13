@@ -18,7 +18,7 @@ const approvals:any[]=[];
 if(preview||location.search.includes('crew')){
  for(const [id,name,role,state] of [['work','아리','구현','running'],['wait','노아','검토','running'],['queue','루나','검토','queued'],['error','미오','조사','failed']]){
   agents.push({...agent,id,name,role,capability_status:'codex',character_id:({work:'ari',wait:'noah',queue:'rin',error:'kai'} as Record<string,string>)[id],binding:{provider:'codex'}});
-  tasks.push({room_id:'a',id:`task-${id}`,agent_id:id,title:id==='work'?'프로젝트 가져오기 흐름 검토':id==='queue'?'검색 결과 비교':id==='wait'?'모바일 회귀 테스트':'대화 목록 동기화',state,result:null});
+  tasks.push({room_id:'a',id:`task-${id}`,agent_id:id,agent_name:name,can_stop:state==='queued'||state==='running',can_recover:state==='failed',title:id==='work'?'프로젝트 가져오기 흐름 검토':id==='queue'?'검색 결과 비교':id==='wait'?'모바일 회귀 테스트':'대화 목록 동기화',state,result:null});
  }
  approvals.push({id:'fixture-approval',task_id:'task-wait',kind:'명령 실행 승인',details:{command:'npm test',cwd:'Dorka / web',reason:'체험용 예시입니다. 승인해도 명령을 실행하지 않습니다.'}});
 }
@@ -27,6 +27,11 @@ if(location.search.includes('long')&&tasks.length){
  agents[1].name='프로젝트연동검토담당';
  tasks[0].title='프로젝트와 대화 내역을 불러온 다음 마지막 요청을 정상적으로 표시하는지 검토';
  tasks[0].result={text:'https://example.test/'+ 'unbroken'.repeat(20)};
+}
+if(location.search.includes('archive')&&tasks.length){
+  for(let i=1;i<=85;i++)tasks.push({room_id:'a',id:'arch-'+i,agent_id:'work',state:'completed',title:'모바일 접근성 검토 '+i,
+    elapsed_seconds:i*7,requester_name:'운영자',created:1765000000-i*6300,
+    result:{text:i===1?'검토 결과입니다.\n\n'+('안전 영역과 화면 너비를 점검했습니다.\n'.repeat(60))+'검토 끝.':'기록 '+i+' 정리 완료'}});
 }
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);
 const members=(id:string)=>agents.filter(a=>memberships.get(id)?.has(a.id));
@@ -59,15 +64,32 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(path==='/api/auth/logout'){authenticated=false;return {};}
  if(!authenticated)throw new ApiError(401,'로그인이 필요합니다.');
  if(owner!==me.id)throw new ApiError(409,'계정 변경','account_changed');
- if(method==='GET'&&/^\/api\/tasks\/[^/]+$/.test(path)){const t=tasks.find(t=>t.id===path.split('/')[3]);if(!t)throw new ApiError(404,'작업 없음');return {...t,can_stop:false,can_recover:false,can_inspect_changes:false};}
+ if(method==='GET'&&/^\/api\/tasks\/[^/]+$/.test(path)){const t=tasks.find(t=>t.id===path.split('/')[3]);if(!t)throw new ApiError(404,'작업 없음');return structuredClone(t);}
+ if(method==='POST'&&/^\/api\/tasks\/[^/]+\/(stop|recover)$/.test(path.split('?')[0])){
+  const t=tasks.find(t=>t.id===path.split('/')[3]);
+  const stop=path.split('?')[0].endsWith('/stop');
+  const expected=new URLSearchParams(path.split('?')[1]).get('expected_state');
+  if(stop&&expected&&expected!==t?.state)throw new ApiError(409,'작업 상태가 바뀌었습니다.');
+  if(!t||!(stop?t.can_stop:t.can_recover))throw new ApiError(409,'이미 처리된 작업입니다.');
+  t.can_stop=false;t.can_recover=false;t.state=stop?'stopped':'completed';
+  t.result={text:stop?'체험용 작업을 중지했습니다.':'체험용 저장 결과를 복구했습니다.'};
+  for(let i=approvals.length-1;i>=0;i--)if(approvals[i].task_id===t.id)approvals.splice(i,1);
+  return {};
+ }
  if(method==='GET'&&/^\/api\/rooms\/[^/]+\/tasks\?/.test(path)){
   const params=new URLSearchParams(path.split('?')[1]);
   const query=params.get('q')??'',state=params.get('state')??'',room_id=path.split('/')[3];
-  const hits=roomTasks(room_id).filter(t=>(!state||state===t.state)&&[t.title,t.result?.text].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
-  return structuredClone({room_id,owner_id:me.id,tasks:hits,query,state,before:'',next_cursor:'',has_more:false});
+  const hits=roomTasks(room_id).filter(t=>{
+   const pending=approvals.some(a=>a.task_id===t.id);
+   return (!state||state===t.state||(state==='approval'&&pending)||(state==='active'&&!pending&&t.state==='running'))&&
+     [t.title,t.result?.text].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  });
+  const before=params.get('before')??'',limit=Number(params.get('limit')||40),offset=before?hits.findIndex(t=>t.id===before)+1:0;
+  const page=hits.slice(offset,offset+limit);
+  return structuredClone({room_id,owner_id:me.id,tasks:page,query,state,before,next_cursor:page.at(-1)?.id??'',has_more:hits.length>offset+limit});
  }
  if(path==='/api/state')return structuredClone({me,rooms:rooms.map(summary),agents,connections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
- if(method==='POST'&&path.startsWith('/api/approvals/')){const index=approvals.findIndex(a=>a.id===path.split('/')[3]);if(index<0)throw new ApiError(409,'이미 처리됨');const [a]=approvals.splice(index,1);const t=tasks.find(t=>t.id===a.task_id);t.state=body.decision==='approve'?'completed':'stopped';t.result={text:'승인 처리 완료 · 체험판에서는 실제 명령을 실행하지 않습니다.'};return {};}
+ if(method==='POST'&&path.startsWith('/api/approvals/')){const index=approvals.findIndex(a=>a.id===path.split('/')[3]);if(index<0)throw new ApiError(409,'이미 처리됨');const [a]=approvals.splice(index,1);const t=tasks.find(t=>t.id===a.task_id);t.state=body.decision==='approve'?'completed':'stopped';t.can_stop=false;t.result={text:(body.decision==='approve'?'승인':'거절')+' 처리 완료 · 체험판에서는 실제 명령을 실행하지 않습니다.'};return {};}
  if(path.startsWith('/api/history/')){
   if(path.startsWith('/api/history/projects?')){
    const params=new URLSearchParams(path.split('?')[1]);
@@ -141,7 +163,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  }
  if(method==='POST'&&path.endsWith('/messages')){messages.push({room_id:id,id:body.client_id,sender_name:me.name,target_name:members(id).find(a=>a.id===body.target_id)?.name??'모두',body:body.body});return {id:body.client_id};}
  if(method==='POST'&&path.endsWith('/collaborations')){tasks.unshift({room_id:id,id:body.client_id,title:body.text,agent_id:body.agent_id,state:'completed',can_stop:false,result:{text:'요청을 접수했습니다. 체험판에서는 모델을 호출하지 않습니다.'}});return {id:body.client_id};}
- if(method==='GET'&&path.startsWith('/api/rooms/'))return {room:rooms.find(r=>r.id===id),members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a})),messages:messages.filter(m=>m.room_id===id),tasks:roomTasks(id),approvals:id==='a'?approvals:[],collaborations:[],objects:[]};
+ if(method==='GET'&&path.startsWith('/api/rooms/'))return {room:rooms.find(r=>r.id===id),members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a})),messages:messages.filter(m=>m.room_id===id),tasks:structuredClone(roomTasks(id)),approvals:id==='a'?structuredClone(approvals):[],collaborations:[],objects:[]};
  throw new ApiError(400,`테스트에서 지원하지 않는 요청: ${path}`);
 }});
 createRoot(document.getElementById('root')!).render(<>{!preview&&<div style={{position:'fixed',bottom:0,right:0,zIndex:10000,fontSize:10,background:'#542522',color:'white'}}>UI 검증 대역 · 실제 인증/실행 아님</div>}<LiveApp makeTransport={makeTransport} demo={preview}/></>);

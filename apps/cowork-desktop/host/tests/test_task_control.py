@@ -9,6 +9,20 @@ from test_backend import world, task, task_row
 from test_orca import bind, step, runtime_owner
 
 
+def test_stale_queue_cancel_cannot_stop_a_running_task(world):
+    tid = task(world).json()['id']
+    client = world[1][2]
+    path = f'/api/tasks/{tid}/stop?expected_state='
+    assert client.post(path+'running').status_code == 409
+    assert task_row(world,tid)['state'] == 'queued'
+    with world[0].state.store.db(True) as c:
+        c.execute("UPDATE tasks SET state='running' WHERE id=?", (tid,))
+    assert client.post(path+'queued').status_code == 409
+    assert task_row(world,tid)['state'] == 'running'
+    assert client.post(path+'running').status_code == 200
+    assert task_row(world,tid)['state'] == 'stop_requested'
+
+
 def test_receipt_recovery_after_restart_does_not_resend(world):
     fake = bind(world)
     tid = task(world).json()['id']
