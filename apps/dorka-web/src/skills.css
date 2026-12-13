@@ -1,0 +1,46 @@
+.profile-body .skill-link,.skill-sheet button:not(.mantine-Drawer-close) {display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:var(--control-hit);color:#dceafa;font-size:var(--text-main);font-weight:400;border:none;background:none;cursor:pointer;padding:0 6px;border-radius:5px}
+.profile-body button.skill-link {margin-top:8px;min-height:var(--list-row);width:100%;padding-inline:7px;background:#192f42}
+.skill-link svg,.skill-link [role=status] {color:#8ae6d1}
+.skill-link small,.skill-sheet small {margin-left:auto;color:#b4cadf;font-size:var(--text-sub)}
+.skill-sheet .mantine-Drawer-title {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.skill-sheet button:disabled {opacity:.52;cursor:default}
+.skill-sheet button:not(:disabled):hover,.skill-link:hover {background-color:#253f54}
+.skill-scroll,.skill-edit {padding:10px 14px;min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;scrollbar-width:thin}
+.skill-scroll fieldset {min-width:0;margin:0;border:0;padding:0}
+.skill-sheet p,.skill-sheet h3 {margin:0;font-weight:400;font-size:var(--text-sub);line-height:1.5;color:#b8cce0;word-break:keep-all}
+.skill-scroll h3 {font-weight:500;display:flex;align-items:center;gap:6px;color:#8bd9d2;margin-top:6px;min-height:var(--control-hit)}
+.skill-scroll h3 span {font-family:var(--font-mono)}
+.skill-scroll h3 button {margin-left:auto}
+.skill-row {display:flex;align-items:center;gap:3px;min-height:var(--list-row);border-top:1px solid #24394c}
+.skill-sheet .skill-row button:first-child {flex:1;justify-content:start;text-align:left;padding-left:0}
+.skill-row button>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.skill-row:focus-within {background:#172f42}
+.skill-row svg {color:#96b1c7;flex:none}
+.skill-row button[role=switch] {flex:none;min-width:43px}
+.skill-row [role=switch] i {display:flex;align-items:center;padding:2px;width:28px;height:16px;border-radius:12px;background:#4a6075}
+.skill-row [role=switch] i:after {content:'';border-radius:50%;width:12px;height:12px;background:#dfecfa}
+.skill-row [aria-checked=true] i {justify-content:end;background:#7fdac8}
+.skill-row [aria-checked=true] i:after {background:#123f40}
+.skill-scroll .skill-description {padding:0 18px 8px}
+.skill-edit {display:flex;flex-direction:column;gap:10px}
+.skill-edit label {display:flex;align-items:center;gap:5px;flex-wrap:wrap;color:#c4daef;font-size:var(--text-sub)}
+.skill-edit label+label {display:grid;grid-template-columns:1fr auto;grid-template-rows:auto minmax(48px,1fr);flex:1;min-height:74px}
+.skill-edit input,.skill-edit textarea {width:100%;min-width:0;grid-column:1/-1;color:#ecf4ff;background:#0b1725;border:1px solid #415970;border-radius:5px;font:400 var(--text-main)/1.6 var(--font-ui);padding:4px 8px}
+.skill-edit textarea {align-self:stretch;resize:none;min-height:0}
+.skill-edit :is(input,textarea):focus {outline:1px solid #78d6c5}
+.skill-edit ::placeholder {color:#8ea7bb}
+.skill-footer {flex:none;border-top:1px solid #2e4457;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:#142535;max-height:42dvh;overflow:auto}
+.skill-footer>div {display:flex;gap:6px;align-items:center;justify-content:end}
+.skill-footer small {margin-left:0;margin-right:auto}
+.skill-footer p {margin:0 0 4px}
+.skill-footer [role],.skill-sheet .skill-footer .skill-danger {color:#ffce8c}
+.skill-footer .skill-danger {margin-right:auto}
+.skill-sheet .skill-footer .skill-save {background:#86dfca;color:#072b28;font-weight:500;padding:0 12px}
+.skill-sheet .skill-footer .skill-save:enabled:hover {background:#a3f1de}
+.skill-sheet .skill-scroll .skill-diff {flex-direction:column;align-items:flex-start;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;width:100%;background:#1c3144;margin:4px 0;padding:8px}
+.skill-sheet .skill-diff[aria-pressed=true] {box-shadow:inset 0 0 0 1px #87e4d4}
+.skill-diff span {color:#c1d6ed}
+.skill-sheet strong {font-weight:500}
+.skill-merge {padding-top:14px}
+.skill-sheet .skill-scroll .skill-diff[aria-pressed=true] {background:#1a424b}
+@media(max-height:345px){.skill-edit {gap:4px;padding-block:4px}.skill-footer {padding-block:4px}.skill-footer p {line-height:1.4}}

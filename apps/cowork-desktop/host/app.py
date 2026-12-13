@@ -646,11 +646,12 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         response.delete_cookie('cowork_session')
         return {'ok': True}
 
-    def agent_view(row, user, detail=False):
+    def agent_view(row, user, c):
         a = dict(row)
         a['spec'] = json.loads(a['spec'])
-        with store.db() as skill_db:
-            a['skill_config'] = store.skills.config(skill_db,a['id'])
+        if a['owner_id'] == user:
+            # The skill settings and revision must describe the same read transaction.
+            a['skill_config'] = store.skills.config(c,a['id'])
         a['binding'] = json.loads(a['binding'])
         a['capability_status'] = 'orca' if a['binding'].get('provider') == 'orca' and a['binding'].get('orca_session_id') else 'configured_only'
         if a['binding'].get('provider') == 'local_api' and a['binding'].get('connection_id'):
@@ -699,7 +700,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 WHERE viewer.kind='human' AND viewer.participant_id=? AND viewer.active=1 GROUP BY t.room_id''', (user['id'], user['id'])):
                 data = dict(activity)
                 by_room[data.pop('room_id')]['activity'] = data
-            agents = [agent_view(r, user['id']) for r in c.execute('SELECT a.*,u.name owner_name FROM agents a JOIN users u ON u.id=a.owner_id WHERE a.shared=1 OR a.owner_id=? ORDER BY a.name', (user['id'],))]
+            agents = [agent_view(r, user['id'], c) for r in c.execute('SELECT a.*,u.name owner_name FROM agents a JOIN users u ON u.id=a.owner_id WHERE a.shared=1 OR a.owner_id=? ORDER BY a.name', (user['id'],))]
             humans = [dict(r) for r in c.execute('SELECT id,name FROM users ORDER BY name')]
         return {'me': user, 'rooms': rooms, 'agents': agents, 'humans': humans, 'can_connect_orca': user['username'] == orca_owner, 'common_skills': __import__('agent_skills').COMMON,
                 **store.connections.list(user['id']), 'local_connections': store.local_api.list(user['id']),
@@ -884,7 +885,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             for m in c.execute('SELECT * FROM members WHERE room_id=? AND active=1', (rid,)):
                 if m['kind'] == 'agent':
                     a = c.execute('SELECT a.*,u.name owner_name FROM agents a JOIN users u ON u.id=a.owner_id WHERE a.id=?', (m['participant_id'],)).fetchone()
-                    participant = agent_view(a, user['id'])
+                    participant = agent_view(a, user['id'], c)
                 else:
                     participant = dict(c.execute('SELECT id,name FROM users WHERE id=?', (m['participant_id'],)).fetchone()) | {'avatar': 'human', 'role': '방 관리자' if room['owner_id'] == m['participant_id'] else '협업 참여자'}
                 members.append(dict(m) | {'profile': participant})

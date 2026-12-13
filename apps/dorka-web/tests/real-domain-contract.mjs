@@ -1,3 +1,4 @@
+import {SkillDraft,switchCommon,putSkill} from '../src/skills.ts';
 import {Correction} from '../src/correction.ts';
 import {readFlow} from '../src/moderation.ts';
 import {spawn} from 'node:child_process';import {createInterface} from 'node:readline';import assert from 'node:assert/strict';import path from 'node:path';
@@ -39,6 +40,13 @@ try{
  assert.equal(assigned.length,1);assert.equal(assigned[0].profile.character_id,'pip');
  assert.deepEqual(assigned[0].profile.spec.skills,profile.spec.skills);
  assert.equal(w.room.tasks.length,0);w.api=client;
+ assert.equal(w.state.common_skills.length,8);
+ const changes=new SkillDraft(assigned[0].profile);
+ changes.data=putSkill(switchCommon(changes.data,'web_search'),{id:'check_ui',name:'화면',instructions:'확인 전후를 기록합니다.',enabled:true});
+ assert.equal(await changes.save(w),true,changes.error);
+ const savedAgent=w.state.agents.find(a=>a.id===agent);
+ assert.equal(savedAgent.revision,assigned[0].profile.revision+1);
+ assert.deepEqual(savedAgent.skill_config,changes.data);
  const sent=[];
  w.api={request:async(m,url,b)=>{
   const result=await client.request(m,url,b);
@@ -169,5 +177,5 @@ try{
  assert.equal(origin.room.tasks.filter(t=>t.title==='수정 요청 한 건').length,1);
  assert.deepEqual(origin.draft.content,preserved);
  assert.equal((await client.request('GET','/api/tasks/'+correction.sent)).corrects_flow_id,activity.id);
- console.log('REAL_DOMAIN_CONTROLLER_OK: correction, result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
+ console.log('REAL_DOMAIN_CONTROLLER_OK: skill settings, correction, result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
 }finally{child.stdin.end();}

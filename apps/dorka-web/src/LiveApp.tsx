@@ -267,7 +267,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   {team&&room&&model.selected===room.room.id&&<TeamPanel initialQuery={teamQuery} key={'team:'+room.room.id} model={model} room={room} onExpired={onExpired}
     onPlaced={id=>{setTeam(false);setTeamQuery('');openProfile(id);}} onClose={()=>{setTeam(false);setTeamQuery('');}}/>}
   {!showRail&&<Drawer opened={rail} onClose={()=>setRail(false)} title="에이전트 상태" position="right" size={360} className="agent-rail-drawer">{agentRail}</Drawer>}
-  {room&&selectedCrew&&<AgentProfile key={selectedCrew.id} room={room} agent={selectedCrew} plan={planFor(selectedCrew.id)}
+  {room&&selectedCrew&&<AgentProfile model={model} demo={demo} key={selectedCrew.id} room={room} agent={selectedCrew} plan={planFor(selectedCrew.id)}
     onClose={()=>setSelectedAgent(null)} onAssign={()=>assignAgent(selectedCrew.id,true)}
     onReview={openReview} onTask={setSelectedTask} onFlow={setFlowId}/>}
   <TaskPanel model={model} onRequest={()=>{setTasksOpen(false);setSelectedTask(null);setArchiveFilter('');requestAnimationFrame(()=>composer.current?.focus());}} key={'tasks:'+model.selected} live={room} initialFilter={archiveFilter} reviewing={attentionOpen||!!approvalId||!!flowId} onApproval={openReview} onProblem={setFlowId} api={model.api} owner={model.owner} room={model.selected} opened={tasksOpen||!!selectedTask} initial={selectedTask} onClose={()=>{setTasksOpen(false);setArchiveFilter('');setSelectedTask(null);}} onUpdated={()=>model.refresh()}/>

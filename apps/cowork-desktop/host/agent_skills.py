@@ -48,6 +48,8 @@ class Skills:
                     raise HTTPException(403,'작업자 소유자만 스킬과 실행 정책을 바꿀 수 있습니다.')
                 if a['revision']!=body.revision:
                     raise HTTPException(409,'프로필이 변경되었습니다. 다시 열어 주세요.')
+                if 'deny_tools' not in body.model_fields_set:
+                    body.deny_tools=self.config(c,aid).get('deny_tools',[])
                 c.execute('INSERT INTO agent_skill_configs VALUES(?,?) ON CONFLICT(agent_id) DO UPDATE SET config=excluded.config',
                           (aid,body.model_dump_json(exclude={'revision'})))
                 c.execute('UPDATE agents SET revision=revision+1 WHERE id=?',(aid,))

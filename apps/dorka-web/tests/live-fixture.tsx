@@ -20,7 +20,12 @@ const firstVisit=location.search.includes('first-visit');
 let lostRoom=location.search.includes('lost-room'),failedRead=false,loginPhase='idle';
 const roomWrites=new Map<string,{id:string;name:string}>();
 const me={id:'fixture-alice',name:'검증 계정'};
-const agent={id:'fixture-agent',name:'소라',role:'문서 검토',owner_id:me.id,revision:0,character_id:'sora',capability_status:'configured_only',binding:{}};
+const commonSkills=['웹 검색·출처 검증','파일 읽기·근거 추출','파일 쓰기·수정','셸·실행 검증','브라우저 조작','자료 요약·근거 정리','인계·협업','검토·상호 피드백'].map((name,i)=>({
+ name,id:['web_search','file_read','file_write','shell','browser','evidence','handoff','review'][i],
+ instructions:['필요한 최신 사실을 검색하고 원 출처와 확인 시점을 남긴다.','허용된 파일을 읽고 경로·구간·원문 근거를 보존한다.','허용된 범위에서 변경하고 기존 사용자 작업을 보존하며 결과를 확인한다.','허용된 명령을 실행하고 종료 코드와 검증 결과를 기록한다.','허용된 화면 작업을 수행하고 로그인·민감한 확정 단계는 사용자에게 연결한다.','관측 사실, 추정, 미확인 사항을 구분하고 출처를 연결한다.','목표·완료 조건·현재 상태·결과물·남은 일을 명시해 인계한다.','과업의 지시와 수행 품질을 근거에 따라 평가하고 구체적 개선 행동을 제안한다.'][i]
+}));
+let skillsLost=location.search.includes('skills-lost'),skillsConflict=location.search.includes('skills-conflict');
+const agent={skill_config:{disabled:[],custom:[],deny_tools:[]},id:'fixture-agent',name:'소라',role:'문서 검토',owner_id:me.id,revision:0,character_id:'sora',capability_status:'configured_only',binding:{}};
 const agents:any[]=[agent];const connections:any[]=[];
 const rooms=[{id:'a',name:'첫 작업실'},{id:'b',name:'두 번째 작업실'},{id:'c',name:'빈 작업실'}];
 
@@ -163,6 +168,10 @@ if(location.search.includes('keyboard')){
   agents.find(a=>a.id==='work').name='모바일 인터페이스 개발 담당자 아리';
 }
 if(firstVisit){rooms.length=0;agents.length=0;}
+if(location.search.includes('skills')&&agents.length>1){
+  agents[1].skill_config={disabled:['browser'],deny_tools:['file_write'],custom:Array.from({length:location.search.includes('skills-many')?20:1},(_,i)=>({
+    id:'custom_'+i,name:i?'품질 확인 지침 '+(i+1):'원문 보존',instructions:i?'출력 결과를 확인하세요.':'근거와 원문을 함께 보존하세요.',enabled:true}))};
+}
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);
 const members=(id:string)=>agents.filter(a=>memberships.get(id)?.has(a.id));
 const roomTasks=(id:string)=>tasks.filter(t=>t.room_id===id);
@@ -247,8 +256,20 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const page=hits.slice(offset,offset+limit);
   return structuredClone({room_id,owner_id:me.id,tasks:page,query,state,before,next_cursor:page.at(-1)?.id??'',has_more:hits.length>offset+limit});
  }
+ if(method==='PUT'&&/^\/api\/agents\/[^/]+\/skills$/.test(path)){
+  const target=agents.find(a=>a.id===path.split('/')[3]);
+  if(!target||target.owner_id!==me.id)throw new ApiError(403,'스킬을 수정할 수 없습니다.');
+  if(skillsConflict){
+    skillsConflict=false;target.revision++;target.skill_config.custom[0].instructions='다른 창의 지침입니다.';
+  }
+  if(body.revision!==target.revision)throw new ApiError(409,'프로필 변경');
+  const {disabled,custom,deny_tools}=body;
+  target.skill_config=structuredClone({disabled,custom,deny_tools});target.revision++;
+  if(skillsLost){skillsLost=false;throw new ApiError(0,'응답 유실');}
+  return {ok:true};
+ }
  if(path==='/api/state'&&(failedRead||location.search.includes('offline-state'))){failedRead=false;throw new ApiError(0,'목록을 불러오지 못했습니다.');}
- if(path==='/api/state')return structuredClone({me,rooms:rooms.map(summary),agents,connections,local_connections:localConnections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
+ if(path==='/api/state')return structuredClone({me,common_skills:commonSkills,rooms:rooms.map(summary),agents,connections,local_connections:localConnections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
  if(method==='POST'&&path.startsWith('/api/approvals/')){const index=approvals.findIndex(a=>a.id===path.split('/')[3]);if(index<0)throw new ApiError(409,'이미 처리됨');
     if(location.search.includes('uncertain'))throw new ApiError(0,'전송 결과 불명');
     const [a]=approvals.splice(index,1);

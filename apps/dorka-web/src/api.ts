@@ -1,3 +1,4 @@
+import type {SkillConfig,Skill} from './skills.ts';
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -35,7 +36,7 @@ export class Api implements Transport {
 
 export type Identity = {id:string;name:string;email?:string};
 export type Auth = {authenticated:boolean;me:Identity|null;google:{configured:boolean;phase:string;message:string}};
-export type Agent = {id:string;name:string;role:string;owner_id:string;owner_name?:string;spec?:{persona?:string;skills?:string[]};shared?:boolean|number;revision:number;character_id:string;capability_status:string;binding:{provider?:string;model?:string;connection_id?:string;target_id?:string}};
+export type Agent = {id:string;skill_config?:SkillConfig;name:string;role:string;owner_id:string;owner_name?:string;spec?:{persona?:string;skills?:string[]};shared?:boolean|number;revision:number;character_id:string;capability_status:string;binding:{provider?:string;model?:string;connection_id?:string;target_id?:string}};
 export type Participant = Pick<Agent,'id'|'name'|'role'|'character_id'>;
 export type RoomActivity = {running:number;queued:number;attention:number;latest_title:string};
 export type RoomSummary = {id:string;owner_id?:string;name:string;participants?:Participant[];activity?:RoomActivity};
@@ -46,7 +47,7 @@ export type ModelCheck={id:string;connection_id:string;revision:number;kind:'mod
   result:{message?:string;models?:string[];ok?:boolean}};
 export type LocalConnection={id:string;name:string;base_url:string;models:string[];has_key:boolean|number;
   revision:number;check:ModelCheck|null};
-export type State = {me:Identity;local_connections?:LocalConnection[];rooms:RoomSummary[];agents:Agent[];connections:Connection[];history:{projects:Project[];job:Job|null;onboarding_complete:boolean}};
+export type State = {me:Identity;common_skills?:Skill[];local_connections?:LocalConnection[];rooms:RoomSummary[];agents:Agent[];connections:Connection[];history:{projects:Project[];job:Job|null;onboarding_complete:boolean}};
 export type Message = {id:string;room_id:string;sender_id:string;created:number;target_kind?:string;target_id?:string;sender_name:string;body:string;seq:number;target_name:string};
 export type Task = {id:string;stopped_flow_id?:string;corrects_flow_id?:string;room_id?:string;title:string;state:string;agent_id:string;agent_name?:string;requester_name?:string;created?:number;ended?:number|null;updated?:number;elapsed_seconds?:number;active_seconds?:number;error?:string;can_stop:boolean;can_recover?:boolean;can_inspect_changes?:boolean;queue_position?:number|null;result:Record<string,unknown>|null};
 export type Approval = {id:string;expires?:number;task_id:string;kind:string;details:Record<string,unknown>};

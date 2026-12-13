@@ -1,3 +1,6 @@
+import {SkillEditor} from './SkillEditor';
+import {countSkills,editable} from './skills';
+import type {Workspace} from './workspace';
 import {fullName} from './identity';
 import {useState} from 'react';
 import {Badge,Button,Drawer} from '@mantine/core';
@@ -10,16 +13,19 @@ import {WorkCard} from './WorkCards';
 import './agent-profile.css';
 
 type Props={
-  room:Room;agent:CrewCardData;plan:AssignmentPlan;
+  model:Workspace;demo:boolean;room:Room;agent:CrewCardData;plan:AssignmentPlan;
   onClose:()=>void;onAssign:()=>void;onReview:(id:string)=>void;onFlow:(id:string)=>void;onTask:(t:Task)=>void;
 };
 
-export function AgentProfile({room,agent,plan,onClose,onAssign,onReview,onFlow,onTask}:Props){
+export function AgentProfile({model,demo,room,agent,plan,onClose,onAssign,onReview,onFlow,onTask}:Props){
   const [shown,setShown]=useState(6);
   const {open,rest,problems,attention}=agentActivity(room,agent.id);
   const releaseLabel=plan.release==='reviewer'?'검토자':'모더레이터';
   const state=crewStates[agent.state];
   const profile=room.members.find(m=>m.kind==='agent'&&m.profile.id===agent.id)!.profile;
+  const [skills,setSkills]=useState<'edit'|'saved'|''>('');
+  const common=model.state?.common_skills;
+  if(skills==='edit'&&common?.length&&editable(profile,model.owner))return <SkillEditor agent={profile} common={common} name={fullName(agent)} model={model} demo={demo} back={saved=>setSkills(saved?'saved':'')}/>;
   const documentOnly=profile.capability_status==='configured_only'&&agent.provider==='문서 검사';
   const task=(t:Task)=>{onClose();onTask(t);};
   const flow=(id:string)=>{onClose();onFlow(id);};
@@ -34,6 +40,9 @@ export function AgentProfile({room,agent,plan,onClose,onAssign,onReview,onFlow,o
       </header>
       {profile.binding?.provider==='local_api'&&profile.binding.model&&<p className="profile-note">모델 · {profile.binding.model}</p>}
       {documentOnly&&<p className="profile-note">문서 검사 전용 · LLM 연결 없음</p>}
+      {!!common?.length&&editable(profile,model.owner)&&<button className="skill-link" onClick={()=>setSkills('edit')}>
+        스킬 <small>{skills==='saved'&&<span role="status">{demo?'체험판에 반영':'저장됨'} · </span>}{countSkills(common,profile.skill_config)}</small><IconChevronRight size={15}/>
+      </button>}
       {(profile.spec?.persona||!!profile.spec?.skills?.length)&&<details className="profile-history">
         <summary>역할과 작업 지침</summary>
         {profile.spec.persona&&<p>{profile.spec.persona}</p>}
