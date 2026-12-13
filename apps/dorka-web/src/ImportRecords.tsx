@@ -14,6 +14,7 @@ type Props={
   change:(id:string,checked:boolean)=>boolean;
   read:(id:string)=>void;
   showLibrary:()=>void;
+  onNewRoom?:()=>void;
 };
 const provider=(id:string)=>({codex:'Codex',claude:'Claude'}[id]??id);
 const folder=(path:string)=>path.replaceAll('\\','/').split('/').filter(Boolean).at(-1)||path;
@@ -22,7 +23,7 @@ function subtitle(candidate:Candidate){
   return provider(candidate.provider)+(candidate.modified?' · '+date.format(candidate.modified*1000):'');
 }
 
-export function ImportRecords({history,busy,run,preview,showPreview,change,read,showLibrary}:Props){
+export function ImportRecords({history,busy,run,preview,showPreview,change,read,showLibrary,onNewRoom}:Props){
   const [dismissed,setDismissed]=useState('');
   const [query,setQuery]=useState('');
   const [selectedOnly,setSelectedOnly]=useState(false);
@@ -141,10 +142,11 @@ export function ImportRecords({history,busy,run,preview,showPreview,change,read,
       <div className="import-guide">
         <IconDeviceDesktop size={36} stroke={1.6}/>
         <strong>{scanning&&!running&&job.status==='completed'?'찾은 대화가 없습니다':'PC에서 대화 찾기'}</strong>
-        <p>연결된 PC의 Codex와 Claude 대화를 찾습니다. 제목을 눌러 내용을 확인하고 원하는 대화만 가져오세요.</p>
+        <p>{scanning&&!running&&job.status==='completed'?'PC에 저장된 Codex·Claude 대화를 확인하세요.':'PC의 Codex·Claude 대화를 찾고 선택한 기록만 가져옵니다.'}</p>
         {job&&(!scanning||running||job.status!=='completed')&&status}
         {!running&&<Button disabled={busy} className="history-primary" leftSection={<IconSearch size={17}/>} onClick={scan}>
           {scanning?'다시 찾기':'기록 찾기'}</Button>}
+        {onNewRoom&&scanning&&!running&&job.status==='completed'&&<Button variant="subtle" disabled={busy} onClick={onNewRoom}>첫 작업실 만들기</Button>}
         <small>원본 파일은 변경되지 않습니다.</small>
       </div>
     </div>;

@@ -17,7 +17,7 @@ html[data-style=ship] .archive-drawer .task-archive {display:flex;flex:1;flex-di
 .archive-search input {font-size:var(--text-main);min-height:var(--control-hit);padding-left:10px}
 .archive-search .mantine-Input-section {pointer-events:auto;width:44px}
 .archive-search .mantine-Input-input[data-with-right-section] {padding-right:40px}
-.task-archive .archive-search button[type=submit] {background:#234844}
+.task-archive .archive-search button.apply-search {background:#234844}
 .archive-search select {border-radius:8px;border:1px solid #38526a;background:#1a2e40;color:#dbeaf6;min-width:0;padding:0 6px;font:inherit;font-size:var(--text-main);cursor:pointer}
 .archive-scroll {min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#41566d transparent;padding:6px 12px calc(12px + env(safe-area-inset-bottom));flex:1}
 .archive-count {font-size:var(--text-main);color:#abc3d7;line-height:20px;padding-bottom:3px;white-space:nowrap}

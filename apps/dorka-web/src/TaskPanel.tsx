@@ -1,3 +1,4 @@
+import {onInputEnter} from './enter';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Button,Drawer,Group,Loader,Text,TextInput} from '@mantine/core';
 import {IconArrowLeft,IconChevronLeft,IconChevronRight,IconListCheck,IconRefresh,IconSearch,IconX} from '@tabler/icons-react';
@@ -105,15 +106,15 @@ export function TaskPanel({api,owner,room,live,reviewing,opened,initial,initialF
   return <Drawer opened={opened} onClose={onClose} closeOnEscape={!suspended} trapFocus={!suspended} closeOnClickOutside={!suspended} title={title} position="right" size={640}
     closeButtonProps={{'aria-label':'작업 기록 닫기'}} classNames={{content:'archive-drawer',body:'task-archive'}}>
     {error&&<Alert color="red" role="alert" withCloseButton onClose={()=>setError('')}>{error}</Alert>}
-    {browsing&&<form role="search" className="archive-search" onSubmit={e=>{e.preventDefault();search(query,filter);}}>
+    {browsing&&<div role="search" className="archive-search">
       <TextInput aria-label="제목, 요청 또는 결과 검색" placeholder="작업 검색" maxLength={200} value={query}
-        onChange={e=>setQuery(e.currentTarget.value)} enterKeyHint="search"
+        onChange={e=>setQuery(e.currentTarget.value)} enterKeyHint="search" onKeyDown={onInputEnter(()=>search(query,filter),busy)}
         rightSection={query?<button type="button" aria-label="작업 검색 지우기" onClick={()=>search('',filter)}><IconX size={16}/></button>:null}/>
-      <button type="submit" aria-label="작업 검색" disabled={busy}><IconSearch size={19}/></button>
+      <button className="apply-search" type="button" onClick={()=>search(query,filter)} aria-label="작업 검색" disabled={busy}><IconSearch size={19}/></button>
       <select aria-label="작업 상태" value={filter} disabled={busy} onChange={e=>search(query,e.currentTarget.value)}>
         {Object.entries(labels).map(([id,label])=><option key={id} value={id}>{label}</option>)}
       </select>
-    </form>}
+    </div>}
     <div className="archive-scroll" ref={area} role="region" aria-label={browsing?'작업 목록':'작업 내용'} tabIndex={0}
       onScroll={e=>{const el=e.currentTarget;setAtBottom(el.scrollHeight-el.scrollTop-el.clientHeight<24);}}>
       {browsing&&page&&live&&<>

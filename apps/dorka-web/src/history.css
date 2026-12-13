@@ -14,8 +14,8 @@ html[data-style=ship] .history-sheet .history-panel {min-width:0;min-height:0;fl
 .history-error {flex:none;max-height:25dvh;overflow:auto;overflow-wrap:anywhere}
 .history-controls {padding:12px 16px 0;flex:none}
 .history-search-form {display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:8px}
-.history-panel .history-search-form button[type=submit] {background:#234844}
-.history-panel .history-search-form button[type=submit]:hover {background:#32645f}
+.history-panel .history-search-form button.apply-search {background:#234844}
+.history-panel .history-search-form button.apply-search:hover {background:#32645f}
 .history-panel .history-search-form .mantine-Input-section {pointer-events:auto;width:40px}
 .history-panel .history-search-form input {padding-left:12px;padding-right:36px;font-size:var(--text-main);min-height:var(--control-hit)}
 .history-panel .history-controls .history-import-link {margin:4px 0 0;width:100%;font-size:var(--text-main);justify-content:flex-start}

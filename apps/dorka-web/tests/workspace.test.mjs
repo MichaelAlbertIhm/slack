@@ -103,3 +103,41 @@ test('a draining member may be mentioned but may not receive a task or review',a
  await assert.rejects(w.submit(),/수신 중지/);assert.ok(!f.calls.some(c=>c.method==='POST'));
  w.draft.edit({mode:false,recipient:'review'});await w.submit();assert.equal(f.calls.filter(c=>c.method==='POST').length,1);
 });
+test('creating a room waits out an older poll and always reads the new room list',async()=>{
+ const f=fixture();let release,reads=0;
+ const api={request:async(m,p,b)=>{
+  if(p==='/api/state'&&++reads===1)return new Promise(r=>release=r);
+  if(p==='/api/rooms'&&m==='POST')return {id:'b'};
+  return f.api.request(m,p,b);
+ }};
+ const w=new Workspace(api,'alice'),poll=w.refresh();
+ const creating=w.createRoom('two');
+ release({...f.state,rooms:[]});await poll;
+ assert.ok(await creating);assert.equal(w.selected,'b');assert.equal(reads,2);assert.equal(w.creating,null);
+});
+test('room creation retries the same intent on lost receipt and only rereads after acceptance',async()=>{
+ const f=fixture(),writes=[];let failed=false;
+ const api={request:async(m,p,b)=>{
+  if(p==='/api/rooms'&&m==='POST'){
+   writes.push({...b});if(writes.length===1)throw new ApiError(0,'lost');return {id:'b'};
+  }
+  if(p==='/api/state'&&!failed){failed=true;throw new ApiError(503,'read failed');}
+  return f.api.request(m,p,b);
+ }};
+ const w=new Workspace(api,'alice');
+ await assert.rejects(w.createRoom(' B '),/lost/);
+ await assert.rejects(w.createRoom('C'),/생성 결과/);
+ await assert.rejects(w.createRoom('B'),/read failed/);
+ assert.equal(w.creating.id,'b');assert.equal(writes[0].name,'B');assert.ok(writes[0].client_id);
+ assert.ok(await w.createRoom('B'));assert.equal(writes.length,2);assert.deepEqual(writes[0],writes[1]);
+ assert.equal(w.selected,'b');assert.equal(w.creating,null);
+});
+test('forbidden room after creation does not open an unrelated room or reuse the intent',async()=>{
+ const f=fixture();const w=new Workspace({request:async(m,p,b)=>{
+  if(p==='/api/rooms'&&m==='POST')return {id:'b'};
+  if(p==='/api/rooms/b')throw new ApiError(403,'access denied');
+  return f.api.request(m,p,b);
+ }},'alice');
+ await w.selectRoom('a');await assert.rejects(w.createRoom('B'),/access denied/);
+ assert.equal(w.selected,'a');assert.equal(w.creating,null);assert.equal(w.busy,false);
+});

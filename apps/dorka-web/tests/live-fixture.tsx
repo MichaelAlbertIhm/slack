@@ -8,6 +8,9 @@ import {ApiError} from '../src/api';
 import {emptyDraft} from '../src/draft';
 const preview=import.meta.env.MODE==='preview';
 let authenticated=preview;
+const firstVisit=location.search.includes('first-visit');
+let lostRoom=location.search.includes('lost-room'),failedRead=false,loginPhase='idle';
+const roomWrites=new Map<string,{id:string;name:string}>();
 const me={id:'fixture-alice',name:'검증 계정'};
 const agent={id:'fixture-agent',name:'소라',role:'문서 검토',owner_id:me.id,revision:0,character_id:'sora',capability_status:'configured_only',binding:{}};
 const agents:any[]=[agent];const connections:any[]=[];
@@ -88,6 +91,7 @@ if(location.search.includes('lengthy')&&tasks.length){
   tasks.push({room_id:'a',id:'long-answer',agent_id:'work',state:'completed',created:Date.now()/1000,
     title:'최종 점검 보고서',result:{text:Array.from({length:52},(_,i)=>'검토 항목 '+(i+1)+' · 대화 위치를 확인했습니다.').join('\n')}});
 }
+if(firstVisit){rooms.length=0;agents.length=0;}
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);
 const members=(id:string)=>agents.filter(a=>memberships.get(id)?.has(a.id));
 const roomTasks=(id:string)=>tasks.filter(t=>t.room_id===id);
@@ -101,7 +105,7 @@ function summary(room:typeof rooms[number]){
  },participants:members(room.id).map(({id,name,role,character_id})=>({id,name,role,character_id}))};
 }
 const historyProjects:any[]=[];let historyJob:any=null;
-if(preview||location.search.includes('cards'))historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',room_id:'b',chat_count:1});
+if(!firstVisit&&(preview||location.search.includes('cards')))historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',room_id:'b',chat_count:1});
 const historyCandidate={id:'fixture-candidate',title:'프로젝트 설계 검토',provider:'codex',project_path:'C:/fixture/dorka'};
 const library=[{id:'fixture-chat',title:historyCandidate.title,provider:'codex',project_id:'fixture-project',project_name:'Dorka 프로젝트'}];
 if(location.search.includes('many')){
@@ -114,8 +118,9 @@ const candidates=library.map((c,i)=>({id:i?'candidate-'+i:historyCandidate.id,ti
  project_path:i<10?historyCandidate.project_path:'C:/fixture/research/project-'+Math.floor(i/10),
  modified:1765000000-i*600}));
 const makeTransport=(owner:string)=>({request:async(method:string,path:string,body?:any):Promise<any>=>{
- if(path==='/api/auth/status')return {authenticated,me:authenticated?me:null,google:{configured:true,phase:'idle',message:''}};
- if(path==='/api/auth/google/start'){authenticated=true;return {};}
+ if(path==='/api/auth/status')return {authenticated,me:authenticated?me:null,google:{configured:true,phase:loginPhase,message:''}};
+ if(path==='/api/auth/google/start'){if(location.search.includes('wait-for-login'))loginPhase='waiting';else authenticated=true;return {};}
+ if(path==='/api/auth/google/cancel'){loginPhase='idle';return {};}
  if(path==='/api/auth/logout'){authenticated=false;return {};}
  if(!authenticated)throw new ApiError(401,'로그인이 필요합니다.');
  if(owner!==me.id)throw new ApiError(409,'계정 변경','account_changed');
@@ -146,6 +151,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const page=hits.slice(offset,offset+limit);
   return structuredClone({room_id,owner_id:me.id,tasks:page,query,state,before,next_cursor:page.at(-1)?.id??'',has_more:hits.length>offset+limit});
  }
+ if(path==='/api/state'&&(failedRead||location.search.includes('offline-state'))){failedRead=false;throw new ApiError(0,'목록을 불러오지 못했습니다.');}
  if(path==='/api/state')return structuredClone({me,rooms:rooms.map(summary),agents,connections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
  if(method==='POST'&&path.startsWith('/api/approvals/')){const index=approvals.findIndex(a=>a.id===path.split('/')[3]);if(index<0)throw new ApiError(409,'이미 처리됨');
     if(location.search.includes('uncertain'))throw new ApiError(0,'전송 결과 불명');
@@ -160,6 +166,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
    return {projects,total:projects.length,offset:0,matches:hits.slice(offset,offset+25),match_total:hits.length};
   }
   if(path==='/api/history/scan'){
+    if(location.search.includes('no-matches'))candidates.length=0;
     const slow=location.search.includes('import-pending');
     historyJob={id:'fixture-scan',kind:'scan',status:slow?'running':'completed',progress:slow?0:candidates.length,
       result:slow?{}:{message:'기록 '+candidates.length+'개 찾음',candidates}};
@@ -174,6 +181,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
     return {id:historyJob.id};
   }
   if(path==='/api/history/import'){
+    if(firstVisit&&!rooms.some(r=>r.id==='b')){rooms.unshift({id:'b',name:'Dorka 프로젝트'});memberships.set('b',new Set());}
     if(!historyProjects.length)historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',room_id:'b',chat_count:1});
     const failed=location.search.includes('import-error')?body.candidate_ids.slice(-1):[];
     const failures=failed.map((id:string)=>({id,message:'기록이 변경되었습니다. 다시 탐색하세요.'}));
@@ -201,11 +209,15 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(method==='POST'&&path==='/api/connections'){connections.push({id:'fixture-connection',name:body.name,mode:body.mode,cwd:body.cwd,status:'not_checked',account:{}});return {id:'fixture-connection'};}
  if(method==='POST'&&path.endsWith('/refresh')){connections[0].status='connected';connections[0].account={email:'fixture@example.test'};return {status:'connected',account:connections[0].account};}
  if(path.endsWith('/targets'))return method==='GET'?{targets:[{id:'fixture-target',connection_id:'fixture-connection',external_id:'test-thread',title:'기존 Codex 대화',cwd:'C:/fixture'}],next_cursor:null}:{id:'fixture-target',external_id:'test-thread'};
- if(path.endsWith('/deploy')){const added={...agent,id:'fixture-connected',name:body.name,role:body.role,capability_status:'codex',binding:{provider:'codex',connection_id:'fixture-connection',target_id:body.target_id}};if(!agents.some(a=>a.id===added.id))agents.push(added);memberships.get('a')?.add(added.id);return {id:added.id,room_id:'a'};}
+ if(path.endsWith('/deploy')){const added={...agent,id:'fixture-connected',name:body.name,role:body.role,capability_status:'codex',binding:{provider:'codex',connection_id:'fixture-connection',target_id:body.target_id}};if(!agents.some(a=>a.id===added.id))agents.push(added);const room=path.split('/')[3],roster=memberships.get(room)??new Set<string>();roster.add(added.id);memberships.set(room,roster);return {id:added.id,room_id:room};}
  const id=path.split('?')[0].split('/')[3];
  if(method==='POST'&&path==='/api/rooms'){
+  if(body.client_id&&roomWrites.has(body.client_id))return roomWrites.get(body.client_id);
   const created={id:crypto.randomUUID(),name:body.name.trim()};
   rooms.unshift(created);
+  if(body.client_id)roomWrites.set(body.client_id,created);
+  if(lostRoom){lostRoom=false;throw new ApiError(0,'응답을 받지 못했습니다.');}
+  if(location.search.includes('after-create'))failedRead=true;
   return created;
  }
  if(method==='POST'&&path.endsWith('/placements')){

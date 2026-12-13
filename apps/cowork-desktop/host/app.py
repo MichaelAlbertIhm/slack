@@ -120,6 +120,7 @@ class MemberInput(Input):
 class RoomInput(Input):
     name: str = Field(min_length=1, max_length=80)
     agents: list[str] = Field(default_factory=list, max_length=30)
+    client_id: str = Field(default='', pattern=r'^(?:[a-zA-Z0-9-]{8,80})?$')
 
 class ObjectInput(Input):
     kind: Literal['table', 'board', 'computer', 'studio']
@@ -801,6 +802,15 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
     def create_room(body: RoomInput, user=Depends(actor)):
         rid = uid()
         with store.db(True) as c:
+            if body.client_id:
+                fingerprint = hashlib.sha256(encode([body.name, sorted(set(body.agents))]).encode()).hexdigest()
+                try:
+                    prior = store.connections.operation(c, user['id'], 'create_room', body.client_id, fingerprint)
+                except ProviderError:
+                    fail(409, '이 요청으로 다른 작업실을 만들었습니다.')
+                if prior is not None:
+                    store.room(c, prior['id'], user['id'], True)
+                    return prior
             c.execute('INSERT INTO rooms VALUES(?,?,?,?)', (rid, user['id'], body.name, time.time()))
             c.execute("INSERT INTO members VALUES(?,'human',?,1,0)", (rid, user['id']))
             for aid in set(body.agents):
@@ -808,6 +818,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             for n, (kind, name) in enumerate([('table', '협업 테이블'), ('board', '화이트보드'), ('computer', '검색 컴퓨터'), ('studio', '작업실')]):
                 c.execute('INSERT INTO objects(id,room_id,kind,name,position) VALUES(?,?,?,?,?)', (uid(), rid, kind, name, n))
             store.audit(c, rid, user['id'], 'room.created', rid)
+            if body.client_id:
+                store.connections.record_operation(c, user['id'], 'create_room', body.client_id, fingerprint, {'id': rid})
         return {'id': rid}
 
     def message_rows(c, rid, after=0, limit=100, newest=False):

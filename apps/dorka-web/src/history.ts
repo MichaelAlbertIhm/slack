@@ -122,7 +122,7 @@ export class HistoryBrowser {
         for(const id of this.selected)if(!failed.has(id))this.selected.delete(id);
       }
       // An import may finish while a different transcript is open.
-      await this.workspace.refresh();
+      await this.workspace.refreshAfterWrite();
       this.completedImport=job.id;
     }
   }

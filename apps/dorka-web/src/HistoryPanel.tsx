@@ -1,3 +1,4 @@
+import {onInputEnter} from './enter';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Alert,Button,Drawer,Loader,TextInput} from '@mantine/core';
 import {IconArrowLeft,IconArrowRight,IconChevronRight,IconDownload,IconFolder,IconMessages,IconSearch,IconX} from '@tabler/icons-react';
@@ -10,11 +11,11 @@ import {ImportRecords} from './ImportRecords';
 
 type View='projects'|'chats'|'reader'|'import';
 type Run=(fn:()=>Promise<unknown>)=>Promise<void>;
-type Props={model:Workspace;opened:boolean;onClose:()=>void;onRequest:()=>void;reference:string};
+type Props={model:Workspace;opened:boolean;onClose:()=>void;onRequest:()=>void;reference:string;startImport?:boolean;onNewRoom?:()=>void};
 const provider=(id:string)=>({codex:'Codex',claude:'Claude'}[id]??id);
 const headings:Record<View,string>={projects:'프로젝트와 대화',chats:'가져온 대화',reader:'대화 기록',import:'PC 기록 가져오기'};
 
-export function HistoryPanel({model,opened,onClose,onRequest,reference}:Props){
+export function HistoryPanel({model,opened,onClose,onRequest,reference,startImport,onNewRoom}:Props){
   const [history]=useState(()=>new HistoryBrowser(model));
   const [view,setView]=useState<View>('projects');
   const [excerpt,setExcerpt]=useState(false);
@@ -51,14 +52,14 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference}:Props){
     positions.current={};
     history.resetView();
     setExcerpt(!!reference);
-    setView(reference?'reader':'projects');setQuery('');setThreadQuery('');setPreview('');
+    setView(reference?'reader':startImport?'import':'projects');setQuery('');setThreadQuery('');setPreview('');
     void run(async()=>{
       if(reference){await history.read(reference);return;}
       await history.projectsPage();
       if(ticket===session.current)await history.recover();
     });
     return ()=>{++session.current;++operation.current;};
-  },[opened,reference,history]);
+  },[opened,reference,history,startImport]);
   const running=history.job?.status==='running';
   useEffect(()=>{
     if(!opened||!running||busy||error)return;
@@ -133,7 +134,7 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference}:Props){
         {history.projects.length>0&&<><SectionTitle title="프로젝트" count={history.projectTotal}/>
           <nav aria-label="가져온 프로젝트" className="history-projects">{history.projects.map(p=>
             <ProjectCard key={p.id} project={p} room={model.state?.rooms.find(r=>r.id===p.room_id)} active={false} disabled={locked}
-              onBrowse={()=>browse(p.id)} onOpen={()=>void run(async()=>{if(await model.selectRoom(p.room_id)){onClose();onRequest();}})}/>
+              onBrowse={()=>browse(p.id)} onOpen={()=>void run(async()=>{if(await model.selectRoom(p.room_id))onClose();})}/>
           )}</nav>
           {history.projects.length<history.projectTotal&&<More disabled={busy} onClick={()=>void run(()=>history.projectsPage(history.projectQuery,true))}>프로젝트 더 보기</More>}
         </>}
@@ -164,7 +165,7 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference}:Props){
       <p>{chat.total>6?'첫 메시지와 최근 5개에서 ':'저장된 대화에서 '}최대 4,000자를 새 작업에 첨부합니다. 기존 실행은 재개되지 않습니다.</p>
       <Button className="history-primary" disabled={locked} onClick={confirm}>{reference?'작성 중인 요청으로 돌아가기':'이 맥락으로 요청 작성'}</Button>
     </footer>}
-    {view==='import'&&<ImportRecords history={history} busy={busy} run={run} preview={preview} read={read}
+    {view==='import'&&<ImportRecords onNewRoom={onNewRoom} history={history} busy={busy} run={run} preview={preview} read={read}
       showPreview={id=>{setPreview(id);setError('');}}
       change={(id,checked)=>{
         try{history.choose(id,checked);setError('');render(v=>v+1);return true;}
@@ -176,12 +177,12 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference}:Props){
 }
 
 function SearchForm({label,value,setValue,search,busy}:{label:string;value:string;setValue:(v:string)=>void;search:(v:string)=>void;busy:boolean}){
-  return <form role="search" className="history-search-form" onSubmit={e=>{e.preventDefault();search(value);}}>
+  return <div role="search" className="history-search-form">
     <TextInput aria-label={label} className="history-search" placeholder={label.startsWith('프로젝트')?'프로젝트·대화 검색':label} maxLength={200} value={value}
-      disabled={busy} onChange={e=>setValue(e.currentTarget.value)} enterKeyHint="search"
+      disabled={busy} onChange={e=>setValue(e.currentTarget.value)} enterKeyHint="search" onKeyDown={onInputEnter(()=>search(value),busy)}
       rightSection={value?<button type="button" aria-label="검색 지우기" onClick={()=>search('')}><IconX size={16}/></button>:null}/>
-    <button type="submit" disabled={busy} aria-label="검색"><IconSearch size={20}/></button>
-  </form>;
+    <button className="apply-search" type="button" onClick={()=>search(value)} disabled={busy} aria-label="검색"><IconSearch size={20}/></button>
+  </div>;
 }
 function ChatList({chats,disabled,read}:{chats:(ChatSummary|ChatMatch)[];disabled:boolean;read:(id:string)=>void}){
   return <div className="history-chat-list">{chats.map(c=>

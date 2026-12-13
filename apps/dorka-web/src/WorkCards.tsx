@@ -23,7 +23,7 @@ export function ProjectCard({project,room,active,disabled,onBrowse,onOpen}:{proj
    <IconFolder size={15} aria-hidden/><strong>{project.name}</strong><small>대화 {project.chat_count}</small>
    {!room&&<IconChevronRight size={14} aria-hidden/>}
   </button>
-  {room&&<button className="card-action" disabled={disabled} onClick={onOpen} title={room.name} aria-description={room.name}>작업실 열기<IconChevronRight size={13}/></button>}
+  {room&&<button className="card-action" disabled={disabled} onClick={onOpen} aria-label={room.name+' 작업실 열기'} title={room.name}>작업실 열기<IconChevronRight size={13}/></button>}
  </article>;
 }
 

@@ -1,14 +1,13 @@
 .live-login {min-height:100dvh; display:grid; place-items:center; padding:24px 16px; background:radial-gradient(ellipse at 50% 10%,#193149,#09131f 65%)}
-.login-panel {width:min(100%,424px); background:#112132; border:1px solid #32475c; border-radius:20px; overflow:hidden; box-shadow:0 24px 64px #02091554}
-.login-art {height:clamp(100px,23dvh,192px); background-position:60% 62%; background-size:cover; mask-image:linear-gradient(#000 70%,transparent)}
-.login-body {padding:8px clamp(20px,5vw,32px) 28px}
-.login-body h1 {display:flex; align-items:center; gap:8px; font-size:var(--text-main); line-height:36px}
+.login-panel {width:min(100%,384px);background:#112132;border:1px solid #32475c;border-radius:12px;overflow:hidden;box-shadow:0 18px 46px #02091544}
+.login-art {height:clamp(68px,16dvh,118px);background-position:60% 62%;background-size:cover;mask-image:linear-gradient(#000 70%,transparent)}
+.login-body {padding:4px 20px 20px}
+.login-body h1 {display:flex;align-items:center;gap:6px;line-height:24px}
+.login-body h1 span {margin-left:auto;font-size:var(--text-sub);font-weight:400;color:#b6cbdf}
 .login-body h1 svg {color:#72e1cd}
-.login-subtitle {font-size:var(--text-main); color:#c7d6e7; margin-top:-8px; word-break:keep-all}
-.login-handoff {display:flex; gap:12px; padding:16px; background:#1b3146; border-radius:12px; font-size:var(--text-main)}
-.login-handoff svg {flex:none; color:#8ee8d3}
-.login-handoff p {font-size:var(--text-main); line-height:21px; color:#bccfe0; margin:4px 0 0; word-break:keep-all}
-.login-primary {height:32px; color:#072b29; background:#73dec7; border-radius:12px; font-size:var(--text-main)}
+.login-handoff {display:flex;align-items:center;gap:6px;font-size:var(--text-sub);color:#cbdaea;word-break:keep-all}
+.login-handoff svg {flex:none;color:#8ee8d3}
+.login-primary {color:#072b29;background:#73dec7;border-radius:6px}
 .login-primary:enabled:hover {background:#98ecd9}
 .demo-tag {flex:none; padding:3px 7px; border-radius:6px; color:#b4c9dc; background:#253749; font-size:var(--text-sub)}
 @media(max-width:47.99em){.live.ship .header-title:has(+.demo-tag){flex:0 1 auto}.live .demo-tag{margin-right:auto}}
@@ -53,7 +52,7 @@
 .live .crew-group>header .mantine-Text-root,.agent-rail-drawer .crew-group>header .mantine-Text-root {color:#b8cddd}
 .room-start {display:grid; gap:8px; padding:clamp(16px,8dvh,88px) 16px 16px; text-align:center; justify-items:center; word-break:keep-all}
 .room-start>svg {color:#7ddbc9}
-.room-start .mantine-Button-root {max-width:100%; min-height:var(--control-hit); margin-top:8px; background:#82e2cb; color:#092c29; border-radius:10px}
+.room-start>.mantine-Button-root {max-width:100%; min-height:var(--control-hit); margin-top:8px; background:#82e2cb; color:#092c29; border-radius:10px}
 .room-start .mantine-Button-label {display:block; height:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:24px}
 .start-crew {display:flex; justify-content:center; align-items:flex-end; min-height:var(--control-hit)}
 .start-crew img {height:56px; width:auto; margin-inline:-8px; image-rendering:pixelated}
@@ -120,3 +119,16 @@ html[data-style=ship] .mobile-chats .nav-footer .mantine-Button-root {width:auto
   .live.ship .nav-caption,.live.ship .nav-tools,.live.ship .nav-footer {padding-block:4px}
   .live.ship .nav-footer .mantine-Group-root:first-child {display:none}
 }
+.first-room {display:grid;justify-items:center;gap:14px;padding:clamp(30px,15dvh,120px) 8px 18px;text-align:center;word-break:keep-all}
+.first-room>svg {color:#8de8d3}
+.first-room h2,.first-room strong {font-size:var(--text-main);font-weight:500;margin:0}
+.first-room p,.room-form p {font-size:var(--text-sub);color:#b5c9dd;line-height:1.55;margin:0;overflow-wrap:anywhere}
+.room-form p {color:#ffd198}
+.room-form {display:grid;gap:12px}
+.start-actions {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+.start-actions .mantine-Button-root {padding-inline:10px;border-radius:6px}
+.start-actions .mantine-Button-section {margin-inline-end:4px}
+@media(max-width:359px){.login-body{padding-inline:12px}.start-actions .mantine-Button-root{padding-inline:6px}}
+@media(max-height:400px){.login-art{height:48px}.live-login{padding-block:10px}}
+html[data-style=ship] .mantine-Modal-body .room-form .mantine-Button-root {width:100%;max-width:none}
+html[data-style=ship] .mantine-Modal-body .nav-footer {border:0;padding:0;display:grid;gap:8px}

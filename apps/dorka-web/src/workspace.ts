@@ -17,6 +17,7 @@ export class Workspace {
     if(!this.placements.has(this.selected))this.placements.set(this.selected,new Placement(this,this.selected));
     return this.placements.get(this.selected)!;
   }
+  creating:{name:string;client_id:string;id?:string}|null=null;
   submissions=new Map<string,{request:Submission;generation:number}>();
   private navigation=0;
   private refreshRequest:Promise<void>|null=null;
@@ -78,7 +79,7 @@ export class Workspace {
   private handleReadError(error:unknown,id:string,nav:number):never{
     if(error instanceof ApiError){
       if(error.status===401||error.code==='account_changed'){
-        this.windows.clear();this.drafts.clear();this.submissions.clear();this.approvalAttempts.clear();this.placements.clear();this.state=null;
+        this.windows.clear();this.drafts.clear();this.submissions.clear();this.approvalAttempts.clear();this.placements.clear();this.creating=null;this.state=null;
         this.forget(this.selected);
       }else if(nav===this.navigation&&(error.status===403||error.status===404))this.forget(id);
     }
@@ -167,13 +168,29 @@ export class Workspace {
   }
   async createRoom(name:string){
     if(this.busy)return false;
-    this.busy=true;this.notify();let id='';
+    name=name.trim();
+    if(!name||name.length>80)throw new Error('작업실 이름을 확인하세요.');
+    if(this.creating&&this.creating.name!==name)throw new Error('이전 작업실 생성 결과를 먼저 확인하세요.');
+    this.busy=true;this.notify();
     try{
       if(this.draft?.dirty&&!await this.draft.flush())return false;
-      id=(await this.api.request<{id:string}>('POST','/api/rooms',{name})).id;
-      await this.refresh();
+      const attempt=this.creating??={name,client_id:crypto.randomUUID()};
+      if(!attempt.id){
+        const result=await this.api.request<{id:string}>('POST','/api/rooms',{name,client_id:attempt.client_id});
+        if(!result?.id)throw new Error('생성 결과를 확인할 수 없습니다.');
+        attempt.id=result.id;
+      }
+      await this.refreshAfterWrite();
+      if(!this.state?.rooms.some(r=>r.id===attempt.id))throw new Error('생성된 작업실이 목록에 없습니다. 다시 확인하세요.');
+      // Hand off the navigation lock synchronously before notifying subscribers.
+      this.busy=false;
+      const opened=await this.selectRoom(attempt.id);
+      if(opened)this.creating=null;
+      return opened;
+    }catch(e){
+      if(e instanceof ApiError&&[400,401,403,404,409,422].includes(e.status))this.creating=null;
+      throw e;
     }finally{this.busy=false;this.notify();}
-    return this.selectRoom(id);
   }
   async flushAll(){
     for(const draft of this.drafts.values())if(draft.dirty&&!await draft.flush())return false;
