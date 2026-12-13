@@ -23,7 +23,8 @@ import {Welcome,NewRoomDialog} from './Welcome';
 import {TeamPanel} from './TeamPanel';
 import {AgentProfile} from './AgentProfile';
 import {Participants} from './Participants';
-import {ChatCard} from './WorkCards';
+import {RoomList,type RoomTrail} from './RoomList';
+import {fullName,tagsFor} from './identity';
 import {Timeline} from './ConversationFeed';
 import {characterImage} from './characters';
 import './live.css';
@@ -152,7 +153,10 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const edit=(change:Parameters<NonNullable<typeof draft>['edit']>[0])=>{if(!draft?.loaded)return;draft.edit(change);clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>void run(()=>draft.flush()),500);};
   const recipientMissing=!!draft?.content.mode&&!draft.content.recipient&&!model.submissions.has(model.selected);
   const pickWorker=()=>picker.current?.click();
-  const selectRoom=(id:string)=>run(async()=>{if(await model.selectRoom(id)){setMenu(false);setSelectedAgent(null);setSelectedTask(null);}});
+  const selectRoom=(id:string)=>run(async()=>{
+    if(await model.selectRoom(id)){setMenu(false);setSelectedAgent(null);setSelectedTask(null);}
+    else if(model.draft?.dirty)setMenu(false);
+  });
   const issues=room?attentionItems(room):[];
   const knownIssues=model.state?.rooms.find(r=>r.id===model.selected)?.activity?.attention??0;
   const attentionCount=Math.max(issues.length,knownIssues);
@@ -198,21 +202,33 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const accountDrawer=mobile||standalone;
   const create=()=>{setMenu(false);setNewRoom(true);};
   const openHistory=(scan=false)=>{setMenu(false);setHistoryReference('');setStartImport(scan);setHistoryOpen(true);};
+  const [trail]=useState<RoomTrail>(()=>({query:''}));
+  const rooms=model.state?.rooms??[];
+  const tags=React.useMemo(()=>tagsFor(rooms),[rooms]);
+  const title=room?fullName({...room.room,tag:tags.get(room.room.id)}):'';
+  const blocking=!!(approvalId||flowId||newRoom||team||rail||models||codexOpen||tasksOpen||selectedTask||attentionOpen||historyOpen||agentSelection);
+  const previousMobile=useRef(mobile);
+  React.useLayoutEffect(()=>{
+    const folded=previousMobile.current===false&&mobile;
+    previousMobile.current=mobile;
+    if(blocking||standalone){trail.focus=undefined;return;}
+    if(folded&&trail.focus&&!model.busy)setMenu(true);
+  },[mobile,blocking,standalone,trail,model]);
   const navigation=<>
     {!standalone&&<Stack className="nav-tools" gap={4}>
       <Button leftSection={<IconPlus size={18}/>} variant="light" onClick={create}>{model.creating?'생성 결과 확인':'새 작업실'}</Button>
       <Button leftSection={<IconFolder size={18}/>} variant="subtle" color="gray" onClick={()=>openHistory()}>프로젝트·대화 찾기</Button>
       {!mobile&&<Button leftSection={<IconListCheck size={18}/>} variant="subtle" color="gray" disabled={!model.selected} onClick={()=>setTasksOpen(true)}>작업 기록 · 결과</Button>}
     </Stack>}
-    {!standalone&&<div className="nav-caption">대화 <span>{model.state?.rooms.length??0}</span></div>}
-    {!standalone&&<ScrollArea className="nav-scroll">{model.state?.rooms.map(r=><ChatCard key={r.id} room={r.id===room?.room.id?{...r,participants:agents}:r} active={r.id===model.selected} disabled={model.busy} onOpen={()=>void selectRoom(r.id)}/>)}</ScrollArea>}
+    {!standalone&&<RoomList trail={trail} rooms={rooms.map(r=>r.id===room?.room.id?{...r,participants:agents}:r)}
+      tags={tags} enabled={!blocking&&(!mobile||menu)} active={model.selected} busy={model.busy} onOpen={selectRoom}/>}
     <div className="nav-footer"><Group justify="space-between" wrap="nowrap"><Text size="sm" truncate>{accountName}</Text>{mobile&&<LayoutLayers/>}</Group>
       <Group gap={4}>{(!room||agents.length>0||room.tasks.length>0||room.messages.length>0||!canPlace)&&<Button variant="subtle" color="gray" onClick={()=>{setMenu(false);setModels('choose');}}>모델 연결</Button>}<Button variant="subtle" color="gray" onClick={onLogout}>로그아웃</Button></Group>
     </div></>;
   return <><AppShell className="dorka ship live" header={{height:36}} navbar={{width:narrowRail?204:256,breakpoint:'sm',collapsed:{mobile:true,desktop:standalone}}} aside={{width:256,breakpoint:1280,collapsed:{mobile:true,desktop:!room}}} padding={0} transitionDuration={0}>
     <AppShell.Header><Group h="100%" px={16} wrap="nowrap">
       <Text className="header-brand" fw={500}><IconRocket size={18}/>Dorka</Text>
-      <Text className="header-title" title={room?.room.name} truncate>{room?.room.name||(mobile?'Dorka':'')}</Text>
+      <Text className="header-title" title={title} truncate>{title||(mobile?'Dorka':'')}</Text>
       {demo&&<PreviewGuide model={model}/>}
       {accountDrawer&&!room&&<Button variant="subtle" onClick={()=>setMenu(true)}>내 계정</Button>}
       {!mobile&&<><LayoutLayers/>{room&&<ActionIcon className="agent-rail-trigger" variant="subtle" aria-label="에이전트 상태" onClick={showPeople}><IconUsers size={18}/></ActionIcon>}</>}
@@ -250,7 +266,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   </AppShell>
   {standalone?<Modal opened={menu} size={328} centered onClose={()=>setMenu(false)} title="내 계정"
     closeButtonProps={{'aria-label':'내 계정 닫기'}}>{navigation}</Modal>:
-    mobile&&<Drawer opened={menu} onClose={()=>setMenu(false)} title="대화 목록" position="left" size="min(360px, 94vw)" classNames={{body:'mobile-chats'}}>{navigation}</Drawer>}
+    mobile&&<Drawer opened={menu} onClose={()=>{trail.focus=undefined;setMenu(false);}} title="대화 목록" closeButtonProps={{'aria-label':'대화 목록 닫기'}} position="left" size="min(360px, 94vw)" classNames={{body:'mobile-chats'}}>{navigation}</Drawer>}
   {room&&<AttentionPanel room={room} pick={approvalPick} items={issues} opened={attentionOpen} extra={attentionCount-issues.length}
     reviewing={!!approvalId||!!flowId} onClose={()=>setAttentionOpen(false)}
     onTask={task=>{setAttentionOpen(false);setSelectedTask(task);}}

@@ -155,3 +155,16 @@ test('role validation after a capability change protects drafts and preserves th
  b.draining=false;await w.submit();
  assert.equal(sent().length,1);assert.equal(sent()[0].body.agent_id,'review');assert.equal(sent()[0].body.moderator_id,'mod');
 });
+test('concurrent room choices commit only the first and a draft conflict blocks the next',async()=>{
+ const f=fixture();
+ const w=new Workspace(f.api,'alice');
+ await w.selectRoom('a');
+ const [first,second]=await Promise.all([w.selectRoom('b'),w.selectRoom('a')]);
+ assert.deepEqual([first,second,w.selected],[true,false,'b']);
+ w.draft.edit({text:'작업실 B의 초안'});
+ f.records.set('b',{revision:1,content:{...emptyDraft(),text:'다른 장치'}});
+ assert.equal(await w.selectRoom('a'),false);
+ assert.equal(w.selected,'b');
+ assert.equal(w.draft.content.text,'작업실 B의 초안');
+ assert.ok(w.draft.conflict);
+});

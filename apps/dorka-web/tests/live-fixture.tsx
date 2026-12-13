@@ -29,6 +29,10 @@ const agent={skill_config:{disabled:[],custom:[],deny_tools:[]},id:'fixture-agen
 const agents:any[]=[agent];const connections:any[]=[];
 const rooms=[{id:'a',name:'첫 작업실'},{id:'b',name:'두 번째 작업실'},{id:'c',name:'빈 작업실'}];
 
+if(location.search.includes('room-list'))for(let n=4;n<=60;n++){
+ const name=[49,50].includes(n)?'모바일 검수':(n%2?'배포':'설계')+' 작업실 '+n;
+ rooms.push({id:'room-'+String(n).padStart(4,'0'),name});
+}
 let simulateConflict=location.search.includes('draft-conflict');
 let loseReceipt=location.search.includes('lost-receipt');
 const localConnections:any[]=[];

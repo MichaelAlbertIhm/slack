@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {tagsFor,fullName,roomLabel,visibleCount,searchRoster} from '../src/identity.ts';
+import {filterRooms,tagsFor,fullName,roomLabel,visibleCount,searchRoster} from '../src/identity.ts';
 import {moderatorLimit} from '../src/crew.ts';
 const people=['A0001','B0001','C0002'].map((id,i)=>({id,name:i===2?'해':'한별',role:'개발',provider:'Codex',ownerLabel:i?'협업 계정':'나'}));
 test('duplicate ids and suffix collisions are disambiguated independently of sort or filtering',()=>{
@@ -30,4 +30,13 @@ test('moderator restrictions respect sharing, service ownership and a draining w
  profile.shared=false;assert.equal(moderatorLimit({profile},'alice'),'공유 중지');
  assert.equal(moderatorLimit({profile,draining:true},'bob'),'작업 수신 중지');
  profile.capability_status='configured_only';assert.equal(moderatorLimit({profile},'bob'),'모델 연결 필요');
+});
+test('room name search preserves original ids and tags while narrowing similar names',()=>{
+ const rooms=[{name:'모바일 검수',id:'site-0049'},{name:'모바일 검수',id:'site-0050'},{name:'Dorka 편집',id:'mobile'}];
+ const tags=tagsFor(rooms);
+ assert.deepEqual(filterRooms(rooms,tags,'  '),rooms);
+ assert.deepEqual(filterRooms(rooms,tags,'검수 모바일'.normalize('NFD')),rooms.slice(0,2));
+ assert.deepEqual(filterRooms(rooms,tags,'검수  #0050'),[rooms[1]]);
+ assert.deepEqual(filterRooms(rooms,tags,'dorka'),[rooms[2]]);
+ assert.deepEqual(filterRooms(rooms,tags,'mobile'),[]);
 });

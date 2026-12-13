@@ -44,3 +44,12 @@ export function roomLabel(room:{members:{kind:string;profile:Identity}[]},id:str
   if(!room.members.some(m=>m.kind==='agent'&&m.profile.id!==id&&clean(m.profile.name||'')===clean(name||'')))return name;
   return fullName({name,tag:tagsFor(room.members.filter(m=>m.kind==='agent').map(m=>m.profile)).get(id)});
 }
+
+export function filterRooms<T extends Identity>(rooms:T[],tags:Map<string,string>,query:string){
+  const terms=clean(query).split(/\s+/).filter(Boolean);
+  if(!terms.length)return rooms;
+  return rooms.filter(room=>{
+    const label=clean(fullName({...room,tag:tags.get(room.id)}));
+    return terms.every(word=>label.includes(word));
+  });
+}

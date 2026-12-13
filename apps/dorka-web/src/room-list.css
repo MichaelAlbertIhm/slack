@@ -1,0 +1,25 @@
+.room-list {min-width:0;min-height:0;display:flex;flex:1;flex-direction:column}
+.room-list .nav-scroll {flex:1;min-height:0}
+.room-list :is(.chat-card,button):focus-visible {outline:2px solid #7ccfc4;outline-offset:-2px}
+.room-lookup {display:flex;align-items:center;gap:6px;min-height:var(--control-hit);margin:2px 12px 4px;padding:0 6px;border-radius:5px;background:#0d1b28;box-shadow:inset 0 0 0 1px #2c4254;color:#9bb6ca}
+.mobile-chats .room-lookup {margin-inline:0}
+.room-lookup:focus-within {box-shadow:inset 0 0 0 1px #86dbce}
+.room-lookup input {min-width:0;flex:1;background:transparent;border:0;font:400 var(--text-main) var(--font-ui);padding:0;outline:0;color:#eaf3fc;height:var(--control-hit)}
+.room-lookup input::placeholder {color:#a4bbd0}
+.room-lookup input::-webkit-search-cancel-button {display:none}
+.room-lookup span,.chat-card .room-tag {white-space:nowrap;font:400 var(--text-sub) var(--font-mono);color:#aac3d6}
+.room-lookup button {display:grid;place-items:center;background:transparent;color:#c0d7ea;border:0;border-radius:4px;cursor:pointer;padding:0;width:var(--control-hit);height:var(--control-hit);margin-inline:-4px -6px}
+.room-empty {font-size:var(--text-sub);color:#acc6da;padding:4px}
+.chat-card .room-tag {flex:none;color:#9ed6dc}
+.chat-card:has(.room-tag) .participant-stack {display:none}
+@media(min-width:48em) and (max-width:63.99em){
+ .room-list .chat-card:has(.room-tag) {padding-right:4px}
+ .room-list .chat-card:has(.room-tag) .card-state {gap:2px}
+}
+.room-lookup button.room-tools {display:none}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .room-lookup button.room-tools {display:grid;margin-inline:-6px -4px}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .room-lookup button.room-tools+svg {display:none}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .room-tools[aria-expanded=true] {color:#8aecd8;background:#214550}
+html:is([data-short-frame=short],[data-short-frame=tiny]) :is(.mobile-chats,.live.ship .mantine-AppShell-navbar):has(.room-list[data-actions=false] .room-tools)>:is(.nav-tools,.nav-footer) {display:none}
+html[data-short-frame=tiny] :is(.mobile-chats,.live.ship .mantine-AppShell-navbar):has(.room-list[data-actions=true] .room-tools) {overflow-y:auto}
+html[data-short-frame=tiny] .room-list[data-actions=true]:has(.room-tools) {min-height:40px}

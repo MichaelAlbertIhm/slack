@@ -6,12 +6,13 @@ import {characterImage} from './characters';
 import {chatCard,taskCard} from './cards';
 import './work-cards.css';
 
-export function ChatCard({room,active,disabled,onOpen}:{room:RoomSummary;active:boolean;disabled:boolean;onOpen:()=>void}){
+export function ChatCard({room,tag,resume,active,disabled,onOpen}:{room:RoomSummary;tag?:string;resume?:boolean;active:boolean;disabled:boolean;onOpen:()=>void}){
  const view=chatCard(room);
+ const label=tag?room.name+' #'+tag:room.name;
  const count=room.activity?.attention||room.activity?.running||room.activity?.queued;
- return <button className={`chat-card ${active?'active':''}`} aria-current={active?'page':undefined} disabled={disabled} onClick={onOpen}
-   title={room.name+' · '+view.summary} aria-description={view.summary} aria-label={`${room.name} · ${view.counts||view.label} · 대화 열기`}>
-  <IconMessageCircle size={14} aria-hidden/><strong>{room.name}</strong>
+ return <button data-room={room.id} data-autofocus={resume||undefined} className={`chat-card ${active?'active':''}`} aria-current={active?'page':undefined} disabled={disabled} onClick={onOpen}
+   title={label+' · '+view.summary} aria-description={view.summary} aria-label={`${label} · ${view.counts||view.label} · 대화 열기`}>
+  <IconMessageCircle size={14} aria-hidden/><strong>{room.name}</strong>{tag&&<span className="room-tag">#{tag}</span>}
   {count?<span className="card-state" data-tone={view.color} title={view.counts}>{view.label} {count}</span>:
     !!room.participants?.length&&<ParticipantStack agents={room.participants}/>}
  </button>;
