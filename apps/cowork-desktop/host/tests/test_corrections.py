@@ -33,7 +33,11 @@ def test_corrected_flow_and_idempotency_across_endpoints(world):
     assert saved['correction_client_id']==body['client_id']
     assert 'correction_client_id' not in world[1][2].get('/api/collaborations/'+original['id']).json()
     assert saved['state']=='stopped' and saved['note']=='개입'
-    assert actor.get('/api/tasks/'+saved['correction_task_id']).json()['corrects_flow_id']==original['id']
+    corrected=actor.get('/api/tasks/'+saved['correction_task_id']).json()
+    assert corrected['corrects_flow_id']==original['id']
+    request=actor.get('/api/tasks/'+original['task_id']).json()['original_request']
+    assert corrected['original_request']['message_id']!=request['message_id']
+    assert corrected['original_request']['text']==body['text']!=request['text']
     assert len(room(world)['tasks'])==3
 
 

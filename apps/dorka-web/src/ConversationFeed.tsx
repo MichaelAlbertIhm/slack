@@ -3,7 +3,7 @@ import {tagsFor,fullName} from './identity';
 import {answerPreview,answerTitleParts,collapsedText,foldAnswer} from './results';
 import {ReadableText} from './ResultReader';
 import {Fragment,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {IconArrowDown,IconArrowBackUp,IconChevronRight,IconFileDescription,IconMessages} from '@tabler/icons-react';
+import {IconArrowDown,IconArrowBackUp,IconChevronRight,IconChevronDown,IconFileDescription,IconMessages} from '@tabler/icons-react';
 import type {ReactNode} from 'react';
 import type {Room,Task} from './api';
 import type {Workspace} from './workspace';
@@ -81,9 +81,11 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
   const applied=useRef(-1);
   const measured=useRef('');
   const dimensions=(el:HTMLElement)=>[el.clientWidth,el.clientHeight,el.scrollHeight].join('/');
-  const previous=useRef<ReadingPosition|null>(null);
+  const previous=useRef<{position:ReadingPosition;button:HTMLButtonElement}|null>(null);
   const current=useRef('');
   const unseen=useRef(new Set<string>());
+  const [shownRequest,showRequest]=useState<{room:string;task:string;message:string}|null>(null);
+  const requestId=useId();
   const [jumpLabel,setJumpLabel]=useState('');
   const tags=useMemo(()=>tagsFor(room?.members.filter(m=>m.kind==='agent').map(m=>m.profile)??[]),[room]);
   const identity=(name:string,id?:string)=>fullName({name,tag:id?tags.get(id):undefined});
@@ -146,7 +148,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
     memory.current.set(id,{...position(),key,offset:expanding?Math.max(0,Math.min(offset,area.clientHeight*.18)):offset,bottom:false,mark:undefined});
   };
   const first=room?.messages[0]?'m-'+room.messages[0].id:'';
-  const jump=(key:string)=>{
+  const jump=(key:string,button:HTMLButtonElement)=>{
     const area=root.current,anchor=locate(key);
     if(!area||!anchor)return;
     const bounds=anchor.getBoundingClientRect(),viewport=area.getBoundingClientRect();
@@ -154,26 +156,30 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
       anchor.focus({preventScroll:true});
       return;
     }
-    previous.current=position();
+    previous.current={position:position(),button};
     area.scrollTop+=anchor.getBoundingClientRect().top-area.getBoundingClientRect().top-12;
     anchor.focus({preventScroll:true});remember();
   };
   const returnToReading=()=>{
     const saved=previous.current;
-    previous.current=null;restore(saved??undefined);
-    if(saved)locate(saved.key)?.focus({preventScroll:true});
+    previous.current=null;restore(saved?.position);
+    if(saved){
+      const bounds=saved.button.getBoundingClientRect(),viewport=root.current?.getBoundingClientRect();
+      const visible=viewport&&saved.button.isConnected&&bounds.bottom>viewport.top&&bounds.top<viewport.bottom;
+      (visible?saved.button:locate(saved.position.key))?.focus({preventScroll:true});
+    }
   };
   const linked=(task:Task,live:Room,compact=false)=>{
     const agent=agentFor(task,live);
     const view=taskCard(task,live);
     const done=!!publicAnswer(task);
-    const activate=()=>{
+    const activate=(button:HTMLButtonElement)=>{
       if(view.approvalId)onApproval(view.approvalId);
       else if(view.flowId)onProblem(view.flowId);
-      else if(done)jump('a-'+task.id);
+      else if(done)jump('a-'+task.id,button);
       else onOpen(task);
     };
-    return <button className="feed-progress" key={task.id} onClick={activate} data-tone={view.color}>
+    return <button className="feed-progress" key={task.id} onClick={e=>activate(e.currentTarget)} data-tone={view.color}>
       {!compact&&<span>{identity(agent?.name||task.agent_name||'에이전트',task.agent_id)}</span>}
       <span className="card-state">{done&&!view.approvalId&&!view.flowId?'답변 보기':view.label}</span><IconChevronRight size={14}/>
     </button>;
@@ -220,6 +226,9 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
           </div>;
           const agent=agentFor(task,room);
           const previous=entries[index-1];
+          const original=entry.unloaded;
+          const revealed=!!original&&shownRequest?.room===id&&shownRequest.task===task.id&&shownRequest.message===original.id;
+          const sourceLabel=original?.review?'최초 요청':'원 요청';
           const adjacent=!!entry.origin&&previous?.key===entry.origin;
           const title=adjacent&&previous.kind==='message'&&previous.message.body.trim()===task.title.trim()?'':task.title;
           return <article key={entry.key} data-entry={entry.key} tabIndex={-1} className="feed-answer" data-long-title={title.length>10}>
@@ -227,13 +236,28 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
               {agent&&<span className="task-portrait"><img alt="" src={characterImage(agent.character_id)}/></span>}
               <strong>{identity(task.agent_name||agent?.name||'에이전트',task.agent_id)}</strong>
               <Time value={entry.time}/>
-              {entry.origin&&!adjacent?<button className="feed-origin" onClick={()=>jump(entry.origin)} aria-label={'원 요청으로 이동 · '+task.title}>
+              {entry.origin&&!adjacent?<button className="feed-origin" onClick={e=>jump(entry.origin,e.currentTarget)} aria-label={'원 요청으로 이동 · '+task.title}>
                 <IconArrowBackUp size={14}/><AnswerTitle text={title||'원 요청'}/>
+              </button>:original?<button className="feed-origin" aria-expanded={revealed}
+                aria-label={sourceLabel+(revealed?' 접기 · ':' 펼치기 · ')+task.title}
+                aria-controls={revealed?requestId:undefined} onClick={()=>{
+                  pin(entry.key,!revealed);
+                  showRequest(revealed?null:{room:id,task:task.id,message:original.id});
+                }}>
+                <IconChevronDown size={14} aria-hidden/><AnswerTitle text={title||sourceLabel}/>
               </button>:title&&<h3 title={title} aria-label={title}><AnswerTitle text={title}/></h3>}
               <button className="answer-detail" onClick={()=>onOpen(task)} title="작업 상세" aria-label="작업 상세" aria-description={task.title}>
                 <IconFileDescription size={16} aria-hidden/>
               </button>
             </div>
+            {revealed&&<div id={requestId} className="feed-original">
+              <span>{sourceLabel}</span><div className="feed-text" dir="auto">{original.text}</div>
+              {foldAnswer(original.text)&&<button type="button" onClick={()=>{
+                pin(entry.key,true);
+                locate(entry.key)?.querySelector<HTMLButtonElement>('.feed-origin')?.focus({preventScroll:true});
+                showRequest(null);
+              }}>요청 접고 답변 보기</button>}
+            </div>}
             <AnswerBody preserve={expanding=>pin(entry.key,expanding)} text={entry.text} title={task.title}/>
           </article>;
         })}

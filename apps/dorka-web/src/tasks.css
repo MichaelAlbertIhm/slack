@@ -80,3 +80,7 @@ html[data-style=ship] .archive-drawer .task-archive {display:flex;flex:1;flex-di
   .archive-drawer .archive-count:not(:has(span)) {display:none}
 
 }
+.archive-original {border-bottom:1px solid #294257}
+.archive-original summary {cursor:pointer;line-height:var(--control-hit);font-size:var(--text-main);color:#a5cfec}
+.archive-original summary span {font:400 var(--text-sub) var(--font-mono);color:#adc1d3}
+.archive-original .feed-text {padding:0 4px 8px}

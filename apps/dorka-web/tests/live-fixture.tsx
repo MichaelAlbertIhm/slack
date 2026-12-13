@@ -110,9 +110,20 @@ const appendMessage=(id:string,body:string,props:Record<string,unknown>={})=>{
 };
 if(location.search.includes('timeline')){
  const when=Date.now()/1000-40000;
+ const deep=location.search.includes('origin-deep');
+ const original='모바일 작업실 확인\n접고 펼쳐도 마지막으로 본 문장과 초안이 유지되는지 확인해 주세요.'+
+   (location.search.includes('origin-full')?Array.from({length:32},(_,i)=>'\n'+(i+1)+'. 화면을 접고 회사 작업실에서 사용하던 초안의 담당자가 같은지 비교해 주세요.').join(''):'');
+ const second='모바일 작업실 확인\n두 번째 요청에서는 하단 메뉴의 표시 순서를 확인해 주세요.';
+ if(deep){
+   tasks.push({id:'old-worker',agent_id:'work',room_id:'a',state:'completed',created:when+160,ended:when+301*80+10,
+     title:'모바일 작업실 확인',result:{text:'접기 전과 같은 문장과 초안이 남았습니다.'}},
+     {id:'old-review',agent_id:'review',agent_name:'노아',room_id:'a',state:'completed',created:when+301*80+11,ended:when+301*80+20,
+     title:'검토 · 모바일 작업실 확인',result:{text:'두 화면에서 동일한 초안을 확인했습니다.'}});
+   flows.push({id:'old-flow',room_id:'a',state:'completed',message_id:'m2',request_text:original,worker_task_id:'old-worker',review_task_id:'old-review'});
+ }
  for(let seq=1;seq<=301;seq++){
   const peer=seq%3===0;
-  appendMessage('a',seq===299?'목록에서 선택한 대화를 다시 열 때 위치도 복원해 주세요.':
+  appendMessage('a',deep&&seq===2?original:deep&&seq===3?second:seq===299?'목록에서 선택한 대화를 다시 열 때 위치도 복원해 주세요.':
     seq===300?'모바일에서 먼저 확인할게요.':seq===301?'방금 새 버전을 확인했어요.':'메시지 '+seq+' · 시안과 작업 내용을 확인했습니다.',{
       id:'m'+seq,created:when+seq*80,...(peer?{sender_name:'유진',sender_id:'peer'}:{}),
       ...(seq===299?{target_name:'아리',target_kind:'agent',target_id:'work'}:{})});
@@ -341,7 +352,10 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
    ...Array.from({length:28},(_,i)=>['@@ -'+(i*9+10)+' +'+(i*9+10)+' @@','-export const mobile'+i+' = false;','+export const mobile'+i+' = true;']).flat()].join('\n');
    return {...reviewRoot,path:name,staged,binary,truncated,diff:binary||large||name.endsWith('empty.ts')?'':diff};
  }
- if(method==='GET'&&/^\/api\/tasks\/[^/]+$/.test(path)){const t=tasks.find(t=>t.id===path.split('/')[3]);if(!t)throw new ApiError(404,'작업 없음');return structuredClone(t);}
+ if(method==='GET'&&/^\/api\/tasks\/[^/]+$/.test(path)){const t=tasks.find(t=>t.id===path.split('/')[3]);if(!t)throw new ApiError(404,'작업 없음');
+  const f=flows.find(f=>f.room_id===t.room_id&&(f.worker_task_id===t.id||f.review_task_id===t.id));
+  const m=f&&messages.find(m=>m.room_id===t.room_id&&m.id===f.message_id);
+  return structuredClone(m?{...t,original_request:{room_id:m.room_id,message_id:m.id,seq:m.seq,text:m.body,role:f.review_task_id===t.id?'reviewer':'worker'}}:t);}
  if(method==='POST'&&/^\/api\/tasks\/[^/]+\/(stop|recover)$/.test(path.split('?')[0])){
   const t=tasks.find(t=>t.id===path.split('/')[3]);
   const stop=path.split('?')[0].endsWith('/stop');

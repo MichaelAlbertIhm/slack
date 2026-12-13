@@ -1,9 +1,9 @@
 import {markText,type TextMark} from './reading.ts';
-import type {Message,Room,Task} from './api.ts';
+import type {Message,Room,Task,Collaboration} from './api.ts';
 
 export type FeedEntry=
   |{kind:'message';key:string;time:number;message:Message;linked:Task[]}
-  |{kind:'answer';key:string;time:number;task:Task;text:string;origin:string}
+  |{kind:'answer';key:string;time:number;task:Task;text:string;origin:string;unloaded?:{id:string;text:string;review:boolean}}
   |{kind:'task';key:string;time:number;task:Task};
 
 export function publicAnswer(task:Task){
@@ -19,20 +19,25 @@ export function timelineEntries(room:Room):FeedEntry[]{
     const entry:Extract<FeedEntry,{kind:'message'}>={kind:'message',time:message.created,key:'m-'+message.id,message,linked:[]};
     messages.set(message.id,entry);entries.push(entry);
   }
-  const origins=new Map<string,string>();
+  const origins=new Map<string,Collaboration|null>();
   for(const flow of room.collaborations){
-    if(!flow.message_id||!messages.has(flow.message_id))continue;
-    for(const id of [flow.worker_task_id,flow.review_task_id])if(id)origins.set(id,flow.message_id);
+    if(!flow.message_id||(flow.room_id&&flow.room_id!==room.room.id))continue;
+    for(const id of [flow.worker_task_id,flow.review_task_id]){
+      if(id)origins.set(id,origins.has(id)?null:flow);
+    }
   }
   const seen=new Set<string>();
   for(const task of room.tasks){
     if((task.room_id&&task.room_id!==room.room.id)||seen.has(task.id))continue;
     seen.add(task.id);
-    const source=messages.get(origins.get(task.id)??'');
+    const flow=origins.get(task.id);
+    const source=messages.get(flow?.message_id??'');
+    const unloaded=!source&&flow?.room_id===room.room.id&&flow?.message_id&&flow.request_text?.trim()?
+      {id:flow.message_id,text:flow.request_text,review:task.id===flow.review_task_id}:undefined;
     source?.linked.push(task);
     const text=publicAnswer(task);
     if(text)entries.push({kind:'answer',key:'a-'+task.id,time:task.ended??task.updated??task.created??source?.time??0,
-      task,text,origin:source?.key??''});
+      task,text,origin:source?.key??'',unloaded});
     else if(!source)entries.push({kind:'task',key:'t-'+task.id,time:task.created??0,task});
   }
   return entries.sort((a,b)=>{

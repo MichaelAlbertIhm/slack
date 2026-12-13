@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {TaskArchive} from '../src/tasks.ts';
+import {TaskArchive,taskOriginal} from '../src/tasks.ts';
 const task=(id,state='interrupted')=>({id,room_id:'room',state,can_recover:true,can_stop:true,can_inspect_changes:true});
 test('paging keeps applied search conditions and late detail cannot replace a new selection',async()=>{
  const calls=[];let release;const api={request:async(m,p)=>{calls.push(p);if(p==='/api/tasks/old')return new Promise(r=>release=r);if(p.startsWith('/api/tasks/'))return task(p.split('/').pop());const url=new URL(p,'http://local');return {room_id:'room',owner_id:'owner',tasks:[],query:url.searchParams.get('q'),state:url.searchParams.get('state'),before:url.searchParams.get('before'),next_cursor:'next',has_more:true};}};
@@ -82,4 +82,15 @@ for (const status of [403,404,409]) test('access or folder change clears previou
  const a=new TaskArchive(api,'owner','room');
  a.selected=task('first');a.changes=listing;a.diff={...scope,path:'secret.txt',staged:true,diff:'old'};
  await assert.rejects(a.compare('secret.txt',true));assert.equal(a.changes,null);assert.equal(a.diff,null);
+});
+test('task detail keeps its verified public request during room refresh only for the same task',async()=>{
+ const origin={role:'reviewer',room_id:'room',seq:2,message_id:'m2',text:'원문'};
+ const t={...task('a'),original_request:origin};
+ const a=new TaskArchive({request:async()=>t},'owner','room');
+ await a.select('a');a.sync([task('a','completed')]);assert.deepEqual(taskOriginal(a.selected,'room'),origin);
+ assert.equal(taskOriginal(a.selected,'other'),undefined);
+ for(const patch of [{room_id:'other'},{seq:0},{message_id:''},{text:'  '},{role:'author'}]){
+  assert.equal(taskOriginal({...t,original_request:{...origin,...patch}},'room'),undefined);
+ }
+ await a.select('b');assert.equal(a.selected,null);
 });

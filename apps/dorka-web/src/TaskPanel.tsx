@@ -7,7 +7,7 @@ import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'rea
 import {Alert,Button,Drawer,Group,Loader,TextInput} from '@mantine/core';
 import {IconArrowLeft,IconChevronLeft,IconChevronRight,IconListCheck,IconRefresh,IconSearch,IconX} from '@tabler/icons-react';
 import type {Room,Task,Transport} from './api';
-import {TaskArchive} from './tasks';
+import {TaskArchive,taskOriginal} from './tasks';
 import {archiveLabel,taskCard} from './cards';
 import {characterImage} from './characters';
 import {useOverlayGuard} from './useOverlayGuard';
@@ -90,6 +90,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
     (priorRow??area.current).focus({preventScroll:true});
   },[opened,browsing,busy]);
   const task=archive.selected;
+  const original=task&&taskOriginal(task,room);
   useLayoutEffect(()=>{
     const el=scrollArea;
     if(!opened||browsing||!el||!task){setOverflow(false);return;}
@@ -182,6 +183,10 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
             {task.elapsed_seconds!=null&&<span>경과 {duration(task.elapsed_seconds)}</span>}
           </div>}
         </header>
+        {original&&original.text.trim()!==task.title.trim()&&<details key={original.message_id} className="archive-original">
+          <summary>{original.role==='reviewer'?'최초 요청':'원 요청'} <span>#{original.seq}</span></summary>
+          <div className="feed-text" dir="auto">{original.text}</div>
+        </details>}
         <button className="peer-entry" onClick={()=>discuss(task.id)}>동료 피드백
           <span>{model.peers.get(task.id)?.dirty?'작성 중':task.peer_count?`${task.peer_count}건`:''}</span><IconChevronRight size={14}/>
         </button>

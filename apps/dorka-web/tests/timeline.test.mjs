@@ -24,3 +24,19 @@ test('an unloaded source does not suppress or misattribute a task, even for equa
  assert.deepEqual(feed.map(r=>r.key),['t-worker','m-two']);
  assert.deepEqual(feed[1].linked,[]);
 });
+test('old request uses only the same-room worker or reviewer relation, never execution text',()=>{
+ const done={...worker,state:'completed',ended:4,body:'execution-only',result:{text:'공개 결과'}};
+ const flow={...room.collaborations[0],room_id:'r',request_text:'같은 제목\n처음 입력한 요청',source_message_id:'two'};
+ const old={...room,tasks:[done,{...done,id:'review'}],messages:[room.messages[1]],collaborations:[flow]};
+ const feed=timelineEntries(old);
+ for(const entry of feed.filter(e=>e.kind==='answer')){
+  assert.equal(entry.origin,'');
+  assert.deepEqual(entry.unloaded,{id:'one',text:flow.request_text,review:entry.task.id==='review'});
+ }
+ const loaded=timelineEntries({...old,messages:room.messages}).find(e=>e.kind==='answer');
+ assert.equal(loaded.origin,'m-one');assert.equal(loaded.unloaded,undefined);
+ for(const flows of [[],[{...flow,room_id:'other'}],[flow,{...flow,message_id:'two'}],[{...flow,message_id:''}],[{...flow,request_text:''}]]){
+   const answer=timelineEntries({...old,collaborations:flows}).find(e=>e.kind==='answer');
+   assert.equal(answer.unloaded,undefined);assert.equal(answer.origin,'');
+ }
+});

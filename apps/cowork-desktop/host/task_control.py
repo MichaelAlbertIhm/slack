@@ -69,6 +69,15 @@ def install(app, store, actor, orca_owner):
                 raise HTTPException(404, '작업을 찾을 수 없습니다.')
             room = store.room(c, task['room_id'], user['id'])
             result = task_view(task, user['id'], room['owner_id'], queue_positions(c))
+            # Only the public channel message. The execution body includes injected context.
+            sources = c.execute("""SELECT m.id AS message_id,m.room_id,m.seq,m.body AS text,
+                CASE WHEN f.review_task_id=? THEN 'reviewer' ELSE 'worker' END AS role
+                FROM collaborations f
+                JOIN messages m ON m.id=f.message_id AND m.room_id=f.room_id
+                WHERE f.room_id=? AND (f.worker_task_id=? OR f.review_task_id=?)
+                AND m.sender_id=f.requester_id LIMIT 2""",(tid,task['room_id'],tid,tid)).fetchall()
+            if len(sources)==1:
+                result['original_request'] = dict(sources[0])
             result['peer_count'] = c.execute('SELECT COUNT(*) FROM peer_feedback WHERE task_id=?',(tid,)).fetchone()[0]
             flow = c.execute("""SELECT id FROM collaborations WHERE room_id=? AND state='stopped'
                 AND ? IN (worker_task_id,review_task_id)""", (task['room_id'],tid)).fetchone()

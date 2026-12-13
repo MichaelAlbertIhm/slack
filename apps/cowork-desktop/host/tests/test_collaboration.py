@@ -340,3 +340,50 @@ def test_room_approvals_only_visible_to_owner_while_active(world):
     assert owner.get(archive+'active').json()['tasks']
     finish(world,result['task_id'],'done')
     assert not room(world)['approvals']
+
+def test_source_after_recent_messages_and_collaborations_leave_the_window(world):
+    app,clients,_,_,rid,_,_=world
+    reviewer=owned(world,'Reviewer')
+    request='같은 제목\n정확한 첫 요청'
+    first=start(world,reviewer=reviewer,text=request).json()
+    finish(world,first['task_id'],'수행 결과')
+    advance(world)
+    source=flow(world)
+    finish(world,source['review_task_id'],'검토 결과')
+    advance(world)
+    duplicate=start(world,text='같은 제목\n다른 요청',client_id='second-duplicate').json()
+    with app.state.store.db(True) as c:
+        c.execute("UPDATE tasks SET body='private instruction' WHERE id=?",(first['task_id'],))
+        later=dict(c.execute("SELECT * FROM collaborations WHERE id=?",(duplicate['id'],)).fetchone())
+        for n in range(105):
+            c.execute("INSERT INTO messages VALUES(?,?,?,?,?,?,?,?,?)",
+                (f'later-{n}',rid,n+3,later['requester_id'],'same title','all','',time.time(),f'later-{n}'))
+            item=later | {'id':f'next-{n}','client_id':f'next-{n}','state':'completed','worker_task_id':None,
+                          'message_id':f'later-{n}','created':later['created']+n+1}
+            c.execute(f"INSERT INTO collaborations({','.join(item)}) VALUES({','.join('?' for _ in item)})",tuple(item.values()))
+    snapshot=room(world)
+    assert not any(m['id']==source['message_id'] for m in snapshot['messages'])
+    assert not any(f['id']==first['id'] for f in snapshot['collaborations'])
+    assert all('original_request' not in t for t in snapshot['tasks'])
+    for role,tid in [('worker',first['task_id']),('reviewer',source['review_task_id'])]:
+        path='/api/tasks/'+tid
+        detail=clients[2].get(path)
+        assert detail.status_code==200 and 'private instruction' not in detail.text
+        assert detail.json()['original_request']=={'message_id':source['message_id'],'seq':1,
+            'text':request,'room_id':rid,'role':role}
+        assert clients[3].get(path).status_code in (403,404)
+
+
+def test_mismatched_or_ambiguous_request_is_omitted(world):
+    app,clients,_,_,rid,_,_=world
+    first=start(world).json()
+    other=start(world,client_id='other-flow-0001').json()
+    path='/api/tasks/'+first['task_id']
+    with app.state.store.db(True) as c:
+        c.execute('UPDATE collaborations SET worker_task_id=? WHERE id=?',(first['task_id'],other['id']))
+    assert 'original_request' not in clients[0].get(path).json()
+    other_room=clients[0].post('/api/rooms',json={'name':'다른 방'}).json()['id']
+    with app.state.store.db(True) as c:
+        c.execute('UPDATE collaborations SET worker_task_id=? WHERE id=?',(other['task_id'],other['id']))
+        c.execute('UPDATE messages SET room_id=? WHERE room_id=? AND seq=1',(other_room,rid))
+    assert 'original_request' not in clients[0].get(path).json()

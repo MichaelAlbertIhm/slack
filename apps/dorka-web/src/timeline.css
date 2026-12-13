@@ -51,7 +51,8 @@
  & .feed-meta :is(h3,button.feed-origin) {grid-area:1/4}
  & .feed-expand {grid-area:1/5}
  & .answer-detail {grid-area:1/6}
- & .answer-copy>div {grid-area:3/1/4/-1}
+ & .feed-original {grid-area:3/1/4/-1}
+ & .answer-copy>div {grid-area:4/1/5/-1}
  &[data-long-title=true] .feed-meta :is(h3,button.feed-origin) {
    grid-area:2/1/3/-1;display:block;padding:2px 0 5px;overflow-wrap:anywhere;word-break:keep-all
  }
@@ -97,3 +98,10 @@
 .answer-copy .feed-expand .feed-text {display:block;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;line-height:20px;color:#c8daec}
 .answer-toggle {flex:none;white-space:nowrap}
 .feed-bubble[data-inline=true] .feed-meta strong {max-width:min(88px,20vw)}
+.live-feed .feed-answer button.feed-origin[aria-expanded=true] svg {transform:rotate(180deg)}
+.feed-original {min-width:0; margin:0 0 6px; padding:4px 8px 6px; background:#0d1c2a; border-inline-start:2px solid #6586a0}
+.feed-original>span {font-size:var(--text-sub);color:#a5cfec}
+.feed-original .feed-text {margin-top:2px}
+.live-feed .feed-original button {display:block;min-height:var(--control-hit);margin-left:auto;padding-inline:5px;
+ border:0;border-radius:4px;background:transparent;color:#9be9da;cursor:pointer;font-size:var(--text-main)}
+.live-feed .feed-original button:hover {background:#254459}

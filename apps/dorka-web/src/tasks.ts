@@ -40,8 +40,8 @@ export class TaskArchive {
     const current=(previous:Task)=>{
       const latest=map.get(previous.id);
       if(!latest||(latest.updated??0)<(previous.updated??0))return previous;
-      return previous.stopped_flow_id||previous.corrects_flow_id?
-        {...latest,stopped_flow_id:previous.stopped_flow_id,corrects_flow_id:previous.corrects_flow_id}:latest;
+      return previous.stopped_flow_id||previous.corrects_flow_id||previous.original_request?
+        {...latest,original_request:previous.original_request,stopped_flow_id:previous.stopped_flow_id,corrects_flow_id:previous.corrects_flow_id}:latest;
     };
     if(this.selected){
       const next=current(this.selected);
@@ -101,4 +101,12 @@ export class TaskArchive {
       throw new Error('선택한 파일과 비교 기준을 확인할 수 없습니다.');
     this.diff=diff;this.notify();
   }
+}
+
+export function taskOriginal(task:Task,room:string){
+  const value=task.original_request;
+  if(!value||task.room_id!==room||value.room_id!==room||!value.message_id||
+     !Number.isSafeInteger(value.seq)||value.seq<1||!value.text?.trim()||
+     (value.role!=='reviewer'&&value.role!=='worker'))return;
+  return value;
 }
