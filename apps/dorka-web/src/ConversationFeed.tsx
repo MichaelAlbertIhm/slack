@@ -73,13 +73,17 @@ function AnswerBody({text,title,frame}:{text:string;title:string;frame:(target:H
     }
     if(!open)return;
     const measure=()=>{
-      const visible=el.clientHeight>area.clientHeight;
+      // A wrapped title or expanded request can separate even a short
+      // answer from its disclosure by a full viewport.
+      const visible=el.getBoundingClientRect().bottom-button.getBoundingClientRect().top>area.clientHeight;
       if(!visible&&tail.current&&document.activeElement===tail.current)focusVisible();
       setShowTail(visible);
     };
     measure();
     const observer=new ResizeObserver(measure);
     observer.observe(el);observer.observe(area);
+    const card=el.closest('.feed-answer');
+    if(card)observer.observe(card);
     return ()=>observer.disconnect();
   },[open]);
   const change=()=>{changing.current=true;setOpen(!open);};
@@ -189,7 +193,9 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
     const y=card.getBoundingClientRect().top;
     const top=area.getBoundingClientRect().top;
     const gap=target.getBoundingClientRect().top-y;
-    const offset=gap>area.clientHeight*.35?area.clientHeight*.12-gap:Math.max(0,Math.min(y-top,area.clientHeight*.18));
+    const space=area.clientHeight-card.offsetHeight;
+    const offset=space<0&&gap>area.clientHeight*.35?area.clientHeight*.12-gap:
+      Math.max(0,Math.min(y-top,area.clientHeight*.18,space<0?Infinity:space));
     area.scrollTop+=y-top-offset;
     remember();
   };

@@ -64,3 +64,14 @@
 @container (min-width:356px) and (max-width:415px) {
   .work-card:has(.task-meta em) .card-action:has(.decision-type) svg {display:none}
 }
+.work-card :is(.task-title,.task-meta,.card-action,.task-state,.card-summary) {line-height:max(18px,1.35em)}
+@container (max-width:18rem) {
+ .work-detail {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 4px;padding-block:2px}
+ .work-detail .task-portrait,.work-card .card-action svg {display:none}
+ .work-detail .task-meta,.work-detail .task-meta:has(em) {width:auto;max-width:100%;min-width:0}
+ .work-detail .task-meta:only-child,.work-detail:not(:has(.task-state)) .task-meta {grid-column:1/-1}
+ .work-detail .task-title {grid-area:2/1/3/-1}
+ .work-detail .task-state {grid-area:1/2}
+ .work-card .card-summary,.work-card .decision-type span {display:none}
+ .work-card .card-action {padding-inline:2px 5px}
+}
