@@ -1,3 +1,4 @@
+import type {Scoreboard} from './scores.ts';
 import type {SkillConfig,Skill} from './skills.ts';
 export class ApiError extends Error {
   status: number;
@@ -54,7 +55,7 @@ export type Approval = {id:string;expires?:number;task_id:string;kind:string;det
 export type Check = {source_task_id:string;action:string;reason?:string;observed?:string;quote?:string;correction?:string};
 export type Step = Pick<Task,'id'|'state'|'agent_id'|'title'>;
 export type Collaboration = {id:string;agent_id?:string;reviewer_id?:string;settled?:boolean;correction_task_id?:string;correction_client_id?:string;room_id?:string;steps?:Step[];checks?:Check[];request_text?:string;can_stop?:boolean;moderator_id?:string;message_id?:string;state:string;reason?:string;note?:string;worker_task_id:string;review_task_id?:string;moderation?:Record<string,unknown>};
-export type Room = {room:RoomSummary;latest_message_seq?:number;server_time?:number;members:{kind:string;participant_id:string;draining?:boolean|number;profile:Agent}[];messages:Message[];tasks:Task[];approvals:Approval[];collaborations:Collaboration[];objects:{id:string;kind:string;name:string}[]};
+export type Room = {room:RoomSummary;scoreboard?:Scoreboard;latest_message_seq?:number;server_time?:number;members:{kind:string;participant_id:string;draining?:boolean|number;profile:Agent}[];messages:Message[];tasks:Task[];approvals:Approval[];collaborations:Collaboration[];objects:{id:string;kind:string;name:string}[]};
 export type HistoryChat = {id:string;title:string;provider:string;room_id:string;context:string;imported?:number;reference?:string;body:{limited?:boolean;omitted_messages?:number;messages:{role:string;text:string}[]};total:number;offset:number};
 export type Candidate = {id:string;title:string;provider:string;project_path:string;modified?:number};
 export type Job = {id:string;kind:string;status:string;progress:number;result?:{candidates?:Candidate[];total?:number;offset?:number;message?:string}};

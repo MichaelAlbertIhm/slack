@@ -1,3 +1,4 @@
+import {GoalEntry} from './scores.ts';
 import type {Correction} from './correction.ts';
 import {ApiError} from './api.ts';
 import type {Transport,State,Room,Message} from './api.ts';
@@ -12,6 +13,11 @@ export class Workspace {
   api:Transport;owner:string;notify:()=>void;
   state:State|null=null;room:Room|null=null;selected='';error='';busy=false;
   drafts=new Map<string,DraftSession>();
+  readonly goalEntries=new Map<string,GoalEntry>();
+  get goalEntry(){
+    if(!this.goalEntries.has(this.selected))this.goalEntries.set(this.selected,new GoalEntry(this.selected));
+    return this.goalEntries.get(this.selected)!;
+  }
   readonly placements=new Map<string,Placement>();
   get placement(){
     if(!this.selected)throw new Error('작업실을 선택하세요.');
@@ -73,7 +79,7 @@ export class Workspace {
   get hasEarlier(){return (this.room?.messages[0]?.seq??0)>1;}
   private forget(id:string){
     this.windows.delete(id);
-    this.drafts.delete(id);this.placements.delete(id);
+    this.drafts.delete(id);this.placements.delete(id);this.goalEntries.delete(id);
     this.submissions.delete(id);
     if(this.selected===id){
       this.navigation++;this.selected='';this.room=null;this.notify();
@@ -82,7 +88,7 @@ export class Workspace {
   private handleReadError(error:unknown,id:string,nav:number):never{
     if(error instanceof ApiError){
       if(error.status===401||error.code==='account_changed'){
-        this.windows.clear();this.drafts.clear();this.submissions.clear();this.approvalAttempts.clear();this.placements.clear();this.creating=null;this.state=null;
+        this.windows.clear();this.drafts.clear();this.submissions.clear();this.approvalAttempts.clear();this.placements.clear();this.goalEntries.clear();this.creating=null;this.state=null;
         this.forget(this.selected);
       }else if(nav===this.navigation&&(error.status===403||error.status===404))this.forget(id);
     }

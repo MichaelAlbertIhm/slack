@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class MetricInput(BaseModel):
     model_config = ConfigDict(extra='forbid',str_strip_whitespace=True,allow_inf_nan=False)
+    client_id: str | None = Field(default=None,min_length=8,max_length=80)
     name: str = Field(min_length=1,max_length=80)
     criterion: str = Field(min_length=1,max_length=2000)
     baseline: float = 0
@@ -49,6 +50,9 @@ class Scoreboard:
             c.executescript('''CREATE TABLE IF NOT EXISTS kpi_metrics(
                 id TEXT PRIMARY KEY,room_id TEXT REFERENCES rooms(id),name TEXT,criterion TEXT,
                 baseline REAL,target REAL,value REAL,unit TEXT,revision INTEGER DEFAULT 1);
+                CREATE TABLE IF NOT EXISTS kpi_creations(
+                owner_id TEXT REFERENCES users(id),client_id TEXT,metric_id TEXT REFERENCES kpi_metrics(id),
+                payload TEXT NOT NULL,PRIMARY KEY(owner_id,client_id));
                 CREATE TABLE IF NOT EXISTS kpi_evaluations(id TEXT PRIMARY KEY,metric_id TEXT REFERENCES kpi_metrics(id),
                 collaboration_id TEXT REFERENCES collaborations(id),evaluator_id TEXT,old_value REAL,value REAL,
                 points REAL,evidence TEXT,shares TEXT,created REAL,client_id TEXT,payload TEXT,
@@ -56,13 +60,25 @@ class Scoreboard:
 
         @app.post('/api/rooms/{rid}/metrics')
         def metric(rid: str,body: MetricInput,user=Depends(actor)):
-            if body.target == body.baseline:
+            if body.target == body.baseline or not math.isfinite(body.target-body.baseline):
                 raise HTTPException(422,'목표와 시작값은 달라야 합니다.')
             with store.db(True) as c:
                 store.room(c,rid,user['id'],True)
+                if body.client_id:
+                    payload = body.model_dump_json(exclude={'client_id'})
+                    old = c.execute('''SELECT m.room_id,p.metric_id,p.payload FROM kpi_creations p
+                        JOIN kpi_metrics m ON m.id=p.metric_id WHERE p.owner_id=? AND p.client_id=?''',
+                        (user['id'],body.client_id)).fetchone()
+                    if old:
+                        if old['room_id']!=rid or old['payload']!=payload:
+                            raise HTTPException(409,'같은 요청 ID로 다른 목표를 등록할 수 없습니다.')
+                        return {'id':old['metric_id']}
                 mid = uuid4().hex
                 c.execute('INSERT INTO kpi_metrics VALUES(?,?,?,?,?,?,?,?,1)',
                           (mid,rid,body.name,body.criterion,body.baseline,body.target,body.baseline,body.unit))
+                if body.client_id:
+                    c.execute('INSERT INTO kpi_creations VALUES(?,?,?,?)',(user['id'],body.client_id,mid,payload))
+                store.audit(c,rid,user['id'],'kpi.created',mid)
             return {'id':mid}
 
         @app.post('/api/metrics/{mid}/evaluate')
@@ -113,7 +129,7 @@ class Scoreboard:
         def agent(aid):
             if aid not in agents:
                 name = c.execute('SELECT name FROM agents WHERE id=?',(aid,)).fetchone()
-                agents[aid] = {'id':aid,'name':name[0] if name else '이전 작업자','points':0,'known_tokens':0,'unknown_usage_tasks':0,'tasks':0,'completed':0}
+                agents[aid] = {'id':aid,'name':name[0] if name else '이전 작업자','points':0,'known_tokens':0,'known_usage_tasks':0,'unknown_usage_tasks':0,'tasks':0,'completed':0}
             return agents[aid]
         for e in evaluations:
             e.pop('payload')
@@ -125,8 +141,9 @@ class Scoreboard:
             a['tasks'] += 1
             a['completed'] += task['state']=='completed'
             result = json.loads(task['result'])
-            usage = result.get('usage',{})
-            if isinstance(usage.get('totalTokens'),int):
+            usage = result.get('usage') or {}
+            if type(usage.get('totalTokens')) is int and usage['totalTokens']>=0:
+                a['known_usage_tasks'] += 1
                 a['known_tokens'] += usage['totalTokens']
             elif result.get('engine') and task['state'] != 'queued':
                 a['unknown_usage_tasks'] += 1
@@ -140,7 +157,7 @@ class Scoreboard:
                 t = c.execute('SELECT id,agent_id,state,result FROM tasks WHERE id=?',(tid,)).fetchone()
                 r = json.loads(t['result'])
                 costs.append({'task_id':tid,'agent_id':t['agent_id'],'state':t['state'],
-                              'tokens':r.get('usage',{}).get('totalTokens'), 'engine':r.get('engine','local')})
+                              'tokens':(r.get('usage') or {}).get('totalTokens'), 'engine':r.get('engine','local')})
             flows.append({'id':f['id'],'state':f['state'],'tasks':costs,'participants':sorted(self.participants(c,f))})
         return {'metrics':metrics,'evaluations':evaluations,'agents':sorted(agents.values(),key=lambda a:-a['points']),
                 'flows':flows,'attribution':'human_evaluated','formula':'100 × (평가 후 값 − 평가 전 값) / (목표 − 시작값)'}

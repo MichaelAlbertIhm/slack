@@ -122,6 +122,10 @@ try{
  await history.prepare();assert.equal(next.draft.content.text,'새 요청만 작성');assert.equal(next.draft.content.history_chat_id,history.chat.id);
  assert.equal(next.draft.content.recipient,'');await assert.rejects(next.submit(),/담당자/);
  next.draft.edit({recipient:setup.deployed});
+ const goal=next.goalEntry;
+ goal.values={name:'미해결 항목',criterion:'확인된 문제만 집계',baseline:'12',target:'0',unit:'건'};
+ const metricId=await goal.submit(next);assert.ok(metricId,goal.error);
+ assert.equal(next.room.scoreboard.metrics[0].value,12);
  await next.submit();assert.equal(next.room.collaborations[0].history_chat_id,history.chat.id);
  assert.equal(next.draft.content.history_chat_id,'');
  const completed=await finishApproved();
@@ -129,6 +133,7 @@ try{
  assert.equal(evidence.providers.length,1);
  assert.equal(evidence.providers[0].turns,2);assert.equal(evidence.providers[0].decisions.length,2);
  const context=JSON.stringify(evidence.providers[0].inputs[1]);
+ assert.ok(context.includes('확인된 문제만 집계'));
  assert.ok(context.includes('검토 결과입니다.'));assert.ok(context.includes('새 요청만 작성'));
  assert.ok(context.includes(JSON.stringify(history.chat.reference).slice(1,-1)),'Provider input must contain the preview verbatim');
  assert.ok(!context.includes('SECRET'),'Private/system/tool transcript content must not enter the provider request');
@@ -177,5 +182,5 @@ try{
  assert.equal(origin.room.tasks.filter(t=>t.title==='수정 요청 한 건').length,1);
  assert.deepEqual(origin.draft.content,preserved);
  assert.equal((await client.request('GET','/api/tasks/'+correction.sent)).corrects_flow_id,activity.id);
- console.log('REAL_DOMAIN_CONTROLLER_OK: skill settings, correction, result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
+ console.log('REAL_DOMAIN_CONTROLLER_OK: KPI prompt, skill settings, correction, result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
 }finally{child.stdin.end();}

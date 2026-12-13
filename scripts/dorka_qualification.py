@@ -7,6 +7,7 @@ PRESERVE = (
     'users', 'rooms', 'members', 'agents', 'messages', 'tasks', 'private_drafts',
     'agent_skill_configs', 'local_api_connections', 'local_api_checks', 'connections',
     'external_targets', 'provider_approvals', 'collaborations', 'collaboration_corrections',
+    'kpi_metrics', 'kpi_creations', 'kpi_evaluations', 'credit_assessments',
     'history_jobs', 'history_projects', 'history_chats',
 )
 # On boot a worker cannot silently resume in-flight operations.
@@ -17,7 +18,7 @@ RECOVERY = {
     'local_api_checks': ('status', {'running'}, 'interrupted', ('result','finished')),
 }
 ROUTES = [
-    ('GET','/api/state'), ('GET','/api/history/projects'), ('GET','/api/history/chats/{cid}'),
+    ('GET','/api/state'), ('POST','/api/rooms/{rid}/metrics'), ('POST','/api/metrics/{mid}/evaluate'), ('GET','/api/history/projects'), ('GET','/api/history/chats/{cid}'),
     ('GET','/api/rooms/{rid}/draft'), ('PUT','/api/rooms/{rid}/draft'),
     ('POST','/api/rooms/{rid}/placements'), ('PUT','/api/agents/{aid}/skills'),
     ('GET','/api/local-api'), ('POST','/api/local-api'), ('PUT','/api/local-api/{cid}'),

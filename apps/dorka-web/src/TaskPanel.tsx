@@ -1,3 +1,4 @@
+import {ScorePanel} from './ScorePanel';
 import {roomLabel} from './identity';
 import {onInputEnter} from './enter';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -44,7 +45,8 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [overflow,setOverflow]=useState(false);
   const [atBottom,setAtBottom]=useState(false);
-  const suspended=useOverlayGuard(reviewing);
+  const [scores,showScores]=useState(false);
+  const suspended=useOverlayGuard(reviewing||scores);
   const area=useRef<HTMLDivElement|null>(null);
   const [scrollArea,setScrollArea]=useState<HTMLDivElement|null>(null);
   const mountArea=useCallback((el:HTMLDivElement|null)=>{area.current=el;setScrollArea(el);},[]);
@@ -61,7 +63,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   };
   useEffect(()=>{
     if(!opened||!room)return;
-    setQuery('');setFilter(initialFilter);setBrowsing(!initial);setAtBottom(false);
+    showScores(false);setQuery('');setFilter(initialFilter);setBrowsing(!initial);setAtBottom(false);
     position.current=0;prior.current='';restoreFocus.current=false;
     void run(()=>initial?archive.select(initial.id):archive.load('',initialFilter));
     return ()=>{++ticket.current;};
@@ -133,10 +135,11 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   </div>:<div className="archive-heading">
     {!browsing&&<button aria-label="작업 목록으로" disabled={busy} onClick={back}><IconArrowLeft size={20}/></button>}
     <span>{browsing?'작업 기록':'작업 상세'}</span>
+    {browsing&&live?.scoreboard&&<button className="score-trigger" onClick={()=>showScores(true)}>팀 성과</button>}
     {busy&&<Loader size={16} aria-label="불러오는 중"/>}
     {!browsing&&!busy&&<button aria-label="상태 새로고침" onClick={refresh}><IconRefresh size={18}/></button>}
   </div>;
-  return <Drawer opened={opened} onClose={onClose} closeOnEscape={!suspended&&!git}
+  return <><Drawer opened={opened} onClose={onClose} closeOnEscape={!suspended&&!git}
     onKeyDownCapture={e=>{if(git&&!suspended&&e.key==='Escape'&&!e.nativeEvent.isComposing){e.stopPropagation();leaveReview();}}} trapFocus={!suspended} closeOnClickOutside={!suspended} title={title} position="right" size={640}
     closeButtonProps={{'aria-label':'작업 기록 닫기'}} classNames={{content:'archive-drawer',body:'task-archive'}}>
     {git&&<div className="git-container"><GitReview archive={archive}/></div>}
@@ -191,7 +194,9 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
       <footer className="archive-pages archive-jump"><button onClick={()=>{
         const el=area.current;if(el)el.scrollTop=atBottom?0:el.scrollHeight;
       }}>{atBottom?'처음으로':'결과 끝으로'}</button></footer>}
-  </Drawer>;
+  </Drawer>
+  {opened&&scores&&live?.room.id===room&&live.scoreboard&&<ScorePanel model={model} live={live} board={live.scoreboard} onClose={()=>showScores(false)}/>}
+  </>;
 }
 
 function TaskBody({inspect,model,onRequest,task,summary,archive,busy,run,onUpdated}:{

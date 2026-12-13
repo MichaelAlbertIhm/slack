@@ -175,6 +175,38 @@ if(location.search.includes('skills')&&agents.length>1){
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);
 const members=(id:string)=>agents.filter(a=>memberships.get(id)?.has(a.id));
 const roomTasks=(id:string)=>tasks.filter(t=>t.room_id===id);
+const goalWrites=new Map<string,any>();
+const goals:any[]=[];
+const awards:any[]=[];
+let lostGoal=location.search.includes('goal-lost');
+if(location.search.includes('score')){
+  goals.push({room_id:'a',id:'bugs',name:'남은 오류',criterion:'재현되는 화면 겹침 수',baseline:20,value:15,target:0,unit:'건',revision:2},
+    {room_id:'a',id:'success',name:'과거 대화 가져오기 성공률',criterion:'같은 대화 100건을 가져온 결과',baseline:80,value:78,target:100,unit:'%',revision:2});
+  for(const [i,id] of ['work','wait'].entries()){
+    const title=i?'가져오기 조건 검토':'화면 겹침 확인';
+    const task_id='score-task-'+i;
+    tasks.push({id:task_id,room_id:'a',title,agent_id:id,agent_name:i?'노아':'아리',state:'completed',result:{text:i?'가져오기 성공 78건':'미해결 15건',engine:'codex',usage:{totalTokens:i?0:3582}}});
+    flows.push({id:'score-flow-'+i,room_id:'a',state:'completed',agent_id:id,worker_task_id:task_id,request_text:title,checks:[]});
+    awards.push({id:'award-'+i,metric_id:goals[i].id,collaboration_id:'score-flow-'+i,old_value:goals[i].baseline,value:goals[i].value,
+      points:i?-10:25,evidence:i?'100건 중 78건 성공':'재검증에서 오류 5건 해소',created:Date.now()/1000,shares:{[id]:1}});
+  }
+}
+function scores(id:string){
+  const metrics=goals.filter(g=>g.room_id===id),evaluations=awards.filter(a=>metrics.some(g=>g.id===a.metric_id));
+  const list=roomTasks(id);
+  const agents=[...new Set(list.map(t=>t.agent_id))].map(aid=>{
+    const rows=list.filter(t=>t.agent_id===aid);
+    const known=rows.filter(t=>Number.isInteger(t.result?.usage?.totalTokens));
+    return {id:aid,name:rows[0].agent_name,points:evaluations.reduce((p,e)=>p+e.points*(e.shares[aid]??0),0),
+      known_usage_tasks:known.length,known_tokens:known.reduce((p,t)=>p+t.result.usage.totalTokens,0),
+      unknown_usage_tasks:rows.filter(t=>t.state!=='queued'&&!known.includes(t)).length,
+      tasks:rows.length,completed:rows.filter(t=>t.state==='completed').length};
+  });
+  return {metrics,evaluations,agents,flows:flows.filter(f=>(f.room_id??'a')===id).map(f=>{
+    const jobs=list.filter(t=>t.id===f.worker_task_id||t.id===f.review_task_id);
+    return {id:f.id,state:f.state,participants:jobs.map(t=>t.agent_id),tasks:jobs.map(t=>({task_id:t.id,agent_id:t.agent_id,state:t.state,engine:t.result?.engine??'codex',tokens:t.result?.usage?.totalTokens??null}))};
+  })};
+}
 function summary(room:typeof rooms[number]){
  const list=roomTasks(room.id);
  return {...room,activity:{
@@ -255,6 +287,16 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const before=params.get('before')??'',limit=Number(params.get('limit')||40),offset=before?hits.findIndex(t=>t.id===before)+1:0;
   const page=hits.slice(offset,offset+limit);
   return structuredClone({room_id,owner_id:me.id,tasks:page,query,state,before,next_cursor:page.at(-1)?.id??'',has_more:hits.length>offset+limit});
+ }
+ if(method==='POST'&&path.endsWith('/metrics')){
+  const room_id=path.split('/')[3];
+  if(location.search.includes('guest'))throw new ApiError(403,'관리자 전용');
+  if(goalWrites.has(body.client_id))return goalWrites.get(body.client_id);
+  const id=crypto.randomUUID();
+  goals.push({...body,room_id,id,value:body.baseline,revision:1});
+  goalWrites.set(body.client_id,{id});
+  if(lostGoal){lostGoal=false;throw new ApiError(0,'접수 결과 유실');}
+  return {id};
  }
  if(method==='PUT'&&/^\/api\/agents\/[^/]+\/skills$/.test(path)){
   const target=agents.find(a=>a.id===path.split('/')[3]);
@@ -473,7 +515,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   }
   return structuredClone({room:{...rooms.find(r=>r.id===id),owner_id:location.search.includes('guest')?'someone':me.id},members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a,draining:a.id==='crew-0006'||location.search.includes('draining')&&a.id===agent.id})),
     messages:params.get('include_messages')==='false'?[]:rows.slice(-100),latest_message_seq:rows.length,tasks:roomTasks(id),
-    approvals:id==='a'?approvals:[],collaborations:flows.filter(f=>(f.room_id??'a')===id),server_time:Date.now()/1000,objects:[]});
+    scoreboard:scores(id),approvals:id==='a'?approvals:[],collaborations:flows.filter(f=>(f.room_id??'a')===id),server_time:Date.now()/1000,objects:[]});
  }
  throw new ApiError(400,`테스트에서 지원하지 않는 요청: ${path}`);
 }});

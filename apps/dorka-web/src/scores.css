@@ -1,0 +1,49 @@
+.archive-heading button.score-trigger {margin-left:6px;border-radius:5px;color:#99e6d7;background:#1d3848;font-size:var(--text-sub)}
+.score-title,.score-scroll h3,.score-footer>div {display:flex;align-items:center;gap:6px;min-width:0;min-height:var(--list-row)}
+.score-title>span {flex:none}
+.score-title small,.score-scroll small,.score-scroll h3 span,.score-footer span,.score-scroll p,.score-guide {font:400 var(--text-sub)/1.5 var(--font-ui);color:#b5cde1}
+.score-title small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(40vw,295px)}
+.score-sheet button:not(.mantine-Drawer-close){border:0;min-height:var(--control-hit);color:#89e1d0;background:none;cursor:pointer;padding:0 6px;display:flex;align-items:center;gap:4px;font:400 var(--text-main) var(--font-ui);border-radius:5px}
+.score-sheet button:enabled:hover,.score-sheet summary:hover{background:#193046}
+.score-sheet button:disabled{opacity:.55;cursor:default}
+.score-title button {margin-left:-10px;min-width:var(--control-hit)}
+.score-scroll {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px 12px calc(10px + env(safe-area-inset-bottom))}
+.score-scroll p {margin:4px 0;word-break:keep-all;overflow-wrap:anywhere}
+.score-scroll section+section {margin-top:14px}
+.score-scroll h3,.score-scroll strong {font-size:var(--text-main);font-weight:500;color:#edf4fc;margin:0}
+.score-scroll h3 :is(button,small) {margin-left:auto}
+.score-scroll .score-item {border-top:1px solid #263d52}
+.score-scroll .score-item button.score-row,.score-label {display:grid;position:relative;grid-template-columns:minmax(0,1fr) minmax(62px,20%) minmax(90px,25%) 16px;align-items:center;gap:6px;min-height:var(--list-row);text-align:left;padding:0 3px;width:100%;color:#d6e1ed;border-radius:0;font-size:var(--text-main)}
+.score-scroll .score-item button.goal-row,.score-scroll .goal-label {grid-template-columns:minmax(0,1fr) minmax(102px,36%) minmax(58px,15%) 16px}
+.score-label span:not(:first-child),.score-row b,button.score-row>span{text-align:right}
+.score-scroll .score-label {font-size:var(--text-sub);color:#adbed2;min-height:var(--control)}
+.score-row :is(strong,span,b) {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-weight:400}
+.score-row strong {font-weight:500}
+.score-row b,.score-row>span {font-variant-numeric:tabular-nums}
+.score-row b {font-family:var(--font-mono);font-size:var(--text-sub)}
+.score-row [data-sign=positive],.score-scroll p[role=status] {color:#8fe6ce}
+.score-row [data-sign=negative] {color:#ffb8a7}
+.score-row svg {color:#a1b7cd}
+.score-row i {position:absolute;bottom:0;left:0;height:2px;background:#62bcac}
+.score-detail {padding:7px 9px;background:#15283a;overflow-wrap:anywhere}
+.score-detail .goal-criterion,.score-detail details p {white-space:pre-wrap;color:#d6e5f6}
+.score-scroll summary {line-height:var(--control-hit);cursor:pointer;font-size:var(--text-sub);color:#b0e1df}
+.score-guide {margin-top:10px}
+.score-form fieldset,.score-form label {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;font-size:var(--text-sub);color:#c9d8e8}
+.score-form fieldset {border:0;gap:10px;margin:10px 0;padding:0}
+.goal-numbers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.score-form input,.score-form textarea {font:400 var(--text-main)/1.5 var(--font-ui);min-height:var(--control-hit);min-width:0;color:#eef6ff;background:#0a1826;border:1px solid #35546b;padding:4px 7px;border-radius:5px;resize:vertical}
+.score-form ::placeholder {color:#9eb5c9}
+.score-form :is(input,textarea):focus-visible {outline:1px solid #8de0cb}
+.score-footer {padding:7px 12px calc(7px + env(safe-area-inset-bottom));background:#152739;border-top:1px solid #294053;max-height:38dvh;overflow:auto;flex:none}
+.score-footer p {color:#ffc993;font-size:var(--text-sub);margin:0}
+.score-sheet .score-footer button.score-submit {background:#87dfcb;color:#052d2a;margin-left:auto;flex:none;font-weight:500;padding:0 12px}
+.score-sheet .score-footer button.score-submit:enabled:hover {background:#9bf2df}
+.score-form button.clear-goal {margin-left:auto;font-size:var(--text-sub)}
+.score-scroll .score-partial {text-align:right;color:#adbed2}
+.score-form textarea,.score-form input {scroll-margin-block:6px}
+@media(max-height:350px){
+  .score-form fieldset {gap:4px;margin:4px 0}
+  .score-form textarea {height:70px}
+  .score-footer {padding-block:3px}
+}
