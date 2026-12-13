@@ -19,6 +19,7 @@ RECOVERY = {
     'local_api_checks': ('status', {'running'}, 'interrupted', ('result','finished')),
 }
 ROUTES = [
+    ('GET','/api/history/projects/{pid}'), ('GET','/api/rooms/{rid}/messages'),
     ('GET','/api/rooms/{rid}'), ('GET','/api/tasks/{tid}'), ('GET','/api/rooms/{rid}/tasks'),
     ('POST','/api/rooms/{rid}/assessments'), ('POST','/api/assessments/{aid}/confirm'),
     ('POST','/api/assessments/{aid}/dismiss'), ('GET','/api/state'), ('POST','/api/rooms/{rid}/metrics'), ('POST','/api/metrics/{mid}/evaluate'), ('GET','/api/history/projects'), ('GET','/api/history/chats/{cid}'),
