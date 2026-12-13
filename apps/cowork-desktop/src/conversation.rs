@@ -18,6 +18,7 @@ pub(super) struct Conversation {
     pub history_label: String,
     pub attachment_change: u64,
     pub sent_attachment: Option<u64>,
+    pub public_review: Option<Value>,
     pub editor: Option<editor::Snapshot>,
     pub expanded: HashSet<String>,
     pub scroll: ScrollHandle,
@@ -35,7 +36,26 @@ pub(super) struct Conversation {
     pub skill_config: Value,
 }
 
+fn contains_imported_text(body: &str) -> bool {
+    body.contains("[가져온 과거 대화 · 실행 재개 아님 ·")
+        || (body.lines().any(|line| line.starts_with("[user] "))
+            && body.lines().any(|line| line.starts_with("[assistant] "))
+            && body.lines().any(|line| line.starts_with("다음 요청:")))
+}
+
 impl Conversation {
+    fn review_share(&mut self, body: &str, snapshot: Value, confirm: bool) -> bool {
+        let previous = self.public_review.take();
+        if !contains_imported_text(body) {
+            return !confirm;
+        }
+        if confirm && previous.as_ref() == Some(&snapshot) {
+            return true;
+        }
+        self.public_review = Some(snapshot);
+        false
+    }
+
     pub(super) fn clear_history(&mut self) {
         self.history_chat_id.clear();
         self.history_version.clear();
@@ -833,6 +853,9 @@ impl Desktop {
         self.composer.read(cx).value()
     }
     pub(super) fn send_conversation(&mut self, cx: &mut Context<Self>) {
+        self.submit_conversation(false, cx);
+    }
+    fn submit_conversation(&mut self, confirm: bool, cx: &mut Context<Self>) {
         if self.pending || self.composer.read(cx).is_composing() {
             return;
         }
@@ -860,6 +883,15 @@ impl Desktop {
             self.chat.request_key = key();
         }
         payload["client_id"] = json!(self.chat.request_key);
+        let snapshot = json!({
+          "account":self.auth["me"]["id"], "room":self.room_id(), "task":self.chat.mode,
+          "payload":payload, "attachment_change":self.chat.attachment_change
+        });
+        if !self.chat.review_share(&body, snapshot, confirm) {
+            self.notice = "과거 대화가 포함된 본문의 공개 범위를 확인하세요.".into();
+            cx.notify();
+            return;
+        }
         self.chat.sent_text = body;
         self.chat.sent_attachment = self.chat.mode.then_some(self.chat.attachment_change);
         let (path, kind) = if self.chat.mode {
@@ -1444,6 +1476,54 @@ impl Desktop {
                     ))),
             );
         }
+        if let Some(check) = &self.chat.public_review {
+            let room_name = text(&room["room"], "name");
+            let id = self.room_id();
+            let tag: String = id
+                .chars()
+                .skip(id.chars().count().saturating_sub(6))
+                .collect();
+            let visible = if check["task"] == true {
+                text(&check["payload"], "text")
+            } else {
+                text(&check["payload"], "body")
+            };
+            controls = controls.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .p_2()
+                    .gap_1()
+                    .bg(rgb(0xfff2d6))
+                    .child(caption(format!(
+                        "{room_name} #{tag} · 아래 본문은 이 방 참여자 모두에게 보입니다."
+                    )))
+                    .child(
+                        div()
+                            .id("public-text")
+                            .max_h(px(128.))
+                            .overflow_y_scroll()
+                            .whitespace_normal()
+                            .child(visible),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_2()
+                            .child(button("public-back", "돌아가서 수정").on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    this.chat.public_review = None;
+                                    this.notice.clear();
+                                    cx.notify();
+                                },
+                            )))
+                            .child(button("public-send", "방에 공개하고 보내기").on_click(
+                                cx.listener(|this, _, _, cx| this.submit_conversation(true, cx)),
+                            )),
+                    ),
+            );
+        }
         controls = controls.child(self.composer.clone()).child(
             div()
                 .flex()
@@ -1469,6 +1549,8 @@ impl Desktop {
                         "chat-submit",
                         if self.pending {
                             "전송 중…"
+                        } else if contains_imported_text(&self.conversation_text(cx)) {
+                            "공개 범위 확인"
                         } else if self.chat.mode && inspection_only {
                             "문서 검사 ↑"
                         } else {
@@ -1559,6 +1641,20 @@ impl Desktop {
 mod attachment_tests {
     use super::Conversation;
     use serde_json::json;
+    #[test]
+    fn legacy_sharing_needs_one_deliberate_matching_action() {
+        let text = "[가져온 과거 대화 · 실행 재개 아님 · codex]\n[user] private";
+        let mut chat = Conversation::default();
+        let a = json!({"room":"a","body":text});
+        let b = json!({"room":"b","body":text});
+        assert!(!chat.review_share(text, a.clone(), false));
+        assert!(!chat.review_share(text, a.clone(), false));
+        assert!(!chat.review_share(text, b.clone(), true));
+        assert!(chat.review_share(text, b.clone(), true));
+        assert!(!chat.review_share(text, b.clone(), true));
+        assert!(!chat.review_share("plain", a.clone(), true));
+        assert!(chat.review_share("plain", a, false));
+    }
     #[test]
     fn only_pinned_task_references_go_to_the_host() {
         let mut chat = Conversation::default();

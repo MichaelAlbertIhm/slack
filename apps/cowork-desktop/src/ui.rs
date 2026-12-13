@@ -40,6 +40,7 @@ impl DraftBook {
         if self.room == next {
             return;
         }
+        chat.public_review = None;
         if !self.room.is_empty() {
             self.entries.insert(
                 self.room.clone(),

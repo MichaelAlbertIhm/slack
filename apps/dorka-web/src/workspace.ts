@@ -6,8 +6,12 @@ import type {Transport,State,Room,Message} from './api.ts';
 import {Placement} from './placement.ts';
 import {requestLimit,moderatorLimit} from './crew.ts';
 import {earlierRange,mergeMessages,readRange} from './messages.ts';
-import {assignmentError,DraftSession,Submission} from './draft.ts';
+import {containsImportedText,assignmentError,DraftSession,Submission} from './draft.ts';
 import type {DraftContent} from './draft.ts';
+
+export type PublicReview=Readonly<{
+  room:string;owner:string;content:DraftContent;generation:number;client:string;retryId?:string
+}>;
 
 type RoomWire=Omit<Room,'tasks'>&{results_unchanged?:boolean;tasks:Array<Partial<Pick<Room['tasks'][number],'result'>>&Omit<Room['tasks'][number],'result'>>};
 function unpackRoom(wire:RoomWire,previous?:Room):Room|null{
@@ -279,13 +283,33 @@ export class Workspace {
     for(const draft of this.drafts.values())if(draft.dirty&&!await draft.flush())return false;
     return true;
   }
-  async submit(retryId?:string,checkOnly=false){
+  // Older desktop drafts embedded a transcript in the shared message body.
+  // Review the actual outgoing text, including an immutable retry after edits.
+  private reviews=new WeakSet<PublicReview>();
+  reviewPublic(retryId?:string):PublicReview|undefined{
+    const draft=this.draft,room=this.selected;
+    const previous=retryId?this.submissions.get(room):undefined;
+    if(!draft||!room||this.room?.room.id!==room)return;
+    if(retryId&&previous?.request.pending?.body.client_id!==retryId)return;
+    const content=previous?.sent??draft.content;
+    if(!containsImportedText(content.text))return;
+    const review={room,owner:this.owner,generation:draft.generation,content,client:retryId??crypto.randomUUID(),retryId};
+    this.reviews.add(review);
+    return review;
+  }
+  async submit(retryId?:string,checkOnly=false,review?:PublicReview){
     const selected=this.selected;
     if(this.sending.has(selected))throw new Error('요청을 전송하고 있습니다.');
+    const current=retryId?this.submissions.get(selected)?.sent:this.draft?.content;
+    if(!checkOnly&&(review||containsImportedText(current?.text??''))){
+      if(!review||!this.reviews.delete(review)||review.content!==current||review.room!==selected||
+         review.owner!==this.owner||review.retryId!==retryId||this.draft?.generation!==review.generation)
+        throw new Error('과거 대화가 포함된 본문의 공개 범위를 다시 확인하세요.');
+    }
     this.sending.add(selected);
-    try{return await this.performSubmit(retryId,checkOnly);}finally{this.sending.delete(selected);}
+    try{return await this.performSubmit(retryId,checkOnly,review?.client);}finally{this.sending.delete(selected);}
   }
-  private async performSubmit(retryId?:string,checkOnly=false){
+  private async performSubmit(retryId?:string,checkOnly=false,client?:string){
     const room=this.selected;const draft=this.draft;
     if(!draft?.loaded||!room)throw new Error('대화를 먼저 선택하세요.');
     let submission=this.submissions.get(room);
@@ -313,7 +337,7 @@ export class Workspace {
         {body:c.text,target_kind:c.recipient?'agent':'all',target_id:c.recipient};
       const revision=draft.atomicSend&&draft.revision>0?draft.revision:undefined;
       const request=new Submission();
-      request.begin('POST',`/api/rooms/${room}/${c.mode?'collaborations':'messages'}`,revision?{...body,draft_revision:revision}:body,crypto.randomUUID());
+      request.begin('POST',`/api/rooms/${room}/${c.mode?'collaborations':'messages'}`,revision?{...body,draft_revision:revision}:body,client??crypto.randomUUID());
       submission={request,generation,sent:c,revision};this.submissions.set(room,submission);
     }
     const release=submission.revision?draft.holdSaves():undefined;

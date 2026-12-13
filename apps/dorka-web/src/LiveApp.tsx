@@ -335,7 +335,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
         {start.action&&<Button onClick={()=>start.agent?assignAgent(start.agent):pickWorker()}>{start.action}</Button>}
       </div>}
     </Timeline>
-    {draft?.loaded&&<Composer key={draft.room} input={composer} picker={picker} draft={draft} model={model} crew={crew} mobile={!!mobile}
+    {draft?.loaded&&<Composer roomTitle={title} key={draft.room} input={composer} picker={picker} draft={draft} model={model} crew={crew} mobile={!!mobile}
       edit={edit} onExpired={onExpired} showTeam={q=>{setTeamQuery(q??'');setTeam(true);}} showHistory={id=>{rememberLibraryOrigin();setStartImport(false);setHistoryReference(id);setHistoryOpen(true);}}/>}
     {mobile&&room&&<nav className="mobile-dock" aria-label="작업실 메뉴">
       <button ref={mobileChats} onClick={()=>setMenu(true)}><IconMessages size={15}/>대화</button>

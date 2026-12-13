@@ -54,3 +54,9 @@
 .receipt-actions {display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 .receipt-status {font-size:var(--text-sub);line-height:18px}
 .receipt-status[data-error=true] {color:#ffd18e}
+.compose-public {display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.compose-public strong {color:#f5d19d;font-weight:500}
+.compose-public>div[tabindex] {padding:8px;border:1px solid #344f63;border-radius:5px;background:#0e1d2c;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:min(36dvh,18rem);line-height:1.5}
+.public-actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+html[data-style=ship] .public-actions button.mantine-Button-root {max-width:100%;width:auto;min-height:var(--control-hit)}
+.compose-public .mantine-Button-label {white-space:normal;overflow-wrap:anywhere}

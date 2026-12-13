@@ -7,6 +7,12 @@ export type DraftRecord = {consume_on_send?:boolean;content:DraftContent;revisio
 export const emptyDraft = ():DraftContent=>({text:'',mode:true,recipient:'',reviewer:'',moderator:'',
   source_message:'',source_task:'',history_chat_id:'',selection_start:0,selection_end:0,reversed:false,scroll:0});
 
+export function containsImportedText(body:string){
+  const text=body.trimStart();
+  return text.includes('[가져온 과거 대화 · 실행 재개 아님 ·')||
+    (/^\[user\][ \t]/m.test(text)&&/^\[assistant\][ \t]/m.test(text)&&/^다음 요청[ \t]*:/m.test(text));
+}
+
 export function assignmentError(c:DraftContent,members:string[]){
   if(c.mode&&!c.recipient)return '담당자를 선택하세요.';
   const ids=[c.recipient,...(c.mode?[c.reviewer,c.moderator]:[])].filter(Boolean);

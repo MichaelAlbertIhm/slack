@@ -381,3 +381,55 @@ test('a deliberate new attachment survives consumption even at the same fingerpr
   assert.deepEqual(f.records.get('a').content,expected);
  }
 });
+const legacy='[가져온 과거 대화 · 실행 재개 아님 · codex]\n[user] sample\n[assistant] answer\n다음 요청: next';
+test('older embedded transcripts require a one-time review of the room and exact draft',async()=>{
+ for(const mode of [true,false]){
+  const f=fixture(),w=new Workspace(f.api,'alice');await w.selectRoom('a');
+  w.draft.edit({mode,text:legacy,recipient:'agent'});
+  await assert.rejects(w.submit(),/공개 범위/);
+  const old=w.reviewPublic();
+  assert.equal(old.content.text,legacy);assert.equal(old.room,'a');
+  w.draft.edit({recipient:'review'});
+  await assert.rejects(w.submit(undefined,false,old),/공개 범위/);
+  const other=w.reviewPublic();
+  await w.selectRoom('b');w.draft.edit({mode,text:legacy,recipient:'review'});
+  await assert.rejects(w.submit(undefined,false,other),/공개 범위/);
+  assert.equal(f.calls.filter(c=>c.method==='POST').length,0);
+  const accepted=w.reviewPublic();
+  await w.submit(undefined,false,accepted);
+  const sent=f.calls.filter(c=>c.method==='POST');
+  assert.equal(sent.length,1);assert.equal(sent[0].body.client_id,accepted.client);
+  assert.equal(sent[0].body[mode?'text':'body'],legacy);
+  w.draft.edit({text:legacy});
+  await assert.rejects(w.submit(undefined,false,accepted),/공개 범위/);
+ }
+});
+test('retry reviews the outgoing transcript, never a newer draft, lookup is read only',async()=>{
+ const f=fixture();let posts=0;
+ const api={request:async(m,p,b)=>{
+  if(m==='POST'){
+   posts++;if(posts===1)throw new ApiError(503,'lost');
+   assert.equal(b.text,legacy);return {id:'accepted'};
+  }
+  if(p.includes('/receipts?'))return {receipt:null};
+  return f.api.request(m,p,b);
+ }};
+ const w=new Workspace(api,'alice');await w.selectRoom('a');
+ w.draft.edit({text:legacy,recipient:'agent'});
+ const first=w.reviewPublic();
+ await assert.rejects(w.submit(undefined,false,first),/lost/);
+ w.draft.edit({text:'not part of the retry'});
+ await assert.rejects(w.submit(first.client),/공개 범위/);
+ await assert.rejects(w.submit(first.client,true),/접수 확인/);assert.equal(posts,1);
+ const retry=w.reviewPublic(first.client);
+ assert.equal(retry.content.text,legacy);
+ await w.submit(first.client,false,retry);
+ assert.equal(posts,2);assert.equal(w.draft.content.text,'not part of the retry');
+});
+test('avoid warning on ordinary role labels, detect legacy footers without a heading',async()=>{
+ const f=fixture(),w=new Workspace(f.api,'alice');await w.selectRoom('a');
+ w.draft.edit({text:'[user] sample\n[assistant] reply',recipient:'agent'});
+ assert.equal(w.reviewPublic(),undefined);
+ w.draft.edit({text:legacy.slice(legacy.indexOf('[user]'))});
+ assert.ok(w.reviewPublic());
+});

@@ -4,18 +4,18 @@ import {IconAdjustmentsHorizontal,IconArrowUp,IconChevronDown,IconChevronRight,I
 import {ApiError} from './api';
 import {characterImage} from './characters';
 import type {CrewCardData} from './crew';
-import {assignmentError,type DraftContent,type DraftSession} from './draft';
+import {containsImportedText,assignmentError,type DraftContent,type DraftSession} from './draft';
 import {HistoryReference,useHistoryTitle} from './HistoryPanel';
-import {restoreSelection,selectionFromInput,type Workspace} from './workspace';
+import {restoreSelection,selectionFromInput,type Workspace,type PublicReview} from './workspace';
 import {sendShortcut} from './enter';
 import {revealCaret} from './viewport';
 import './composer.css';
 
 import {CrewName,RolePicker,roles,allRoles,type Role} from './Roster';
 import {fullName} from './identity';
-type Panel=Role|'options'|'retry'|'compare'|'';
+type Panel=Role|'public'|'options'|'retry'|'compare'|'';
 type Props={
-  model:Workspace; draft:DraftSession; crew:CrewCardData[]; mobile:boolean;
+  roomTitle:string; model:Workspace; draft:DraftSession; crew:CrewCardData[]; mobile:boolean;
   input:React.RefObject<HTMLTextAreaElement|null>; picker:React.RefObject<HTMLButtonElement|null>;
   edit:(patch:Partial<DraftContent>)=>void; showTeam:(query?:string)=>void; showHistory:(id:string)=>void;
   onExpired:()=>void;
@@ -29,8 +29,9 @@ function ReferenceSummary({model,value}:{model:Workspace;value:DraftContent}){
     task?.title||message?.body.slice(0,80)||'원문 확인 필요 · '+(value.source_task||value.source_message).slice(-6)}</small>;
 }
 
-export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,showHistory,onExpired}:Props){
+export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,showTeam,showHistory,onExpired}:Props){
   const [panel,setPanel]=useState<Panel>('');
+  const [review,showReview]=useState<PublicReview>();
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   const composing=useRef(false);
@@ -55,9 +56,9 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
   const ready=!busy&&!pending&&!issue&&!draft.conflict&&!!c.text.trim();
   const extra=Number(!!c.reviewer)+Number(!!c.moderator);
   const role=allRoles.find(r=>r===panel);
-  const close=()=>setPanel('');
+  const close=()=>{setPanel('');showReview(undefined);};
   useEffect(()=>{if(panel==='retry'&&!pending)close();},[panel,pending]);
-  const title=role?(role==='recipient'?target:roles[role])+' 선택':panel==='retry'?'이전 전송 확인':panel==='compare'?'초안 비교':'역할 배정';
+  const title=panel==='public'?'공개 범위 확인':role?(role==='recipient'?target:roles[role])+' 선택':panel==='retry'?'이전 전송 확인':panel==='compare'?'초안 비교':'역할 배정';
   const name=(id:string)=>{const a=crew.find(a=>a.id===id);return a?fullName(a):id?'참여 종료':'미지정';};
   const canPlace=model.room?.room.owner_id===model.owner;
   const emptyRoom=!crew.length&&!model.room?.messages.length&&!model.room?.tasks.length;
@@ -114,11 +115,20 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
       else setNotice(error instanceof Error?error.message:'처리하지 못했습니다.');
     }finally{setBusy(false);}
   };
+  const attempt=(retryId?:string,consent?:PublicReview)=>{
+    if(sending.current||busy)return;
+    if(!consent){
+      const check=model.reviewPublic(retryId);
+      if(check){showReview(check);setPanel('public');return;}
+    }
+    sending.current=true;
+    close();
+    void run(()=>model.submit(retryId,false,consent)).finally(()=>{sending.current=false;});
+  };
   const send=()=>{
     if(sending.current)return;
     if(!composing.current&&ready){
-      sending.current=true;
-      void run(()=>model.submit()).finally(()=>{sending.current=false;});
+      attempt();
     }
     else if(missing&&!composing.current)picker.current?.focus();
   };
@@ -175,7 +185,7 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
         {task&&(!!crew.length||!!extra)&&<button className="compose-roles" aria-label="작성 옵션" aria-haspopup="dialog" title="검토자와 모더레이터" onClick={()=>setPanel('options')}>
           <IconAdjustmentsHorizontal size={16}/>{extra>0&&<small>{extra}</small>}
         </button>}
-        <ActionIcon aria-label={task?'작업 요청 보내기':'메시지 보내기'} title={issue||undefined} loading={busy} disabled={!ready} onClick={send}><IconArrowUp size={16}/></ActionIcon>
+        <ActionIcon aria-label={containsImportedText(c.text)?'공개 범위 확인':task?'작업 요청 보내기':'메시지 보내기'} title={issue||undefined} loading={busy} disabled={!ready} onClick={send}><IconArrowUp size={16}/></ActionIcon>
       </div>
     </div>
     {!mobile&&<div className="composer-hint">{draft.conflict?'초안 비교 필요':draft.error?'초안 저장 실패':draft.saving?'초안 저장 중':draft.dirty?'초안 저장 대기':'초안 저장됨'} · Ctrl+Enter로 전송</div>}
@@ -183,6 +193,17 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
   <Modal opened={!!panel} onClose={close} classNames={{content:'compose-sheet'}}
     returnFocus={false} title={title} centered size="sm" closeButtonProps={{'aria-label':'닫기'}}>
     <div className="compose-panel">
+      {panel==='public'&&review&&<section className="compose-public">
+        <strong>{roomTitle}</strong>
+        <span>본문 속 과거 대화도 방 참여자 모두에게 보입니다.</span>
+        <div tabIndex={0} aria-label="공개할 본문">{review.content.text}</div>
+        <div className="public-actions">
+          <Button data-autofocus variant="default" onClick={()=>{if(review.retryId){setPanel('retry');showReview(undefined);}else{refocus.current=true;close();}}}>
+            {review.retryId?'돌아가기':'본문 수정'}
+          </Button>
+          <Button color="orange" variant="light" disabled={busy} onClick={()=>attempt(review.retryId,review)}>방에 공개 전송</Button>
+        </div>
+      </section>}
       {panel==='options'&&<>
         {allRoles.map(r=><button key={r} className="compose-role" onClick={()=>setPanel(r)}>
           <strong>{roles[r]}</strong><span>{name(c[r])}</span><IconChevronRight size={18}/>
@@ -197,7 +218,7 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
           history_chat_id:String(pending.history_chat_id??''),source_message:String(pending.source_message_id??''),source_task:String(pending.source_task_id??'')})}
         <span className="receipt-status" data-error={!!notice} role="status">{busy?'접수 확인 중…':notice||'재시도해도 같은 요청은 한 번만 처리됩니다.'}</span>
         <div className="receipt-actions">
-          <Button variant="default" disabled={busy} onClick={()=>{close();void run(()=>model.submit(String(pending.client_id)));}}>같은 내용으로 재시도</Button>
+          <Button variant="default" disabled={busy} onClick={()=>attempt(String(pending.client_id))}>같은 내용으로 재시도</Button>
           <Button disabled={busy} onClick={()=>void run(()=>model.submit(String(pending.client_id),true))}>접수 확인</Button>
         </div>
       </Stack>}

@@ -276,6 +276,8 @@ impl Desktop {
                 self.history.open = false;
             } else if !self.chat.form.is_empty() {
                 self.chat.form.clear();
+            } else if self.chat.public_review.take().is_some() {
+                self.notice.clear();
             } else if !self.chat.picker.is_empty() {
                 self.chat.picker.clear();
             } else {
