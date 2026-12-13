@@ -54,6 +54,12 @@ impl Sync {
     }
 }
 
+fn has_draft(value: &Value) -> bool {
+    ["text", "history_chat_id", "source_message", "source_task"]
+        .iter()
+        .any(|key| !text(value, key).is_empty())
+}
+
 fn content(chat: &conversation::Conversation, mut editor: Value) -> Value {
     for (name, value) in [
         ("recipient", &chat.recipient),
@@ -64,6 +70,9 @@ fn content(chat: &conversation::Conversation, mut editor: Value) -> Value {
         ("history_chat_id", &chat.history_chat_id),
     ] {
         editor[name] = json!(value);
+    }
+    if !chat.history_chat_id.is_empty() && !chat.history_version.is_empty() {
+        editor["history_version"] = json!(chat.history_version);
     }
     editor["mode"] = json!(chat.mode);
     editor
@@ -150,12 +159,12 @@ impl Desktop {
         self.chat.sync.revision = saved["revision"].as_u64().unwrap_or(0);
         self.chat.sync.saved = saved["content"].clone();
         if self.chat.sync.revision > 0
-            && !text(&saved["content"], "text").is_empty()
-            && !text(&current, "text").is_empty()
+            && has_draft(&saved["content"])
+            && has_draft(&current)
             && current != saved["content"]
         {
             self.chat.sync.recovered = Some(saved["content"].clone());
-        } else if text(&current, "text").is_empty() && self.chat.sync.revision > 0 {
+        } else if !has_draft(&current) && self.chat.sync.revision > 0 {
             self.apply_draft(&saved["content"], cx);
         }
     }
@@ -166,7 +175,7 @@ impl Desktop {
         self.chat.moderator = text(content, "moderator");
         self.chat.source_message = text(content, "source_message");
         self.chat.source_task = text(content, "source_task");
-        self.chat.history_chat_id = text(content, "history_chat_id");
+        self.chat.restore_history(content);
         self.composer
             .update(cx, |f, cx| f.restore_draft(content, cx));
     }
@@ -316,6 +325,20 @@ impl Desktop {
 #[cfg(test)]
 mod tests {
     use super::Sync;
+    #[test]
+    fn mobile_attachment_round_trips_without_inserting_text() {
+        let mut chat = super::conversation::Conversation::default();
+        chat.restore_history(&json!({"history_chat_id":"private","history_version":"v1"}));
+        let saved = super::cached_content(&chat, "");
+        assert!(super::has_draft(&saved));
+        assert_eq!(saved["text"], "");
+        assert_eq!(saved["history_chat_id"], "private");
+        assert_eq!(saved["history_version"], "v1");
+        chat.clear_history();
+        let clean = super::cached_content(&chat, "");
+        assert!(!super::has_draft(&clean));
+        assert!(clean.get("history_version").is_none());
+    }
     use serde_json::json;
     #[test]
     fn save_receipt_does_not_accept_newer_unsent_edits() {

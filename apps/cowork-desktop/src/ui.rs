@@ -58,8 +58,11 @@ pub(super) fn acknowledge(chat: &mut conversation::Conversation, input: &mut Str
     if *input == chat.sent_text {
         input.clear();
         chat.editor = None;
+    }
+    if chat.sent_attachment.take() == Some(chat.attachment_change) {
         chat.source_message.clear();
         chat.source_task.clear();
+        chat.clear_history();
     }
 }
 
@@ -290,6 +293,24 @@ mod tests {
         assert_eq!(input, "조합 중인 다음 줄");
         book.switch("b", &mut chat, &mut input);
         assert_eq!(input, "다른 방의 초안");
+    }
+    #[test]
+    fn a_new_sentence_does_not_keep_the_last_attachment_unless_reselected() {
+        let mut chat = conversation::Conversation::default();
+        let data = serde_json::json!({"history_chat_id":"thread","history_version":"seen"});
+        chat.restore_history(&data);
+        let mut body = "next".to_string();
+        chat.sent_text = "sent".into();
+        acknowledge(&mut chat, &mut body);
+        assert!(chat.has_reference()); // plain message
+        chat.sent_attachment = Some(chat.attachment_change);
+        chat.restore_history(&data);
+        acknowledge(&mut chat, &mut body);
+        assert!(chat.has_reference()); // same item explicitly attached again
+        chat.sent_attachment = Some(chat.attachment_change);
+        acknowledge(&mut chat, &mut body);
+        assert!(!chat.has_reference());
+        assert_eq!(body, "next");
     }
     #[test]
     fn late_acceptance_only_clears_the_originating_room() {

@@ -14,6 +14,10 @@ pub(super) struct Conversation {
     pub source_message: String,
     pub source_task: String,
     pub history_chat_id: String,
+    pub history_version: String,
+    pub history_label: String,
+    pub attachment_change: u64,
+    pub sent_attachment: Option<u64>,
     pub editor: Option<editor::Snapshot>,
     pub expanded: HashSet<String>,
     pub scroll: ScrollHandle,
@@ -29,6 +33,50 @@ pub(super) struct Conversation {
     pub sent_text: String,
     pub skill_agent: String,
     pub skill_config: Value,
+}
+
+impl Conversation {
+    pub(super) fn clear_history(&mut self) {
+        self.history_chat_id.clear();
+        self.history_version.clear();
+        self.history_label.clear();
+        self.attachment_change = self.attachment_change.wrapping_add(1);
+    }
+
+    pub(super) fn restore_history(&mut self, data: &Value) {
+        self.clear_history();
+        self.history_chat_id = text(data, "history_chat_id");
+        if !self.history_chat_id.is_empty() {
+            self.history_version = text(data, "history_version");
+        }
+    }
+
+    pub(super) fn has_reference(&self) -> bool {
+        !self.history_chat_id.is_empty()
+            || !self.source_message.is_empty()
+            || !self.source_task.is_empty()
+    }
+
+    fn compose_payload(&self, body: &str) -> Result<Value, &'static str> {
+        if !self.mode {
+            return Ok(json!({"body":body, "target_kind":"all"}));
+        }
+        if self.recipient.is_empty() {
+            return Err("담당자를 먼저 선택하세요.");
+        }
+        let mut task = json!({
+            "text":body, "agent_id":self.recipient, "reviewer_id":self.reviewer,
+            "moderator_id":self.moderator, "source_message_id":self.source_message,
+            "source_task_id":self.source_task, "history_chat_id":self.history_chat_id
+        });
+        if !self.history_chat_id.is_empty() {
+            if self.history_version.is_empty() {
+                return Err("첨부 확인에서 보낼 발췌를 다시 확인하세요.");
+            }
+            task["history_version"] = json!(self.history_version);
+        }
+        Ok(task)
+    }
 }
 
 actions!(dorka_chat, [SendConversation]);
@@ -798,16 +846,14 @@ impl Desktop {
             cx.notify();
             return;
         }
-        let mut payload = if self.chat.mode {
-            json!({"text":body,"agent_id":self.chat.recipient,"reviewer_id":self.chat.reviewer,"moderator_id":self.chat.moderator,"source_message_id":self.chat.source_message,"source_task_id":self.chat.source_task,"history_chat_id":self.chat.history_chat_id})
-        } else {
-            json!({"body":body,"target_kind":"all"})
+        let mut payload = match self.chat.compose_payload(&body) {
+            Ok(payload) => payload,
+            Err(message) => {
+                self.notice = message.into();
+                cx.notify();
+                return;
+            }
         };
-        if self.chat.mode && self.chat.recipient.is_empty() {
-            self.notice = "담당자를 먼저 선택하세요.".into();
-            cx.notify();
-            return;
-        }
         let signature = format!("{}:{}:{}", self.room_id(), self.chat.mode, payload);
         if signature != self.chat.signature {
             self.chat.signature = signature;
@@ -815,6 +861,7 @@ impl Desktop {
         }
         payload["client_id"] = json!(self.chat.request_key);
         self.chat.sent_text = body;
+        self.chat.sent_attachment = self.chat.mode.then_some(self.chat.attachment_change);
         let (path, kind) = if self.chat.mode {
             ("collaborations", "collaboration")
         } else {
@@ -1031,7 +1078,7 @@ impl Desktop {
                     this.chat.mode = true;
                     this.chat.source_task = tid.clone();
                     this.chat.source_message.clear();
-                    this.chat.history_chat_id.clear();
+                    this.chat.clear_history();
                     this.chat.scroll.scroll_to_bottom();
                     cx.notify();
                 })),
@@ -1243,7 +1290,7 @@ impl Desktop {
                         this.chat.mode = true;
                         this.chat.source_message = mid.clone();
                         this.chat.source_task.clear();
-                        this.chat.history_chat_id.clear();
+                        this.chat.clear_history();
                         cx.notify();
                     })),
                 );
@@ -1350,7 +1397,11 @@ impl Desktop {
             || !self.chat.history_chat_id.is_empty()
         {
             let reference = if !self.chat.history_chat_id.is_empty() {
-                "가져온 과거 대화 · 작업 요청에 참조".to_string()
+                if self.chat.history_label.is_empty() {
+                    "과거 대화".to_string()
+                } else {
+                    self.chat.history_label.clone()
+                }
             } else if !self.chat.source_message.is_empty() {
                 array(&room, "messages")
                     .into_iter()
@@ -1369,15 +1420,25 @@ impl Desktop {
                     .flex()
                     .gap_2()
                     .child(caption(format!(
-                        "추가 전달 맥락: {}",
-                        short(&reference, 180)
+                        "{} · {}",
+                        if self.chat.mode {
+                            "작업 첨부"
+                        } else {
+                            "작업용 보관"
+                        },
+                        short(&reference, 72)
                     )))
+                    .when(!self.chat.history_chat_id.is_empty(), |d| {
+                        d.child(
+                            button("history-check", "첨부 확인")
+                                .on_click(cx.listener(|this, _, _, cx| this.check_attachment(cx))),
+                        )
+                    })
                     .child(button("clear-reference", "참조 해제").on_click(cx.listener(
                         |this, _, _, cx| {
                             this.chat.source_message.clear();
-                            this.chat.history_chat_id.clear();
+                            this.chat.clear_history();
                             this.chat.source_task.clear();
-                            this.chat.history_chat_id.clear();
                             cx.notify();
                         },
                     ))),
@@ -1491,5 +1552,30 @@ impl Desktop {
             );
         }
         root.into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod attachment_tests {
+    use super::Conversation;
+    use serde_json::json;
+    #[test]
+    fn only_pinned_task_references_go_to_the_host() {
+        let mut chat = Conversation::default();
+        chat.recipient = "agent".into();
+        chat.mode = true;
+        chat.restore_history(&json!({"history_chat_id":"private"}));
+        assert!(chat.compose_payload("request").is_err());
+        chat.history_version = "v1".into();
+        let payload = chat.compose_payload("request").unwrap();
+        assert_eq!(payload["text"], "request");
+        assert_eq!(payload["history_chat_id"], "private");
+        assert_eq!(payload["history_version"], "v1");
+        chat.mode = false;
+        assert_eq!(
+            chat.compose_payload("hello").unwrap(),
+            json!({"body":"hello","target_kind":"all"})
+        );
+        assert!(chat.has_reference());
     }
 }

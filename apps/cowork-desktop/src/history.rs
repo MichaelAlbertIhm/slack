@@ -16,7 +16,29 @@ pub(super) struct History {
     group: String,
     provider: String,
     pending_draft: Option<Value>,
+    checking: bool,
     scroll: ScrollHandle,
+}
+
+// Keep the private transcript out of the shared message and saved draft text.
+fn attachment(saved: &Value) -> Option<Value> {
+    let id = text(saved, "id");
+    let version = text(saved, "history_version");
+    let room = text(saved, "room_id");
+    if id.is_empty() || version.is_empty() || room.is_empty() || text(saved, "reference").is_empty()
+    {
+        return None;
+    }
+    let tag = text(saved, "tag");
+    let suffix = if tag.is_empty() {
+        String::new()
+    } else {
+        format!(" #{tag}")
+    };
+    Some(json!({
+        "room_id":room, "history_chat_id":id, "history_version":version,
+        "label": format!("{} · {}{suffix}",text(saved,"provider"),compact(&text(saved,"title"),32))
+    }))
 }
 
 fn compact(value: &str, length: usize) -> String {
@@ -142,6 +164,7 @@ impl Desktop {
             }
             70 if self.captured.contains(&70) => {
                 self.composer.update(cx, |f, cx| f.set(String::new(), cx));
+                self.history.page = "excerpt".into();
                 self.history_draft(cx);
                 self.smoke_stage = 79;
                 self.trace.push(json!({"event":"history_import_open_and_context_draft","no_provider_send":true}));
@@ -186,7 +209,7 @@ impl Desktop {
             75 if self.captured.contains(&75) => {
                 self.view = "chat".into();
                 self.chat.mode = true;
-                self.chat.history_chat_id.clear();
+                self.chat.clear_history();
                 self.disclosure = Disclosure::Composer;
                 self.smoke_stage = 76;
                 cx.notify();
@@ -211,6 +234,8 @@ impl Desktop {
         self.local_api.open = false;
         self.connection_setup.open = false;
         self.history.open = true;
+        self.history.checking = false;
+        self.history.pending_draft = None;
         self.history.page = "welcome".into();
         self.history.scroll.scroll_to_top_of_item(0);
         cx.notify();
@@ -220,26 +245,33 @@ impl Desktop {
         if self.catalog.is_null() {
             return;
         }
+        if !self.history.open || self.history.page != "excerpt" {
+            self.history.pending_draft = None;
+        }
         if self
             .history
             .pending_draft
             .as_ref()
             .is_some_and(|v| v["room_id"] == self.room_id())
             && self.chat.sync.loaded
+            && self.drafts.room == self.room_id()
         {
             let saved = self.history.pending_draft.take().unwrap();
-            if !self.conversation_text(cx).trim().is_empty() || self.chat.sync.recovered.is_some() {
-                self.notice = "이 작업실에 작성 중인 초안이 있습니다. 보존된 초안을 확인한 뒤 맥락을 가져오세요.".into();
+            if !self.conversation_text(cx).trim().is_empty()
+                || self.chat.has_reference()
+                || self.chat.sync.recovered.is_some()
+                || !self.chat.sync.error.is_empty()
+            {
+                self.notice =
+                    "기존 초안과 첨부를 먼저 확인하세요. 새 첨부는 적용되지 않았습니다.".into();
             } else {
                 self.chat.mode = true;
-                self.chat.history_chat_id.clear();
-                self.composer
-                    .update(cx, |f, cx| f.set(text(&saved, "context"), cx));
+                self.chat.restore_history(&saved);
+                self.chat.history_label = text(&saved, "label");
                 self.view = "chat".into();
                 self.selected_task.clear();
                 self.history.open = false;
-                self.notice =
-                    "과거 맥락을 초안에 넣었습니다. 담당자와 다음 요청을 정해 전송하세요.".into();
+                self.notice = "과거 대화를 첨부했습니다. 담당자와 요청 내용을 확인하세요.".into();
             }
             cx.notify();
         }
@@ -306,11 +338,24 @@ impl Desktop {
                 self.history.project = value.clone();
                 self.history.page = "project".into();
             }
+            "history-check" => {
+                if value["id"] != self.chat.history_chat_id || value["room_id"] != self.room_id() {
+                    self.notice = "첨부가 현재 작업실과 일치하지 않습니다.".into();
+                    return;
+                }
+                self.history.saved = value.clone();
+                self.history.page = "excerpt".into();
+                self.history.open = true;
+                self.history.checking = true;
+            }
             "history-chat" => {
+                self.history.checking =
+                    self.history.checking && value["id"] == self.chat.history_chat_id;
                 self.history.saved = value.clone();
                 self.history.page = "chat".into();
             }
             "history-complete" => {
+                self.history.pending_draft = None;
                 self.history.open = false;
                 if array(&self.catalog, "rooms").is_empty() {
                     self.open("room", cx);
@@ -345,16 +390,54 @@ impl Desktop {
         );
     }
 
-    fn history_draft(&mut self, cx: &mut Context<Self>) {
-        if !self.conversation_text(cx).trim().is_empty() {
-            self.notice =
-                "작성 중인 초안이 있습니다. 먼저 보내거나 비운 뒤 맥락을 가져오세요.".into();
+    pub(super) fn check_attachment(&mut self, cx: &mut Context<Self>) {
+        let id = &self.chat.history_chat_id;
+        if id.is_empty()
+            || !id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            self.notice = "기록을 찾을 수 없습니다. 참조를 해제하고 다시 선택하세요.".into();
             cx.notify();
             return;
         }
-        let saved = self.history.saved.clone();
-        if !self.chat.sync.loaded || self.composer.read(cx).is_composing() {
+        self.request(
+            "GET",
+            format!("/api/history/chats/{id}"),
+            Value::Null,
+            "history-check",
+            cx,
+        );
+    }
+
+    fn history_draft(&mut self, cx: &mut Context<Self>) {
+        let Some(saved) = attachment(&self.history.saved) else {
+            self.notice =
+                "발췌를 확인할 수 없습니다. 호스트를 업데이트한 후 다시 확인하세요.".into();
+            cx.notify();
+            return;
+        };
+        if (!self.drafts.room.is_empty() && !self.chat.sync.loaded)
+            || self.composer.read(cx).is_composing()
+            || self.pending
+        {
             self.notice = "초안 복원 또는 입력 조합을 마친 뒤 다시 시도하세요.".into();
+            cx.notify();
+            return;
+        }
+        if self.history.checking {
+            if saved["room_id"] == self.room_id()
+                && saved["history_chat_id"] == self.chat.history_chat_id
+                && self.chat.sync.recovered.is_none()
+                && self.chat.sync.error.is_empty()
+            {
+                self.chat.restore_history(&saved);
+                self.chat.history_label = text(&saved, "label");
+                self.history.open = false;
+                self.notice = "확인한 발췌를 적용했습니다.".into();
+            } else {
+                self.notice = "작업실 또는 초안이 바뀌었습니다. 기존 초안을 확인하세요.".into();
+            }
             cx.notify();
             return;
         }
@@ -635,6 +718,18 @@ impl Desktop {
                 50,
                 cx,
             ));
+        } else if state.page == "excerpt" {
+            let title = if state.checking
+                && !self.chat.history_version.is_empty()
+                && state.saved["history_version"] != self.chat.history_version
+            {
+                "첨부 내용 변경 · 새 발췌 확인"
+            } else {
+                "보낼 발췌"
+            };
+            content=content.child(div().text_lg().child(title))
+                .child(caption("작업 요청 시 담당자와 지정한 검토자·모더레이터가 볼 수 있습니다. 응답에 일부 내용이 인용될 수 있습니다."))
+                .child(div().p_3().rounded_lg().bg(rgb(0xf1f4f7)).whitespace_normal().child(text(&state.saved,"reference")));
         } else {
             let (data, title) = if state.page == "chat" {
                 (&state.saved["body"], text(&state.saved, "title"))
@@ -721,12 +816,27 @@ impl Desktop {
             }
         }
         if state.page == "chat" {
-            actions = actions
-                .child(
-                    primary_button("history-draft", "맥락으로 새 요청 작성")
-                        .on_click(cx.listener(|this, _, _, cx| this.history_draft(cx))),
+            actions = actions.child(
+                primary_button("history-excerpt", "보낼 발췌 확인").on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.history.page = "excerpt".into();
+                        this.history.scroll.scroll_to_top_of_item(0);
+                        cx.notify();
+                    },
+                )),
+            );
+        } else if state.page == "excerpt" {
+            actions = actions.child(
+                primary_button(
+                    "history-draft",
+                    if state.checking {
+                        "확인한 발췌 적용"
+                    } else {
+                        "작업 요청에 첨부"
+                    },
                 )
-                .child(caption("초안 전송 시 현재 작업실에 공유됩니다."));
+                .on_click(cx.listener(|this, _, _, cx| this.history_draft(cx))),
+            );
         }
         actions = actions.child(button("history-start-room", "닫고 작업실로").on_click(
             cx.listener(|this, _, _, cx| {
@@ -771,7 +881,9 @@ impl Desktop {
                                     .child(
                                         button(
                                             "history-home",
-                                            if state.page == "chat" {
+                                            if state.page == "excerpt" {
+                                                "← 대화"
+                                            } else if state.page == "chat" {
                                                 "← 프로젝트"
                                             } else if state.page == "preview" {
                                                 "← 대화 후보"
@@ -784,6 +896,7 @@ impl Desktop {
                                                 this.history.page =
                                                     match this.history.page.as_str() {
                                                         "chat" => "project",
+                                                        "excerpt" => "chat",
                                                         "preview" => "candidates",
                                                         _ => "library",
                                                     }
@@ -795,6 +908,7 @@ impl Desktop {
                                     .child(button("history-close", "닫기 ×").on_click(
                                         cx.listener(|this, _, _, cx| {
                                             this.history.open = false;
+                                            this.history.pending_draft = None;
                                             cx.notify();
                                         }),
                                     )),
@@ -878,5 +992,23 @@ mod tests {
             "MYPROJECT",
             ""
         ));
+    }
+}
+
+#[cfg(test)]
+mod attachment_tests {
+    use super::attachment;
+    use serde_json::{Value, json};
+    #[test]
+    fn attachment_is_a_pinned_pointer_without_the_private_transcript() {
+        let mut saved = json!({"id":"chat","tag":"3333","room_id":"room","provider":"codex","title":"디자인 검토",
+            "reference":"do not copy","context":"legacy text","history_version":"seen"});
+        let pointer = attachment(&saved).unwrap();
+        assert_eq!(
+            pointer,
+            json!({"history_chat_id":"chat","history_version":"seen","room_id":"room","label":"codex · 디자인 검토 #3333"})
+        );
+        saved["history_version"] = Value::Null;
+        assert!(attachment(&saved).is_none());
     }
 }
