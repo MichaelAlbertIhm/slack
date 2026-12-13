@@ -4,9 +4,12 @@ import sys
 from pathlib import Path
 sys.stdin.reconfigure(encoding='utf-8', errors='strict')
 sys.stdout.reconfigure(encoding='utf-8', errors='strict')
-sys.path.insert(0, str(Path(__file__).parents[1]))
+host = Path(sys.argv[2]).resolve() if len(sys.argv)>2 else Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(host))
 from fastapi.testclient import TestClient
-from web_host import create_web_app
+import web_host
+assert Path(web_host.__file__).resolve().parent == host
+create_web_app = web_host.create_web_app
 from test_desktop_host import VerifiedGoogle
 from test_connections import FreshRPC
 

@@ -1,3 +1,4 @@
+import {PreviewGuide} from './PreviewGuide';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActionIcon,Alert,AppShell,Badge,Button,Drawer,Group,MantineProvider,Modal,ScrollArea,Stack,Text,TextInput,Title,createTheme} from '@mantine/core';
 import {useMediaQuery} from '@mantine/hooks';
@@ -212,7 +213,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     <AppShell.Header><Group h="100%" px={16} wrap="nowrap">
       <Text className="header-brand" fw={500}><IconRocket size={18}/>Dorka</Text>
       <Text className="header-title" title={room?.room.name} truncate>{room?.room.name||(mobile?'Dorka':'')}</Text>
-      {demo&&<span className="demo-tag" title="샘플 데이터로만 동작하며 실제 모델을 호출하지 않습니다">체험판</span>}
+      {demo&&<PreviewGuide model={model}/>}
       {accountDrawer&&!room&&<Button variant="subtle" onClick={()=>setMenu(true)}>내 계정</Button>}
       {!mobile&&<><LayoutLayers/>{room&&<ActionIcon className="agent-rail-trigger" variant="subtle" aria-label="에이전트 상태" onClick={showPeople}><IconUsers size={18}/></ActionIcon>}</>}
       {attentionCount>0&&<button className="attention-trigger" onClick={showAttention}><IconBell size={15}/>확인 필요 {attentionCount}</button>}

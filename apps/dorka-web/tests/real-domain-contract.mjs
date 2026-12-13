@@ -9,7 +9,7 @@ import {CodexSetup} from '../src/codex-setup.ts';
 import {HistoryBrowser} from '../src/history.ts';
 import {TaskArchive} from '../src/tasks.ts';
 const bridge=path.resolve(import.meta.dirname,'../../cowork-desktop/host/tests/web_controller_bridge.py');
-const child=spawn(process.argv[2],[bridge,process.argv[3]],{stdio:['pipe','pipe','inherit']});
+const child=spawn(process.argv[2],['-B',bridge,...process.argv.slice(3)],{stdio:['pipe','pipe','inherit']});
 const pending=new Map();let sequence=0;
 createInterface({input:child.stdout}).on('line',line=>{const r=JSON.parse(line),p=pending.get(r.id);pending.delete(r.id);if(r.status>=400)p.reject(new ApiError(r.status,r.body.detail,r.body.code));else p.resolve(r.body);});
 child.on('exit',()=>{for(const p of pending.values())p.reject(new Error('Bridge exited'));});

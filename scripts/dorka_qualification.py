@@ -1,0 +1,107 @@
+"""Read-only checks for Dorka releases. No row values or fingerprints in reports."""
+from hashlib import sha256
+from pathlib import Path
+import re
+
+PRESERVE = (
+    'users', 'rooms', 'members', 'agents', 'messages', 'tasks', 'private_drafts',
+    'agent_skill_configs', 'local_api_connections', 'local_api_checks', 'connections',
+    'external_targets', 'provider_approvals', 'collaborations', 'collaboration_corrections',
+    'history_jobs', 'history_projects', 'history_chats',
+)
+# On boot a worker cannot silently resume in-flight operations.
+RECOVERY = {
+    'tasks': ('state', {'queued','running','stop_requested'}, 'interrupted', ('ended','result')),
+    'history_jobs': ('status', {'running'}, 'interrupted', ('result',)),
+    'provider_approvals': ('status', {'pending'}, 'expired', ()),
+    'local_api_checks': ('status', {'running'}, 'interrupted', ('result','finished')),
+}
+ROUTES = [
+    ('GET','/api/state'), ('GET','/api/history/projects'), ('GET','/api/history/chats/{cid}'),
+    ('GET','/api/rooms/{rid}/draft'), ('PUT','/api/rooms/{rid}/draft'),
+    ('POST','/api/rooms/{rid}/placements'), ('PUT','/api/agents/{aid}/skills'),
+    ('GET','/api/local-api'), ('POST','/api/local-api'), ('PUT','/api/local-api/{cid}'),
+    ('POST','/api/local-api/{cid}/models'), ('POST','/api/local-api/{cid}/test'),
+    ('GET','/api/collaborations/{cid}'), ('POST','/api/collaborations/{cid}/stop'),
+    ('POST','/api/rooms/{rid}/collaborations/{cid}/correction'),
+    ('GET','/api/tasks/{tid}/changes'), ('GET','/api/tasks/{tid}/changes/diff'),
+]
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+def quote(value):
+    return '"' + value.replace('"','""') + '"'
+
+def columns(c, table):
+    return [r[1] for r in c.execute('PRAGMA table_info('+quote(table)+')')]
+
+def records(c, table, fields):
+    cursor=c.execute('SELECT '+','.join(map(quote,fields))+' FROM '+quote(table)+' ORDER BY rowid')
+    for row in cursor:
+        yield dict(zip(fields,row))
+
+def digest(row):
+    return sha256(repr(tuple(row.items())).encode('utf-8')).digest()
+
+def snapshot(c):
+    saved={}
+    for name in PRESERVE:
+        fields=columns(c,name)
+        if not fields:
+            continue
+        expected=[]
+        for row in records(c,name,fields):
+            ignored=()
+            if name in RECOVERY:
+                state,active,final,changes=RECOVERY[name]
+                if row.get(state) in active:
+                    row[state]=final
+                    ignored=tuple(key for key in changes if key in fields)
+                    for key in ignored:
+                        del row[key]
+            expected.append((digest(row), ignored))
+        saved[name]=(fields,expected)
+    return saved
+
+def check_snapshot(c, saved):
+    for name in PRESERVE:
+        current=columns(c,name)
+        require(current, 'Missing required table: '+name)
+        if name not in saved:
+            continue
+        fields,expected=saved[name]
+        require(set(fields)<=set(current), 'Lost columns: '+name)
+        rows=records(c,name,fields)
+        for fingerprint,ignored in expected:
+            row=next(rows,None)
+            require(row is not None, 'Lost records: '+name)
+            for key in ignored:
+                del row[key]
+            require(digest(row)==fingerprint, 'Unexpected change or recovery state: '+name)
+        require(next(rows,None) is None, 'Unexpected new records: '+name)
+
+def check_routes(client, domain, allowed):
+    registered={(m,r.path) for r in domain.routes for m in (getattr(r,'methods',None) or ())}
+    for method,pattern in ROUTES:
+        path=re.sub(r'\{[a-z]+\}', 'a'*32, pattern)
+        require((method,pattern) in registered, 'Missing domain route: '+pattern)
+        require(allowed.fullmatch(path), 'Missing desktop route: '+pattern)
+        require(client.request(method,path).status_code==401, 'Missing sign-in gate: '+pattern)
+
+def check_web(client, built):
+    html=client.get('/')
+    require(html.status_code==200, 'Missing production page')
+    require('width=device-width,initial-scale=1,interactive-widget=resizes-content' in html.text,
+            'Missing foldable viewport')
+    assets=re.findall(r'(?:src|href)="(/[^"]+)"',html.text)
+    require(sorted(assets)==['/dorka-web-design.css','/dorka.js'], 'Unexpected web assets')
+    for asset in ['/',*assets]:
+        response=html if asset=='/' else client.get(asset)
+        require(response.status_code==200 and response.content, 'Unavailable asset: '+asset)
+        if built:
+            source=Path(built)/(asset.lstrip('/') or 'index.html')
+            require(sha256(response.content).digest()==sha256(source.read_bytes()).digest(),
+                    'Build differs from packaged file: '+asset)
+    return assets
