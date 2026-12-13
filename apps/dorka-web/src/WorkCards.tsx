@@ -1,4 +1,4 @@
-import {IconChevronRight,IconFolder,IconMessageCircle} from '@tabler/icons-react';
+import {IconChevronRight,IconFolder,IconCircleCheck,IconAlertCircle,IconClock,IconPlayerPlay,IconPlayerPause,IconShieldCheck,IconMessageCircle} from '@tabler/icons-react';
 import type {RoomSummary,Project,Task,Room} from './api';
 import {ParticipantStack} from './Participants';
 import {characterImage} from './characters';
@@ -35,15 +35,22 @@ export function WorkCard({task,room,onOpen,onApproval,onProblem}:{task:Task;room
  const view=taskCard(task,room);
  const agent=room.members.find(m=>m.kind==='agent'&&m.participant_id===task.agent_id)?.profile;
  const name=agent?.name??task.agent_name??'에이전트';
- const act=()=>view.approvalId?onApproval(view.approvalId):view.flowId?onProblem(view.flowId):onOpen();
+ const Status=view.approvalId?IconShieldCheck:view.flowId?IconPlayerPause:view.color==='red'?IconAlertCircle:
+   task.state==='completed'?IconCircleCheck:task.state==='running'?IconPlayerPlay:IconClock;
+ const review=!!(view.approvalId||view.flowId);
  return <article className="work-card" data-tone={view.color} aria-label={`${name} · ${task.title}`}>
-  <button className="work-detail" onClick={onOpen} aria-label={`${task.title} · ${name} 작업 상세`}>
-   <span className="card-heading"><span className="card-state" data-tone={view.color}>{view.label}</span><strong title={task.title}>{task.title}</strong></span>
-   <span className="work-info">
-    <span className="card-assignee" title={name}>{agent&&<img alt="" src={characterImage(agent.character_id)}/>}<span>{name}</span></span>
-    <span className="card-summary" title={view.summary}>{view.summary}</span>
+  <button className="work-detail" onClick={onOpen}>
+   <span className="task-meta">
+    {agent&&<span className="task-portrait"><img alt="" src={characterImage(agent.character_id)}/></span>}
+    <span className="task-owner" title={name}>{name}</span>
+    <span className="task-state"><Status size={14} aria-hidden/>{view.label}</span>
    </span>
+   <strong className="task-title" title={task.title}>{task.title}</strong>
+   <span className="card-summary" title={view.summary}>{view.summary}</span>
+   {!review&&<span className="task-link"><span>{view.action}</span><IconChevronRight size={18} aria-hidden/></span>}
   </button>
-  <button className="card-action" onClick={act}>{view.action}<IconChevronRight size={15}/></button>
+  {review&&<button className="card-action" onClick={()=>view.approvalId?onApproval(view.approvalId):onProblem(view.flowId)}>
+    {view.action}<IconChevronRight size={15} aria-hidden/>
+  </button>}
  </article>;
 }

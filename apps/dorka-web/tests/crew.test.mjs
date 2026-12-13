@@ -13,3 +13,11 @@ test('moderator-held flow is response wait and invalid token values are unknown'
 test('grouping prioritizes waits and preserves roles without changing cards',()=>{
  const base=roomCrew(room())[0],agents=[base,{...base,id:'b',role:'검토',state:'waiting'}];assert.deepEqual(crewGroups(agents,'state').map(g=>g.key),['waiting','idle']);assert.deepEqual(crewGroups(agents,'role').map(g=>g.label),['구현','검토']);assert.equal(agents[0],base);
 });
+test('a held task gets one review target, with a visible action and task title',()=>{
+ const r=room();
+ r.tasks=[{id:'t',agent_id:'a',title:'검토 과제',state:'failed'}];
+ r.collaborations=[{id:'f',state:'held',worker_task_id:'t'}];
+ const a=roomCrew(r)[0];
+ assert.equal(a.attention,1);assert.equal(a.attentionAction,'보류');assert.equal(a.task,'검토 과제');
+ r.approvals=[{id:'p',task_id:'t'}];assert.equal(roomCrew(r)[0].attentionAction,'검토');
+});

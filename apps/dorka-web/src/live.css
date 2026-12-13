@@ -1,4 +1,17 @@
-.live-login{min-height:100dvh;display:flex;justify-content:center;align-items:center;padding:24px;background:#09131f}
+.live-login {min-height:100dvh; display:grid; place-items:center; padding:24px 16px; background:radial-gradient(ellipse at 50% 10%,#193149,#09131f 65%)}
+.login-panel {width:min(100%,424px); background:#112132; border:1px solid #32475c; border-radius:20px; overflow:hidden; box-shadow:0 24px 64px #02091554}
+.login-art {height:clamp(100px,23dvh,192px); background-position:60% 62%; background-size:cover; mask-image:linear-gradient(#000 70%,transparent)}
+.login-body {padding:8px clamp(20px,5vw,32px) 28px}
+.login-body h1 {display:flex; align-items:center; gap:8px; font-size:30px; line-height:36px}
+.login-body h1 svg {color:#72e1cd}
+.login-subtitle {font-size:15px; color:#c7d6e7; margin-top:-8px; word-break:keep-all}
+.login-handoff {display:flex; gap:12px; padding:16px; background:#1b3146; border-radius:12px; font-size:14px}
+.login-handoff svg {flex:none; color:#8ee8d3}
+.login-handoff p {font-size:13px; line-height:21px; color:#bccfe0; margin:4px 0 0; word-break:keep-all}
+.login-primary {height:48px; color:#072b29; background:#73dec7; border-radius:12px; font-size:15px}
+.login-primary:enabled:hover {background:#98ecd9}
+.demo-tag {flex:none; padding:3px 7px; border-radius:6px; color:#b4c9dc; background:#253749; font-size:12px}
+@media(max-width:47.99em){.live.ship .header-title:has(+.demo-tag){flex:0 1 auto}.live .demo-tag{margin-right:auto}}
 .live .header-title{flex:1;min-width:0}
 .live-task{background:#142334;border:1px solid #3b5267;border-radius:8px;padding:16px;color:inherit;text-align:left;cursor:pointer}
 .live-task:hover{background:#1b2d3f}
@@ -34,6 +47,8 @@
 .live.ship .composer-box:focus-within {border-color:#73dfca}
 .live.ship .composer-input textarea {min-height:48px; line-height:24px; padding:0}
 .live.ship .composer-toolbar input {font-size:13px; color:#e6f0fa}
+.live.ship .composer-box:focus-within .worker-picker:has(input:placeholder-shown) input {color:#99e9d8}
+.live.ship .composer-box:focus-within .worker-picker input::placeholder {color:#99e9d8}
 .live.ship .composer-toolbar input::placeholder {color:#bbcedd}
 .live.ship .composer-toolbar .mantine-ActionIcon-root:enabled {color:#b9e2ea}
 .live.ship .composer-toolbar .mantine-ActionIcon-root[data-variant=filled]:enabled {background:#72dfc8; color:#0a2a29}
@@ -45,9 +60,11 @@
 .live .crew-card,.agent-rail-drawer .crew-card {background:#182b3d; border-color:#354e63}
 .live .crew-open>img,.agent-rail-drawer .crew-open>img {transform:scale(1.35)}
 .live .crew-task,.agent-rail-drawer .crew-task {font-size:12px; color:#c1d3e3}
+.live .crew-card .crew-title {padding-right:46px}
+.live .crew-card .crew-title .crew-role,.agent-rail-drawer .crew-card .crew-title .crew-role {color:#bed5e8; background:#263d52}
 .live .crew-title strong,.agent-rail-drawer .crew-title strong {font-size:14px}
 .live .crew-title .mantine-Badge-root,.agent-rail-drawer .crew-title .mantine-Badge-root {font-size:11px; height:20px}
-.live .crew-attention,.agent-rail-drawer .crew-attention {min-height:28px; top:27px; font-size:12px; border-radius:6px; min-width:36px}
+.live .crew-attention,.agent-rail-drawer .crew-attention {min-height:28px; top:23px; font-size:12px; border-radius:6px; min-width:40px}
 .live .crew-action,.agent-rail-drawer .crew-action {font-size:12px; background:#29475c; color:#e3f3ff}
 .live .crew-action:hover,.agent-rail-drawer .crew-action:hover {background:#3b6278}
 .live .crew-task.has-attention,.agent-rail-drawer .crew-task.has-attention {padding-right:48px}
@@ -56,7 +73,11 @@
 .issue-row.failed span {color:#ffa6ab}
 .issue-row:hover {background:#294256}
 .room-start {display:grid; gap:8px; padding:clamp(16px,8dvh,88px) 16px 16px; text-align:center; justify-items:center; word-break:keep-all}
-.room-start svg {color:#7ddbc9}
+.room-start>svg {color:#7ddbc9}
+.room-start .mantine-Button-root {max-width:100%; min-height:44px; margin-top:8px; background:#82e2cb; color:#092c29; border-radius:10px}
+.room-start .mantine-Button-label {display:block; height:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:24px}
+.start-crew {display:flex; justify-content:center; align-items:flex-end; height:72px}
+.start-crew img {height:92px; width:auto; margin-inline:-8px; image-rendering:pixelated}
 .approval-review {overflow-wrap:anywhere}
 .approval-details {display:grid; gap:12px}
 .approval-details .live-json {margin:4px 0 0; font-size:13px; color:#e3f2fb; background:#0b1826; border-radius:8px; padding:10px 12px}
@@ -114,3 +135,14 @@ html[data-style=ship] .mobile-chats .nav-footer .mantine-Button-root {width:auto
   .live.ship .composer-zone {max-height:calc(100dvh - 156px)}
   .live.ship .composer-input textarea {max-height:64px!important; overflow-y:auto!important}
 }
+.worker-option {display:flex; gap:10px; align-items:center; width:100%; min-width:0; padding-block:3px}
+.worker-option-name {display:grid; flex:1; min-width:0; gap:3px}
+.worker-option-name strong,.worker-option-name small {overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.worker-option-name strong {font-weight:600; font-size:14px}
+.worker-option-name small,.worker-option [data-status] {color:#b6c8da; font-size:12px}
+.worker-option [data-status=working] {color:#7be2c9}
+.worker-option [data-status=waiting] {color:#ffd193}
+.worker-option [data-status=attention] {color:#ffaeb4}
+html[data-style=ship] .mantine-Select-dropdown:has(.worker-option) {background:#182a3d; border-color:#40566c; border-radius:12px; box-shadow:0 12px 40px #050e1b7a}
+html[data-style=ship] .mantine-Select-option:has(.worker-option):is([data-combobox-selected],:hover) {background:#26425a}
+html[data-style=ship] .mantine-Select-option:has(.worker-option) {min-height:52px; padding:4px 10px}

@@ -2,7 +2,7 @@
   box-sizing:border-box; min-width:0; border:1px solid #344c62; border-radius:10px;
   background:#152638ed; color:#eaf2fa; font:inherit; text-align:left;
 }
-.card-heading,.card-footer,.work-info,.card-assignee,.card-state,.card-action {
+.card-heading,.card-footer,.card-state,.card-action {
   display:flex; align-items:center; gap:8px; min-width:0;
 }
 .card-heading strong,.card-summary,.card-footer>span:last-child {
@@ -28,32 +28,35 @@
 .chat-card.active,.project-card.active {background:#1b3544; border-color:#427374; box-shadow:inset 3px 0 #62d6c0}
 .chat-card.active .card-heading svg,.project-card.active .card-heading svg {color:#7ce1ce}
 .chat-card:disabled,.project-card button:disabled {opacity:.65; cursor:wait}
-.work-card {
-  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px;
-  padding:0 16px 0 0; min-height:88px; position:relative;
-}
-.work-card[data-tone=orange] {border-color:#89653e; background:#27292e; box-shadow:inset 3px 0 #efb76d}
-.work-card[data-tone=red] {border-color:#754f59; box-shadow:inset 3px 0 #e8878b}
+.work-card {position:relative; border-radius:14px; background:#162739eb; border-color:#314559}
+.work-card[data-tone=orange] {background:#28292c; border-color:#89683e}
+.work-card[data-tone=red] {border-color:#674751; background:#211f2ae8}
 .work-detail,.project-browse {
-  display:grid; align-content:center; gap:6px; text-align:left; color:inherit;
-  background:transparent; cursor:pointer; min-width:0; padding:12px 0 12px 16px; border:0; border-radius:8px;
+  color:inherit; text-align:left; background:transparent; cursor:pointer; min-width:0; border:0; border-radius:inherit;
 }
-.work-detail {align-self:stretch}
-.work-detail .card-heading strong {font-size:15px}
-.work-detail .card-heading {gap:12px}
-.work-detail:hover strong,.project-browse:hover strong {color:#9aebdc}
-.work-info {gap:12px}
-.card-assignee {max-width:35%; flex:none; font-size:13px; color:#d4e4f3; gap:4px; line-height:24px; white-space:nowrap; overflow:hidden}
-.card-assignee>span {overflow:hidden; text-overflow:ellipsis}
-.card-assignee img {width:24px; height:24px; object-fit:contain; image-rendering:pixelated; transform:scale(1.35); flex:none}
-.work-info .card-summary {border-left:1px solid #4b6275; padding-left:12px}
+.work-detail {
+  width:100%; display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto;
+  gap:4px 16px; padding:12px 16px;
+}
+.work-detail:hover .task-title,.project-browse:hover strong {color:#99e9d9}
+.task-meta {display:flex; gap:8px; align-items:center; min-width:0; font-size:13px; font-weight:500; color:#cad8e7}
+.task-portrait,.participant-avatar {display:inline-block; width:28px; height:28px; border-radius:50%; flex:none; background:#2b4052}
+.task-portrait,.participant-face {position:relative; overflow:hidden}
+.task-portrait img,.participant-face img {position:absolute; width:195%; height:auto; left:-47.5%; top:-57%; image-rendering:pixelated}
+.task-owner {overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.task-state {display:inline-flex; align-items:center; flex:none; gap:4px; padding-inline:8px; color:var(--tone,#b9cadd); font-size:12px; line-height:22px; border-radius:6px; background:color-mix(in srgb,currentColor 9%,transparent)}
+.task-title {grid-column:1; font-size:16px; font-weight:600; line-height:24px; overflow-wrap:anywhere; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
+.work-detail .card-summary {grid-column:1; font-size:14px; color:#afc1d5}
+.task-link {grid-column:2; grid-row:1/4; display:flex; gap:4px; align-items:center; color:#adbecf; font-size:13px}
+.work-card:has(.card-action) .work-detail {padding-right:136px}
+
 .card-action {
   background:#253e54; color:#e2effa; border:1px solid #436077; border-radius:7px;
   font-size:13px; font-weight:500; cursor:pointer; min-height:36px; justify-content:center;
   padding:0 10px 0 12px; gap:4px; white-space:nowrap;
 }
+.work-card .card-action {position:absolute; right:16px; top:50%; transform:translateY(-50%); min-height:44px; border-radius:10px}
 .work-card[data-tone=orange] .card-action {background:#ffd193; border-color:#ffd193; color:#35200b; font-weight:600}
-.work-card[data-tone=red] .card-action {color:#ffc2c2; border-color:#855461; background:#412f3a}
 .card-action:hover {filter:brightness(1.16)}
 .history-panel .history-library {grid-template-columns:minmax(244px,2fr) minmax(0,3fr)}
 .project-card {padding:12px; margin-bottom:8px; background:#122335}
@@ -73,15 +76,27 @@ html[data-style=ship] .mantine-Modal-body .history-panel .mantine-Button-root:no
   .history-panel .history-library {grid-template-columns:minmax(0,1fr)}
   .history-panel .history-library nav {max-height:208px; border-right:none; padding-right:0}
 }
+@media(min-width:900px) {
+  .work-detail {grid-template-columns:40px minmax(0,max-content) minmax(0,1fr) auto auto; gap:4px 12px; min-height:86px}
+  .task-meta {display:contents}
+  .task-portrait {grid-column:1; grid-row:1/3; width:40px; height:40px}
+  .task-owner {grid-column:2; grid-row:2; max-width:124px; width:max-content; font-size:13px; color:#b7cce0}
+  .task-state {grid-column:4; grid-row:1; justify-self:end}
+  .task-title {grid-column:2/4; grid-row:1; align-self:center}
+  .work-detail .card-summary {grid-column:3/5; grid-row:2; padding-left:12px; border-left:1px solid #455c70}
+  .task-link {grid-column:5; grid-row:1/3; min-width:94px; justify-content:flex-end}
+  .work-card:has(.card-action) .work-detail {padding-right:16px}
+  .work-card:has(.card-action) .work-detail::after {content:""; grid-column:5; grid-row:1/3; width:94px}
+}
 @media(max-width:575px) {
-  .work-card {display:flex; flex-direction:column; align-items:stretch; gap:4px; padding:8px 12px; min-height:104px}
-  .work-detail {display:flex; flex-direction:column; align-items:stretch; gap:4px; padding:0}
-  .work-detail .card-heading {gap:8px}
-  .work-info {display:contents}
-  .work-info .card-summary {border:none; padding:0; order:1}
-  .card-assignee {order:2; max-width:calc(100% - 112px); min-height:38px}
-  .work-card .card-action {position:absolute; bottom:6px; right:12px; min-height:44px}
-  .work-detail .card-heading strong {font-size:14px; line-height:22px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; white-space:normal}
+  .work-detail,.work-card:has(.card-action) .work-detail {padding:12px 14px; gap:4px 8px}
+  .work-card:has(.card-action) .task-meta {padding-right:98px}
+  .work-card .card-action {right:8px; top:4px; transform:none; padding:0 6px}
+  .work-card[data-tone=orange] .card-action {color:#ffdc9f; background:none; border:0}
+  .work-card[data-tone=orange] .card-action:is(:hover,:focus-visible) {background:#473c2e}
+  .task-link {grid-row:1; padding-left:4px}
+  .task-link span {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .task-title,.work-detail .card-summary {grid-column:1/-1}
   .history-library nav .project-room .card-action {min-height:44px}
   .chat-card {padding:10px 12px}
 }

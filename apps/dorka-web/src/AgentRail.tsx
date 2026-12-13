@@ -15,7 +15,7 @@ export function agentSummaries(active:string,held:boolean,claudeConnected:boolea
   ];
 }
 export function AgentRail({agents,onSelect,onAttention,onConnect}:{agents:AgentSummary[];onSelect:(name:AgentName)=>void;onAttention:()=>void;onConnect:()=>void}) {
-  const cards:CrewCardData[]=agents.map(a=>({id:a.name,name:a.name,role:a.role,provider:a.provider,character:a.name==='아리'?'ari':'sora',state:a.attention?'waiting':a.state==='연결 필요'?'attention':'idle',task:a.state==='연결 필요'?'Claude 연결 필요':a.attention?'후속 작업 범위 확인 대기':`${a.role} · ${a.provider}`,attention:a.attention+(a.state==='연결 필요'?1:0),attentionLabel:a.state==='연결 필요'?'연결 필요':'개입 1',tokens:null,detail:a.note}));
+  const cards:CrewCardData[]=agents.map(a=>({id:a.name,name:a.name,role:a.role,provider:a.provider,character:a.name==='아리'?'ari':'sora',state:a.attention?'waiting':a.state==='연결 필요'?'attention':'idle',task:a.state==='연결 필요'?'Claude 연결 필요':a.attention?'후속 작업 범위 확인 대기':`${a.role} · ${a.provider}`,attention:a.attention+(a.state==='연결 필요'?1:0),attentionAction:a.state==='연결 필요'?'연결':'검토',attentionLabel:a.state==='연결 필요'?'연결 필요':'개입 1',tokens:null,detail:a.note}));
   return <div className="agent-rail-content">
     <header className="agent-rail-heading"><Text size="sm" fw={600}>에이전트</Text><Badge variant="light" color="gray" size="sm">{agents.length}명</Badge></header>
     <CrewCards agents={cards} onSelect={id=>onSelect(id as AgentName)} onAttention={id=>agents.find(a=>a.name===id)?.state==='연결 필요'?onConnect():onAttention()}/>
