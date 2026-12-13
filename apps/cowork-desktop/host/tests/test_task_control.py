@@ -165,7 +165,9 @@ def test_history_keyset_search_and_membership(world):
         original = dict(c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone())
         for i in range(125):
             row = original | {'id': f'{i:032x}', 'client_id': f'history-{i}', 'state': 'completed',
-                              'title': f'기록 {i}', 'created': 1000.0, 'body': '희귀표현 100%_needle' if i == 0 else 'common'}
+                              'title': f'기록 {i}', 'created': 1000.0, 'body':'hidden-instructions',
+                              'result':json.dumps({'text':'🚀희귀표현 100%_needle' if i==0 else 'common',
+                                                  'private_marker':'metadata-only'})}
             c.execute('INSERT INTO tasks(' + ','.join(row) + ') VALUES(' + ','.join('?' for _ in row) + ')', list(row.values()))
     endpoint = f'/api/rooms/{rid}/tasks'
     assert world[1][3].get(endpoint).status_code == 404
@@ -183,6 +185,26 @@ def test_history_keyset_search_and_membership(world):
     assert ids == sorted(ids, reverse=True)
     rows = client.get(endpoint, params={'q': '100%_needle'}).json()['tasks']
     assert len(rows) == 1 and rows[0]['title'] == '기록 0'
+    assert rows[0]['search_hit']['source']=='result'
+    assert rows[0]['search_hit']['offset']==7
+    from desktop_host import ROUTES
+    from task_control import PUBLIC_REQUEST_JOIN
+    assert ROUTES.fullmatch(endpoint+'/search')
+    with store.db() as c:
+        sql='EXPLAIN QUERY PLAN SELECT t.id,original.body FROM tasks t '+PUBLIC_REQUEST_JOIN+' WHERE t.room_id=?'
+        plan=' '.join(r['detail'] for r in c.execute(sql,(rid,)))
+        assert 'flow_worker_lookup' in plan and 'flow_review_lookup' in plan
+    for term in ['hidden-instructions','metadata-only','private_marker','100aaaneedle']:
+        hidden=client.get(endpoint,params={'q':term,'limit':1}).json()
+        assert not hidden['tasks'] and not hidden['has_more'] and not hidden['next_cursor']
+    for before in ('',ids[15]):
+        params={'q':'Common','limit':9,'state':'completed','before':before}
+        public=client.get(endpoint,params=params).json()
+        posted=client.post(endpoint+'/search',json=params).json()
+        assert [t['id'] for t in public['tasks']]==[t['id'] for t in posted['tasks']]
+        assert len(posted['tasks'])==9 and posted['has_more'] and posted['next_cursor']==public['next_cursor']
+        assert all(t['search_hit']['match']=='common' for t in posted['tasks'])
+    assert world[1][3].post(endpoint+'/search',json={'q':'common'}).status_code==404
     assert client.get(endpoint, params={'q': 'no match'}).json()['tasks'] == []
     assert client.get(endpoint, params={'before': 'missing'}).status_code == 409
     assert client.get(endpoint, params={'state': 'imaginary'}).status_code == 422

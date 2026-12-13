@@ -1,8 +1,47 @@
 """Task history and receipt-only recovery, shared by native and web transports."""
 import json
 import time
+import re
 
 from fastapi import Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ArchiveSearch(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    q: str = Field(min_length=1, max_length=200)
+    state: str = Field(default='', max_length=30)
+    before: str = Field(default='', max_length=64)
+    limit: int = Field(default=40, ge=1, le=100)
+
+
+# Do not use the execution body as a substitute for a public request. Resolve
+# ambiguity before the text filter, even if just one of two flows would match.
+PUBLIC_REQUEST_JOIN = """
+    LEFT JOIN collaborations linked ON linked.id=(
+        SELECT CASE WHEN COUNT(*)=1 THEN MAX(id) END FROM (
+            SELECT id FROM collaborations WHERE room_id=t.room_id AND worker_task_id=t.id
+            UNION ALL
+            SELECT id FROM collaborations WHERE room_id=t.room_id AND review_task_id=t.id
+        )
+    )
+    LEFT JOIN messages original ON original.id=linked.message_id
+        AND original.room_id=t.room_id AND original.sender_id=linked.requester_id
+"""
+
+
+def public_match(task, request, reviewer, pattern):
+    for source,text in (('title',task['title']),('review' if reviewer else 'request',request),
+                        ('result',task['result'].get('text'))):
+        if not isinstance(text,str):
+            continue
+        hit=pattern.search(text)
+        if hit:
+            start,end=hit.span()
+            return {'source':source,'offset':len(text[:start].encode('utf-16-le'))//2,
+                    'prefix':('…' if start>32 else '')+text[max(0,start-32):start],
+                    'match':hit.group(),'suffix':text[end:end+52]+('…' if len(text)>end+52 else '')}
+
 
 
 def execution_key(task):
@@ -69,15 +108,12 @@ def install(app, store, actor, orca_owner):
                 raise HTTPException(404, '작업을 찾을 수 없습니다.')
             room = store.room(c, task['room_id'], user['id'])
             result = task_view(task, user['id'], room['owner_id'], queue_positions(c))
-            # Only the public channel message. The execution body includes injected context.
-            sources = c.execute("""SELECT m.id AS message_id,m.room_id,m.seq,m.body AS text,
-                CASE WHEN f.review_task_id=? THEN 'reviewer' ELSE 'worker' END AS role
-                FROM collaborations f
-                JOIN messages m ON m.id=f.message_id AND m.room_id=f.room_id
-                WHERE f.room_id=? AND (f.worker_task_id=? OR f.review_task_id=?)
-                AND m.sender_id=f.requester_id LIMIT 2""",(tid,task['room_id'],tid,tid)).fetchall()
-            if len(sources)==1:
-                result['original_request'] = dict(sources[0])
+            original = c.execute("""SELECT original.id AS message_id,original.room_id,original.seq,
+                original.body AS text,CASE WHEN linked.review_task_id=t.id THEN 'reviewer' ELSE 'worker' END AS role
+                FROM tasks t """+PUBLIC_REQUEST_JOIN+""" WHERE t.id=? AND t.room_id=? AND original.id IS NOT NULL""",
+                (tid,task['room_id'])).fetchone()
+            if original:
+                result['original_request'] = dict(original)
             result['peer_count'] = c.execute('SELECT COUNT(*) FROM peer_feedback WHERE task_id=?',(tid,)).fetchone()[0]
             flow = c.execute("""SELECT id FROM collaborations WHERE room_id=? AND state='stopped'
                 AND ? IN (worker_task_id,review_task_id)""", (task['room_id'],tid)).fetchone()
@@ -101,9 +137,16 @@ def install(app, store, actor, orca_owner):
         with store.db() as c:
             room = store.room(c, rid, user['id'])
             clauses, args = ['t.room_id=?'], [rid]
+            extra=join=''
             if q:
-                clauses.append("instr(lower(t.title || char(10) || t.body || char(10) || t.result),lower(?))>0")
-                args.append(q)
+                join=PUBLIC_REQUEST_JOIN
+                extra=',original.body AS request_body,linked.review_task_id=t.id AS is_review'
+                clauses.append("""(instr(lower(t.title),lower(?))>0
+                    OR instr(lower(original.body),lower(?))>0
+                    OR (json_type(t.result,'$.text')='text'
+                        AND instr(lower(json_extract(t.result,'$.text')),lower(?))>0))""")
+                args.extend((q,q,q))
+                pattern=re.compile(re.escape(q),re.IGNORECASE|re.ASCII)
             # The archive filters match the same owner and lifetime as room.approvals.
             # Keep 'running' as the raw provider state for existing clients.
             if state in ('active','approval','held','attention'):
@@ -130,13 +173,22 @@ def install(app, store, actor, orca_owner):
                     raise HTTPException(409, '기록 커서가 유효하지 않습니다. 처음부터 다시 조회하세요.')
                 clauses.append('(t.created<? OR (t.created=? AND t.id<?))')
                 args.extend((cursor['created'], cursor['created'], cursor['id']))
-            rows = c.execute('SELECT t.*,u.name requester_name FROM tasks t JOIN users u ON u.id=t.requester_id WHERE '
+            rows = c.execute('SELECT t.*,u.name requester_name'+extra+' FROM tasks t JOIN users u ON u.id=t.requester_id '+join+' WHERE '
                              + ' AND '.join(clauses) + ' ORDER BY t.created DESC,t.id DESC LIMIT ?', args + [limit + 1]).fetchall()
             positions = queue_positions(c)
-            tasks = [task_view(t, user['id'], room['owner_id'], positions) for t in rows[:limit]]
+            tasks=[]
+            for row in rows[:limit]:
+                task=task_view(row, user['id'], room['owner_id'], positions)
+                if q:
+                    task['search_hit']=public_match(task,task.pop('request_body'),task.pop('is_review'),pattern)
+                tasks.append(task)
         return {'room_id': rid, 'owner_id': user['id'], 'tasks': tasks, 'query': q, 'state': state,
                 'before': before, 'has_more': len(rows) > limit,
                 'next_cursor': tasks[-1]['id'] if len(rows) > limit else ''}
+
+    @app.post('/api/rooms/{rid}/tasks/search')
+    def search(rid: str, body: ArchiveSearch, user=Depends(actor)):
+        return history(rid,body.q,body.state,body.before,body.limit,user)
 
     @app.post('/api/tasks/{tid}/recover')
     def recover(tid: str, user=Depends(actor)):

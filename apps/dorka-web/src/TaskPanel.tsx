@@ -6,8 +6,9 @@ import {onInputEnter} from './enter';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Button,Drawer,Group,Loader,TextInput} from '@mantine/core';
 import {IconArrowLeft,IconChevronLeft,IconChevronRight,IconListCheck,IconRefresh,IconSearch,IconX} from '@tabler/icons-react';
-import type {Room,Task,Transport} from './api';
-import {TaskArchive,taskOriginal} from './tasks';
+import type {Room,Task,Transport,TaskHit} from './api';
+import {Highlight,SearchTitle} from './TaskHighlight';
+import {TaskArchive,taskOriginal,matchFor} from './tasks';
 import {archiveLabel,taskCard} from './cards';
 import {characterImage} from './characters';
 import {useOverlayGuard} from './useOverlayGuard';
@@ -91,6 +92,26 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   },[opened,browsing,busy]);
   const task=archive.selected;
   const original=task&&taskOriginal(task,room);
+  const match=task?archive.hits.get(task.id):undefined;
+  const hit=task&&matchFor(task,match);
+  const requestHit=hit&&(hit.source==='request'||hit.source==='review')?hit:undefined;
+  useLayoutEffect(()=>{
+    const el=area.current;
+    if(!el||!opened||browsing||!hit)return;
+    const request=el.querySelector<HTMLDetailsElement>('.archive-original');
+    if(request&&requestHit)request.open=true;
+    const mark=el.querySelector('mark');
+    if(!mark)return;
+    const reveal=()=>{
+      const rect=mark.getBoundingClientRect(),bounds=el.getBoundingClientRect();
+      if(rect.top<bounds.top||rect.bottom>bounds.bottom-6||rect.left<bounds.left||rect.right>bounds.right)
+        mark.scrollIntoView({block:'center',inline:'center'});
+    };
+    reveal();
+    // Measuring a long result mounts the bottom controls one render later.
+    const frame=requestAnimationFrame(reveal);
+    return ()=>cancelAnimationFrame(frame);
+  },[opened,browsing,task?.id,hit,requestHit,scrollArea]);
   useLayoutEffect(()=>{
     const el=scrollArea;
     if(!opened||browsing||!el||!task){setOverflow(false);return;}
@@ -150,7 +171,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
     {git&&<div className="git-container"><GitReview archive={archive}/></div>}
     {error&&!git&&<Alert color="red" role="alert" withCloseButton onClose={()=>setError('')}>{error}</Alert>}
     {browsing&&<div role="search" className="archive-search">
-      <TextInput aria-label="제목, 요청 또는 결과 검색" placeholder="작업 검색" maxLength={200} value={query}
+      <TextInput aria-label="제목, 요청 또는 결과 검색" placeholder="제목 · 요청 · 결과" maxLength={200} value={query}
         onChange={e=>setQuery(e.currentTarget.value)} enterKeyHint="search" onKeyDown={onInputEnter(()=>search(query,filter),busy)}
         rightSection={query?<button type="button" aria-label="작업 검색 지우기" onClick={()=>search('',filter)}><IconX size={16}/></button>:null}/>
       <button className="apply-search" type="button" onClick={()=>search(query,filter)} aria-label="작업 검색" disabled={busy}><IconSearch size={19}/></button>
@@ -168,7 +189,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
         <div className="task-archive-list">{page.tasks.map(t=>
           <button className="archive-row" key={t.id} data-task={t.id} disabled={busy} onClick={()=>select(t.id)}>
             <Meta task={t} live={live} row/>
-            <span className="archive-title" title={t.title}>{t.title||'제목 없는 작업'}</span>
+            <SearchTitle title={t.title} hit={archive.hits.get(t.id)}/>
           </button>)}</div>
         {!page.tasks.length&&<div className="archive-empty"><IconListCheck/><strong>{page.query||page.state?'조건에 맞는 작업이 없습니다':'아직 작업이 없습니다'}</strong>
           {page.query||page.state?<button onClick={()=>search('','')}>전체 보기</button>:<button onClick={onClose}>대화로 돌아가기</button>}
@@ -176,7 +197,8 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
       </>}
       {!browsing&&task&&live&&view&&<>
         <header className="archive-summary">
-          <Meta task={task} live={live}/><h3>{task.title||'제목 없는 작업'}</h3>
+          <Meta task={task} live={live}/><h3><Highlight text={task.title||'제목 없는 작업'} hit={hit?.source==='title'?hit:undefined}/></h3>
+          {match&&!hit&&<small role="status">내용이 변경됐습니다. 다시 검색해 주세요.</small>}
           {(task.requester_name||task.elapsed_seconds!=null||task.created)&&<div className="archive-facts">
             {task.created&&<time dateTime={new Date(task.created*1000).toISOString()}>{new Date(task.created*1000).getFullYear()===new Date().getFullYear()?timestamp.format(task.created*1000):new Date(task.created*1000).toLocaleString('ko-KR',{dateStyle:'short',timeStyle:'short'})}</time>}
             {task.requester_name&&<span>요청자 {task.requester_name}</span>}
@@ -185,14 +207,14 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
         </header>
         {original&&original.text.trim()!==task.title.trim()&&<details key={original.message_id} className="archive-original">
           <summary>{original.role==='reviewer'?'최초 요청':'원 요청'} <span>#{original.seq}</span></summary>
-          <div className="feed-text" dir="auto">{original.text}</div>
+          <div className="feed-text" dir="auto"><Highlight text={original.text} hit={requestHit}/></div>
         </details>}
         <button className="peer-entry" onClick={()=>discuss(task.id)}>동료 피드백
           <span>{model.peers.get(task.id)?.dirty?'작성 중':task.peer_count?`${task.peer_count}건`:''}</span><IconChevronRight size={14}/>
         </button>
         {task.corrects_flow_id&&<button className="flow-record" onClick={()=>onProblem(task.corrects_flow_id!)}>수정 전 협업 기록<IconChevronRight size={14}/></button>}
         {closedFlow&&<button className="flow-record" onClick={()=>onProblem(closedFlow)}>후속 인계 종료 · 협업 기록<IconChevronRight size={14}/></button>}
-        <TaskBody inspect={()=>{setError('');setReview(archive);}} model={model} onRequest={onRequest} key={task.id} task={task} summary={view.summary} archive={archive} busy={busy} run={run} onUpdated={onUpdated}/>
+        <TaskBody hit={hit?.source==='result'?hit:undefined} inspect={()=>{setError('');setReview(archive);}} model={model} onRequest={onRequest} key={task.id} task={task} summary={view.summary} archive={archive} busy={busy} run={run} onUpdated={onUpdated}/>
       </>}
     </div>
     {browsing&&page&&(page.has_more||archive.cursors.length>1)&&<footer className="archive-pages">
@@ -213,8 +235,8 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   </>;
 }
 
-function TaskBody({inspect,model,onRequest,task,summary,archive,busy,run,onUpdated}:{
-  inspect:()=>void;model:Workspace;onRequest:()=>void;task:Task;summary:string;archive:TaskArchive;busy:boolean;run:Run;onUpdated:()=>Promise<unknown>
+function TaskBody({hit,inspect,model,onRequest,task,summary,archive,busy,run,onUpdated}:{
+  hit?:TaskHit;inspect:()=>void;model:Workspace;onRequest:()=>void;task:Task;summary:string;archive:TaskArchive;busy:boolean;run:Run;onUpdated:()=>Promise<unknown>
 }){
   const result=task.result;
   const text=typeof result?.text==='string'?result.text:'';
@@ -229,7 +251,7 @@ function TaskBody({inspect,model,onRequest,task,summary,archive,busy,run,onUpdat
       {Array.isArray(result?.execution_checks)&&<CommandChecks checks={result.execution_checks}/>}
       {task.can_inspect_changes&&<button className="open-git" disabled={busy} onClick={inspect}>Git 변경 보기 <IconChevronRight size={14}/></button>}
     </div>}
-    {text?task.state==='completed'?<ResultReader task={task} model={model} onRequest={onRequest}/>:<p className="archive-result">{text}</p>:!reason&&<p className="archive-note">{summary}</p>}
+    {text?task.state==='completed'?<ResultReader hit={hit} task={task} model={model} onRequest={onRequest}/>:<p className="archive-result"><Highlight text={text} hit={hit}/></p>:!reason&&<p className="archive-note">{summary}</p>}
     {task.can_recover&&<div>
       <Button disabled={busy||archive.busy} onClick={()=>void run(async()=>{await archive.act('recover');await onUpdated();})}>저장된 실행 결과 복구</Button>
       <p className="archive-note">기존 실행의 결과만 조회합니다. 새 요청은 전송하지 않습니다.</p>

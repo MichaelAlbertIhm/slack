@@ -1,24 +1,38 @@
 import {memo,useCallback,useEffect,useRef,useState} from 'react';
-import type {Task} from './api';
+import {Highlight} from './TaskHighlight';
+import type {Task,TaskHit} from './api';
 import type {Workspace} from './workspace';
 import {attachResult,copyResult,resultBlocks,resultPlan} from './results';
 import './result-reader.css';
 
 type Selection={label:string;text:string;message:string};
 type Copy=(text:string,code?:boolean)=>void;
-export const ReadableText=memo(function ReadableText({text,copy}:{text:string;copy?:Copy}){
-  return <div className="result-content">{resultBlocks(text).map((block,n)=>{
-    if(block.kind==='heading')return <h4 key={n}>{block.value}</h4>;
+export const ReadableText=memo(function ReadableText({text,copy,hit}:{text:string;copy?:Copy;hit?:TaskHit}){
+  // Only mark the exact raw occurrence. A match inside markup or across blocks
+  // falls back to the original text rather than marking a later identical word.
+  let cursor=0,marked=false;
+  const render=(value:string)=>{
+    if(!hit||marked||cursor>hit.offset||!value)return value;
+    const start=text.indexOf(value,cursor);
+    if(start<0){cursor=text.length;return value;}
+    cursor=start+value.length;
+    if(start>hit.offset||cursor<hit.offset+hit.match.length)return value;
+    marked=true;
+    return <Highlight text={value} hit={{match:hit.match,offset:hit.offset-start}}/>;
+  };
+  const blocks=resultBlocks(text).map((block,n)=>{
+    if(block.kind==='heading')return <h4 key={n}>{render(block.value)}</h4>;
     if(block.kind==='code')return <div key={n} className="result-code">
       <div><span>{block.language||'코드'}</span>{copy&&<button onClick={()=>copy(block.value,true)}>코드 복사</button>}</div>
-      <pre tabIndex={0} aria-label="코드" dir="ltr"><code>{block.value}</code></pre>
+      <pre tabIndex={0} aria-label="코드" dir="ltr"><code>{render(block.value)}</code></pre>
     </div>;
     if(block.kind==='table')return <div key={n} className="result-table" tabIndex={0} role="region" aria-label="결과 표">
-      <table><thead><tr>{block.headers.map((v,i)=><th scope="col" key={i} style={{textAlign:block.align[i]}}>{v}</th>)}</tr></thead>
-        <tbody>{block.rows.map((row,y)=><tr key={y}>{row.map((v,x)=><td key={x} style={{textAlign:block.align[x]}}>{v}</td>)}</tr>)}</tbody>
+      <table><thead><tr>{block.headers.map((v,i)=><th scope="col" key={i} style={{textAlign:block.align[i]}}>{render(v)}</th>)}</tr></thead>
+        <tbody>{block.rows.map((row,y)=><tr key={y}>{row.map((v,x)=><td key={x} style={{textAlign:block.align[x]}}>{render(v)}</td>)}</tr>)}</tbody>
       </table></div>;
-    return <p dir="auto" key={n}>{block.value}</p>;
-  })}</div>;
+    return <p dir="auto" key={n}>{render(block.value)}</p>;
+  });
+  return <div className="result-content">{hit&&!marked?<p dir="auto"><Highlight text={text} hit={hit}/></p>:blocks}</div>;
 });
 
 function ManualCopy({value,close}:{value:Selection;close:()=>void}){
@@ -36,7 +50,7 @@ function ManualCopy({value,close}:{value:Selection;close:()=>void}){
   </section>;
 }
 
-export function ResultReader({model,task,onRequest}:{model:Workspace;task:Task;onRequest:()=>void}){
+export function ResultReader({model,task,onRequest,hit}:{hit?:TaskHit;model:Workspace;task:Task;onRequest:()=>void}){
   const text=String(task.result?.text??'');
   const [status,setStatus]=useState(''),[busy,setBusy]=useState(false);
   const [manual,setManual]=useState<Selection|null>(null);
@@ -77,6 +91,6 @@ export function ResultReader({model,task,onRequest}:{model:Workspace;task:Task;o
       <button onClick={()=>setConfirm('')}>취소</button></div>}
     {status&&<small role="status">{status}</small>}
     {manual&&<ManualCopy value={manual} close={()=>{setManual(null);anchor.current?.focus();}}/>}
-    {manual?.label!=='부분 선택'&&<ReadableText text={text} copy={copy}/>}
+    {manual?.label!=='부분 선택'&&<ReadableText text={text} copy={copy} hit={hit}/>}
   </section>;
 }

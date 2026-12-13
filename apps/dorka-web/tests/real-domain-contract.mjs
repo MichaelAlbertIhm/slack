@@ -70,7 +70,8 @@ try{
  assert.equal(find.context.rows.find(row=>row.id===hit.id).body,'TODO 확인');
  assert.equal(w.draft.content.text,'newer draft');assert.equal(w.room.messages.length,2);
  const archive=new TaskArchive(client,me.id,first);await archive.load('TODO','queued');
- assert.equal(archive.page.tasks.length,1);await archive.select(archive.page.tasks[0].id);
+ assert.equal(archive.page.tasks.length,1);assert.equal(archive.page.tasks[0].search_hit.source,'title');
+ assert.equal(archive.page.tasks[0].search_hit.match,'TODO');await archive.select(archive.page.tasks[0].id);
  assert.equal(archive.selected.can_stop,true);await archive.act('stop');assert.equal(archive.selected.state,'stopped');
  const activity=await readFlow(w,w.room.collaborations[0].id);
  assert.equal(activity.steps[0].state,'stopped');assert.equal(activity.request_text,'TODO 확인');assert.equal(activity.can_stop,true);

@@ -365,6 +365,11 @@ def test_source_after_recent_messages_and_collaborations_leave_the_window(world)
     assert not any(m['id']==source['message_id'] for m in snapshot['messages'])
     assert not any(f['id']==first['id'] for f in snapshot['collaborations'])
     assert all('original_request' not in t for t in snapshot['tasks'])
+    search=f'/api/rooms/{rid}/tasks/search'
+    hits=clients[2].post(search,json={'q':'정확한 첫 요청'}).json()['tasks']
+    assert {t['id']:t['search_hit']['source'] for t in hits}=={first['task_id']:'request',source['review_task_id']:'review'}
+    assert all('request_body' not in t and 'is_review' not in t and 'body' not in t for t in hits)
+    assert not clients[2].post(search,json={'q':'private instruction'}).json()['tasks']
     for role,tid in [('worker',first['task_id']),('reviewer',source['review_task_id'])]:
         path='/api/tasks/'+tid
         detail=clients[2].get(path)
@@ -377,11 +382,13 @@ def test_source_after_recent_messages_and_collaborations_leave_the_window(world)
 def test_mismatched_or_ambiguous_request_is_omitted(world):
     app,clients,_,_,rid,_,_=world
     first=start(world).json()
-    other=start(world,client_id='other-flow-0001').json()
+    other=start(world,client_id='other-flow-0001',text='다른 제목\n중복 요청').json()
     path='/api/tasks/'+first['task_id']
     with app.state.store.db(True) as c:
         c.execute('UPDATE collaborations SET worker_task_id=? WHERE id=?',(first['task_id'],other['id']))
     assert 'original_request' not in clients[0].get(path).json()
+    results=clients[0].post(f'/api/rooms/{rid}/tasks/search',json={'q':'중복 요청'}).json()
+    assert results['tasks']==[]
     other_room=clients[0].post('/api/rooms',json={'name':'다른 방'}).json()['id']
     with app.state.store.db(True) as c:
         c.execute('UPDATE collaborations SET worker_task_id=? WHERE id=?',(other['task_id'],other['id']))

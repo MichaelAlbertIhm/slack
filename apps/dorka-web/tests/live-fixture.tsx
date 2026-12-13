@@ -367,16 +367,28 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   for(let i=approvals.length-1;i>=0;i--)if(approvals[i].task_id===t.id)approvals.splice(i,1);
   return {};
  }
- if(method==='GET'&&/^\/api\/rooms\/[^/]+\/tasks\?/.test(path)){
-  const params=new URLSearchParams(path.split('?')[1]);
+ if((method==='GET'&&/^\/api\/rooms\/[^/]+\/tasks\?/.test(path))||(method==='POST'&&path.endsWith('/tasks/search'))){
+  const params=method==='POST'?new URLSearchParams(body):new URLSearchParams(path.split('?')[1]);
   const query=params.get('q')??'',state=params.get('state')??'',room_id=path.split('/')[3];
-  const hits=roomTasks(room_id).filter(t=>{
+  const hits=roomTasks(room_id).map(t=>{
+   if(!query)return t;
+   const link=flows.find(f=>f.room_id===room_id&&(f.worker_task_id===t.id||f.review_task_id===t.id));
+   const request=link&&messages.find(m=>m.room_id===room_id&&m.id===link.message_id)?.body;
+   for(const [source,value] of [['title',t.title],[link?.review_task_id===t.id?'review':'request',request],['result',t.result?.text]]){
+     if(typeof value!=='string')continue;
+     const offset=value.toLowerCase().indexOf(query.toLowerCase());
+     if(offset<0)continue;
+     const end=offset+query.length;
+     return {...t,search_hit:{source,offset,prefix:value.slice(Math.max(0,offset-32),offset),match:value.slice(offset,end),suffix:value.slice(end,end+52)}};
+   }
+   return t;
+  }).filter(t=>{
    const pending=approvals.some(a=>a.task_id===t.id);
    const held=flows.some(f=>['held','blocked'].includes(f.state)&&(f.review_task_id||f.worker_task_id)===t.id);
    const attention=pending||held||['failed','interrupted','detached'].includes(t.state);
    return (!state||state===t.state||(state==='approval'&&pending)||(state==='active'&&!pending&&!held&&t.state==='running')||
      (state==='held'&&held&&!pending)||(state==='attention'&&attention))&&
-     [t.title,t.result?.text].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+     (!query||!!t.search_hit);
   });
   const before=params.get('before')??'',limit=Number(params.get('limit')||40),offset=before?hits.findIndex(t=>t.id===before)+1:0;
   const page=hits.slice(offset,offset+limit);

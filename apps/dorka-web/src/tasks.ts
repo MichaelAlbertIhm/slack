@@ -1,4 +1,4 @@
-import type {Task,Transport} from './api.ts';
+import type {Task,Transport,TaskHit} from './api.ts';
 
 export type TaskPage={room_id:string;owner_id:string;tasks:Task[];query:string;state:string;before:string;next_cursor:string;has_more:boolean};
 export type Change={path:string;original_path:string|null;status:string;staged:boolean;unstaged:boolean};
@@ -8,13 +8,18 @@ export type Diff=ReviewScope & {path:string;diff:string;binary:boolean;truncated
 
 export class TaskArchive {
   api:Transport;owner:string;room:string;notify:()=>void;
+  hits=new Map<string,TaskHit>();
   page:TaskPage|null=null;selected:Task|null=null;changes:Changes|null=null;diff:Diff|null=null;
   cursors:string[]=[];busy=false;private pageEpoch=0;private detailEpoch=0;private diffEpoch=0;private listEpoch=0;private refreshEpoch=0;
   constructor(api:Transport,owner:string,room:string,notify=()=>{}){this.api=api;this.owner=owner;this.room=room;this.notify=notify;}
   async load(query='',state='',before=''){
     const epoch=++this.pageEpoch;
-    const page=await this.api.request<TaskPage>('GET',`/api/rooms/${this.room}/tasks?${new URLSearchParams({q:query,state,before,limit:'40'})}`);
+    const path='/api/rooms/'+this.room+'/tasks';
+    const page=query?await this.api.request<TaskPage>('POST',path+'/search',{q:query,state,before,limit:40}):
+      await this.api.request<TaskPage>('GET',path+'?'+new URLSearchParams({state,before,limit:'40'}));
     if(epoch!==this.pageEpoch||page.room_id!==this.room||page.owner_id!==this.owner)return;
+    this.hits.clear();
+    if(query)for(const t of page.tasks)if(t.search_hit)this.hits.set(t.id,t.search_hit);
     if(!before)this.cursors=[];
     else {const index=this.cursors.indexOf(before);if(index>=0)this.cursors.length=index;}
     this.cursors.push(before);this.page=page;this.notify();
@@ -109,4 +114,13 @@ export function taskOriginal(task:Task,room:string){
      !Number.isSafeInteger(value.seq)||value.seq<1||!value.text?.trim()||
      (value.role!=='reviewer'&&value.role!=='worker'))return;
   return value;
+}
+
+export function matchFor(task:Task,hit:TaskHit|undefined){
+  if(!hit||!hit.match||!Number.isSafeInteger(hit.offset)||hit.offset<0)return;
+  const original=taskOriginal(task,task.room_id??'');
+  const text=hit.source==='title'?task.title:hit.source==='result'?task.result?.text:
+    original&&(original.role==='reviewer'?'review':'request')===hit.source?original.text:undefined;
+  if(typeof text!=='string'||!text.startsWith(hit.match,hit.offset))return;
+  return hit;
 }

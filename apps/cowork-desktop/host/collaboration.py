@@ -33,6 +33,8 @@ class Collaboration:
                 review_task_id TEXT REFERENCES tasks(id), reviewer_id TEXT, reviewer_revision INTEGER,
                 reviewer_binding TEXT, state TEXT, note TEXT, created REAL, client_id TEXT,
                 payload TEXT, context_text TEXT, UNIQUE(requester_id,client_id))''')
+            c.execute('CREATE INDEX IF NOT EXISTS flow_worker_lookup ON collaborations(room_id,worker_task_id)')
+            c.execute('CREATE INDEX IF NOT EXISTS flow_review_lookup ON collaborations(room_id,review_task_id)')
             c.execute('''CREATE TABLE IF NOT EXISTS collaboration_corrections(
                 original_id TEXT PRIMARY KEY REFERENCES collaborations(id),
                 replacement_id TEXT NOT NULL UNIQUE REFERENCES collaborations(id))''')

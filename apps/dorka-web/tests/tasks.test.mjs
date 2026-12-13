@@ -1,10 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {TaskArchive,taskOriginal} from '../src/tasks.ts';
+import {TaskArchive,taskOriginal,matchFor} from '../src/tasks.ts';
 const task=(id,state='interrupted')=>({id,room_id:'room',state,can_recover:true,can_stop:true,can_inspect_changes:true});
 test('paging keeps applied search conditions and late detail cannot replace a new selection',async()=>{
- const calls=[];let release;const api={request:async(m,p)=>{calls.push(p);if(p==='/api/tasks/old')return new Promise(r=>release=r);if(p.startsWith('/api/tasks/'))return task(p.split('/').pop());const url=new URL(p,'http://local');return {room_id:'room',owner_id:'owner',tasks:[],query:url.searchParams.get('q'),state:url.searchParams.get('state'),before:url.searchParams.get('before'),next_cursor:'next',has_more:true};}};
- const a=new TaskArchive(api,'owner','room');await a.load('한글 %_','failed');await a.next();assert.match(calls[1],/q=%ED%95%9C%EA%B8%80\+%25_/);assert.match(calls[1],/state=failed/);
+ const calls=[];let release;const api={request:async(m,p,b)=>{
+   calls.push([m,p,b]);if(p==='/api/tasks/old')return new Promise(r=>release=r);
+   if(p.startsWith('/api/tasks/'))return task(p.split('/').pop());
+   return {room_id:'room',owner_id:'owner',tasks:[],query:b.q,state:b.state,before:b.before,next_cursor:'next',has_more:true};
+ }};
+ const a=new TaskArchive(api,'owner','room');await a.load('한글 %_','failed');await a.next();
+ assert.deepEqual(calls[1],['POST','/api/rooms/room/tasks/search',{q:'한글 %_',state:'failed',before:'next',limit:40}]);
  const old=a.select('old');await a.select('new');release(task('old'));await old;assert.equal(a.selected.id,'new');
  await a.previous();assert.equal(a.cursors.length,1);
 });
@@ -93,4 +98,16 @@ test('task detail keeps its verified public request during room refresh only for
   assert.equal(taskOriginal({...t,original_request:{...origin,...patch}},'room'),undefined);
  }
  await a.select('b');assert.equal(a.selected,null);
+});
+test('search detail validates exact public text at UTF-16 offsets and rejects changed results',async()=>{
+ const h={source:'result',offset:3,match:'프로젝트',prefix:'🚀 ',suffix:''};
+ const original_request={message_id:'m',room_id:'room',seq:2,text:'🚀 프로젝트',role:'reviewer'};
+ const t={...task('code'),title:'🚀 프로젝트',original_request,result:{text:'🚀 프로젝트'}};
+ for(const source of ['title','review','result'])assert.equal(matchFor(t,{...h,source})?.source,source);
+ assert.equal(matchFor(t,{...h,source:'request'}),undefined);
+ assert.equal(matchFor(t,{...h,offset:2}),undefined);
+ assert.equal(matchFor({...t,result:{text:'수정된 프로젝트'}},h),undefined);
+ const a=new TaskArchive({request:async()=>({room_id:'room',owner_id:'alice',tasks:[{...t,search_hit:h}]})},'alice','room');
+ await a.load('프로젝트');a.sync([t]);assert.deepEqual(a.hits.get(t.id),h);
+ await a.load();assert.equal(a.hits.size,0);
 });
