@@ -91,7 +91,7 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
       {task&&c.history_chat_id&&<HistoryReference key={c.history_chat_id} id={c.history_chat_id} model={model}
         active open={()=>showHistory(c.history_chat_id)} remove={()=>change({history_chat_id:''})}/>}
       {task&&(c.source_message||c.source_task)&&<div className="history-reference"><Badge color="gray">기존 메시지·작업 참조</Badge>
-        <ActionIcon variant="subtle" aria-label="기존 참조 해제" size={44} onClick={()=>change({source_message:'',source_task:''})}><IconX size={18}/></ActionIcon></div>}
+        <ActionIcon variant="subtle" aria-label="기존 참조 해제" size={28} onClick={()=>change({source_message:'',source_task:''})}><IconX size={18}/></ActionIcon></div>}
       {!task&&<div className="compose-scope"><span>모두에게 공개{c.recipient?' · '+name(c.recipient)+' 언급':''}</span>
         {(c.history_chat_id||c.source_message||c.source_task)&&<small>작업용 보관</small>}</div>}
       <Textarea ref={input} className="composer-input" aria-label="요청 작성" variant="unstyled" placeholder={task?'어떤 작업을 맡길까요?':'메시지를 입력하세요…'}
@@ -111,9 +111,9 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
           <span>{missing?<>{crew.length?'담당자':'작업자'}<span className="compose-verb">{crew.length?' 선택':' 배치'}</span></>:label}</span><IconChevronDown size={14}/>
         </button>
         {task&&<button className="compose-roles" aria-label="작성 옵션" aria-haspopup="dialog" title="검토자와 모더레이터" onClick={()=>setPanel('options')}>
-          <IconAdjustmentsHorizontal size={20}/>{extra>0&&<small>{extra}</small>}
+          <IconAdjustmentsHorizontal size={16}/>{extra>0&&<small>{extra}</small>}
         </button>}
-        <ActionIcon aria-label={task?'작업 요청 보내기':'메시지 보내기'} title={issue||undefined} loading={busy} disabled={!ready} onClick={send}><IconArrowUp size={20}/></ActionIcon>
+        <ActionIcon aria-label={task?'작업 요청 보내기':'메시지 보내기'} title={issue||undefined} loading={busy} disabled={!ready} onClick={send}><IconArrowUp size={16}/></ActionIcon>
       </div>
     </div>
     {!mobile&&<div className="composer-hint">{draft.conflict?'초안 비교 필요':draft.error?'초안 저장 실패':draft.saving?'초안 저장 중':draft.dirty?'초안 저장 대기':'초안 저장됨'} · Ctrl+Enter로 전송</div>}

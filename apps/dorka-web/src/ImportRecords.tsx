@@ -17,7 +17,7 @@ type Props={
 };
 const provider=(id:string)=>({codex:'Codex',claude:'Claude'}[id]??id);
 const folder=(path:string)=>path.replaceAll('\\','/').split('/').filter(Boolean).at(-1)||path;
-const date=new Intl.DateTimeFormat('ko-KR',{year:'2-digit',month:'short',day:'numeric'});
+const date=new Intl.DateTimeFormat('sv-SE',{year:'2-digit',month:'2-digit',day:'2-digit'});
 function subtitle(candidate:Candidate){
   return provider(candidate.provider)+(candidate.modified?' · '+date.format(candidate.modified*1000):'');
 }

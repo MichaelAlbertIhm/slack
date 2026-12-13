@@ -21,8 +21,11 @@ import {ChatCard} from './WorkCards';
 import {Timeline} from './ConversationFeed';
 import {characterImage} from './characters';
 import './live.css';
+import './typography.css';
 
-const theme=createTheme({primaryColor:'teal',autoContrast:true,defaultRadius:'md',
+const mainSize='var(--text-main)',subSize='var(--text-sub)';
+const theme=createTheme({fontSizes:{xs:subSize,sm:mainSize,md:mainSize,lg:mainSize,xl:mainSize},
+  headings:{fontWeight:'500',sizes:{h1:{fontSize:mainSize},h2:{fontSize:mainSize},h3:{fontSize:mainSize}}},primaryColor:'teal',autoContrast:true,defaultRadius:'md',
   fontFamily:'"Noto Sans KR", "Noto Sans", sans-serif',fontFamilyMonospace:'"Intel One Mono", "Noto Sans KR", monospace',
   colors:{dark:['#e5edf2','#c7d4df','#a4b5c4','#71899d','#40566c','#293d50','#1b2d3f','#142334','#0e1a29','#09131f']},primaryShade:4});
 const errorText=(e:unknown)=>e instanceof Error?e.message:'요청 처리에 실패했습니다.';
@@ -71,6 +74,9 @@ export function LiveApp({makeTransport=transport,demo=false}:{demo?:boolean;make
 
 function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean;model:Workspace;accountName:string;onLogout:()=>void;onExpired:()=>void}){
   const mobile=useMediaQuery('(max-width: 47.99em)');
+  const narrowRail=useMediaQuery('(min-width:48em) and (max-width:63.99em)');
+  const showRail=useMediaQuery('(min-width:80em)');
+  const [groupBy,setGroupBy]=useState<'state'|'role'>('state');
   const picker=useRef<HTMLButtonElement>(null);
   const [approvalPick,setApprovalPick]=useState('');
   const [attentionOpen,setAttentionOpen]=useState(false);
@@ -91,6 +97,8 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   },[model]);
   useEffect(()=>{setSelectedAgent(null);setApprovalId('');setFlowId('');setApprovalPick('');setAttentionOpen(false);setSelectedTask(null);setTasksOpen(false);setArchiveFilter('');},[model.selected]);
   useEffect(()=>{const warn=(event:BeforeUnloadEvent)=>{if([...model.drafts.values()].some(d=>d.dirty)||model.submissions.size){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[model]);
+  useEffect(()=>{if(!mobile)setMenu(false);},[mobile]);
+  useEffect(()=>{if(showRail)setRail(false);},[showRail]);
   const draft=model.draft;const room=model.room;const agents=room?.members.filter(m=>m.kind==='agent').map(m=>m.profile)??[];
   const crew=room?roomCrew(room,model.owner):[];
   const selectedApproval=room?.approvals.find(a=>a.id===approvalId);
@@ -140,7 +148,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   };
   const agentRail=<div className="agent-rail-content"><header className="agent-rail-heading"><Text fw={600} size="sm">이 대화의 에이전트</Text><Badge size="sm" color="gray">{agents.length}명</Badge></header>
     {agents.length===0&&<Text size="sm" c="dimmed">이 작업실에 배치된 에이전트가 없습니다.</Text>}
-    {room&&<CrewCards onAdd={()=>{setRail(false);setTeam(true);}} agents={crew} onSelect={openProfile} onAttention={agentAction} onAction={agentAction}/>}<Text className="agent-rail-footnote" size="xs" c="dimmed">{demo?'샘플 작업 · 실제 모델 호출 없음':'작업실 상태 · 3초마다 갱신'}</Text></div>;
+    {room&&<CrewCards groupBy={groupBy} onGroup={setGroupBy} onAdd={()=>{setRail(false);setTeam(true);}} agents={crew} onSelect={openProfile} onAttention={agentAction} onAction={agentAction}/>}<Text className="agent-rail-footnote" size="xs" c="dimmed">{demo?'샘플 작업 · 실제 모델 호출 없음':'작업실 상태 · 3초마다 갱신'}</Text></div>;
   const navigation=<>
     <Stack className="nav-tools" gap={4}>
       <Button leftSection={<IconPlus size={18}/>} variant="light" onClick={()=>{setMenu(false);setNewRoom(true);}}>새 작업실</Button>
@@ -152,16 +160,16 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     <div className="nav-footer"><Group justify="space-between" wrap="nowrap"><Text size="sm" truncate>{accountName}</Text>{mobile&&<LayoutLayers/>}</Group>
       <Group gap={4}><Button variant="subtle" color="gray" onClick={()=>{setMenu(false);setCodexOpen(true);}}>Codex 연결</Button><Button variant="subtle" color="gray" onClick={onLogout}>로그아웃</Button></Group>
     </div></>;
-  return <><AppShell className="dorka ship live" header={{height:48}} navbar={{width:256,breakpoint:'sm',collapsed:{mobile:true}}} aside={{width:256,breakpoint:1280,collapsed:{mobile:true}}} padding={0} transitionDuration={0}>
+  return <><AppShell className="dorka ship live" header={{height:36}} navbar={{width:narrowRail?204:256,breakpoint:'sm',collapsed:{mobile:true}}} aside={{width:256,breakpoint:1280,collapsed:{mobile:true}}} padding={0} transitionDuration={0}>
     <AppShell.Header><Group h="100%" px={16} wrap="nowrap">
-      <Text className="header-brand" fw={600}><IconRocket size={18}/>Dorka</Text>
+      <Text className="header-brand" fw={500}><IconRocket size={18}/>Dorka</Text>
       <Text className="header-title" title={room?.room.name} truncate>{room?.room.name||'작업실'}</Text>
       {demo&&<span className="demo-tag" title="샘플 데이터로만 동작하며 실제 모델을 호출하지 않습니다">체험판</span>}
       {!mobile&&<><LayoutLayers/><ActionIcon className="agent-rail-trigger" variant="subtle" aria-label="에이전트 상태" onClick={()=>setRail(true)}><IconUsers size={18}/></ActionIcon></>}
-      {attentionCount>0&&<button className="attention-trigger" onClick={showAttention}><IconBell size={17}/>확인 필요 {attentionCount}</button>}
+      {attentionCount>0&&<button className="attention-trigger" onClick={showAttention}><IconBell size={15}/>확인 필요 {attentionCount}</button>}
     </Group></AppShell.Header>
     {!mobile&&<AppShell.Navbar>{navigation}</AppShell.Navbar>}
-    <AppShell.Aside className="agent-rail"><ScrollArea h="100%">{agentRail}</ScrollArea></AppShell.Aside>
+    {showRail&&<AppShell.Aside className="agent-rail"><ScrollArea h="100%">{agentRail}</ScrollArea></AppShell.Aside>}
     <AppShell.Main><section className="conversation" aria-label="대화">{room&&(agents.length>0||room.tasks.length>0||room.messages.length>0)&&<Participants onAll={()=>setRail(true)} agents={crew} onSelect={openProfile} onManage={()=>setTeam(true)}/>}<Timeline room={room} model={model} earlier={()=>void run(()=>model.loadEarlier())}
       onOpen={setSelectedTask} onApproval={openReview} onProblem={setFlowId}>
       {error&&<Alert color="red" title="확인이 필요합니다">{error}</Alert>}
@@ -179,13 +187,13 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     {draft?.loaded&&<Composer key={draft.room} input={composer} picker={picker} draft={draft} model={model} crew={crew} mobile={!!mobile}
       edit={edit} onExpired={onExpired} showTeam={()=>setTeam(true)} showHistory={id=>{setHistoryReference(id);setHistoryOpen(true);}}/>}
     {mobile&&<nav className="mobile-dock" aria-label="작업실 메뉴">
-      <button onClick={()=>setMenu(true)}><IconMessages size={19}/>대화</button>
-      <button disabled={!model.selected} onClick={()=>setTasksOpen(true)}><IconListCheck size={19}/>작업 기록</button>
-      <button disabled={!room} onClick={()=>setRail(true)}><IconUsers size={19}/>에이전트</button>
+      <button onClick={()=>setMenu(true)}><IconMessages size={15}/>대화</button>
+      <button disabled={!model.selected} onClick={()=>setTasksOpen(true)}><IconListCheck size={15}/>작업 기록</button>
+      <button disabled={!room} onClick={()=>setRail(true)}><IconUsers size={15}/>에이전트</button>
     </nav>}
     </section></AppShell.Main>
   </AppShell>
-  {mobile&&<Drawer keepMounted opened={menu} onClose={()=>setMenu(false)} title="대화 목록" position="left" size="min(360px, 94vw)" classNames={{body:'mobile-chats'}}>{navigation}</Drawer>}
+  {mobile&&<Drawer opened={menu} onClose={()=>setMenu(false)} title="대화 목록" position="left" size="min(360px, 94vw)" classNames={{body:'mobile-chats'}}>{navigation}</Drawer>}
   {room&&<AttentionPanel room={room} pick={approvalPick} items={issues} opened={attentionOpen} extra={attentionCount-issues.length}
     reviewing={!!approvalId||!!selectedFlow} onClose={()=>setAttentionOpen(false)}
     onTask={task=>{setAttentionOpen(false);setSelectedTask(task);}}
@@ -198,7 +206,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   <HistoryPanel model={model} opened={historyOpen} reference={historyReference} onClose={()=>setHistoryOpen(false)} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
   <Modal opened={newRoom} onClose={()=>setNewRoom(false)} title="새 작업실" centered><form onSubmit={e=>{e.preventDefault();void run(async()=>{if(await model.createRoom(roomName)){setNewRoom(false);setRoomName('');}});}}><Stack><TextInput autoFocus label="이름" maxLength={80} required value={roomName} onChange={e=>setRoomName(e.currentTarget.value)}/><Button type="submit" disabled={model.busy||!roomName.trim()}>만들기</Button></Stack></form></Modal>
   <Modal opened={team} onClose={()=>{setTeam(false);setAgentChoice(null);}} title="작업자 배치" centered><Stack><Select label="작업자" placeholder="기존 프로필 선택 또는 새로 만들기" value={agentChoice} onChange={setAgentChoice} data={[...(model.state?.agents.filter(a=>!agents.some(m=>m.id===a.id)).map(a=>({value:a.id,label:`${a.name} · ${a.role}`}))??[]),{value:'new',label:'+ 새 프로필'}]}/>{agentChoice==='new'&&<><TextInput label="이름" value={agentName} maxLength={40} onChange={e=>setAgentName(e.currentTarget.value)}/><TextInput label="역할" value={agentRole} maxLength={80} onChange={e=>setAgentRole(e.currentTarget.value)}/><Text size="xs" c="dimmed">새 프로필은 문서 검사 전용입니다. LLM 연결은 별도로 필요합니다.</Text></>}<Button disabled={!agentChoice||(agentChoice==='new'&&(!agentName.trim()||!agentRole.trim()))} onClick={()=>void run(async()=>{const id=agentChoice==='new'?(await model.api.request<{id:string}>('POST','/api/agents',{name:agentName,role:agentRole,character_id:'sora'})).id:agentChoice;await model.api.request('POST',`/api/rooms/${model.selected}/members`,{kind:'agent',participant_id:id});await model.refresh();setTeam(false);setAgentChoice(null);setAgentName('');setAgentRole('구현 담당');})}>이 작업실에 배치</Button></Stack></Modal>
-  <Drawer opened={rail} onClose={()=>setRail(false)} title="에이전트 상태" position="right" size={360} className="agent-rail-drawer">{agentRail}</Drawer>
+  {!showRail&&<Drawer opened={rail} onClose={()=>setRail(false)} title="에이전트 상태" position="right" size={360} className="agent-rail-drawer">{agentRail}</Drawer>}
   {room&&selectedCrew&&<AgentProfile key={selectedCrew.id} room={room} agent={selectedCrew} plan={planFor(selectedCrew.id)}
     onClose={()=>setSelectedAgent(null)} onAssign={()=>assignAgent(selectedCrew.id,true)}
     onReview={openReview} onTask={setSelectedTask} onFlow={setFlowId}/>}

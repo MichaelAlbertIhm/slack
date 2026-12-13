@@ -19,12 +19,12 @@ export function LayoutLayers() {
   return <>
     <Popover position="bottom-end" width={256} shadow="sm" withinPortal zIndex={1100}>
       <Popover.Target><Tooltip label="정렬 레이어"><ActionIcon className="layout-layer-trigger" size={32} variant="subtle" color="gray" aria-label="정렬 레이어" aria-pressed={fine||columns||bounds}><IconLayoutGrid size={16}/></ActionIcon></Tooltip></Popover.Target>
-      <Popover.Dropdown className="layout-layer-menu"><Stack gap={16}>
+      <Popover.Dropdown className="layout-layer-menu"><Stack gap={8}>
         <Group justify="space-between"><Text size="sm" fw={600}>정렬 레이어</Text><Text size="xs" c="dimmed" className="grid-breakpoint-label"/></Group>
         <Checkbox label="컬럼 · 거터" checked={columns} onChange={e=>setColumns(e.currentTarget.checked)}/>
         <Checkbox label="8px 세로 리듬" checked={fine} onChange={e=>setFine(e.currentTarget.checked)}/>
         <Checkbox label="영역 경계" checked={bounds} onChange={e=>setBounds(e.currentTarget.checked)}/>
-        <Text size="xs" c="dimmed">너비는 컬럼의 배수<br/>거터 16px · 최대 폭 944px<br/>한 줄 24px · 버튼 32px</Text>
+        <Text size="xs" c="dimmed">거터 16px · 최대 폭 944px</Text>
       </Stack></Popover.Dropdown>
     </Popover>
     <Portal><div className={`layout-grid-layer ${fine?'grid-fine':''}`} aria-hidden="true">{columns&&<div className="layout-column-frame"><div className="layout-columns">{Array.from({length:12},(_,i)=><span key={i}>{i+1}</span>)}</div></div>}</div></Portal>

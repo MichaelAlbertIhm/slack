@@ -124,7 +124,7 @@ export function TaskPanel({api,owner,room,live,reviewing,opened,initial,initialF
         <div className="task-archive-list">{page.tasks.map(t=>
           <button className="archive-row" key={t.id} data-task={t.id} disabled={busy} onClick={()=>select(t.id)}>
             <Meta task={t} live={live}/>
-            <span className="archive-title">{t.title||'제목 없는 작업'}</span><IconChevronRight size={18}/>
+            <span className="archive-title" title={t.title}>{t.title||'제목 없는 작업'}</span>
           </button>)}</div>
         {!page.tasks.length&&<div className="archive-empty"><IconListCheck/><strong>{page.query||page.state?'조건에 맞는 작업이 없습니다':'아직 작업이 없습니다'}</strong>
           {page.query||page.state?<button onClick={()=>search('','')}>전체 보기</button>:<button onClick={onClose}>대화로 돌아가기</button>}

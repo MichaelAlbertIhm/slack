@@ -1,29 +1,29 @@
 .history-panel .import-start {display:grid;align-content:safe center;justify-items:center}
 .import-guide {display:grid;width:min(100%,340px);gap:16px;justify-items:center;text-align:center;padding:20px 4px;word-break:keep-all}
 .import-guide>svg {color:#88e0cb}
-.import-guide>strong {font-size:19px;line-height:28px}
-.import-guide p {font-size:15px;line-height:24px;color:#c3d7e8;margin:0}
-.import-guide small,.import-filters small,.import-hint {font-size:13px;line-height:20px;color:#aec6dc}
+.import-guide>strong {font-size:var(--text-main);line-height:28px}
+.import-guide p {font-size:var(--text-main);line-height:24px;color:#c3d7e8;margin:0}
+.import-guide small,.import-filters small,.import-hint {font-size:var(--text-main);line-height:20px;color:#aec6dc}
 .import-guide .history-job {margin:0;width:100%}
 .import-filters {flex:none;padding:0 16px 10px;border-bottom:1px solid #293e51}
-.import-filters input {min-height:44px;font-size:16px}
+.import-filters input {min-height:var(--control-hit);font-size:var(--text-main)}
 .import-filters .mantine-Input-section {width:44px}
 .import-filters .mantine-Input-input {padding-inline:44px}
 .import-filters .mantine-Input-section[data-position=right] {pointer-events:auto}
 .history-panel .import-filters .mantine-Input-section button {width:44px}
-.import-toolbar,.import-job-title,.import-confirm {display:flex;gap:8px;align-items:center;font-size:14px}
+.import-toolbar,.import-job-title,.import-confirm {display:flex;gap:8px;align-items:center;font-size:var(--text-main)}
 .import-toolbar,.import-job-title {justify-content:space-between}
-.import-toolbar {min-height:44px}
+.import-toolbar {min-height:var(--control-hit)}
 .import-reader:focus-visible,.import-list:focus-visible,.history-panel .import-row button:focus-visible {
   outline:2px solid #9feede;outline-offset:-3px;
 }
 .import-row {scroll-margin-block:8px}
 .import-job-title span,.import-confirm span {flex:1}
-.import-confirm {margin-bottom:8px;padding:4px 8px;background:#372f29;border-radius:8px;color:#f8d4a2;gap:4px;font-size:13px;word-break:keep-all}
-.history-panel .import-confirm button {min-width:44px}
+.import-confirm {margin-bottom:8px;padding:4px 8px;background:#372f29;border-radius:8px;color:#f8d4a2;gap:4px;font-size:var(--text-main);word-break:keep-all}
+.history-panel .import-confirm button {min-width:36px}
 .history-panel .import-list {padding-top:4px}
 .history-candidates {margin-bottom:12px;overflow-wrap:anywhere}
-.history-panel .import-folder summary {color:#bcd4e8;display:flex;align-items:center;gap:8px;padding:4px 0;min-height:44px}
+.history-panel .import-folder summary {color:#bcd4e8;display:flex;align-items:center;gap:8px;padding:4px 0;min-height:var(--control-hit)}
 .import-folder summary::-webkit-details-marker {display:none}
 .import-folder strong {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .import-folder summary span {color:#a8c3db}
@@ -31,20 +31,22 @@
 .history-path {padding:0 0 10px 24px}
 .import-row {display:flex;align-items:center;border-bottom:1px solid #2a4053;gap:4px}
 .import-row[data-checked=true] {background:#173c42;border-radius:8px}
-.import-check {display:grid;place-items:center;position:relative;min-width:44px;min-height:60px;cursor:pointer}
-.import-check input {appearance:none;width:22px;height:22px;margin:0;border:1px solid #668399;border-radius:6px;background:#0d1b29;cursor:pointer}
+.import-check {display:grid;place-items:center;position:relative;min-width:44px;min-height:var(--list-row);cursor:pointer}
+.import-check input {appearance:none;width:18px;height:18px;margin:0;border:1px solid #668399;border-radius:6px;background:#0d1b29;cursor:pointer}
 .import-check input:checked {background:#83e7d1;border-color:#83e7d1}
 .import-check input:focus-visible {outline:2px solid #c5edff;outline-offset:4px}
 .import-check input:disabled {opacity:.6}
 .import-check svg {display:none;position:absolute;color:#10312a;pointer-events:none}
 .import-check input:checked+svg {display:block}
-.history-panel .import-row button {min-width:0;flex:1;min-height:52px;color:inherit;justify-content:space-between;padding:5px 4px;text-align:left}
-.import-row button span {min-width:0;display:grid;gap:2px}
-.import-row strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;line-height:20px;font-weight:500}
-.import-row small,.import-row button svg {font-size:12px;line-height:18px;color:#b4cbdf}
-.import-omitted {text-align:center;font-size:13px;color:#afc8db;padding:6px;border-block:1px solid #2a4053}
+.history-panel .import-row button {min-width:0;flex:1;min-height:var(--list-row);color:inherit;justify-content:space-between;padding:5px 4px;text-align:left}
+.import-row button span {min-width:0;display:flex;align-items:center;gap:6px;flex:1}
+.import-row strong {min-width:0;flex:1}
+.import-row small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40%}
+.import-row strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--text-main);line-height:20px;font-weight:500}
+.import-row small,.import-row button svg {font-size:var(--text-sub);line-height:18px;color:#b4cbdf}
+.import-omitted {text-align:center;font-size:var(--text-main);color:#afc8db;padding:6px;border-block:1px solid #2a4053}
 .history-footer.import-actions {display:flex;gap:12px;align-items:center;padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
-.import-actions .import-count {flex:none;font-size:14px;font-weight:500}
+.import-actions .import-count {flex:none;font-size:var(--text-main);font-weight:500}
 .import-row[data-invalid=true] {background:#392e28}
 .import-row[data-invalid=true] button:disabled {opacity:1}
 .import-row[data-invalid=true] button small {color:#ffc48b}
@@ -57,8 +59,8 @@
   .import-confirm {width:100%;margin:0}
   .import-hint {padding:0}
 }
-.import-done {display:flex;align-items:center;gap:10px;font-size:16px;color:#92e9d3;margin:8px 0 20px}
+.import-done {display:flex;align-items:center;gap:10px;font-size:var(--text-main);color:#92e9d3;margin:8px 0 20px}
 .import-done svg {border-radius:50%;background:#1b514e;padding:2px}
-.history-panel .import-actions .import-count {font-size:14px}
+.history-panel .import-actions .import-count {font-size:var(--text-main)}
 .history-panel .import-row[data-checked=true]+.import-row[data-checked=true] {border-top:1px solid #244f57}
 .import-check:has(input:disabled) {cursor:default}

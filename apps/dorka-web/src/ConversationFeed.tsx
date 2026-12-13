@@ -103,7 +103,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
     previous.current=null;restore(saved??undefined);
     if(saved)locate(saved.key)?.focus({preventScroll:true});
   };
-  const linked=(task:Task,live:Room)=>{
+  const linked=(task:Task,live:Room,compact=false)=>{
     const agent=agentFor(task,live);
     const view=taskCard(task,live);
     const done=!!publicAnswer(task);
@@ -114,8 +114,8 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
       else onOpen(task);
     };
     return <button className="feed-progress" key={task.id} onClick={activate} data-tone={view.color}>
-      <span>{agent?.name||task.agent_name||'에이전트'}</span>
-      <span className="card-state">{done&&!view.flowId?'답변 보기':view.label}</span><IconChevronRight size={14}/>
+      {!compact&&<span>{agent?.name||task.agent_name||'에이전트'}</span>}
+      <span className="card-state">{done&&!view.approvalId&&!view.flowId?'답변 보기':view.label}</span><IconChevronRight size={14}/>
     </button>;
   };
   return <div className="timeline live-feed">
@@ -128,20 +128,22 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
             const me=m.sender_id===model.owner;
             const next=entries[index+1];
             const links=entry.linked.filter(t=>next?.kind!=='answer'||next.task.id!==t.id||taskCard(t,room).flowId);
+            const compact=links.length===1&&m.target_kind==='agent'&&!!m.target_name&&m.target_id===links[0].agent_id;
             return <Fragment key={entry.key}>
             {entry.key===first&&model.hasEarlier&&<button className="feed-earlier" disabled={model.olderPending}
               onClick={()=>{pin(first);earlier();}}>
               <IconMessages size={16}/>{model.olderPending?'이전 대화 불러오는 중':'이전 대화 더 보기'}
             </button>}
             <article data-entry={entry.key} tabIndex={-1} className="feed-message" data-mine={me}>
-              <div className="feed-bubble">
+              <div className="feed-bubble" data-inline={!m.body.includes('\n')&&m.body.length<=64&&!links.length}>
                 <div className="feed-meta">
                   <strong>{me?'나':m.sender_name}</strong>
                   {m.target_kind!=='all'&&m.target_name&&<span>→ {m.target_name}</span>}
+                  {compact&&linked(links[0],room,true)}
                   <Time value={entry.time}/>
                 </div>
                 <FeedText preserve={()=>pin(entry.key)} text={m.body}/>
-                {!!links.length&&<div className="feed-linked">{links.map(t=>linked(t,room))}</div>}
+                {!compact&&!!links.length&&<div className="feed-linked">{links.map(t=>linked(t,room))}</div>}
               </div>
             </article></Fragment>;
           }

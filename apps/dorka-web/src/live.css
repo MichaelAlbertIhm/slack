@@ -2,50 +2,50 @@
 .login-panel {width:min(100%,424px); background:#112132; border:1px solid #32475c; border-radius:20px; overflow:hidden; box-shadow:0 24px 64px #02091554}
 .login-art {height:clamp(100px,23dvh,192px); background-position:60% 62%; background-size:cover; mask-image:linear-gradient(#000 70%,transparent)}
 .login-body {padding:8px clamp(20px,5vw,32px) 28px}
-.login-body h1 {display:flex; align-items:center; gap:8px; font-size:30px; line-height:36px}
+.login-body h1 {display:flex; align-items:center; gap:8px; font-size:var(--text-main); line-height:36px}
 .login-body h1 svg {color:#72e1cd}
-.login-subtitle {font-size:15px; color:#c7d6e7; margin-top:-8px; word-break:keep-all}
-.login-handoff {display:flex; gap:12px; padding:16px; background:#1b3146; border-radius:12px; font-size:14px}
+.login-subtitle {font-size:var(--text-main); color:#c7d6e7; margin-top:-8px; word-break:keep-all}
+.login-handoff {display:flex; gap:12px; padding:16px; background:#1b3146; border-radius:12px; font-size:var(--text-main)}
 .login-handoff svg {flex:none; color:#8ee8d3}
-.login-handoff p {font-size:13px; line-height:21px; color:#bccfe0; margin:4px 0 0; word-break:keep-all}
-.login-primary {height:48px; color:#072b29; background:#73dec7; border-radius:12px; font-size:15px}
+.login-handoff p {font-size:var(--text-main); line-height:21px; color:#bccfe0; margin:4px 0 0; word-break:keep-all}
+.login-primary {height:32px; color:#072b29; background:#73dec7; border-radius:12px; font-size:var(--text-main)}
 .login-primary:enabled:hover {background:#98ecd9}
-.demo-tag {flex:none; padding:3px 7px; border-radius:6px; color:#b4c9dc; background:#253749; font-size:12px}
+.demo-tag {flex:none; padding:3px 7px; border-radius:6px; color:#b4c9dc; background:#253749; font-size:var(--text-sub)}
 @media(max-width:47.99em){.live.ship .header-title:has(+.demo-tag){flex:0 1 auto}.live .demo-tag{margin-right:auto}}
 .live .header-title{flex:1;min-width:0}
 .live-task{background:#142334;border:1px solid #3b5267;border-radius:8px;padding:16px;color:inherit;text-align:left;cursor:pointer}
 .live-task:hover{background:#1b2d3f}
-.live-json{font-family:var(--font-mono);font-size:12px;line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}
-.live-connection-error{position:fixed;bottom:0;left:0;right:0;padding:8px 16px;background:#542522;color:#fff;z-index:250;font-size:12px}
+.live-json{font-family:var(--font-mono);font-size:var(--text-sub);line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}
+.live-connection-error{position:fixed;bottom:0;left:0;right:0;padding:8px 16px;background:#542522;color:#fff;z-index:250;font-size:var(--text-sub)}
 /* Live workspace layout, shared by the packaged client and its review fixture. */
-.live.ship {--topbar:48px;--shell-header:48px}
+.live.ship {--topbar:36px;--shell-header:36px}
 .live.ship .mantine-AppShell-main {background:#0d1926}
-.live.ship .header-brand {color:#edf5fb; font-size:16px; font-weight:500}
+.live.ship .header-brand {color:#edf5fb; font-size:var(--text-main); font-weight:500}
 .live .header-brand svg {color:#73dfca}
-.live.ship .header-title {font-size:15px; font-weight:500; color:#eff6ff; letter-spacing:-.02em}
-.live .attention-trigger {display:inline-flex; align-items:center; gap:6px; flex:none; background:#3b3024; color:#ffda9e; border:1px solid #765534; border-radius:8px; min-height:36px; padding:0 12px; font-size:13px; cursor:pointer}
+.live.ship .header-title {font-size:var(--text-main); font-weight:500; color:#eff6ff; letter-spacing:-.02em}
+.live .attention-trigger {display:inline-flex; align-items:center; gap:6px; flex:none; background:#3b3024; color:#ffda9e; border:1px solid #765534; border-radius:8px; min-height:var(--control); padding:0 8px; font-size:var(--text-main); cursor:pointer}
 .live .attention-trigger:hover {background:#543e27}
 .live.ship .nav-scroll {padding-inline:12px}
 .live.ship .mantine-AppShell-navbar>.nav-tools,.mobile-chats .nav-tools {padding:10px 12px 4px; gap:2px}
 .live.ship .nav-tools .mantine-Button-root,html[data-style=ship] .mobile-chats .nav-tools .mantine-Button-root {
-  justify-content:flex-start; padding:0 12px; height:36px; color:#d1dfeb; font-weight:400; font-size:13px;
+  justify-content:flex-start; padding:0 12px; min-height:var(--control); height:auto; color:#d1dfeb; font-weight:400; font-size:var(--text-main);
 }
 .nav-tools .mantine-Button-inner {justify-content:flex-start}
 .nav-tools .mantine-Button-section {color:#90aabe}
 .live.ship .nav-tools .mantine-Button-root:first-child,html[data-style=ship] .mobile-chats .nav-tools .mantine-Button-root:first-child {background:#1a4146; color:#a4f3e2}
 .nav-tools .mantine-Button-root:first-child .mantine-Button-section {color:#8ce5d1}
-.nav-caption {padding:8px 20px; color:#b5c8da; font-size:13px; font-weight:500; display:flex; gap:8px; align-items:center}
-.nav-caption span {font:12px var(--font-mono); color:#a8bece}
-.live.ship .nav-footer,.mobile-chats .nav-footer {padding:16px; border-top:1px solid #2b4155; box-shadow:none}
-.live.ship .nav-footer .mantine-Button-root,.mobile-chats .nav-footer .mantine-Button-root {font-size:13px; padding-inline:8px}
+.nav-caption {padding:8px 20px; color:#b5c8da; font-size:var(--text-main); font-weight:500; display:flex; gap:8px; align-items:center}
+.nav-caption span {font:var(--text-sub) var(--font-mono); color:#a8bece}
+.live.ship .nav-footer,.mobile-chats .nav-footer {padding:10px; border-top:1px solid #2b4155; box-shadow:none}
+.live.ship .nav-footer .mantine-Button-root,.mobile-chats .nav-footer .mantine-Button-root {font-size:var(--text-main); padding-inline:8px}
 .live.ship .nav-scroll .mantine-ScrollArea-viewport>div,
 .mobile-chats .nav-scroll .mantine-ScrollArea-viewport>div {display:block!important}
-.live.ship .timeline .chat-column {row-gap:6px; padding-block:12px 16px}
+.live.ship .timeline .chat-column {row-gap:4px; padding-block:4px 8px}
 .live.ship .composer-zone {padding:4px 0 8px; background:#0d1926}
 .live.ship .composer-zone .chat-column>* {grid-column:1/-1}
-.live.ship .composer-box {padding:8px 12px 6px; background:#16293a; border:1px solid #3c556b; box-shadow:none}
+.live.ship .composer-box {padding:4px 8px; background:#16293a; border:1px solid #3c556b; box-shadow:none}
 .live.ship .composer-box:focus-within {border-color:#73dfca}
-.live.ship .composer-input textarea {min-height:28px; line-height:22px; padding:0; font-size:14px}
+.live.ship .composer-input textarea {min-height:22px; line-height:18px; padding:0; font-size:var(--text-main)}
 .live.ship .composer-hint {color:#b3c8da}
 .live.ship .agent-rail-content {gap:8px; padding-inline:12px}
 .live .agent-rail-heading {padding-inline:4px}
@@ -53,53 +53,70 @@
 .live .crew-group>header .mantine-Text-root,.agent-rail-drawer .crew-group>header .mantine-Text-root {color:#b8cddd}
 .room-start {display:grid; gap:8px; padding:clamp(16px,8dvh,88px) 16px 16px; text-align:center; justify-items:center; word-break:keep-all}
 .room-start>svg {color:#7ddbc9}
-.room-start .mantine-Button-root {max-width:100%; min-height:44px; margin-top:8px; background:#82e2cb; color:#092c29; border-radius:10px}
+.room-start .mantine-Button-root {max-width:100%; min-height:var(--control-hit); margin-top:8px; background:#82e2cb; color:#092c29; border-radius:10px}
 .room-start .mantine-Button-label {display:block; height:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:24px}
-.start-crew {display:flex; justify-content:center; align-items:flex-end; height:44px}
+.start-crew {display:flex; justify-content:center; align-items:flex-end; min-height:var(--control-hit)}
 .start-crew img {height:56px; width:auto; margin-inline:-8px; image-rendering:pixelated}
-html[data-style=ship] .mantine-Drawer-body.task-archive .mantine-Title-root {overflow-wrap:anywhere; font-size:18px}
+html[data-style=ship] .mantine-Drawer-body.task-archive .mantine-Title-root {overflow-wrap:anywhere; font-size:var(--text-main)}
 html[data-style=ship] .mantine-Drawer-body.mobile-chats {display:flex; flex-direction:column; min-height:0; flex:1; padding:0 12px}
 html[data-style=ship] .mantine-Drawer-content:has(.mobile-chats) {display:flex; flex-direction:column}
 html[data-style=ship] .mobile-chats .nav-tools {padding:4px 0}
 html[data-style=ship] .mobile-chats .nav-caption {padding:8px 12px}
-html[data-style=ship] .mobile-chats .nav-footer .mantine-Button-root {width:auto; min-height:40px}
+html[data-style=ship] .mobile-chats .nav-footer .mantine-Button-root {width:auto; min-height:var(--control-hit)}
 .mobile-dock {display:none}
 @media(max-width:47.99em){
   .live.ship {--grid-edge:10px}
   .live.ship .mantine-AppShell-header>.mantine-Group-root {padding-inline:16px; width:100%}
-  .live.ship .header-title {font-size:15px!important; line-height:24px}
-  .live.ship .attention-trigger {min-height:44px; font-size:12px; font-weight:400; background:none; border:none; padding:0 4px}
-  html[data-style=ship] .mobile-chats .nav-tools .mantine-Button-root {min-height:44px}
-  .live.ship .timeline .chat-column {row-gap:4px; padding-block:8px 12px}
-  .live.ship .composer-zone {padding:8px 0; max-height:52dvh; overflow:auto; flex:none}
-  .live.ship .composer-box {padding:8px 10px 6px}
-  .live.ship .composer-input textarea {font-size:16px; min-height:32px; padding:4px 2px}
-  .live.ship .composer-hint {font-size:12px!important; white-space:normal; padding-top:4px}
+  .live.ship .header-title {font-size:var(--text-main)!important; line-height:18px}
+  .live.ship .attention-trigger {min-height:var(--control-hit); font-size:var(--text-sub); font-weight:400; background:none; border:none; padding:0 4px}
+  html[data-style=ship] .mobile-chats .nav-tools .mantine-Button-root {min-height:var(--control-hit)}
+  .live.ship .timeline .chat-column {row-gap:4px; padding-block:4px 8px}
+  .live.ship .composer-zone {padding:4px 0; max-height:52dvh; overflow:auto; flex:none}
+  .live.ship .composer-box {padding:4px 6px}
+  .live.ship .composer-input textarea {font-size:var(--text-main); min-height:24px; padding:2px}
+  .live.ship .composer-hint {font-size:var(--text-sub)!important; white-space:normal; padding-top:4px}
   .mobile-dock {display:grid; grid-template-columns:repeat(3,1fr); flex:none; padding:0 8px env(safe-area-inset-bottom); border-top:1px solid #30485c; background:#102032}
-  .mobile-dock button {display:flex; justify-content:center; align-items:center; gap:5px; height:44px; padding:0; font-size:12px; font-weight:400; color:#d3e3f2; border:0; background:transparent; cursor:pointer}
+  .mobile-dock button {display:flex; justify-content:center; align-items:center; gap:5px; min-height:var(--list-row); padding:0; font-size:var(--text-sub); font-weight:400; color:#d3e3f2; border:0; background:transparent; cursor:pointer}
   .mobile-dock button svg {color:#85d9cf}
   .mobile-dock button:disabled {opacity:.5}
   .mobile-dock button:active {background:#29475c}
   .live.ship .chat-participants {padding-inline:8px; background:#102032}
-  html[data-style=ship] .mantine-Modal-body .mantine-Button-root,html[data-style=ship] .mantine-Drawer-body .mantine-Button-root {min-height:44px; font-size:14px; max-width:100%}
+  html[data-style=ship] .mantine-Modal-body .mantine-Button-root,html[data-style=ship] .mantine-Drawer-body .mantine-Button-root {min-height:var(--control-hit); font-size:var(--text-main); max-width:100%}
   html[data-style=ship] .mantine-Modal-body .mantine-Button-root {width:auto}
-  html[data-style=ship] .mantine-Modal-close,html[data-style=ship] .mantine-Drawer-close {height:44px; width:44px; flex:none}
-  html[data-style=ship] .mantine-Modal-body .mantine-Input-input,html[data-style=ship] .mantine-Drawer-body .mantine-Input-input {font-size:16px; min-height:44px}
-  html[data-style=ship] .mantine-Drawer-header,html[data-style=ship] .mantine-Modal-header {padding:8px 12px; min-height:56px; background:#142334; overflow-wrap:anywhere}
-  .agent-rail-drawer .agent-rail-content {gap:12px; padding:0}
+  html[data-style=ship] .mantine-Modal-body .mantine-Input-input,html[data-style=ship] .mantine-Drawer-body .mantine-Input-input {font-size:var(--text-main); min-height:var(--control-hit)}
+  html[data-style=ship] .mantine-Drawer-header,html[data-style=ship] .mantine-Modal-header {padding:4px 10px; min-height:40px; background:#142334; overflow-wrap:anywhere}
+  .agent-rail-drawer .agent-rail-content {gap:8px; padding:0}
   .agent-rail-drawer .agent-rail-heading {display:none}
 }
 @media(max-width:47.99em) and (max-height:540px){
   .live.ship .chat-participants {display:none}
-  .mobile-dock button {height:44px}
+  .mobile-dock button {min-height:var(--control-hit)}
   .live.ship .composer-zone {max-height:calc(100dvh - 156px)}
   .live.ship .composer-input textarea {max-height:64px!important; overflow-y:auto!important}
 }
 .worker-option {display:flex; gap:10px; align-items:center; width:100%; min-width:0; padding-block:3px}
-.worker-option-name {display:grid; flex:1; min-width:0; gap:3px}
+.worker-option-name {display:flex; align-items:center;flex:1;min-width:0;gap:6px}
+.worker-option-name strong {max-width:55%;flex:none}
+.live.ship .header-title {font-size:var(--text-main)}
+.live.ship .composer-hint {padding-top:3px}
 .worker-option-name strong,.worker-option-name small {overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
-.worker-option-name strong {font-weight:500; font-size:14px}
-.worker-option-name small,.worker-option [data-status] {color:#b6c8da; font-size:12px}
+.worker-option-name strong {font-weight:500; font-size:var(--text-main)}
+.worker-option-name small,.worker-option [data-status] {color:#b6c8da; font-size:var(--text-sub)}
 .worker-option [data-status=working] {color:#7be2c9}
 .worker-option [data-status=stopping],.worker-option [data-status=waiting] {color:#ffd193}
 .worker-option [data-status=attention] {color:#ffaeb4}
+@media(max-width:63.99em){
+  .live.ship .composer-hint {display:none}
+  .live.ship .composer-input textarea {min-height:22px;line-height:18px}
+}
+@media(max-height:400px) {
+  .live.ship .chat-participants {display:none}
+  .live.ship .composer-input textarea {max-height:60px!important;overflow-y:auto!important}
+}
+.live.ship .nav-scroll {min-height:0;flex:1}
+.live.ship .nav-footer,.mobile-chats .nav-footer {flex:none}
+.live.ship .nav-footer .mantine-Group-root {flex-wrap:nowrap;gap:0}
+@media(max-height:400px) and (min-width:48em) {
+  .live.ship .nav-caption,.live.ship .nav-tools,.live.ship .nav-footer {padding-block:4px}
+  .live.ship .nav-footer .mantine-Group-root:first-child {display:none}
+}

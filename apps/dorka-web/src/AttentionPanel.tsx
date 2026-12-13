@@ -61,8 +61,7 @@ export function AttentionPanel({room,pick,items,opened,reviewing,extra,onClose,o
       <strong>확인할 작업이 없습니다</strong><Button onClick={onClose}>대화로 돌아가기</Button>
     </div>}
     {items.filter(i=>!pick||(i.task.id===pick&&i.approvals.length)).map(({task,approvals,holds,problem})=><article key={task.id} className="attention-item">
-      <TaskIdentity task={task} room={room}/>
-      <h3>{task.title||'제목 없는 작업'}</h3>
+      <header><TaskIdentity task={task} room={room}/><h3 title={task.title}>{task.title||'제목 없는 작업'}</h3></header>
       {approvals.map((approval,index)=>{
         const left=remainingSeconds(approval.expires,room.server_time,elapsed);
         const label=approvalLabel(approval.kind);
@@ -179,8 +178,8 @@ export function ApprovalReview({model,room,id,approval,onClose,onTask,mobile,dem
         <p>{unresolved?'결정이 실행 도구에 전달됐는지 확인되지 않았습니다.':'작업이 종료됐거나 다른 화면에서 이미 처리됐을 수 있습니다.'}</p>
         {task&&<Button variant="default" onClick={()=>onTask(task)}>작업 상태 보기</Button>}
       </div>:task&&approval&&<>
-        <TaskIdentity room={room} task={task}/>
-        <h3>{task.title||'제목 없는 작업'}</h3>
+        <header className="decision-title"><TaskIdentity room={room} task={task}/>
+          <h3>{task.title||'제목 없는 작업'}</h3></header>
         <div className="decision-kind"><strong>{approvalLabel(approval.kind)}</strong><Countdown seconds={remaining}/></div>
         <ApprovalDetails details={approval.details}/>
       </>}

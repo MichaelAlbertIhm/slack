@@ -1,0 +1,37 @@
+/* Only two type sizes in the workspace, including UI mounted through portals.
+   Keep rem units so browser font preferences and zoom remain effective. */
+:root {
+  --text-main:.8125rem;
+  --text-sub:.75rem;
+  --control:24px;
+  --list-row:32px;
+  --control-hit:28px;
+}
+@media(max-width:63.99em),(pointer:coarse){
+  :root {--control:28px;--list-row:36px;--control-hit:32px}
+}
+html[data-style=ship] body {font-size:var(--text-main);line-height:1.4}
+html[data-style=ship] :is(.mantine-Drawer-title,.mantine-Modal-title,.mantine-InputWrapper-label,.mantine-Alert-title,.mantine-Button-label,.mantine-Title-root) {
+  font-size:var(--text-main);font-weight:500;line-height:1.4
+}
+html[data-style=ship] :is(.mantine-Badge-label,.mantine-InputWrapper-description,.mantine-InputWrapper-error,.mantine-Tooltip-tooltip,.mantine-SegmentedControl-label) {
+  font-size:var(--text-sub);font-weight:400
+}
+html[data-style=ship] :is(.mantine-Button-root,.mantine-ActionIcon-root,.mantine-CloseButton-root) {
+  font-size:var(--text-main);border-radius:5px;min-height:var(--control);height:auto
+}
+html[data-style=ship] .mantine-Button-root {padding:2px 10px;line-height:18px}
+html[data-style=ship] :is(.mantine-Input-input,.mantine-Select-option,.mantine-Combobox-option) {font-size:var(--text-main)}
+html[data-style=ship] :is(.mantine-Drawer-content,.mantine-Modal-content) :is(.mantine-Drawer-header,.mantine-Modal-header) {
+  padding:4px 10px 4px 12px;min-height:calc(var(--control-hit) + 8px)
+}
+html[data-style=ship] :is(.mantine-Drawer-close,.mantine-Modal-close) {width:var(--control-hit);height:var(--control-hit);min-height:var(--control-hit)}
+html[data-style=ship] :is(.mantine-Drawer-close,.mantine-Modal-close) svg {width:16px;height:16px}
+html[data-style=ship] :is(.mantine-Modal-body,.mantine-Drawer-body) .mantine-Input-input {min-height:var(--control-hit);height:auto;line-height:18px}
+html[data-style=ship] :is(.mantine-Modal-body,.mantine-Drawer-body) .mantine-Button-root {min-height:var(--control);height:auto}
+html[data-style=ship] :is(button,a,summary):focus-visible {outline:2px solid #83dfd0;outline-offset:-2px}
+@media(min-width:48em) and (max-width:63.99em) {
+  html[data-style=ship] {--shell-sidebar:204px}
+  .live.ship .header-brand {width:172px}
+  .live.ship {--grid-edge:12px}
+}

@@ -185,10 +185,10 @@ function SearchForm({label,value,setValue,search,busy}:{label:string;value:strin
 }
 function ChatList({chats,disabled,read}:{chats:(ChatSummary|ChatMatch)[];disabled:boolean;read:(id:string)=>void}){
   return <div className="history-chat-list">{chats.map(c=>
-    <button className="history-chat" key={c.id} disabled={disabled} onClick={()=>read(c.id)}>
-      <IconMessages size={19}/>
+    <button className="history-chat" key={c.id} title={c.title} disabled={disabled} onClick={()=>read(c.id)}>
+      <IconMessages size={14}/>
       <span className="history-chat-copy"><strong>{c.title||'제목 없는 대화'}</strong><small>{provider(c.provider)}{'project_name' in c?' · '+c.project_name:''}</small></span>
-      <IconChevronRight size={17}/>
+      <IconChevronRight size={14}/>
     </button>)}</div>;
 }
 function SectionTitle({title,count}:{title:string;count:number}){

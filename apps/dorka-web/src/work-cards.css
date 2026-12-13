@@ -1,58 +1,48 @@
 .chat-card,.project-card,.work-card {
-  box-sizing:border-box; min-width:0; border:1px solid #293d50; border-radius:7px;
-  background:#152638ed; color:#eaf2fa; font:inherit; text-align:left;
+  box-sizing:border-box;min-width:0;border:0;border-bottom:1px solid #25384b;
+  background:transparent;color:#e2edf8;font:inherit;text-align:left;
+  display:flex;align-items:center;gap:6px;min-height:var(--list-row)
 }
-.card-heading,.card-footer,.card-state,.card-action {
-  display:flex; align-items:center; gap:8px; min-width:0;
-}
-.card-heading strong,.card-summary,.card-footer>span:last-child {
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
-}
-.card-heading strong {flex:1; font-size:14px; line-height:20px; font-weight:500}
-.card-heading svg,.card-action svg {flex:none; color:inherit}
-.card-summary {display:block; color:#adc0d1; font-size:12px; line-height:18px}
-.card-footer {justify-content:space-between; min-height:24px; font-size:12px; color:#b5c8da}
-.card-state {flex:none; font-size:12px; font-weight:500; line-height:20px; gap:6px; color:var(--tone,#b9cbde)}
-.card-state::before {content:''; width:5px; height:5px; border-radius:50%; background:currentColor; flex:none}
+.card-state,.card-action,.task-state {display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex:none;font-size:var(--text-sub);line-height:16px}
+.card-state,.task-state {color:var(--tone,#b9cbde);font-weight:400}
+.card-state::before {content:'';width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
 [data-tone=teal] {--tone:#68e1c6}
 [data-tone=blue] {--tone:#91caff}
 [data-tone=orange] {--tone:#ffd193}
 [data-tone=red] {--tone:#ff9e9e}
-.chat-card {
-  display:grid; grid-template-columns:minmax(0,1fr); gap:2px; width:100%; margin:0 0 2px;
-  padding:8px 10px; min-height:60px; cursor:pointer; background:transparent; border-color:transparent;
+.chat-card {padding:3px 8px;width:100%;cursor:pointer;border-radius:4px;border-color:transparent}
+.chat-card svg,.project-card svg {color:#96b6c9;flex:none}
+.chat-card strong,.project-browse strong,.task-title,.task-owner,.card-summary {
+  white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0
 }
-.chat-card .card-heading svg {color:#93abbf}
-.chat-card .card-footer {min-height:20px}
-.chat-card:hover,.project-card:hover,.work-card:hover {background:#192b3c; border-color:#40586b}
-.chat-card.active,.project-card.active {background:#19313e; border-color:#2a4752; box-shadow:inset 2px 0 #62c8b6}
-.chat-card.active .card-heading svg,.project-card.active .card-heading svg {color:#7ce1ce}
+.chat-card strong,.project-browse strong,.task-title {flex:1;font-size:var(--text-main);font-weight:500;line-height:18px}
+.chat-card:hover,.project-card:hover,.work-card:hover {background:#1a2e40}
+.chat-card.active,.project-card.active {background:#19313e;box-shadow:inset 2px 0 #62c8b6}
+.chat-card.active svg,.project-card.active svg {color:#7ce1ce}
 .chat-card:disabled,.project-card button:disabled {opacity:.65;cursor:wait}
-.task-portrait,.participant-avatar {display:inline-block;width:20px;height:20px;border-radius:50%;flex:none;background:#2b4052}
+.task-portrait,.participant-avatar {display:inline-block;width:18px;height:18px;border-radius:50%;flex:none;background:#2b4052}
 .task-portrait,.participant-face {position:relative;overflow:hidden}
 .task-portrait img,.participant-face img {position:absolute;width:195%;height:auto;left:-47.5%;top:-57%;image-rendering:pixelated}
-.work-card {display:flex;align-items:stretch;background:#142435;container-type:inline-size}
-.work-card[data-tone=orange] {border-color:#564838;background:#21242a}
+.work-card {container-type:inline-size;align-items:stretch;gap:0}
+.work-card[data-tone=orange] {background:#22242a;border-color:#4c4031}
 .work-detail,.project-browse {
-  color:inherit;text-align:left;background:transparent;cursor:pointer;min-width:0;border:0;border-radius:inherit
+  display:flex;min-width:0;align-items:center;gap:8px;flex:1;min-height:calc(var(--list-row) - 1px);
+  padding:3px 8px;color:inherit;text-align:left;background:transparent;cursor:pointer;border:0;border-radius:4px
 }
-.work-detail {flex:1;display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:62px}
 .work-detail:hover .task-title,.project-browse:hover strong {color:#99e9d9}
-.task-main {display:grid;min-width:0;flex:1;gap:3px}
-.task-title {font-size:14px;font-weight:500;line-height:20px;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.task-meta {display:flex;gap:5px;align-items:center;min-width:0;font-size:12px;color:#becfe1;line-height:18px}
-.task-owner {flex:none;max-width:44%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.task-meta .card-summary {border-left:1px solid #344757;padding-left:7px;margin-left:2px}
-.task-side {display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:4px;flex:none}
-.task-state,.task-link {display:inline-flex;align-items:center;gap:4px;font-size:12px;line-height:18px;white-space:nowrap;font-weight:400}
-.task-state {color:var(--tone,#c3d3df)}
-.task-link {color:#adc0d1}
-.card-action {background:transparent;color:#a0e7db;border:0;border-radius:6px;font-size:13px;cursor:pointer;min-height:44px;justify-content:center;padding:0 10px;gap:4px;white-space:nowrap}
-.work-card .card-action {padding-right:12px}
-.work-card .card-action .task-link {color:#ffda9f;font-weight:500}
+.task-meta {display:flex;align-items:center;gap:4px;flex:none;max-width:26%;font-size:var(--text-sub);color:#bdcfe0;line-height:16px}
+.card-summary,.project-browse small {color:#aebfd1;font-size:var(--text-sub);line-height:16px}
+.card-summary {display:none}
+.card-action {background:transparent;color:#a0e7db;border:0;border-radius:4px;cursor:pointer;min-height:calc(var(--list-row) - 1px);justify-content:center;padding:0 7px}
+.work-card .card-action {color:#ffda9f;font-weight:500}
 .work-card .card-action:is(:hover,:focus-visible) {background:#413729}
-@container (max-width:330px) {
-  .work-detail {padding-inline:9px;gap:6px}
-  .work-card .card-action {padding-inline:4px 9px}
-  .task-owner {max-width:52%}
+@container (min-width:530px){
+  .task-meta {width:92px}
+  .card-summary {display:block;max-width:37%;margin-left:8px}
+  .task-state,.card-action {min-width:84px;justify-content:flex-end}
+}
+@container (max-width:340px) {
+  .work-detail {padding-inline:5px;gap:5px}
+  .work-card .card-action {padding-inline:3px 6px}
+  .task-state svg,.card-action svg:first-child {display:none}
 }

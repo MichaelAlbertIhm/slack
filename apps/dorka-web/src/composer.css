@@ -3,9 +3,9 @@
 }
 .compose-actions {margin-top:4px;gap:6px}
 .compose-actions button:not(.mantine-ActionIcon-root),.compose-panel button:not(.mantine-Button-root),.compose-warning {
-  border:0;cursor:pointer;background:transparent;color:#cce0f0;padding:0;font-size:14px;min-height:44px;min-width:44px;border-radius:8px
+  border:0;cursor:pointer;background:transparent;color:#cce0f0;padding:0;font-size:var(--text-sub);min-height:var(--control);min-width:40px;border-radius:8px
 }
-.compose-actions .mantine-ActionIcon-root {width:44px;height:44px;margin-left:auto;flex:none}
+.compose-actions .mantine-ActionIcon-root {width:32px;height:var(--control);min-height:var(--control);margin-left:auto;flex:none}
 .compose-actions .mantine-ActionIcon-root:enabled {color:#082f2a;background:#72dfc8}
 .compose-actions button:not(.mantine-ActionIcon-root):enabled:hover,.compose-panel button:not(.mantine-Button-root):enabled:hover {background-color:#27425a}
 .compose-modes {background:#102236;gap:0;border-radius:8px;flex:none}
@@ -16,25 +16,38 @@
 .compose-target svg,.compose-role svg {flex:none}
 .compose-target span,.compose-scope span,.compose-role span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .compose-roles {position:relative;justify-content:center;flex:none}
-.compose-roles small {position:absolute;top:0;right:0;background:#8ce6d0;color:#152637;border-radius:20px;font-size:12px;min-width:18px;line-height:18px;font-weight:700}
-.compose-scope {font-size:13px;line-height:20px;color:#bedaec;padding:0 2px 4px;justify-content:space-between}
-.compose-scope small {color:#b7cadd;font-size:12px;flex:none}
-.compose-panel {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:14px;color:#c5d8e7;word-break:keep-all;overflow-wrap:anywhere}
-.compose-panel button:is(.worker-option,.compose-role) {text-align:left;padding:6px 10px;min-height:48px;background:#192e42;gap:8px}
+.compose-roles small {position:absolute;top:-4px;right:-2px;background:#8ce6d0;color:#152637;border-radius:20px;font-size:var(--text-sub);min-width:18px;line-height:18px;font-weight:500}
+.compose-scope {font-size:var(--text-main);line-height:20px;color:#bedaec;padding:0 2px 4px;justify-content:space-between}
+.compose-scope small {color:#b7cadd;font-size:var(--text-sub);flex:none}
+.compose-panel {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:var(--text-main);color:#c5d8e7;word-break:keep-all;overflow-wrap:anywhere}
+.compose-panel button:is(.worker-option,.compose-role) {text-align:left;padding:3px 8px;min-height:var(--list-row);background:#192e42;gap:8px}
 .compose-role span {margin-left:auto}
 .compose-panel button.worker-option[aria-pressed=true] {color:#93f3df;box-shadow:inset 0 0 0 1px #528c86}
 .compose-panel button.worker-option:disabled {background:#102034;cursor:default;color:#a4b5c4}
 .compose-panel .worker-option [data-status] {flex:none}
 .compose-panel .task-portrait {flex:none}
 .compose-summary {display:grid;gap:4px;background:#102236;padding:12px;border-radius:8px}
-.compose-summary small {font-size:13px}
+.compose-summary small {font-size:var(--text-main)}
 .compose-summary p {margin:0;white-space:pre-wrap;max-height:26dvh;overflow:auto;color:#e6f1fb}
-.composer-zone .compose-warning {background:#3c3026;color:#ffdbad;padding:6px 12px;justify-content:space-between;margin-bottom:4px;text-align:left;font-size:14px}
+.composer-zone .compose-warning {background:#3c3026;color:#ffdbad;padding:6px 12px;justify-content:space-between;margin-bottom:4px;text-align:left;font-size:var(--text-main)}
 @media(max-width:47.99em){
-  .compose-actions {margin:0;gap:4px}
-  .compose-actions button:not(.mantine-ActionIcon-root) {font-size:13px}
+  .compose-actions {margin:0;gap:6px}
+  .compose-actions button:not(.mantine-ActionIcon-root) {font-size:var(--text-main)}
   .compose-actions button.compose-target {max-width:none}
 }
 @media(max-width:359px){
   .compose-target .task-portrait,.compose-target .compose-verb {display:none}
+}
+.live.ship .compose-actions .mantine-ActionIcon-root {height:var(--control);min-height:var(--control)}
+.compose-actions button {position:relative}
+.compose-actions button::after {content:"";position:absolute;inset:-3px 0}
+.compose-actions .mantine-ActionIcon-root {overflow:visible}
+.compose-actions .compose-modes button {font-size:var(--text-sub)}
+.compose-roles {border-radius:5px}
+.composer-zone {container-type:inline-size}
+@container (min-width:552px) {
+  .composer-zone .composer-box {display:grid;grid-template-columns:minmax(0,1fr) 272px;align-items:center;column-gap:8px}
+  .composer-zone .composer-input {grid-column:1;min-width:0}
+  .composer-zone .compose-actions {grid-column:2;margin-top:0}
+  .composer-zone :is(.history-reference,.compose-scope){grid-column:1/-1}
 }
