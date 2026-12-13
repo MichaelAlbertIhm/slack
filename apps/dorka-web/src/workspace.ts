@@ -1,3 +1,4 @@
+import type {Correction} from './correction.ts';
 import {ApiError} from './api.ts';
 import type {Transport,State,Room,Message} from './api.ts';
 import {Placement} from './placement.ts';
@@ -22,6 +23,7 @@ export class Workspace {
   private navigation=0;
   private refreshRequest:Promise<void>|null=null;
   private sending=new Set<string>();
+  readonly corrections=new Map<string,Correction>();
   readonly closingFlows=new Map<string,'pending'|'unknown'|'accepted'>();
   readonly approvalAttempts=new Map<string,'sending'|'unknown'|'accepted'>();
   constructor(api:Transport,owner:string,notify=()=>{}){this.api=api;this.owner=owner;this.notify=notify;}

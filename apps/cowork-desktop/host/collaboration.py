@@ -19,6 +19,10 @@ class CollaborationInput(BaseModel):
     client_id: str = Field(min_length=8, max_length=80)
 
 
+class CorrectionInput(CollaborationInput):
+    revisions: dict[str, int] = Field(min_length=1, max_length=3)
+
+
 class Collaboration:
     def __init__(self, app, store, actor, enqueue, task_input):
         self.store, self.enqueue, self.task_input = store, enqueue, task_input
@@ -29,18 +33,48 @@ class Collaboration:
                 review_task_id TEXT REFERENCES tasks(id), reviewer_id TEXT, reviewer_revision INTEGER,
                 reviewer_binding TEXT, state TEXT, note TEXT, created REAL, client_id TEXT,
                 payload TEXT, context_text TEXT, UNIQUE(requester_id,client_id))''')
+            c.execute('''CREATE TABLE IF NOT EXISTS collaboration_corrections(
+                original_id TEXT PRIMARY KEY REFERENCES collaborations(id),
+                replacement_id TEXT NOT NULL UNIQUE REFERENCES collaborations(id))''')
 
         @app.post('/api/rooms/{rid}/collaborations')
         def start(rid: str, body: CollaborationInput, user=Depends(actor)):
+            return create(rid,body,user)
+
+        @app.post('/api/rooms/{rid}/collaborations/{cid}/correction')
+        def correct(rid: str, cid: str, body: CorrectionInput, user=Depends(actor)):
+            return create(rid,body,user,cid)
+
+        def create(rid,body,user,original=''):
             with store.db(True) as c:
-                store.room(c, rid, user['id'])
+                room = store.room(c, rid, user['id'])
                 payload = body.model_dump_json()
                 old = c.execute('SELECT * FROM collaborations WHERE requester_id=? AND client_id=?',
                                 (user['id'],body.client_id)).fetchone()
                 if old:
-                    if old['room_id'] != rid or old['payload'] != payload:
+                    link = c.execute('SELECT original_id FROM collaboration_corrections WHERE replacement_id=?',
+                                     (old['id'],)).fetchone()
+                    if (old['room_id'] != rid or (link['original_id'] if link else '') != original
+                            or json.loads(old['payload']) != json.loads(payload)):
                         raise HTTPException(409,'같은 요청 ID에 다른 내용을 보낼 수 없습니다.')
                     return {'id':old['id'],'task_id':old['worker_task_id']}
+                if original:
+                    source = c.execute('SELECT * FROM collaborations WHERE room_id=? AND id=?',(rid,original)).fetchone()
+                    if not source:
+                        raise HTTPException(404,'원 협업을 이 작업실에서 찾을 수 없습니다.')
+                    if user['id'] not in (source['requester_id'],room['owner_id']):
+                        raise HTTPException(403,'요청자 또는 방 관리자만 수정 요청을 보낼 수 있습니다.')
+                    if source['state'] not in ('held','blocked') or c.execute(
+                            'SELECT 1 FROM collaboration_corrections WHERE original_id=?',(original,)).fetchone():
+                        raise HTTPException(409,'원 협업이 이미 처리됐습니다. 협업 기록을 확인하세요.')
+                    if body.source_task_id or body.source_message_id or body.history_chat_id:
+                        raise HTTPException(422,'수정 요청에는 표시된 본문만 전달할 수 있습니다.')
+                    if not self.settled(c,source):
+                        raise HTTPException(409,'원 작업의 실행 종료를 먼저 확인하세요.')
+                    roles = set(filter(None,(body.agent_id,body.reviewer_id,body.moderator_id)))
+                    if set(body.revisions)!=roles or any(
+                            self.recipient(c,rid,aid,user['id'])['revision']!=body.revisions[aid] for aid in roles):
+                        raise HTTPException(409,'참여자 또는 연결 설정이 바뀌었습니다. 역할을 다시 선택하세요.')
                 context = self.context(c,rid,body,user['id'])
                 context += store.scoreboard.brief(c,rid)
                 if body.moderator_id and body.moderator_id in (body.agent_id,body.reviewer_id):
@@ -74,6 +108,10 @@ class Collaboration:
                 store.audit(c,rid,user['id'],'collaboration.started',cid)
                 if body.moderator_id:
                     store.moderation.install(c,cid,body.moderator_id,rid,user)
+                if original:
+                    c.execute('INSERT INTO collaboration_corrections VALUES(?,?)',(original,cid))
+                    self.update(c,source,'stopped',source['note'])
+                    store.audit(c,rid,user['id'],'collaboration.corrected',original)
             return {'id':cid,'task_id':task['id']}
 
         @app.get('/api/collaborations/{cid}')
@@ -86,7 +124,16 @@ class Collaboration:
                 payload = json.loads(flow['payload'])
                 data = {key:flow[key] for key in ('id','room_id','state','worker_task_id','review_task_id','note')}
                 data.update(request_text=payload['text'],moderator_id=payload.get('moderator_id',''),
+                            agent_id=payload['agent_id'],reviewer_id=flow['reviewer_id'],
+                            settled=self.settled(c,flow),
                             can_stop=user['id'] in (flow['requester_id'],room['owner_id']),checks=[],steps=[])
+                correction = c.execute('''SELECT r.worker_task_id,r.requester_id,r.client_id
+                    FROM collaboration_corrections l JOIN collaborations r ON r.id=l.replacement_id
+                    WHERE l.original_id=? AND r.room_id=?''',(cid,flow['room_id'])).fetchone()
+                if correction:
+                    data['correction_task_id'] = correction['worker_task_id']
+                    if user['id']==correction['requester_id']:
+                        data['correction_client_id'] = correction['client_id']
                 for tid in (flow['worker_task_id'],flow['review_task_id']):
                     step = c.execute('SELECT id,title,agent_id,state FROM tasks WHERE id=? AND room_id=?',
                                      (tid,flow['room_id'])).fetchone()
@@ -135,6 +182,14 @@ class Collaboration:
                 self.update(c,row,'stopped',note or '후속 인계를 중지했습니다. 진행 중인 외부 실행의 중지 여부는 각 작업 상태를 확인하세요.')
                 store.audit(c,row['room_id'],user['id'],'collaboration.stop_requested',cid)
             return {'ok':True}
+
+    @staticmethod
+    def settled(c,flow):
+        # Losing the external result stream is not proof that the run ended.
+        return not c.execute("""SELECT 1 FROM tasks WHERE room_id=?
+            AND (id IN (?,?) OR id IN (SELECT task_id FROM moderation_checks WHERE collaboration_id=?))
+            AND state NOT IN ('completed','stopped','failed') LIMIT 1""",
+            (flow['room_id'],flow['worker_task_id'],flow['review_task_id'],flow['id'])).fetchone()
 
     def recipient(self,c,rid,aid,user):
         row = c.execute('''SELECT a.* FROM agents a JOIN members m ON m.participant_id=a.id

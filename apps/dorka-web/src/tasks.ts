@@ -40,7 +40,8 @@ export class TaskArchive {
     const current=(previous:Task)=>{
       const latest=map.get(previous.id);
       if(!latest||(latest.updated??0)<(previous.updated??0))return previous;
-      return previous.stopped_flow_id?{...latest,stopped_flow_id:previous.stopped_flow_id}:latest;
+      return previous.stopped_flow_id||previous.corrects_flow_id?
+        {...latest,stopped_flow_id:previous.stopped_flow_id,corrects_flow_id:previous.corrects_flow_id}:latest;
     };
     if(this.selected){
       const next=current(this.selected);

@@ -170,7 +170,8 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
    const f=flows.find(f=>f.id===path.split('/')[3]);
    if(!f)throw new ApiError(404,'협업 기록이 없습니다.');
    const steps=tasks.filter(t=>t.id===f.worker_task_id||t.id===f.review_task_id);
-   return structuredClone({...f,room_id:'a',steps,checks:(f.checks??[]).map((c:any)=>c.action==='hold'?{...c,quote:'버튼 위치와 색도 바꾸겠습니다.'}:c)});
+   return structuredClone({...f,room_id:'a',steps,agent_id:steps.find(t=>t.id===f.worker_task_id)?.agent_id,
+    settled:steps.every(t=>['failed','stopped','completed'].includes(t.state)),checks:(f.checks??[]).map((c:any)=>c.action==='hold'?{...c,quote:'버튼 위치와 색도 바꾸겠습니다.'}:c)});
  }
  if(method==='POST'&&path.startsWith('/api/collaborations/')&&path.includes('/stop')){
    const f=flows.find(f=>f.id===path.split('/')[3]);
@@ -378,6 +379,21 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   }
   if(body.revision!==current.revision)throw new ApiError(409,'다른 화면에서 변경됨');
   drafts.set(id,{content:structuredClone(body.content),revision:current.revision+1,updated:1});return {revision:current.revision+1};
+ }
+ if(method==='POST'&&path.endsWith('/correction')){
+   const f=flows.find(f=>f.id===path.split('/')[5]);
+   if(!f?.can_stop)throw new ApiError(403,'수정 권한이 없습니다.');
+   if(f.correction_client_id===body.client_id)return {id:'fix-'+body.client_id,task_id:f.correction_task_id};
+   if(!['held','blocked'].includes(f.state))throw new ApiError(409,'이미 처리된 협업입니다.');
+   const taskId='fix-'+body.client_id;
+   const message=appendMessage(id,body.text,{target_kind:'agent',target_id:body.agent_id});
+   tasks.unshift({room_id:id,id:taskId,agent_id:body.agent_id,title:body.text.split('\n')[0],created:message.created,
+      state:'completed',result:{text:'수정 요청을 접수했습니다. 체험판에서는 모델을 호출하지 않습니다.'},corrects_flow_id:f.id});
+   f.state='stopped';f.correction_client_id=body.client_id;f.correction_task_id=taskId;
+   for(const t of tasks)if(t.id===f.worker_task_id||t.id===f.review_task_id)t.stopped_flow_id=f.id;
+   flows.push({id:'flow-'+taskId,room_id:id,worker_task_id:taskId,request_text:body.text,message_id:message.id,state:'completed'});
+   if(loseReceipt){loseReceipt=false;throw new ApiError(0,'응답 유실');}
+   return {id:'flow-'+taskId,task_id:taskId};
  }
  if(method==='POST'&&(path.endsWith('/messages')||path.endsWith('/collaborations'))){
   if(messages.some(m=>m.id===body.client_id&&m.room_id===id))return {id:body.client_id};

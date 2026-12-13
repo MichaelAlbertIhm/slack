@@ -71,6 +71,11 @@ def install(app, store, actor, orca_owner):
                 AND ? IN (worker_task_id,review_task_id)""", (task['room_id'],tid)).fetchone()
             if flow:
                 result['stopped_flow_id'] = flow['id']
+            link = c.execute("""SELECT l.original_id FROM collaboration_corrections l
+                JOIN collaborations f ON f.id=l.replacement_id WHERE f.room_id=? AND f.worker_task_id=?""",
+                (task['room_id'],tid)).fetchone()
+            if link:
+                result['corrects_flow_id'] = link['original_id']
             return result
 
     @app.get('/api/rooms/{rid}/tasks')

@@ -1,3 +1,4 @@
+import {Correction} from '../src/correction.ts';
 import {readFlow} from '../src/moderation.ts';
 import {spawn} from 'node:child_process';import {createInterface} from 'node:readline';import assert from 'node:assert/strict';import path from 'node:path';
 import {Workspace} from '../src/workspace.ts';import {ApiError} from '../src/api.ts';
@@ -155,5 +156,18 @@ try{
  assert.equal(localRoom.room.tasks.length,1);
  await localRoom.submit();assert.equal(localRoom.room.tasks.length,2);
  assert.ok(localRoom.room.collaborations.some(c=>c.source_task_id===sample.id));
- console.log('REAL_DOMAIN_CONTROLLER_OK: result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
+ const origin=new Workspace(client,me.id);await origin.selectRoom(first);
+ const held=await readFlow(origin,activity.id);
+ assert.equal(held.state,'blocked');assert.equal(held.settled,true);
+ const preserved=structuredClone(origin.draft.content);
+ const correction=new Correction(held,origin.room,me.id);
+ correction.write('수정 요청 한 건');
+ await correction.send(client,held,origin.room,()=>{});
+ assert.ok(correction.sent,correction.error);await origin.refreshAfterWrite();
+ const closed=await readFlow(origin,activity.id);
+ assert.equal(closed.state,'stopped');assert.equal(closed.correction_task_id,correction.sent);
+ assert.equal(origin.room.tasks.filter(t=>t.title==='수정 요청 한 건').length,1);
+ assert.deepEqual(origin.draft.content,preserved);
+ assert.equal((await client.request('GET','/api/tasks/'+correction.sent)).corrects_flow_id,activity.id);
+ console.log('REAL_DOMAIN_CONTROLLER_OK: correction, result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
 }finally{child.stdin.end();}

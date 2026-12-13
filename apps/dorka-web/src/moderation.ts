@@ -42,6 +42,10 @@ export async function readFlow(w:Workspace,id:string){
   if(!room||result.room_id!==room||w.selected!==room||w.room?.room.id!==room||result.id!==id)
     throw new Error('현재 작업실의 협업 기록을 확인할 수 없습니다.');
   if(result.state==='stopped'||w.closingFlows.get(id)==='unknown')w.closingFlows.delete(id);
+  const draft=w.corrections?.get(id);
+  if(result.correction_task_id&&draft&&(
+     result.correction_task_id===draft.sent||result.correction_client_id&&result.correction_client_id===draft.request.pending?.body.client_id
+  ))w.corrections.delete(id);
   return result;
 }
 

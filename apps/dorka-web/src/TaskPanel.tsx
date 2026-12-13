@@ -174,6 +174,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
             {task.elapsed_seconds!=null&&<span>경과 {duration(task.elapsed_seconds)}</span>}
           </div>}
         </header>
+        {task.corrects_flow_id&&<button className="flow-record" onClick={()=>onProblem(task.corrects_flow_id!)}>수정 전 협업 기록<IconChevronRight size={14}/></button>}
         {closedFlow&&<button className="flow-record" onClick={()=>onProblem(closedFlow)}>후속 인계 종료 · 협업 기록<IconChevronRight size={14}/></button>}
         <TaskBody inspect={()=>{setError('');setReview(archive);}} model={model} onRequest={onRequest} key={task.id} task={task} summary={view.summary} archive={archive} busy={busy} run={run} onUpdated={onUpdated}/>
       </>}
