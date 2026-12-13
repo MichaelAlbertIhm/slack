@@ -99,6 +99,24 @@ def task_view(task, user_id, room_owner, positions=None):
     return d
 
 
+def sent_history(c, flow_id, owner, payload):
+    # Resolve only the submitted source. Never reconstruct a historical excerpt
+    # from the current transcript, execution prompt, or public messages.
+    try:
+        data = json.loads(payload)
+    except (TypeError, ValueError):
+        return None
+    chat_id = data.get('history_chat_id') if isinstance(data, dict) else None
+    if not isinstance(chat_id, str) or not chat_id:
+        return None
+    row = c.execute("""SELECT a.title,a.provider,a.tag,a.reference FROM history_chats h
+        LEFT JOIN collaboration_history a ON a.collaboration_id=? AND a.owner=h.owner AND a.chat_id=h.id
+        WHERE h.id=? AND h.owner=?""", (flow_id, chat_id, owner)).fetchone()
+    if not row:
+        return None
+    return {'archived': True, **dict(row)} if row['reference'] is not None else {'archived': False}
+
+
 def install(app, store, actor, orca_owner):
     @app.get('/api/tasks/{tid}')
     def detail(tid: str, user=Depends(actor)):
@@ -108,12 +126,17 @@ def install(app, store, actor, orca_owner):
                 raise HTTPException(404, '작업을 찾을 수 없습니다.')
             room = store.room(c, task['room_id'], user['id'])
             result = task_view(task, user['id'], room['owner_id'], queue_positions(c))
-            original = c.execute("""SELECT original.id AS message_id,original.room_id,original.seq,
+            original = c.execute("""SELECT linked.id AS flow_id,linked.requester_id,linked.payload,
+                original.id AS message_id,original.room_id,original.seq,
                 original.body AS text,CASE WHEN linked.review_task_id=t.id THEN 'reviewer' ELSE 'worker' END AS role
                 FROM tasks t """+PUBLIC_REQUEST_JOIN+""" WHERE t.id=? AND t.room_id=? AND original.id IS NOT NULL""",
                 (tid,task['room_id'])).fetchone()
             if original:
-                result['original_request'] = dict(original)
+                result['original_request'] = {key: original[key] for key in ('message_id','room_id','seq','text','role')}
+                if original['requester_id'] == task['requester_id'] == user['id']:
+                    attachment = sent_history(c, original['flow_id'], user['id'], original['payload'])
+                    if attachment:
+                        result['history_attachment'] = attachment
             result['peer_count'] = c.execute('SELECT COUNT(*) FROM peer_feedback WHERE task_id=?',(tid,)).fetchone()[0]
             flow = c.execute("""SELECT id FROM collaborations WHERE room_id=? AND state='stopped'
                 AND ? IN (worker_task_id,review_task_id)""", (task['room_id'],tid)).fetchone()

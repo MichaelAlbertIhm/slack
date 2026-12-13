@@ -383,6 +383,9 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(method==='GET'&&/^\/api\/tasks\/[^/]+$/.test(path)){const t=tasks.find(t=>t.id===path.split('/')[3]);if(!t)throw new ApiError(404,'작업 없음');
   const f=flows.find(f=>f.room_id===t.room_id&&(f.worker_task_id===t.id||f.review_task_id===t.id));
   const m=f&&messages.find(m=>m.room_id===t.room_id&&m.id===f.message_id);
+  if(location.search.includes('sent-history'))return {...structuredClone(t),history_attachment:location.search.includes('legacy')?
+   {archived:false}:{archived:true,provider:'codex',title:'디자인 시스템 점검 · 폴드 커버와 가로 화면에서 글자 크기 비교',tag:'3fce',
+    reference:'[읽기 전용 과거 대화 · 실행 재개 아님 · codex · 디자인 시스템 점검 · 폴드 커버와 가로 화면에서 글자 크기 비교]\n[user] 목록의 행 높이를 확인해 주세요.\n\n[assistant] 커버 화면에서 36px입니다.'}};
   return structuredClone(m?{...t,original_request:{room_id:m.room_id,message_id:m.id,seq:m.seq,text:m.body,role:f.review_task_id===t.id?'reviewer':'worker'}}:t);}
  if(method==='POST'&&/^\/api\/tasks\/[^/]+\/(stop|recover)$/.test(path.split('?')[0])){
   const t=tasks.find(t=>t.id===path.split('/')[3]);

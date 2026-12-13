@@ -51,3 +51,56 @@ def test_read_only_preview_selects_first_and_latest_five_then_caps_unicode_body(
     body = History.reference(source, messages).split('\n', 1)[1]
     assert len(body) == 4000 and body.endswith('🙂')
     assert '메시지 82' not in body
+
+def test_private_reference_requires_unambiguous_requester_and_current_membership(world,tmp_path):
+    client,item=imported(world,tmp_path)
+    app,(_,worker,admin,outsider),people,aid,rid,*_=world
+    with app.state.store.db(True) as c:
+        c.execute('UPDATE rooms SET owner_id=? WHERE id=?',(people[2],rid))
+    project_room=item['room_id']
+    assert client.post(f'/api/rooms/{project_room}/members',
+                       json={'kind':'human','participant_id':people[2]}).status_code==200
+    assert item['id'] not in admin.get(f'/api/rooms/{project_room}').text
+    payload={'text':'공개 요청','agent_id':aid,'history_chat_id':item['id'],'client_id':'sent-history-privacy'}
+    sent=client.post(f'/api/rooms/{rid}/collaborations',json=payload).json()
+    tid,cid=sent['task_id'],sent['id']
+    detail=f'/api/tasks/{tid}'
+    room=f'/api/rooms/{rid}'
+    for other in (admin,worker,client):
+        flow=other.get(room).json()['collaborations'][0]
+        assert 'context_text' not in flow
+        assert 'history_chat_id' not in flow and 'payload' not in flow
+        assert flow['request_text']==payload['text']
+        shared=[other.get(room),other.get(f'/api/collaborations/{cid}'),other.get(room+'/tasks'),
+                other.post(room+'/tasks/search',json={'q':'공개 요청'})]
+        if other is not client:
+            shared.append(other.get(detail))
+        for response in shared:
+            assert response.status_code==200
+            assert all(key not in response.text for key in (item['id'],'검토 결과입니다.','history_attachment'))
+    assert outsider.get(detail).status_code in (403,404)
+    own=client.get(detail).json()
+    assert own['original_request']['text']==payload['text']
+    assert item['id'] not in json.dumps(own)
+    saved=own['history_attachment']
+    assert saved['archived'] and saved['provider']=='codex' and '검토 결과입니다.' in saved['reference']
+    with app.state.store.db(True) as c:
+        context=c.execute('SELECT context_text FROM collaborations WHERE id=?',(cid,)).fetchone()[0]
+        assert context.endswith(saved['reference'])
+        c.execute("UPDATE history_chats SET title='다른 제목',body='{}' WHERE id=?",(item['id'],))
+    assert client.post(room+'/collaborations',json=payload).json()==sent
+    assert client.get(detail).json()['history_attachment']==saved
+    with app.state.store.db(True) as c:
+        c.execute('UPDATE collaborations SET review_task_id=worker_task_id WHERE id=?',(cid,))
+    assert 'history_attachment' not in client.get(detail).json()
+    with app.state.store.db(True) as c:
+        c.execute('UPDATE collaborations SET review_task_id=NULL WHERE id=?',(cid,))
+        c.execute('UPDATE history_chats SET owner=? WHERE id=?',(people[2],item['id']))
+    assert 'history_attachment' not in client.get(detail).json()
+    with app.state.store.db(True) as c:
+        c.execute('UPDATE history_chats SET owner=? WHERE id=?',(people[0],item['id']))
+        c.execute('DELETE FROM collaboration_history WHERE collaboration_id=?',(cid,))
+    assert client.get(detail).json()['history_attachment']=={'archived':False}
+    with app.state.store.db(True) as c:
+        c.execute("UPDATE members SET active=0 WHERE room_id=? AND participant_id=?",(rid,people[0]))
+    assert client.get(detail).status_code in (403,404)

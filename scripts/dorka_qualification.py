@@ -6,7 +6,7 @@ import re
 PRESERVE = (
     'users', 'rooms', 'members', 'agents', 'messages', 'tasks', 'private_drafts',
     'agent_skill_configs', 'local_api_connections', 'local_api_checks', 'connections',
-    'external_targets', 'provider_approvals', 'collaborations', 'collaboration_corrections',
+    'external_targets', 'provider_approvals', 'collaborations', 'collaboration_history', 'collaboration_corrections',
     'kpi_metrics', 'kpi_creations', 'kpi_evaluations', 'credit_assessments', 'credit_publications',
     'peer_feedback', 'feedback_disputes', 'dispute_receipts',
     'history_jobs', 'history_projects', 'history_chats',

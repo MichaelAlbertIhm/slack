@@ -200,7 +200,7 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
         <header className="history-reader-title"><span>{provider(chat.provider)} · {chat.total}개</span><h3>{chat.title||'제목 없는 대화'}</h3><Tag value={chat.tag}/></header>
         {(chat.body.limited||!!chat.body.omitted_messages)&&<p className="history-partial">가져오기 한도로 일부만 저장된 대화입니다.</p>}
         {excerpt&&chat.reference?<div className="history-attachment">
-          <strong>새 요청에 첨부할 내용</strong>
+          <strong>담당자와 지정한 검토자·모더레이터에게 전달됩니다.</strong>
           <pre>{chat.reference}</pre>
         </div>:<>
         <Transcript messages={chat.body.messages}/>
@@ -213,7 +213,7 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
         {chat.reference&&<button type="button" onClick={toggleExcerpt}>{excerpt?'기록 보기':'첨부 미리보기'}</button>}
       </div>
       <Button className="history-primary" disabled={locked} onClick={confirm}>{reference?'초안으로':'새 요청에 첨부'}</Button>
-      <p>{chat.total>6?'첫 글과 최근 5개':'저장된 대화'} 중 최대 4,000자 · 실행 재개 안 됨</p>
+      <p>{excerpt?'답변은 방에 공개됩니다. 민감한 기록은 첨부하지 마세요.':<>{chat.total>6?'첫 글과 최근 5개':'저장된 대화'} 중 최대 4,000자 · 실행 재개 안 됨</>}</p>
     </footer>}
     {view==='import'&&<ImportRecords onNewRoom={onNewRoom} history={history} busy={busy} run={run} preview={preview} read={read}
       showPreview={id=>{setPreview(id);setError('');}}
@@ -281,9 +281,11 @@ export function useHistoryTitle(model:Workspace,id:string){
 
 export function HistoryReference({model,id,active,open,remove}:{model:Workspace;id:string;active:boolean;open:()=>void;remove:()=>void}){
   const title=useHistoryTitle(model,id);
+  const draft=model.draft?.content;
+  const audience=['담당자',draft?.reviewer&&'검토자',draft?.moderator&&'모더레이터'].filter(Boolean).join('·');
   return <div className="history-reference history-chip" data-active={active}>
     <button onClick={open} title={title}><IconMessages size={17}/>
-      <span><small>{active?'작업에 첨부':'일반 대화에는 첨부되지 않음'}</small><strong>{title}</strong></span>
+      <span><small>{active?audience+'에게 전달':'일반 대화에는 첨부되지 않음'}</small><strong>{title}</strong></span>
     </button>
     <button aria-label="과거 대화 참조 해제" onClick={remove}><IconX size={18}/></button>
   </div>;

@@ -955,7 +955,9 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             messages = message_rows(c, rid, newest=True) if include_messages else []
             latest_message_seq = c.execute('SELECT COALESCE(MAX(seq),0) FROM messages WHERE room_id=?', (rid,)).fetchone()[0]
             objects = [dict(r) for r in c.execute('SELECT * FROM objects WHERE room_id=? ORDER BY position', (rid,))]
-            audit = [dict(r) for r in c.execute('SELECT * FROM audit WHERE room_id=? ORDER BY id DESC LIMIT 30', (rid,))]
+            audit = [dict(r) for r in c.execute("""SELECT id, room_id, actor_id, action,
+                CASE WHEN action='history.imported' THEN '' ELSE target_id END AS target_id, created
+                FROM audit WHERE room_id=? ORDER BY id DESC LIMIT 30""", (rid,))]
         if unchanged:
             for task in tasks:
                 task.pop('result')

@@ -135,7 +135,12 @@ try{
  goal.values={name:'미해결 항목',criterion:'확인된 문제만 집계',baseline:'12',target:'0',unit:'건'};
  const metricId=await goal.submit(next);assert.ok(metricId,goal.error);
  assert.equal(next.room.scoreboard.metrics[0].value,12);
- await next.submit();assert.equal(next.room.collaborations[0].history_chat_id,history.chat.id);
+ await next.submit();
+ const submitted=next.room.collaborations[0];
+ assert.ok(!('history_chat_id' in submitted)&&!('context_text' in submitted));
+ const sentDetail=await client.request('GET','/api/tasks/'+submitted.worker_task_id);
+ assert.deepEqual(sentDetail.history_attachment,{archived:true,title:history.chat.title,provider:'codex',tag:'',reference:history.chat.reference});
+ assert.ok(!JSON.stringify(sentDetail).includes(history.chat.id));
  assert.equal(next.draft.content.history_chat_id,'');
  const completed=await finishApproved();
  const evidence=await client.request('$TICK','');

@@ -108,6 +108,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
     return ()=>cancelAnimationFrame(frame);
   },[opened,suspended]);
   const task=archive.selected;
+  const attachment=task?.history_attachment;
   const confirm=!!task&&task.can_stop&&confirmation===task.state;
   useLayoutEffect(()=>{if(!confirm)setConfirmation('');},[confirm,task?.id]);
   const original=task&&taskOriginal(task,room);
@@ -241,6 +242,11 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
           <summary>{original.role==='reviewer'?'최초 요청':'원 요청'} <span>#{original.seq}</span></summary>
           <div className="feed-text" dir="auto"><Highlight text={original.text} hit={requestHit}/></div>
         </details>}
+        {attachment&&(attachment.archived?<details key={'sent-'+task.id} className="archive-attachment">
+          <summary><span>보낸 첨부</span><small>{attachment.provider==='codex'?'Codex':attachment.provider==='claude'?'Claude':attachment.provider}</small>
+            <strong>{attachment.title||'제목 없는 대화'}</strong>{attachment.tag&&<code>#{attachment.tag}</code>}</summary>
+          <div className="feed-text" dir="auto">{attachment.reference}</div>
+        </details>:<div className="archive-unavailable">보낸 첨부 · 당시 발췌 미보관</div>)}
         <button className="peer-entry" onClick={e=>{restoreChild.current=e.currentTarget;discuss(task.id);}}>동료 피드백
           <span>{model.peers.get(task.id)?.dirty?'작성 중':task.peer_count?`${task.peer_count}건`:''}</span><IconChevronRight size={14}/>
         </button>
