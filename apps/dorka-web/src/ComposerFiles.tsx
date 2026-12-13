@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {DragEvent,ClipboardEvent} from 'react';
 import {IconChevronRight,IconPaperclip,IconX,IconFileText,IconPhoto} from '@tabler/icons-react';
 import type {Workspace} from './workspace';
@@ -10,6 +10,13 @@ const limit=2*1024*1024;
 const accept='.txt,.md,.markdown,.csv,.tsv,.log,.json,.jsonl,.yaml,.yml,.toml,.xml,.html,.css,.scss,.sql,.py,.js,.jsx,.ts,.tsx,.rs,.go,.java,.kt,.c,.h,.cpp,.cs,.rb,.sh,.ps1,.diff,.patch,.ini,.vue,.swift,.dart,.r,.pdf,.png,.jpg,.jpeg,.webp';
 const size=(n:number)=>n<1024?n+' B':n<1024*1024?Math.ceil(n/1024)+' KB':(n/1024/1024).toFixed(1)+' MB';
 const format=(f:FileRef)=>f.kind==='pdf'?'PDF 본문':f.kind==='text'?'텍스트':'이미지';
+// Preserve the revision and extension when neighboring files have a shared prefix.
+export function FileLabel({value}:{value:string}){
+  const chars=Array.from(value);
+  return chars.length<=12?<bdi>{value}</bdi>:<bdi className="file-label" title={value}>
+    <span>{chars.slice(0,-8).join('')}</span><span>{chars.slice(-8).join('')}</span>
+  </bdi>;
+}
 export function fileSummary(files:FileRef[]){
   return files[0].name+(files.length>1?' 외 '+(files.length-1)+'개':'')+' · '+size(files.reduce((n,f)=>n+f.size,0));
 }
@@ -28,6 +35,21 @@ export function useTaskFiles({model,draft,edit,open,close,expired,blocked,demo}:
   const [status,setStatus]=useState('');
   const [error,setError]=useState('');
   const [active,select]=useState<FileRef>();
+  const backButton=useRef<HTMLButtonElement>(null);
+  const prior=useRef<string|undefined>(undefined);
+  const entries=useRef(new Map<string,HTMLButtonElement>());
+  const register=(id:string)=>(node:HTMLButtonElement|null)=>{
+    if(node)entries.current.set(id,node);
+    else entries.current.delete(id);
+  };
+  useLayoutEffect(()=>{
+    const id=prior.current;
+    prior.current=active?.id;
+    if(!id&&!active)return;
+    const el=active?backButton.current:entries.current.get(id!);
+    el?.focus({preventScroll:true});
+    el?.scrollIntoView({block:'nearest'});
+  },[active]);
   const [preview,setPreview]=useState('');
   const [drag,setDrag]=useState(false);
   const input=useRef<HTMLInputElement>(null);
@@ -44,7 +66,7 @@ export function useTaskFiles({model,draft,edit,open,close,expired,blocked,demo}:
     if(!active)return;
     let current=true;
     void model.api.request<{content:string}>('GET',path+'/'+active.id)
-      .then(v=>{if(current)setPreview(v.content);}).catch(err=>{if(current){fail(err);select(undefined);}});
+      .then(v=>{if(current)setPreview(v.content);}).catch(err=>{if(current)fail(err);});
     return ()=>{current=false;};
   },[active,model,path]);
   const upload=async(list:File[])=>{
@@ -89,6 +111,7 @@ export function useTaskFiles({model,draft,edit,open,close,expired,blocked,demo}:
     });
   };
   const show=()=>{select(undefined);setError('');open();};
+  const back=()=>{setError('');select(undefined);};
   const inspect=(f:FileRef)=>{setError('');setPreview('');select(f);};
   const paste=(e:ClipboardEvent)=>{
     if(!e.clipboardData.files.length)return;
@@ -104,20 +127,20 @@ export function useTaskFiles({model,draft,edit,open,close,expired,blocked,demo}:
     onClick={show} disabled={blocked}><IconPaperclip size={16}/></button>;
   const chip=available&&!!files.length&&<div className="compose-files">
     <button aria-label={'첨부 확인 · '+fileSummary(files)} onClick={show}><IconPaperclip size={14}/>
-      <bdi>{files[0].name}</bdi>{files.length>1&&<span>+{files.length-1}</span>}<small>담당자 전용</small></button>
+      {files.length>1?<bdi>파일 {files.length}개</bdi>:<FileLabel value={files[0].name}/>} <small>담당자 전용</small></button>
     {files.length===1&&<button disabled={gated} aria-label="첨부 파일 제거" onClick={()=>remove(files[0])}><IconX size={14}/></button>}
   </div>;
   const sheet=<div className="files-sheet">
     {error&&<span className="file-error" role="alert">{error}</span>}
     {status&&<span role="status">{status}</span>}
-    {active?<><button className="compose-role" onClick={()=>select(undefined)}>‹ 목록 · {active.name}</button>
-      {!preview?<span role="status">읽는 중…</span>:active.kind.startsWith('image/')?
+    {active?<><button ref={backButton} className="compose-role" onClick={back}>‹ 목록 · {active.name}</button>
+      {error?null:!preview?<span role="status">읽는 중…</span>:active.kind.startsWith('image/')?
         <img alt={active.name} src={preview}/>:<pre tabIndex={0} aria-label="전달할 본문">{preview}</pre>}</>:
     <>
       {files.map(f=><div className="file-entry" key={f.id}>
-        <button onClick={()=>inspect(f)} aria-label={f.name+' 미리보기'}>
+        <button ref={register(f.id)} onClick={()=>inspect(f)} aria-label={f.name+' 미리보기'}>
           {f.kind.startsWith('image/')?<IconPhoto size={16}/>:<IconFileText size={16}/>}
-          <bdi>{f.name}</bdi><small>{format(f)} · {size(f.size)}</small><IconChevronRight size={14}/>
+          <FileLabel value={f.name}/><small>{format(f)} · {size(f.size)}</small><IconChevronRight size={14}/>
         </button>
         <button onClick={()=>remove(f)} disabled={gated} aria-label={f.name+' 제거'}><IconX size={15}/></button>
       </div>)}
@@ -135,5 +158,5 @@ export function useTaskFiles({model,draft,edit,open,close,expired,blocked,demo}:
       {!!files.length&&<button className="compose-role file-done" onClick={close} disabled={!!status}>완료 · {files.length}개</button>}
     </>}
   </div>;
-  return {sheet,chip,attach,dropArea,paste,inspect,active,back:()=>select(undefined),busy:!!status,uploading};
+  return {sheet,chip,attach,dropArea,paste,inspect,register,active,back,busy:!!status,uploading};
 }

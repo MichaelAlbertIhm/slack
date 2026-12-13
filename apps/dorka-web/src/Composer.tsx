@@ -2,7 +2,7 @@ import React,{useLayoutEffect,useEffect,useRef,useState} from 'react';
 import {ActionIcon,Badge,Button,Modal,Stack,Textarea} from '@mantine/core';
 import {IconAdjustmentsHorizontal,IconArrowUp,IconChevronDown,IconChevronRight,IconX} from '@tabler/icons-react';
 import {effortName} from './CodexOptions';
-import {useTaskFiles,fileSummary} from './ComposerFiles';
+import {useTaskFiles,FileLabel,fileSummary} from './ComposerFiles';
 import {ApiError} from './api';
 import {characterImage} from './characters';
 import type {CrewCardData} from './crew';
@@ -206,7 +206,7 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
         {!hideTarget&&<button ref={picker} className="compose-target" disabled={noWorker} data-required={missing&&!!c.text.trim()} onClick={pick}
           aria-label={c.recipient||!task?target+' 변경 · '+label:label} title={noWorker?'관리자만 작업자를 배치할 수 있습니다.':label+(engine?' · '+engine:'')} aria-description={engine||undefined} aria-haspopup="dialog">
           {selected&&<span className="task-portrait"><img src={characterImage(selected.character)} alt=""/></span>}
-          {selected?<CrewName agent={selected}/>:<span>{missing&&!noWorker?<>{crew.length?'담당자':'작업자'}<span className="compose-verb">{crew.length?' 선택':' 배치'}</span></>:label}</span>}{engine&&<span className="compose-engine" data-pinned={!!pinned}>{engine}</span>}{!noWorker&&<IconChevronDown size={14}/>}
+          {selected?<CrewName agent={selected}/>:<span>{missing&&!noWorker?<>{crew.length?'담당자':'작업자'}<span className="compose-verb">{crew.length?' 선택':' 배치'}</span></>:label}</span>}{engine&&<span className="compose-engine" data-pinned={!!pinned}>{engine.length>12?<><span>{engine.slice(0,-5)}</span><span>{engine.slice(-5)}</span></>:engine}</span>}{!noWorker&&<IconChevronDown size={14}/>}
         </button>}
         {task&&(!!crew.length||!!extra)&&<button className="compose-roles" aria-label="작성 옵션" aria-haspopup="dialog" title="검토자와 모더레이터" onClick={()=>setPanel('options')}>
           <IconAdjustmentsHorizontal size={16}/>{extra>0&&<small>{extra}</small>}
@@ -221,7 +221,7 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
     <div className="compose-panel">
       {(panel==='files'||panel==='public'&&files.active)&&files.sheet}
       {panel==='public'&&review&&!files.active&&<section className="compose-public">
-        <strong>{roomTitle}</strong>
+        <strong tabIndex={-1} data-autofocus>{roomTitle}</strong>
         {containsImportedText(review.content.text)&&<span>본문 속 과거 대화도 방 참여자 모두에게 보입니다.</span>}
         {!!review.external?.length&&<section className="file-review">
           {review.external.map(r=><bdi key={r.id}>{r.role} · {name(r.id)} · {r.account} · {r.model}</bdi>)}
@@ -235,15 +235,15 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
         {review.content.mode&&!!review.content.files?.length&&<section className="file-review">
           <span>파일 수신 · {name(review.content.recipient)}</span>
           {!threadChange&&!review.external?.some(r=>r.id===review.content.recipient)&&<bdi>{[reviewAccount||reviewProvider,reviewWorker?.thread_title,reviewModel].filter(Boolean).join(' · ')}</bdi>}
-          {review.content.files.map(f=><button key={f.id} className="compose-role" onClick={()=>files.inspect(f)} aria-label={f.name+' 전달 내용 확인'}>
-            <bdi>{f.name}</bdi><span>{f.kind==='pdf'?'추출한 본문':f.kind==='text'?'텍스트':'이미지'}</span><IconChevronRight size={14}/>
+          {review.content.files.map(f=><button key={f.id} ref={files.register(f.id)} className="compose-role" onClick={()=>files.inspect(f)} aria-label={f.name+' 전달 내용 확인'}>
+            <FileLabel value={f.name}/><span>{f.kind==='pdf'?'추출한 본문':f.kind==='text'?'텍스트':'이미지'}</span><IconChevronRight size={14}/>
           </button>)}
           <small>파일은 담당자에게만 전달합니다. 본문과 답변은 방 전체에 공개되며 연결된 서비스에 남을 수 있습니다.</small>
           {review.content.files.some(f=>f.kind.startsWith('image/'))&&<small>이미지 입력을 지원하는 모델이 필요합니다.</small>}
         </section>}
         <div tabIndex={0} aria-label="공개할 본문">{review.content.text}</div>
         <div className="public-actions">
-          <Button data-autofocus variant="default" onClick={()=>{if(review.retryId){setPanel('retry');showReview(undefined);}else{refocus.current=true;close();}}}>
+          <Button variant="default" onClick={()=>{if(review.retryId){setPanel('retry');showReview(undefined);}else{refocus.current=true;close();}}}>
             {review.retryId?'돌아가기':threadChange||review.external?.length||review.content.files?.length?'돌아가서 수정':'본문 수정'}
           </Button>
           <Button color="orange" variant="light" disabled={busy} onClick={()=>attempt(review.retryId,review)}>{threadChange?'설정 변경 후 전송':review.external?.length?'외부 API로 전송':review.content.mode&&review.content.files?.length?'첨부와 함께 전송':'방에 공개 전송'}</Button>

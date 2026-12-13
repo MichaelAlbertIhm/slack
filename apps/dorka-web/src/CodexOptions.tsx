@@ -1,4 +1,4 @@
-import {useState,useEffect} from 'react';
+import {useState,useEffect,useRef,useLayoutEffect} from 'react';
 import type {Agent,Transport} from './api';
 import type {DraftContent,RunModel} from './draft';
 import {IconCheck,IconPhoto} from '@tabler/icons-react';
@@ -14,6 +14,14 @@ export function CodexOptions({api,account,person,worker,content,blocked,back,pic
   const current=content.run_model?.agent_id===worker.id?content.run_model:undefined;
   const [cursor,select]=useState(current?.model??'');
   const [level,choose]=useState(current?.effort??'');
+  const choice=useRef<HTMLDivElement>(null);
+  const move=useRef(false);
+  useLayoutEffect(()=>{
+    if(!move.current||!choice.current)return;
+    move.current=false;
+    choice.current.focus({preventScroll:true});
+    choice.current.scrollIntoView({block:'nearest'});
+  });
   const [list,setList]=useState<Entry[]>([]);
   const [query,filter]=useState('');
   const [error,fail]=useState('');
@@ -34,21 +42,22 @@ export function CodexOptions({api,account,person,worker,content,blocked,back,pic
     pick(worker.id,{agent_id:worker.id,agent_revision:worker.revision,connection_id,target_id,
       model:selected.model,effort:level});
   };
-  return <div className="role-picker codex-options">
-    <button className="compose-role" onClick={back}>‹ {person} · Codex</button>
+  return <div className="role-picker model-picker codex-options">
+    <button autoFocus className="compose-role" onClick={back}>‹ {person} · Codex</button>
     {(worker.thread_title||account)&&<small className="codex-thread"><bdi>{[account,worker.thread_title].filter(Boolean).join(' · ')}</bdi></small>}
     <button className="compose-role" disabled={blocked} onClick={()=>pick(worker.id)}>현재 대화 설정 유지</button>
     {error?<><small role="alert">{error}</small><button className="compose-role" onClick={()=>retry(n=>n+1)}>목록 다시 읽기</button></>:
      !list.length?<small role="status">모델 목록 확인 중…</small>:<>
-       {list.length>6&&<input className="codex-query" aria-label="모델 검색" placeholder="모델 검색" value={query} onChange={e=>filter(e.target.value)}/>}
+       {list.length>6&&<input className="codex-query" aria-label="모델 검색" placeholder="모델 검색" value={query} onChange={e=>{filter(e.target.value);e.target.scrollIntoView({block:'start'});}}/>}
        <div className="role-list">
         {visible.map(row=><button key={row.model} className="compose-role route-option" aria-pressed={row.model===cursor}
-          disabled={blocked||!!image&&!row.images} onClick={()=>{select(row.model);choose(row.default_effort);}}>
-          <bdi>{row.model}</bdi>{row.images?<IconPhoto size={14} aria-label="이미지 지원"/>:<small>텍스트</small>}
+          disabled={blocked||!!image&&!row.images} onClick={()=>{move.current=true;select(row.model);choose(row.default_effort);}}>
+          <bdi>{row.model}</bdi>{row.images?<IconPhoto size={14} aria-label="이미지 지원"/>:<small>{image?'이미지 미지원':'텍스트'}</small>}
           {row.model===cursor&&<IconCheck size={15}/>}
         </button>)}
         {!visible.length&&<small role="status">일치하는 모델이 없습니다.</small>}
        </div>
+       <div className="codex-apply" ref={choice} tabIndex={-1}>
        {selected&&<div className="codex-choice">
         <bdi>{selected.model}</bdi>
         {!!selected.efforts.length&&<label>추론 강도<select value={level} onChange={e=>choose(e.target.value)}>
@@ -59,6 +68,7 @@ export function CodexOptions({api,account,person,worker,content,blocked,back,pic
        <small>전송하면 이 Codex 대화의 다음 요청에도 적용됩니다.</small>
        <button className="compose-role use-codex" disabled={blocked||!selected||!!image&&!selected.images||
         !!level&&!selected.efforts.includes(level)} onClick={apply}>작성창에 적용</button>
+       </div>
      </>}
   </div>;
 }

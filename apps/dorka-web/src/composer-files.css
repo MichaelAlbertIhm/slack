@@ -30,3 +30,17 @@
 .file-review button.compose-role bdi {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .file-review button.compose-role span {flex:none}
 .compose-panel .files-sheet button.file-done {justify-content:center;background:#235052;color:#a9f4df}
+:is(.file-entry,.file-review,.compose-files) bdi.file-label {display:inline-flex;min-width:0;align-items:baseline;text-align:left}
+:is(.file-entry,.file-review,.compose-files) bdi.file-label span:first-child {min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+.file-label span:last-child {flex:none}
+.file-review button.compose-role,.file-entry>button:first-child {container-type:inline-size}
+@container (max-width:17em){
+ .file-entry>button:first-child>small,.file-review button.compose-role>span {display:none}
+ .file-entry button:first-child>bdi,.file-review button.compose-role>bdi {flex:1}
+}
+@container (max-width:12em){
+ .file-entry>button:first-child>svg,.file-review button.compose-role>svg {display:none}
+}
+@media(max-height:420px){
+ .files-sheet pre {overflow:visible;max-height:none}
+}

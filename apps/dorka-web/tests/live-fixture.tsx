@@ -588,6 +588,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  }
  if(path==='/api/connections/sample-codex/models')return {models:[
    {model:'codex-sample',efforts:['low','medium','high'],default_effort:'medium',images:true},
+   ...(location.search.includes('many-models')?Array.from({length:30},(_,i)=>({model:'codex-for-mobile-usability-2026-build-'+(100+i),efforts:['low','medium','high'],default_effort:'medium',images:true})):[]),
    {model:'codex-text-sample',efforts:['low','high'],default_effort:'low',images:false}
  ]};
  if(path.startsWith('/api/connections/')){

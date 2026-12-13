@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react';
+import {useLayoutEffect,useRef,useState} from 'react';
 import {IconCheck,IconSearch,IconX} from '@tabler/icons-react';
 import {crewStates,type CrewCardData} from './crew';
 import {characterImage} from './characters';
@@ -23,7 +23,7 @@ export function RosterSearch({value,label,onChange}:{value:string;label:string;o
   const field=useRef<HTMLInputElement>(null);
   return <div className="roster-search">
     <IconSearch size={15}/><input aria-label={label} ref={field} placeholder={label==='모델 검색'?label:'이름·역할·서비스·소유자'} value={value}
-      onChange={e=>onChange(e.target.value)} maxLength={100} enterKeyHint="search"/>
+      onChange={e=>{onChange(e.target.value);if(e.target.closest('.model-picker'))e.target.scrollIntoView({block:'start'});}} maxLength={100} enterKeyHint="search"/>
     {value&&<button aria-label={label+' 지우기'} onClick={()=>{onChange('');field.current?.focus();}}><IconX size={15}/></button>}
   </div>;
 }
@@ -46,6 +46,31 @@ export function RolePicker({crew,role,c,pick,place,routes}:Props){
   const selected=crew.find(a=>a.id===choosing);
   const {api,worker}=route(choosing);
   const rows=useRef<HTMLDivElement>(null);
+  // The visual viewport can shrink after the search field is focused.
+  useLayoutEffect(()=>{
+    if(!choosing)return;
+    const panel=document.querySelector('.compose-sheet .mantine-Modal-body:has(.model-picker)');
+    if(!panel)return;
+    const observer=new ResizeObserver(()=>{
+      const el=document.activeElement;
+      if(el instanceof HTMLInputElement&&panel.contains(el))el.scrollIntoView({block:'start'});
+    });
+    observer.observe(panel);
+    return ()=>observer.disconnect();
+  },[choosing]);
+  const previous=useRef({id:'',top:0});
+  useLayoutEffect(()=>{
+    const list=rows.current;
+    if(!list||!previous.current.id)return;
+    const {id,top}=previous.current;
+    previous.current.id='';
+    list.scrollTop=top;
+    const agent=[...list.querySelectorAll<HTMLElement>('[data-agent]')].find(r=>r.dataset.agent===id);
+    const button=agent?.nextElementSibling;
+    const focus=button instanceof HTMLButtonElement&&!button.disabled?button:list.querySelector<HTMLElement>('button:enabled');
+    focus?.focus({preventScroll:true});
+    focus?.scrollIntoView({block:'nearest'});
+  },[choosing]);
   const search=query.trim();
   if(selected&&worker?.binding?.provider==='codex'&&worker.binding.target_id&&routes?.codex){
     return <CodexOptions key={worker.id+':'+worker.revision} api={routes.codex} account={routes.accounts?.find(x=>x.id===worker.binding.connection_id)?.name} person={fullName(selected)} worker={worker}
@@ -55,8 +80,8 @@ export function RolePicker({crew,role,c,pick,place,routes}:Props){
   if(selected&&api&&worker){
     const options=api.models.filter(m=>m.toLowerCase().includes(filter.trim().toLowerCase()));
     const current=(c.run_model?.agent_id===worker.id&&c.run_model.model)||worker.binding.model;
-    return <div className="role-picker">
-      <button className="compose-role" onClick={()=>choose('')}>‹ 담당자 · {fullName(selected)}</button>
+    return <div className="role-picker model-picker">
+      <button autoFocus className="compose-role" onClick={()=>choose('')}>‹ 담당자 · {fullName(selected)}</button>
       <small className="route-context">{api.name} · 이번 요청만 변경</small>
       {(api.models.length>6||filter)&&<RosterSearch value={filter} label="모델 검색" onChange={filterModels}/>}
       <div className="role-list">
@@ -97,8 +122,8 @@ export function RolePicker({crew,role,c,pick,place,routes}:Props){
         if(!model)return row;
         return <div key={a.id} className="route-row">{row}
           <button className="route-model" aria-label={fullName(a)+' 모델 선택 · '+(codex?'Codex':'기본 '+model)}
-            title={model} disabled={!!reason} onClick={()=>{choose(a.id);filterModels('');}}>
-            <bdi>{selected&&c.run_model?.model||model}</bdi>⌄
+            title={model} disabled={!!reason} onClick={()=>{previous.current={id:a.id,top:rows.current?.scrollTop??0};choose(a.id);filterModels('');}}>
+            <bdi>{selected&&c.run_model?.model||model}</bdi><span aria-hidden>⌄</span>
           </button>
         </div>;
       })}

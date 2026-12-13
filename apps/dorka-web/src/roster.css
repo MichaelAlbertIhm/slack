@@ -66,5 +66,23 @@ html[data-style=ship] .compose-sheet .mantine-Modal-body:has(.role-picker) {disp
 .codex-choice select,.codex-query {border:1px solid #40607c;background:#162c40;color:#d3e4f0;border-radius:5px;min-height:var(--control-hit);padding-inline:6px;font-size:var(--text-sub);max-width:100%}
 .compose-panel .codex-options button.use-codex {justify-content:center;background:#255A5C;color:#bafbef}
 .codex-options button:disabled {opacity:.55}
-.codex-options .role-list {min-height:var(--list-row)}
-html[data-style=ship] .compose-sheet .mantine-Modal-body:has(.codex-options) {overflow-y:auto}
+.codex-apply {display:grid;gap:6px;scroll-margin-block:6px}
+.codex-apply:focus-visible {outline:1px solid #86c9cc}
+html[data-style=ship] .compose-sheet .mantine-Modal-body:has(.model-picker) {display:block;overflow-y:auto}
+.model-picker .role-list {overflow:visible}
+.model-picker .route-option :is(small,svg) {flex:none}
+.model-picker .route-option {white-space:normal}
+.model-picker .codex-thread {white-space:normal;overflow-wrap:anywhere}
+.route-row .route-model span {align-self:center;line-height:1;transform:translateY(-.15em)}
+.role-picker {container-type:inline-size}
+@container(max-width:16em) {
+ .route-row .worker-option-name small {display:none}
+ .route-row {grid-template-columns:minmax(0,1fr) minmax(0,44%)}
+ .route-row button.worker-option .task-portrait {display:none}
+ .role-list .worker-option [data-status] {max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+.compose-actions .compose-target .compose-engine:has(span) {display:flex}
+.compose-engine span:first-child {min-width:0}
+.compose-engine span:last-child {flex:none;max-width:55%}
+.live.ship .composer-zone .compose-actions .compose-modes button {padding-inline:5px}
+.model-picker input {scroll-margin-top:6px}
