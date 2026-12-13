@@ -107,7 +107,12 @@ def create_web_app(data_dir, static_dir, origin='http://127.0.0.1:14630', *,
         if request.headers.get('origin') not in (None, origin):
             return error(403, 'Origin denied')
         if request.headers.get('sec-fetch-site') == 'cross-site':
-            return error(403, 'Cross-site request denied')
+            # External links can open the static shell. Only its own subsequent
+            # same-origin requests may establish a session or access the API.
+            if not (request.method == 'GET' and request.url.path == '/'
+                    and request.headers.get('sec-fetch-mode') == 'navigate'
+                    and request.headers.get('sec-fetch-dest') == 'document'):
+                return error(403, 'Cross-site request denied')
         if request.url.path.startswith('/api/'):
             if request.headers.get('x-dorka-request') != '1':
                 return error(403, 'Dorka request header required')

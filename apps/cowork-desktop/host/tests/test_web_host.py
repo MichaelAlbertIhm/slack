@@ -76,6 +76,31 @@ def test_stale_account_cannot_send_as_new_identity(tmp_path):
         assert client.post('/api/rooms', json={'name':'correct identity'}).status_code == 200
 
 
+def test_external_link_opens_only_the_top_level_shell(tmp_path):
+    (tmp_path/'index.html').write_text('<title>Dorka</title>')
+    app = create_web_app(tmp_path, tmp_path, worker=False, google_factory=lambda _: VerifiedGoogle('alice'))
+    link = {'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document'}
+    with TestClient(app, base_url=ORIGIN) as client:
+        shell = client.get('/', headers=link)
+        assert shell.status_code == 200 and shell.text == '<title>Dorka</title>'
+        assert 'set-cookie' not in shell.headers
+        assert "frame-ancestors 'none'" in shell.headers['content-security-policy']
+        for overrides in ({'sec-fetch-dest': 'iframe'}, {'sec-fetch-mode': 'cors'},
+                          {'host': 'wrong.invalid'}, {'origin': 'https://other.invalid'}):
+            assert client.get('/', headers=link | overrides).status_code == 403
+        assert client.get('/', headers={'sec-fetch-site': 'cross-site'}).status_code == 403
+        assert client.post('/', headers=link).status_code == 403
+        client.headers.update(HEADERS)
+        for path in ('/api/auth/status', '/api/state', '/dorka.js', '/healthz'):
+            assert client.get(path, headers=link).status_code == 403
+        assert client.post('/api/auth/google/start', headers=link).status_code == 403
+        assert COOKIE not in client.cookies
+        client.headers['sec-fetch-site'] = 'same-origin'
+        login(client)
+        assert client.post('/api/auth/logout', headers=link).status_code == 403
+        assert client.get('/api/auth/status').json()['authenticated'] is True
+
+
 def test_managed_health_and_production_assets(tmp_path):
     (tmp_path/'index.html').write_text('<title>Dorka</title><script src="/dorka.js"></script>')
     (tmp_path/'dorka.js').write_text('/* production fixture */')
