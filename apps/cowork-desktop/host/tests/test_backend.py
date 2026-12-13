@@ -311,3 +311,47 @@ def test_cursor_query_uses_index_and_measure_local_requests(world):
         timings.append((time.perf_counter() - start) * 1000)
         assert response.status_code == 200 and len(response.json()['messages']) == 1
     print(f'\nLocal TestClient 10k-message cursor read, n=30: median={statistics.median(timings):.2f} ms, p95={sorted(timings)[28]:.2f} ms, bytes={len(response.content)}')
+
+def test_message_search_scoped_literal_and_stable_on_append(world):
+    app,clients,people,_,rid,_,_=world
+    path=f'/api/rooms/{rid}/messages/search'
+    from desktop_host import ROUTES
+    assert ROUTES.fullmatch(path) and not ROUTES.fullmatch(path+'/extra')
+    with app.state.store.db(True) as c:
+        for seq in range(1,132):
+            text='응답 '+str(seq) if seq>1 else '🎨'+'가'*500+' TOdo %_ 📎 준비'+'나'*500
+            c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?,?)',
+                (f'm{seq}',rid,seq,people[0],text,'all','',seq,f'client-{seq}'))
+    def find(query,before=0):
+        answer=clients[2].post(path,json={'query':query,'before':before})
+        assert answer.status_code==200
+        return answer.json()
+    hit=find('todo %_ 📎')['results']
+    assert len(hit)==1 and hit[0]['seq']==1 and hit[0]['match']=='TOdo %_ 📎'
+    assert hit[0]['prefix'].startswith('…') and hit[0]['suffix'].endswith('…')
+    assert 'body' not in hit[0] and 'client_id' not in hit[0]
+    assert not find('_%')['results']
+    page=find('응답')
+    assert page['room_id']==rid and len(page['results'])==24
+    assert clients[0].post(path[:-7],json={'body':'응답 추가','client_id':'new-entry'}).status_code==200
+    seqs=[m['seq'] for m in page['results']]
+    while page['next_before']:
+        page=find('응답',page['next_before'])
+        seqs.extend(m['seq'] for m in page['results'])
+    assert seqs==list(range(131,1,-1))
+    for bad in [{'query':' '},{'query':'a'*161},{'query':'x','before':-1},{'query':'x','before':2**64}]:
+        assert clients[0].post(path,json=bad).status_code==422
+    assert clients[3].post(path,json={'query':'응답'}).status_code==404
+    clients[0].delete(f'/api/rooms/{rid}/members/human/{people[2]}')
+    assert clients[2].post(path,json={'query':'응답'}).status_code==404
+
+
+def test_search_does_not_read_other_rooms_private_drafts_or_task_context(world):
+    app,clients,people,_,rid,_,_=world
+    another=clients[0].post('/api/rooms',json={'name':'두번째 방'}).json()['id']
+    needle='시험용-비공개'
+    assert clients[0].post(f'/api/rooms/{another}/messages',json={'body':needle,'client_id':'private-1'}).status_code==200
+    task(world,text=needle)
+    with app.state.store.db(True) as c:
+        c.execute('INSERT INTO private_drafts VALUES(?,?,?,?,?)',(people[0],rid,'{"text":"시험용-비공개"}',1,1))
+    assert not clients[0].post(f'/api/rooms/{rid}/messages/search',json={'query':needle}).json()['results']

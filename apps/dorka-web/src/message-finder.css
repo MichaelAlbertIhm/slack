@@ -1,0 +1,46 @@
+.live.ship button.header-title {display:flex;align-items:center;justify-content:flex-start;gap:5px;cursor:pointer;
+ background:none;border:0;padding:0;min-height:var(--control-hit);text-align:left}
+.live .header-title span,.find-scope strong,.find-hit strong,.find-copy>*,.find-scroll article strong {
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0
+}
+.live .header-title svg {flex:none;color:#a8c1d5}
+.live button.header-title:hover span {color:#91e3d3}
+html[data-style=ship] .finder-sheet {display:flex;flex-direction:column}
+html[data-style=ship] .finder-sheet .finder-body {display:flex;flex-direction:column;min-height:0;flex:1;padding:0 12px}
+.finder-sheet button:not(.mantine-Button-root,.mantine-CloseButton-root) {background:none;border:0;cursor:pointer;
+ color:#a1e6da;min-height:var(--control-hit);font-size:var(--text-main);padding:0 5px}
+.finder-sheet button[aria-disabled=true],.finder-sheet button:disabled {opacity:.65;cursor:wait}
+.find-back,.find-scope,.find-scroll article header {display:flex;align-items:center;gap:6px}
+.find-scope {min-height:var(--list-row);gap:12px}
+.finder-sheet strong {font-weight:500;color:#e1f0fd;font-size:var(--text-main)}
+.find-scope span,.find-scroll time,.find-empty,.find-pager span {font-size:var(--text-sub);color:#afc4d7}
+.find-scope span,.find-scroll time {margin-left:auto;flex:none}
+.find-scroll time {font-family:var(--font-mono)}
+.find-form {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;margin-bottom:7px}
+html[data-style=ship] .finder-body .find-form .mantine-Button-root {width:auto;min-height:var(--control-hit)}
+.find-scroll {border-top:1px solid #294052;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.find-empty {text-align:center;margin:16px 0;word-break:keep-all}
+.find-error {color:#ffbdac;margin:4px 0;overflow-wrap:anywhere}
+.finder-sheet .find-scroll button.find-hit {display:grid;grid-template-columns:minmax(38px,14%) minmax(0,1fr) auto;
+ min-height:var(--list-row);text-align:left;align-items:center;width:100%;gap:8px;padding:0 8px 0 2px;
+ color:#d9e9f7;border-bottom:1px solid #263c4f}
+.finder-sheet button.find-hit:hover {background:#1c3649}
+.find-copy {display:flex;align-items:center;line-height:1.55;min-width:0}
+.find-copy span:first-child {direction:rtl;text-align:left;max-width:36%;flex:none}
+.find-copy mark {flex:none;max-width:62%}
+.find-scroll mark {background:#1a494b;color:#9affea;border-radius:2px}
+.find-scroll article {border-bottom:1px solid #263c4f;padding:6px 8px 9px}
+.find-scroll article header {margin-bottom:3px}
+.find-scroll article[data-current=true] {background:#162f40;box-shadow:inset 2px 0 #7fe3d3}
+.find-pager {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-bottom:env(safe-area-inset-bottom)}
+.find-pager span {grid-column:2;grid-row:1}
+.find-pager button:first-child {grid-column:1;grid-row:1;justify-self:start}
+.find-pager span+button {grid-column:3;grid-row:1;justify-self:end}
+.find-pager:has(span:not(:empty)) {border-top:1px solid #294052;min-height:var(--list-row)}
+.find-scroll article[data-inline=true] {
+ display:grid;grid-template-columns:fit-content(18%) minmax(0,1fr) auto;
+ min-height:var(--list-row);align-items:baseline;gap:7px;padding:7px 8px;
+}
+.find-scroll article[data-inline=true] header {display:contents}
+.find-scroll article[data-inline=true] time {grid-column:3;grid-row:1}
+.find-scroll article[data-inline=true] .feed-text {grid-column:2;grid-row:1}

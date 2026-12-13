@@ -629,6 +629,16 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   if(loseReceipt){loseReceipt=false;throw new ApiError(0,'응답을 받지 못했습니다.');}
   return {id:m.id};
  }
+ if(method==='POST'&&path.endsWith('/messages/search')){
+  const q=body.query.toLowerCase();
+  const matches=messages.filter(m=>m.room_id===id&&(!body.before||m.seq<body.before)&&m.body.toLowerCase().includes(q)).reverse();
+  const results=matches.slice(0,24).map(m=>{
+    const pos=m.body.toLowerCase().indexOf(q),end=pos+q.length;
+    return {id:m.id,seq:m.seq,sender_id:m.sender_id,sender_name:m.sender_name,created:m.created,
+      prefix:m.body.slice(Math.max(0,pos-24),pos),match:m.body.slice(pos,end),suffix:m.body.slice(end,end+48)};
+  });
+  return {room_id:id,results,next_before:matches.length>24?results[23].seq:0};
+ }
  if(method==='GET'&&path.startsWith('/api/rooms/')){
   const params=new URLSearchParams(path.split('?')[1]);
   const rows=messages.filter(m=>m.room_id===id);

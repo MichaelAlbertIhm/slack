@@ -1,8 +1,9 @@
+import {MessageFinder} from './MessageFinder';
 import {PreviewGuide} from './PreviewGuide';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActionIcon,Alert,AppShell,Badge,Button,Drawer,Group,MantineProvider,Modal,ScrollArea,Stack,Text,TextInput,Title,createTheme} from '@mantine/core';
 import {useMediaQuery} from '@mantine/hooks';
-import {IconDeviceDesktop,IconBrandGoogle,IconRocket,IconUsers,IconPlus,IconFolder,IconListCheck,IconMessages,IconBell} from '@tabler/icons-react';
+import {IconDeviceDesktop,IconBrandGoogle,IconRocket,IconUsers,IconPlus,IconFolder,IconListCheck,IconMessages,IconBell,IconSearch} from '@tabler/icons-react';
 import {Api,ApiError} from './api';
 import type {Auth,Task,Transport} from './api';
 import {Workspace} from './workspace';
@@ -115,6 +116,8 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const [approvalPick,setApprovalPick]=useState('');
   const [attentionOpen,setAttentionOpen]=useState(false);
   const [flowId,setFlowId]=useState('');
+  const finderTrigger=useRef<HTMLButtonElement>(null);
+  const [searchRoom,setSearchRoom]=useState('');
   const [tasksOpen,setTasksOpen]=useState(false);
   const [approvalId,setApprovalId]=useState('');const [archiveFilter,setArchiveFilter]=useState('');
   const [historyOpen,setHistoryOpen]=useState(false);const [historyReference,setHistoryReference]=useState('');
@@ -144,7 +147,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     const poll=async()=>{await loadWorkspace(()=>!disposed);if(!disposed)timer=setTimeout(poll,3000);};
     void poll();return()=>{disposed=true;clearTimeout(timer);clearTimeout(saveTimer.current);model.notify=()=>{};};
   },[model]);
-  useEffect(()=>{setTeam(false);setTeamQuery('');setSelectedAgent(null);setApprovalId('');setFlowId('');setApprovalPick('');setAttentionOpen(false);setSelectedTask(null);setTasksOpen(false);setArchiveFilter('');},[model.selected]);
+  useEffect(()=>{setSearchRoom('');setTeam(false);setTeamQuery('');setSelectedAgent(null);setApprovalId('');setFlowId('');setApprovalPick('');setAttentionOpen(false);setSelectedTask(null);setTasksOpen(false);setArchiveFilter('');},[model.selected]);
   useEffect(()=>{const warn=(event:BeforeUnloadEvent)=>{if(model.creating||[...model.peers.values()].some(d=>d.dirty)||[...model.credits.values()].some(c=>c.dirty)||[...model.goalEntries.values()].some(g=>g.dirty)||[...model.corrections.values()].some(c=>c.changed&&!c.sent)||[...model.drafts.values()].some(d=>d.dirty)||model.submissions.size||[...model.placements.values()].some(p=>p.pending)){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[model]);
   useEffect(()=>{if(!mobile&&model.state?.rooms.length)setMenu(false);},[mobile,model.state?.rooms.length]);
   useEffect(()=>{if(showRail)setRail(false);},[showRail]);
@@ -214,7 +217,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const rooms=model.state?.rooms??[];
   const tags=React.useMemo(()=>tagsFor(rooms),[rooms]);
   const title=room?fullName({...room.room,tag:tags.get(room.room.id)}):'';
-  const blocking=!!(approvalId||flowId||newRoom||team||rail||models||codexOpen||tasksOpen||selectedTask||attentionOpen||historyOpen||agentSelection);
+  const blocking=!!(searchRoom||approvalId||flowId||newRoom||team||rail||models||codexOpen||tasksOpen||selectedTask||attentionOpen||historyOpen||agentSelection);
   const previousMobile=useRef(mobile);
   React.useLayoutEffect(()=>{
     const folded=previousMobile.current===false&&mobile;
@@ -236,7 +239,10 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   return <><AppShell className="dorka ship live" header={{height:36}} navbar={{width:narrowRail?204:256,breakpoint:'sm',collapsed:{mobile:true,desktop:standalone}}} aside={{width:256,breakpoint:1280,collapsed:{mobile:true,desktop:!room}}} padding={0} transitionDuration={0}>
     <AppShell.Header><Group h="100%" px={16} wrap="nowrap">
       <Text className="header-brand" fw={500}><IconRocket size={18}/>Dorka</Text>
-      <Text className="header-title" title={title} truncate>{title||(mobile?'Dorka':'')}</Text>
+      {room?<button type="button" ref={finderTrigger} className="header-title" aria-label={title+' 메시지 검색'} aria-haspopup="dialog"
+        title={title+' 메시지 검색'} onClick={()=>setSearchRoom(room.room.id)}>
+        <span>{title}</span><IconSearch size={14} aria-hidden/>
+      </button>:<Text className="header-title" truncate>{mobile?'Dorka':''}</Text>}
       {demo&&<PreviewGuide model={model}/>}
       {accountDrawer&&!room&&(!model.chooseRoom||standalone)&&<Button variant="subtle" onClick={()=>setMenu(true)}>{standalone?'내 계정':'대화 목록'}</Button>}
       {!mobile&&<><LayoutLayers/>{room&&<ActionIcon className="agent-rail-trigger" variant="subtle" aria-label="에이전트 상태" onClick={showPeople}><IconUsers size={18}/></ActionIcon>}</>}
@@ -274,6 +280,9 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   {standalone?<Modal opened={menu} size={328} centered onClose={()=>setMenu(false)} title="내 계정"
     closeButtonProps={{'aria-label':'내 계정 닫기'}}>{navigation}</Modal>:
     mobile&&<Drawer opened={menu} onClose={()=>{trail.focus=undefined;setMenu(false);}} title="대화 목록" closeButtonProps={{'aria-label':'대화 목록 닫기'}} position="left" size="min(360px, 94vw)" classNames={{body:'mobile-chats'}}>{navigation}</Drawer>}
+  {room&&room.room.id===searchRoom&&<MessageFinder key={searchRoom} room={searchRoom} name={title}
+    owner={model.owner} api={model.api} onExpired={onExpired} close={()=>{setSearchRoom('');
+      requestAnimationFrame(()=>{if(model.selected===searchRoom)finderTrigger.current?.focus({preventScroll:true});});}}/>}
   {room&&<AttentionPanel room={room} pick={approvalPick} items={issues} opened={attentionOpen} extra={attentionCount-issues.length}
     reviewing={!!approvalId||!!flowId} onClose={()=>setAttentionOpen(false)}
     onTask={task=>{setAttentionOpen(false);setSelectedTask(task);}}

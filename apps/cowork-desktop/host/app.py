@@ -41,6 +41,10 @@ def fail(code, message):
 class Input(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
 
+class MessageSearch(Input):
+    query: str = Field(min_length=1, max_length=160)
+    before: int = Field(default=0, ge=0, le=9007199254740991, strict=True)
+
 class Register(Input):
     username: str = Field(min_length=3, max_length=40, pattern=r'^[a-zA-Z0-9_.-]+$')
     name: str = Field(min_length=1, max_length=40)
@@ -880,6 +884,28 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         next_seq = messages[-1]['seq'] if messages else after
         return {'messages': messages, 'next_seq': next_seq, 'latest_seq': latest,
                 'has_more': next_seq < latest, 'server_time': time.time()}
+
+    @app.post('/api/rooms/{rid}/messages/search')
+    def search_messages(rid: str, body: MessageSearch, user=Depends(actor)):
+        # Keep queries out of access URLs. This read never advances the conversation cursor.
+        with store.db() as c:
+            store.room(c,rid,user['id'])
+            rows=c.execute('''SELECT m.id,m.seq,m.created,m.sender_id,u.name sender_name,m.body,
+                instr(lower(m.body),lower(?)) AS hit
+                FROM messages m JOIN users u ON u.id=m.sender_id
+                WHERE m.room_id=? AND m.seq<? AND instr(lower(m.body),lower(?))>0
+                ORDER BY m.seq DESC LIMIT 25''',
+                (body.query,rid,body.before or 9007199254740992,body.query)).fetchall()
+            results=[]
+            for row in rows[:24]:
+                start=row['hit']-1
+                end=start+len(body.query)
+                text=row['body']
+                results.append({'id':row['id'],'seq':row['seq'],'created':row['created'],
+                    'sender_id':row['sender_id'],'sender_name':row['sender_name'],
+                    'prefix':('…' if start>24 else '')+text[max(0,start-24):start],
+                    'match':text[start:end],'suffix':text[end:end+48]+('…' if len(text)>end+48 else '')})
+        return {'room_id':rid,'results':results,'next_before':results[-1]['seq'] if len(rows)>24 else 0}
 
     # Process-local validator, scoped to the authorized caller and visible task set.
     # A restart invalidates all validators. No results or per-user state are cached.
