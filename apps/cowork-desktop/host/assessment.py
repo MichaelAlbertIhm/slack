@@ -29,6 +29,11 @@ class Assessment:
                 auditor_snapshot TEXT,state TEXT,shares TEXT DEFAULT '{}',reason TEXT DEFAULT '',
                 evidence_snapshot TEXT,created REAL,client_id TEXT,UNIQUE(requester_id,client_id))''')
 
+            c.execute('''CREATE TABLE IF NOT EXISTS credit_publications(
+                evaluation_id TEXT PRIMARY KEY REFERENCES kpi_evaluations(id),
+                assessment_id TEXT UNIQUE REFERENCES credit_assessments(id),
+                authority TEXT NOT NULL, moderator_reason TEXT NOT NULL, audit_reason TEXT NOT NULL)''')
+
         @app.post('/api/rooms/{rid}/assessments')
         def start(rid: str,body: AssessmentInput,user=Depends(actor)):
             with store.db(True) as c:
@@ -42,6 +47,9 @@ class Assessment:
                 metric = c.execute('SELECT * FROM kpi_metrics WHERE id=? AND room_id=?',(body.metric_id,rid)).fetchone()
                 if not flow or not metric or metric['revision']!=body.expected_revision:
                     raise HTTPException(409,'완료된 과업과 최신 KPI를 선택하세요.')
+                if c.execute('SELECT 1 FROM kpi_evaluations WHERE metric_id=? AND collaboration_id=?',(body.metric_id,flow['id'])).fetchone():
+                    raise HTTPException(409,'이 작업과 목표에는 이미 기여점이 게시됐습니다.')
+                self.release_stale(c,flow['id'])
                 if c.execute("SELECT 1 FROM credit_assessments WHERE collaboration_id=? AND state IN ('grading','auditing','ready')",(flow['id'],)).fetchone():
                     raise HTTPException(409,'이 과업의 평가가 이미 진행 중입니다.')
                 participants = store.scoreboard.participants(c,flow)
@@ -88,8 +96,39 @@ class Assessment:
                     return {'ok':True}
                 if row['state']!='ready':
                     raise HTTPException(409,'사람 확인을 기다리는 평가안이 아닙니다.')
-                self.publish(c,row,user,'사람 확인')
+                stale=self.release_stale(c,row['collaboration_id'])
+                if not stale:
+                    self.publish(c,row,user,'사람 확인')
+            if stale:
+                raise HTTPException(409,'목표가 바뀌었습니다. 최신 수치로 다시 평가하세요.')
             return {'ok':True}
+
+        @app.post('/api/assessments/{aid}/dismiss')
+        def dismiss(aid: str,user=Depends(actor)):
+            with store.db(True) as c:
+                row=c.execute('SELECT * FROM credit_assessments WHERE id=?',(aid,)).fetchone()
+                if not row:
+                    raise HTTPException(404,'평가를 찾을 수 없습니다.')
+                store.room(c,row['room_id'],user['id'],True)
+                if row['state']=='dismissed':
+                    return {'ok':True}
+                if row['state']!='ready':
+                    raise HTTPException(409,'확정 대기 중인 제안만 반려할 수 있습니다.')
+                c.execute("UPDATE credit_assessments SET state='dismissed' WHERE id=?",(aid,))
+                store.audit(c,row['room_id'],user['id'],'credit.dismissed',aid)
+            return {'ok':True}
+
+    @staticmethod
+    def release_stale(c,flow):
+        row=c.execute("SELECT * FROM credit_assessments WHERE collaboration_id=? AND state='ready'",(flow,)).fetchone()
+        if not row:
+            return False
+        p=json.loads(row['payload'])
+        metric=c.execute('SELECT revision FROM kpi_metrics WHERE id=? AND room_id=?',(p['metric_id'],row['room_id'])).fetchone()
+        if metric and metric['revision']==p['expected_revision']:
+            return False
+        c.execute("UPDATE credit_assessments SET state='expired' WHERE id=?",(row['id'],))
+        return True
 
     def task(self,c,rid,aid,obj,title,prompt,user):
         a = self.store.collaboration.recipient(c,rid,aid,user['id'])
@@ -99,11 +138,13 @@ class Assessment:
         return self.store.collaboration.enqueue(c,rid,self.store.collaboration.task_input(agent_id=aid,object_id=obj,
             title=title,text=prompt,client_id='assessment-'+uuid4().hex),user)
 
-    def publish(self,c,row,user,authority):
+    def publish(self,c,row,user,authority,audit_reason=''):
         p = json.loads(row['payload'])
         result = self.store.scoreboard.record(c,p['metric_id'],EvaluationInput(
             collaboration_id=row['collaboration_id'],value=p['value'],expected_revision=p['expected_revision'],
-            evidence=p['evidence']+'\n['+authority+'] '+row['reason'],shares=json.loads(row['shares']),client_id='credit-'+row['id']),user)
+            evidence=p['evidence'],shares=json.loads(row['shares']),client_id='credit-'+row['id']),user,assessment=row['id'])
+        c.execute('INSERT INTO credit_publications VALUES(?,?,?,?,?)',
+                  (result['id'],row['id'],authority,row['reason'],audit_reason))
         c.execute("UPDATE credit_assessments SET state='published' WHERE id=?",(row['id'],))
         self.store.audit(c,row['room_id'],authority,'credit.published',result['id'])
 
@@ -118,15 +159,20 @@ class Assessment:
                     raise ValueError('평가 또는 감사 실행이 완료되지 않았습니다.')
                 answer = json.loads(json.loads(task['result']).get('text',''))
                 reason = answer.get('reason','')
-                if not isinstance(reason,str) or not reason or len(reason)>3000:
+                if not isinstance(reason,str) or not reason.strip() or len(reason)>3000:
                     raise ValueError('평가 근거를 확인할 수 없습니다.')
                 p = json.loads(row['payload'])
                 user = dict(c.execute('SELECT * FROM users WHERE id=?',(row['requester_id'],)).fetchone())
+                metric=c.execute('SELECT revision FROM kpi_metrics WHERE id=? AND room_id=?',(p['metric_id'],row['room_id'])).fetchone()
+                if not metric or metric['revision']!=p['expected_revision']:
+                    raise ValueError('목표 변경으로 평가를 중단했습니다. 다시 평가하세요.')
                 if row['state']=='auditing':
                     if answer.get('decision')!='approve':
                         raise ValueError('오디터 반려: '+reason)
-                    auditor=c.execute('SELECT name FROM agents WHERE id=?',(p['auditor_id'],)).fetchone()
-                    self.publish(c,row,user,'오디터 '+(auditor['name'] if auditor else p['auditor_id'])+': '+reason)
+                    auditor = self.store.collaboration.recipient(c,row['room_id'],p['auditor_id'],user['id'])
+                    if json.dumps({'revision':auditor['revision'],'binding':auditor['binding']})!=row['auditor_snapshot']:
+                        raise ValueError('오디터 설정 또는 연결이 변경되었습니다.')
+                    self.publish(c,row,user,'오디터',reason)
                     continue
                 shares = answer.get('shares')
                 flow = c.execute('SELECT * FROM collaborations WHERE id=?',(row['collaboration_id'],)).fetchone()
@@ -150,7 +196,10 @@ class Assessment:
 
     def rows(self,c,rid):
         result = []
-        for row in c.execute('SELECT * FROM credit_assessments WHERE room_id=? ORDER BY created DESC LIMIT 100',(rid,)):
+        for row in c.execute("""SELECT * FROM credit_assessments WHERE room_id=?
+            AND (state IN ('ready','grading','auditing') OR id IN
+            (SELECT id FROM credit_assessments WHERE room_id=? ORDER BY created DESC LIMIT 100))
+            ORDER BY created DESC""",(rid,rid)):
             d = dict(row)
             d.pop('auditor_snapshot');d.pop('evidence_snapshot')
             d['payload']=json.loads(d['payload']);d['shares']=json.loads(d['shares'])

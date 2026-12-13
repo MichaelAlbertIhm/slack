@@ -1,3 +1,4 @@
+import {CreditPanel,CreditList,type Phase} from './CreditPanel';
 import {useRef,useState,useLayoutEffect} from 'react';
 import {Drawer} from '@mantine/core';
 import {IconArrowLeft,IconChevronDown,IconChevronRight,IconPlus} from '@tabler/icons-react';
@@ -80,13 +81,25 @@ type Props={model:Workspace;live:Room;board:Scoreboard;onClose:()=>void};
 export function ScorePanel({model,live,board,onClose}:Props){
   const entry=model.goalEntry;
   const owner=live.room.owner_id===model.owner;
+  const [current,choose]=useState('');
+  const [phase,step]=useState<Phase>('summary');
+  const flow=board.flows.find(f=>f.id===current);
   const [adding,form]=useState(false);
   const [active,expand]=useState('');
   const [created,mark]=useState('');
   const roster=team(live,board);
   const pane=useRef<HTMLDivElement>(null);
   const toggle=(key:string)=>expand(current=>current===key?'':key);
-  const close=()=>{if(adding){form(false);return;}onClose();};
+  const position=useRef(0);
+  const close=()=>{
+    if(current){
+      if(phase!=='summary'){step(phase==='confirm'?'form':'summary');return;}
+      choose('');requestAnimationFrame(()=>{if(pane.current){
+        pane.current.scrollTop=position.current;
+        Array.from(pane.current.querySelectorAll<HTMLButtonElement>('[data-credit]')).find(b=>b.dataset.credit===current)?.focus({preventScroll:true});
+      }});return;
+    }
+    if(adding){form(false);return;}onClose();};
   const finish=(id:string)=>{
     form(false);mark(id);expand('goal:'+id);
     requestAnimationFrame(()=>{
@@ -96,11 +109,11 @@ export function ScorePanel({model,live,board,onClose}:Props){
     });
   };
   return <Drawer opened position="right" size={580} onClose={close} title={<div className="score-title">
-    <button aria-label={adding?'팀 성과로':'작업 기록으로'} onClick={close}><IconArrowLeft size={17}/></button>
-    <span>{adding?'목표 추가':'팀 성과'}</span><small>{live.room.name}</small>
-  </div>} withCloseButton={!adding} closeButtonProps={{'aria-label':'성과 닫기'}}
+    <button aria-label={current&&phase!=='summary'?'이전 단계':adding||current?'팀 성과로':'작업 기록으로'} onClick={close}><IconArrowLeft size={17}/></button>
+    <span>{current?phase==='summary'?'완료 협업':phase==='form'?'기여도 평가':'평가 확인':adding?'목표 추가':'팀 성과'}</span><small>{live.room.name}</small>
+  </div>} withCloseButton={!adding&&!current} closeButtonProps={{'aria-label':'성과 닫기'}}
     classNames={{content:'profile-sheet score-sheet',body:'profile-body'}}>
-    {adding&&owner?<GoalForm entry={entry} model={model} finish={finish}/>:<div className="score-scroll" ref={pane}>
+    {current?flow?<CreditPanel key={current} {...{model,live,board,flow,phase,step}}/>:<div className="score-scroll">최근 목록에서 벗어난 협업입니다.</div>:adding&&owner?<GoalForm entry={entry} model={model} finish={finish}/>:<div className="score-scroll" ref={pane}>
       <section>
         <h3>팀 목표 <span>{board.metrics.length}</span>{owner&&<button onClick={()=>form(true)}>
           <IconPlus size={14}/>{entry.locked?'등록 확인':entry.dirty?'이어서 작성':'목표 추가'}</button>}</h3>
@@ -109,6 +122,7 @@ export function ScorePanel({model,live,board,onClose}:Props){
         {!!board.metrics.length&&<div className="score-row score-label goal-label"><span>이름</span><span>현재 → 목표</span><span>달성률</span></div>}
         {board.metrics.map(g=><MetricRow key={g.id} goal={g} board={board} open={active==='goal:'+g.id} toggle={()=>toggle('goal:'+g.id)}/>)}
       </section>
+      <CreditList model={model} board={board} live={live} open={id=>{position.current=pane.current?.scrollTop??0;step('summary');choose(id);}}/>
       <section>
         <h3>작업자 <span>{roster.length}</span><small>작업실 전체 누적</small></h3>
         {!!roster.length&&<div className="score-row score-label"><span>이름</span><span>기여점</span><span>관측 토큰</span></div>}

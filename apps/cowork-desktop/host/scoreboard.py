@@ -43,6 +43,12 @@ def public_usage(params,turn_id,baseline=None):
     return {k:usage[k]-baseline[k] for k in keys if isinstance(usage.get(k),int) and isinstance(baseline.get(k),int) and 0<=baseline[k]<=usage[k]}
 
 
+def reported_tokens(result):
+    usage=result.get('usage')
+    value=usage.get('totalTokens') if isinstance(usage,dict) else None
+    return value if type(value) is int and value>=0 else None
+
+
 class Scoreboard:
     def __init__(self,app,store,actor):
         self.store = store
@@ -86,7 +92,7 @@ class Scoreboard:
             with store.db(True) as c:
                 return self.record(c,mid,body,user)
 
-    def record(self,c,mid,body,user):
+    def record(self,c,mid,body,user,assessment=None):
         metric = c.execute('SELECT * FROM kpi_metrics WHERE id=?',(mid,)).fetchone()
         if not metric:
             raise HTTPException(404,'KPI를 찾을 수 없습니다.')
@@ -104,6 +110,10 @@ class Scoreboard:
             raise HTTPException(409,'KPI가 변경되었습니다. 현재 값과 비교하여 다시 평가하세요.')
         if c.execute('SELECT 1 FROM kpi_evaluations WHERE metric_id=? AND collaboration_id=?',(mid,flow['id'])).fetchone():
             raise HTTPException(409,'이 과업의 KPI 평가는 이미 기록되었습니다.')
+        if assessment is None:
+            self.store.assessment.release_stale(c,flow['id'])
+            if c.execute("SELECT 1 FROM credit_assessments WHERE collaboration_id=? AND state IN ('grading','ready','auditing')",(flow['id'],)).fetchone():
+                raise HTTPException(409,'진행 중인 평가를 먼저 확인하세요.')
         agents = self.participants(c,flow)
         if not body.shares or any(a not in agents or not math.isfinite(v) or v<0 for a,v in body.shares.items()) or not math.isclose(sum(body.shares.values()),1,abs_tol=1e-6):
             raise HTTPException(422,'실제로 참여한 에이전트에게 기여 비율을 합계 100%로 배분하세요.')
@@ -131,7 +141,11 @@ class Scoreboard:
                 name = c.execute('SELECT name FROM agents WHERE id=?',(aid,)).fetchone()
                 agents[aid] = {'id':aid,'name':name[0] if name else '이전 작업자','points':0,'known_tokens':0,'known_usage_tasks':0,'unknown_usage_tasks':0,'tasks':0,'completed':0}
             return agents[aid]
+        publications = {p['evaluation_id']:dict(p) for p in c.execute('''SELECT p.* FROM credit_publications p
+            JOIN kpi_evaluations e ON p.evaluation_id=e.id JOIN kpi_metrics m ON e.metric_id=m.id WHERE m.room_id=?''',(rid,))}
         for e in evaluations:
+            if e['id'] in publications:
+                e['publication'] = publications[e['id']]
             e.pop('payload')
             e['shares'] = json.loads(e['shares'])
             for aid,share in e['shares'].items():
@@ -141,24 +155,31 @@ class Scoreboard:
             a['tasks'] += 1
             a['completed'] += task['state']=='completed'
             result = json.loads(task['result'])
-            usage = result.get('usage') or {}
-            if type(usage.get('totalTokens')) is int and usage['totalTokens']>=0:
+            count=reported_tokens(result)
+            if count is not None:
                 a['known_usage_tasks'] += 1
-                a['known_tokens'] += usage['totalTokens']
+                a['known_tokens'] += count
             elif result.get('engine') and task['state'] != 'queued':
                 a['unknown_usage_tasks'] += 1
         flows = []
-        for f in c.execute('SELECT * FROM collaborations WHERE room_id=? ORDER BY created DESC LIMIT 100',(rid,)):
+        for f in c.execute("""SELECT * FROM collaborations WHERE room_id=? AND
+            (id IN (SELECT collaboration_id FROM credit_assessments WHERE room_id=? AND state IN ('grading','auditing','ready'))
+             OR id IN (SELECT id FROM collaborations WHERE room_id=? ORDER BY created DESC LIMIT 100))
+             ORDER BY created DESC""",(rid,rid,rid)):
             tids = [f['worker_task_id'],f['review_task_id']]+[r[0] for r in c.execute('SELECT task_id FROM moderation_checks WHERE collaboration_id=?',(f['id'],))]
+            roles={f['worker_task_id']:'담당',f['review_task_id']:'검토'}
             for assessment in c.execute('SELECT grade_task_id,audit_task_id FROM credit_assessments WHERE collaboration_id=?',(f['id'],)):
                 tids.extend(assessment)
+                roles[assessment['grade_task_id']]='평가'
+                roles[assessment['audit_task_id']]='감사'
             costs = []
             for tid in filter(None,tids):
                 t = c.execute('SELECT id,agent_id,state,result FROM tasks WHERE id=?',(tid,)).fetchone()
                 r = json.loads(t['result'])
-                costs.append({'task_id':tid,'agent_id':t['agent_id'],'state':t['state'],
-                              'tokens':(r.get('usage') or {}).get('totalTokens'), 'engine':r.get('engine','local')})
-            flows.append({'id':f['id'],'state':f['state'],'tasks':costs,'participants':sorted(self.participants(c,f))})
+                costs.append({'task_id':tid,'role':roles.get(tid,'관찰'),'agent_id':t['agent_id'],'state':t['state'],
+                              'tokens':reported_tokens(r), 'engine':r.get('engine','local')})
+            flows.append({'id':f['id'],'state':f['state'],'tasks':costs,
+                          'created':f['created'],'title':json.loads(f['payload'])['text'].splitlines()[0][:100],'participants':sorted(self.participants(c,f))})
         return {'metrics':metrics,'evaluations':evaluations,'agents':sorted(agents.values(),key=lambda a:-a['points']),
                 'flows':flows,'attribution':'human_evaluated','formula':'100 × (평가 후 값 − 평가 전 값) / (목표 − 시작값)'}
 

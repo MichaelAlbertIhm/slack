@@ -4,10 +4,10 @@ import {tagsFor,fullName} from './identity.ts';
 
 export type GoalValues={name:string;criterion:string;baseline:number;target:number;unit:string};
 export type Goal=GoalValues&{id:string;value:number;revision:number};
-export type Award={id:string;metric_id:string;collaboration_id:string;old_value:number;value:number;points:number;evidence:string;shares:Record<string,number>;created:number};
+export type Award={publication?:{assessment_id:string;authority:string;moderator_reason:string;audit_reason:string};id:string;metric_id:string;collaboration_id:string;old_value:number;value:number;points:number;evidence:string;shares:Record<string,number>;created:number};
 export type ScoreAgent={id:string;name:string;points:number;known_tokens:number;known_usage_tasks?:number;unknown_usage_tasks:number;tasks:number;completed:number};
-export type ScoreFlow={id:string;state:string;participants:string[];tasks:{task_id:string;agent_id:string;state:string;tokens:number|null;engine:string}[]};
-export type Scoreboard={metrics:Goal[];evaluations:Award[];agents:ScoreAgent[];flows:ScoreFlow[]};
+export type ScoreFlow={title?:string;created?:number;id:string;state:string;participants:string[];tasks:{role?:string;task_id:string;agent_id:string;state:string;tokens:number|null;engine:string}[]};
+export type Scoreboard={assessments?:import('./credit.ts').Assessment[];metrics:Goal[];evaluations:Award[];agents:ScoreAgent[];flows:ScoreFlow[]};
 export function amount(value:number){
   if(!Number.isFinite(value))return '—';
   if(value===0)return '0';

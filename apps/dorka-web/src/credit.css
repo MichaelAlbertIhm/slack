@@ -1,0 +1,31 @@
+.score-sheet section button.credit-row {width:100%;border-top:1px solid #293f51;border-radius:0;padding-inline:3px;min-height:var(--list-row);gap:8px;font-size:var(--text-sub);color:#afc6de}
+.credit-row strong {overflow:hidden;text-overflow:ellipsis;text-align:left;white-space:nowrap;min-width:0;flex:1}
+.credit-row [data-active=true],.credit-body p.credit-caution {color:#ffcf91}
+.credit-body strong,.credit-body h3,.credit-body summary,.credit-body p {overflow-wrap:anywhere}
+.credit-body p {white-space:pre-wrap}
+.credit-body>strong {display:block;padding:6px 0}
+.credit-body details {border-top:1px solid #293e51}
+.score-scroll.credit-body summary {line-height:1.5;padding-block:7px}
+.score-scroll.credit-body h3 {color:#e9f4ff;margin-top:8px}
+.credit-artifact p {max-height:40dvh;overflow:auto;padding:6px;background:#0a1623;user-select:text}
+.credit-body select {width:100%;min-height:var(--control-hit);font:400 var(--text-main) var(--font-ui);background:#122638;color:#e8f3ff;border:1px solid #3d546e;border-radius:5px;padding:0 5px}
+.credit-body .credit-modes {display:grid;grid-template-columns:1fr 1fr;padding:2px;gap:2px;background:#0b1a28;border-radius:5px}
+.credit-body .credit-modes button {justify-content:center;color:#c0d3e7}
+.credit-body .credit-modes [aria-pressed=true] {background:#20454c;color:#95edd5}
+.credit-split {display:flex;align-items:center;gap:8px}
+.score-form .credit-split label {flex:1;grid-template-columns:minmax(0,1fr) 66px auto;align-items:center;overflow-wrap:anywhere}
+.credit-parts>div {display:grid;grid-template-columns:minmax(0,1fr) 25% 30%;align-items:center;font-size:var(--text-main);border-top:1px solid #294153;min-height:var(--list-row);overflow-wrap:anywhere}
+.credit-parts b,.credit-parts span:last-child {font-weight:400;text-align:right;font-variant-numeric:tabular-nums;color:#a8e1dc}
+.score-footer span {min-width:0;overflow-wrap:anywhere}
+.score-sheet :is(input,select,textarea) {min-width:0;scroll-margin-block:5px}
+.score-form .credit-split button {white-space:nowrap;font-size:var(--text-sub)}
+.score-form .credit-split input {text-align:right;font-family:var(--font-mono)}
+.score-sheet .credit-body fieldset {gap:6px}
+.score-sheet .credit-body label {gap:4px}
+.score-sheet .credit-body textarea {height:72px}
+.score-sheet .credit-body .credit-modes button {font-size:var(--text-sub)}
+.score-sheet .credit-roles {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+@media(max-width:360px){.score-sheet .credit-roles {grid-template-columns:minmax(0,1fr)}}
+.credit-body .credit-parts div span:first-child {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.credit-body button.credit-restart {margin-left:auto;font-size:var(--text-sub)}
+@media(max-height:580px){.score-sheet .credit-body fieldset {margin-block:3px;gap:4px}.score-sheet .credit-body textarea {height:54px}.score-sheet .credit-body>strong {padding-block:2px}}

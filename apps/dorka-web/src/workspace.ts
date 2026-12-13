@@ -13,6 +13,7 @@ export class Workspace {
   api:Transport;owner:string;notify:()=>void;
   state:State|null=null;room:Room|null=null;selected='';error='';busy=false;
   drafts=new Map<string,DraftSession>();
+  readonly credits=new Map<string,import('./credit.ts').CreditDraft>();
   readonly goalEntries=new Map<string,GoalEntry>();
   get goalEntry(){
     if(!this.goalEntries.has(this.selected))this.goalEntries.set(this.selected,new GoalEntry(this.selected));
@@ -81,6 +82,7 @@ export class Workspace {
     this.windows.delete(id);
     this.drafts.delete(id);this.placements.delete(id);this.goalEntries.delete(id);
     this.submissions.delete(id);
+    for(const [key,draft] of this.credits)if(draft.target.room===id)this.credits.delete(key);
     if(this.selected===id){
       this.navigation++;this.selected='';this.room=null;this.notify();
     }
@@ -88,7 +90,7 @@ export class Workspace {
   private handleReadError(error:unknown,id:string,nav:number):never{
     if(error instanceof ApiError){
       if(error.status===401||error.code==='account_changed'){
-        this.windows.clear();this.drafts.clear();this.submissions.clear();this.approvalAttempts.clear();this.placements.clear();this.goalEntries.clear();this.creating=null;this.state=null;
+        this.windows.clear();this.drafts.clear();this.submissions.clear();this.approvalAttempts.clear();this.placements.clear();this.goalEntries.clear();this.credits.clear();this.creating=null;this.state=null;
         this.forget(this.selected);
       }else if(nav===this.navigation&&(error.status===403||error.status===404))this.forget(id);
     }

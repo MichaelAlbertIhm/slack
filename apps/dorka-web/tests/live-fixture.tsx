@@ -191,6 +191,16 @@ if(location.search.includes('score')){
       points:i?-10:25,evidence:i?'100건 중 78건 성공':'재검증에서 오류 5건 해소',created:Date.now()/1000,shares:{[id]:1}});
   }
 }
+const assessments:any[]=[];
+const creditWrites=new Map<string,any>();
+let lostCredit=location.search.includes('credit-lost');
+if(location.search.includes('credit')){
+ if(!goals.length)goals.push({room_id:'a',id:'quality',name:'검증 통과율',criterion:'같은 조건에서 다시 확인한 테스트',baseline:50,value:50,target:100,unit:'%',revision:1});
+ for(const [id,agent_id,agent_name,title,totalTokens] of [['building','work','아리','프로젝트 열기 수정',2300],['reviewing','wait','노아','수정 내용 검토',720]]){
+    tasks.push({id,room_id:'a',agent_id,agent_name,title,state:'completed',result:{text:'검증 10건 중 9건 통과',engine:'codex',usage:{totalTokens}}});
+ }
+ flows.unshift({id:'building-flow',room_id:'a',state:'completed',agent_id:'work',worker_task_id:'building',review_task_id:'reviewing',reviewer_id:'wait',request_text:'프로젝트 열기 수정과 검증',checks:[]});
+}
 function scores(id:string){
   const metrics=goals.filter(g=>g.room_id===id),evaluations=awards.filter(a=>metrics.some(g=>g.id===a.metric_id));
   const list=roomTasks(id);
@@ -202,9 +212,10 @@ function scores(id:string){
       unknown_usage_tasks:rows.filter(t=>t.state!=='queued'&&!known.includes(t)).length,
       tasks:rows.length,completed:rows.filter(t=>t.state==='completed').length};
   });
-  return {metrics,evaluations,agents,flows:flows.filter(f=>(f.room_id??'a')===id).map(f=>{
+  return {metrics,evaluations,agents,assessments:assessments.filter(a=>a.room_id===id),flows:flows.filter(f=>(f.room_id??'a')===id).map(f=>{
     const jobs=list.filter(t=>t.id===f.worker_task_id||t.id===f.review_task_id);
-    return {id:f.id,state:f.state,participants:jobs.map(t=>t.agent_id),tasks:jobs.map(t=>({task_id:t.id,agent_id:t.agent_id,state:t.state,engine:t.result?.engine??'codex',tokens:t.result?.usage?.totalTokens??null}))};
+    const extra=assessments.filter(a=>a.collaboration_id===f.id).flatMap(a=>[a.grade_task_id,a.audit_task_id]);
+    return {id:f.id,title:f.request_text,state:f.state,participants:jobs.map(t=>t.agent_id),tasks:[...jobs,...list.filter(t=>extra.includes(t.id))].map(t=>({task_id:t.id,agent_id:t.agent_id,state:t.state,engine:t.result?.engine??'codex',tokens:t.result?.usage?.totalTokens??null}))};
   })};
 }
 function summary(room:typeof rooms[number]){
@@ -287,6 +298,40 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const before=params.get('before')??'',limit=Number(params.get('limit')||40),offset=before?hits.findIndex(t=>t.id===before)+1:0;
   const page=hits.slice(offset,offset+limit);
   return structuredClone({room_id,owner_id:me.id,tasks:page,query,state,before,next_cursor:page.at(-1)?.id??'',has_more:hits.length>offset+limit});
+ }
+ if(method==='POST'&&(path.endsWith('/assessments')||path.endsWith('/evaluate')||path.startsWith('/api/assessments/'))){
+  if(location.search.includes('guest'))throw new ApiError(403,'관리자 전용');
+  const key=body.client_id||path;
+  if(creditWrites.has(key))return creditWrites.get(key);
+  const decision=path.startsWith('/api/assessments/');
+  let a=decision?assessments.find(x=>x.id===path.split('/')[3]):null;
+  const payload=a?.payload??body;
+  const metric=goals.find(g=>g.id===(payload.metric_id||path.split('/')[3]));
+  const flow=flows.find(f=>f.id===payload.collaboration_id);
+  if(!metric||!flow||metric.revision!==payload.expected_revision)throw new ApiError(409,'변경된 목표');
+  let receipt={id:crypto.randomUUID()};
+  if(path.endsWith('/assessments')){
+    const participants=[...new Set(scores(metric.room_id).flows.find(f=>f.id===flow.id)!.participants)];
+    const shares=Object.fromEntries(participants.map(id=>[id,1/participants.length]));
+    const job=(agent_id:string,title:string)=>{
+      const id=crypto.randomUUID();
+      tasks.push({id,agent_id,agent_name:agents.find(x=>x.id===agent_id)?.name,title,room_id:metric.room_id,state:'completed',result:{text:'체험판 예시 · 모델 실행 없음'}});return id;
+    };
+    a={...receipt,room_id:metric.room_id,collaboration_id:flow.id,grade_task_id:job(payload.moderator_id,'기여도 평가'),payload,
+      audit_task_id:payload.auditor_id?job(payload.auditor_id,'독립 감사'):null,shares,state:payload.auditor_id?'published':'ready',reason:'체험판 예시 · 참여자에게 균등 배분',created:Date.now()/1000};
+    assessments.unshift(a);
+  }
+  if(path.endsWith('/dismiss'))a.state='dismissed';
+  if(path.endsWith('/confirm'))a.state='published';
+  if(!a||a.state==='published'){
+    const points=100*(payload.value-metric.value)/(metric.target-metric.baseline);
+    awards.unshift({id:a?crypto.randomUUID():receipt.id,metric_id:metric.id,collaboration_id:flow.id,old_value:metric.value,value:payload.value,
+      points,evidence:payload.evidence,created:Date.now()/1000,shares:a?.shares??body.shares,publication:a?{assessment_id:a.id,authority:payload.auditor_id?'오디터':'사람 확인',moderator_reason:a.reason,audit_reason:payload.auditor_id?'체험판 감사 승인 예시':''}:undefined});
+    metric.value=payload.value;metric.revision++;
+  }
+  creditWrites.set(key,receipt);
+  if(lostCredit){lostCredit=false;throw new ApiError(0,'결과 유실');}
+  return receipt;
  }
  if(method==='POST'&&path.endsWith('/metrics')){
   const room_id=path.split('/')[3];

@@ -1,3 +1,4 @@
+import {CreditDraft} from '../src/credit.ts';
 import {SkillDraft,switchCommon,putSkill} from '../src/skills.ts';
 import {Correction} from '../src/correction.ts';
 import {readFlow} from '../src/moderation.ts';
@@ -137,6 +138,13 @@ try{
  assert.ok(context.includes('검토 결과입니다.'));assert.ok(context.includes('새 요청만 작성'));
  assert.ok(context.includes(JSON.stringify(history.chat.reference).slice(1,-1)),'Provider input must contain the preview verbatim');
  assert.ok(!context.includes('SECRET'),'Private/system/tool transcript content must not enter the provider request');
+ const score=next.room.scoreboard;
+ const scorable=score.flows.find(f=>f.tasks.some(t=>t.task_id===completed));
+ const credit=new CreditDraft(me.id,next.selected,scorable);
+ credit.mode='direct';credit.goal=score.metrics[0];credit.evidence='회귀 재확인';credit.measured='9';
+ assert.equal(await credit.send(next),true,credit.error);
+ assert.equal(next.room.scoreboard.evaluations[0].points,25);
+ assert.equal(next.room.scoreboard.agents.find(a=>a.id===setup.deployed).points,25);
  await client.request('POST','/api/auth/logout');await auth.request('POST','/api/auth/google/start');
  const saved=new TaskArchive(client,me.id,next.selected);await saved.select(completed);
  assert.equal(saved.selected.result.text,'Approved fixture response');
@@ -182,5 +190,5 @@ try{
  assert.equal(origin.room.tasks.filter(t=>t.title==='수정 요청 한 건').length,1);
  assert.deepEqual(origin.draft.content,preserved);
  assert.equal((await client.request('GET','/api/tasks/'+correction.sent)).corrects_flow_id,activity.id);
- console.log('REAL_DOMAIN_CONTROLLER_OK: KPI prompt, skill settings, correction, result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
+ console.log('REAL_DOMAIN_CONTROLLER_OK: direct credit, KPI prompt, skill settings, correction, result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
 }finally{child.stdin.end();}
