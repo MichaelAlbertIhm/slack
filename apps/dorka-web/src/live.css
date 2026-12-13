@@ -126,8 +126,10 @@ html[data-style=ship] .mobile-chats .nav-footer .mantine-Button-root {width:auto
 .live.ship .nav-footer,.mobile-chats .nav-footer {flex:none}
 .live.ship .nav-footer .mantine-Group-root {flex-wrap:nowrap;gap:0}
 @media(max-height:400px) and (min-width:48em) {
-  .live.ship .nav-caption,.live.ship .nav-tools,.live.ship .nav-footer {padding-block:4px}
-  .live.ship .nav-footer .mantine-Group-root:first-child {display:none}
+  .live.ship .nav-caption,.live.ship .mantine-AppShell-navbar>.nav-tools,.live.ship .nav-footer {padding-block:0}
+  .live.ship .nav-footer .mantine-Button-root {padding-block:0}
+  .live.ship .nav-footer .mantine-Text-root {font-size:var(--text-sub);line-height:1.25}
+  .live.ship .room-list[data-actions=true] {min-height:max(36px,1.3rem)}
 }
 .first-room {display:grid;justify-items:center;gap:14px;padding:clamp(30px,15dvh,120px) 8px 18px;text-align:center;word-break:keep-all}
 .first-room>svg {color:#8de8d3}

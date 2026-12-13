@@ -3,7 +3,7 @@ import {PreviewGuide} from './PreviewGuide';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActionIcon,Alert,AppShell,Badge,Button,Drawer,Group,MantineProvider,Modal,ScrollArea,Stack,Text,TextInput,Title,createTheme} from '@mantine/core';
 import {useMediaQuery} from '@mantine/hooks';
-import {IconDeviceDesktop,IconBrandGoogle,IconRocket,IconUsers,IconPlus,IconFolder,IconListCheck,IconMessages,IconBell,IconSearch} from '@tabler/icons-react';
+import {IconDeviceDesktop,IconBrandGoogle,IconRocket,IconUsers,IconPlus,IconListCheck,IconMessages,IconBell,IconSearch} from '@tabler/icons-react';
 import {Api,ApiError} from './api';
 import type {Auth,Task,Transport} from './api';
 import {Workspace} from './workspace';
@@ -242,8 +242,8 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const navigation=<>
     {!standalone&&<Stack className="nav-tools" gap={4}>
       <Button leftSection={<IconPlus size={18}/>} variant="light" onClick={create}>{model.creating?'생성 결과 확인':'새 작업실'}</Button>
-      <Button ref={libraryTrigger} leftSection={<IconFolder size={18}/>} variant="subtle" color="gray" onClick={()=>openHistory()}>프로젝트·대화 찾기</Button>
-      {!mobile&&<Button leftSection={<IconListCheck size={18}/>} variant="subtle" color="gray" disabled={!model.selected} onClick={()=>setTasksOpen(true)}>작업 기록 · 결과</Button>}
+      <Button ref={libraryTrigger} aria-label="프로젝트·대화 찾기" leftSection={<IconSearch size={18}/>} variant="subtle" color="gray" onClick={()=>openHistory()}>프로젝트·대화<span className="nav-qualifier">&nbsp;찾기</span></Button>
+      {!mobile&&<Button aria-label="작업 기록 · 결과" leftSection={<IconListCheck size={18}/>} variant="subtle" color="gray" disabled={!model.selected} onClick={()=>setTasksOpen(true)}>작업 기록<span className="nav-qualifier">&nbsp;· 결과</span></Button>}
     </Stack>}
     {!standalone&&<RoomList trail={trail} rooms={rooms.map(r=>r.id===room?.room.id?{...r,participants:agents}:r)}
       tags={tags} enabled={!blocking&&(!mobile||menu)} active={model.selected} busy={model.busy} onOpen={selectRoom}/>}

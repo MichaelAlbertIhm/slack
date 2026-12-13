@@ -4,11 +4,11 @@
 .room-lookup {display:flex;align-items:center;gap:6px;min-height:var(--control-hit);margin:2px 12px 4px;padding:0 6px;border-radius:5px;background:#0d1b28;box-shadow:inset 0 0 0 1px #2c4254;color:#9bb6ca}
 .mobile-chats .room-lookup {margin-inline:0}
 .room-lookup:focus-within {box-shadow:inset 0 0 0 1px #86dbce}
-.room-lookup input {min-width:0;flex:1;background:transparent;border:0;font:400 var(--text-main) var(--font-ui);padding:0;outline:0;color:#eaf3fc;height:var(--control-hit)}
+.room-lookup input {min-width:0;flex:1;background:transparent;border:0;font:400 var(--text-main) var(--font-ui);padding:0;outline:0;color:#eaf3fc;height:max(var(--control-hit),1.25rem)}
 .room-lookup input::placeholder {color:#a4bbd0}
 .room-lookup input::-webkit-search-cancel-button {display:none}
 .room-lookup span,.chat-card .room-tag {white-space:nowrap;font:400 var(--text-sub) var(--font-mono);color:#aac3d6}
-.room-lookup button {display:grid;place-items:center;background:transparent;color:#c0d7ea;border:0;border-radius:4px;cursor:pointer;padding:0;width:var(--control-hit);height:var(--control-hit);margin-inline:-4px -6px}
+.room-lookup button {flex:none;display:grid;place-items:center;background:transparent;color:#c0d7ea;border:0;border-radius:4px;cursor:pointer;padding:0;width:var(--control-hit);height:var(--control-hit);margin-inline:-4px -6px}
 .room-empty {font-size:var(--text-sub);color:#acc6da;padding:4px}
 .chat-card .room-tag {flex:none;color:#9ed6dc}
 .chat-card:has(.room-tag) .participant-stack {display:none}
@@ -16,10 +16,34 @@
  .room-list .chat-card:has(.room-tag) {padding-right:4px}
  .room-list .chat-card:has(.room-tag) .card-state {gap:2px}
 }
-.room-lookup button.room-tools {display:none}
-html:is([data-short-frame=short],[data-short-frame=tiny]) .room-lookup button.room-tools {display:grid;margin-inline:-6px -4px}
-html:is([data-short-frame=short],[data-short-frame=tiny]) .room-lookup button.room-tools+svg {display:none}
+.room-list button.room-tools {display:none}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .room-list button.room-tools {display:grid;margin-inline:-6px -4px}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .room-list button.room-tools+svg {display:none}
 html:is([data-short-frame=short],[data-short-frame=tiny]) .room-tools[aria-expanded=true] {color:#8aecd8;background:#214550}
 html:is([data-short-frame=short],[data-short-frame=tiny]) :is(.mobile-chats,.live.ship .mantine-AppShell-navbar):has(.room-list[data-actions=false] .room-tools)>:is(.nav-tools,.nav-footer) {display:none}
-html[data-short-frame=tiny] :is(.mobile-chats,.live.ship .mantine-AppShell-navbar):has(.room-list[data-actions=true] .room-tools) {overflow-y:auto}
-html[data-short-frame=tiny] .room-list[data-actions=true]:has(.room-tools) {min-height:40px}
+html:is([data-short-frame=short],[data-short-frame=tiny]) :is(.mobile-chats,.live.ship .mantine-AppShell-navbar):has(.room-list[data-actions=true] .room-tools) {overflow-y:auto}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .room-list[data-actions=true] {min-height:max(46px,1.7rem);flex:none}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .room-list[data-actions=true] .nav-scroll {display:none}
+.nav-caption .room-tools {color:inherit;border:0;background:transparent;width:var(--control-hit);height:var(--control-hit);cursor:pointer;place-items:center}
+.live.ship .mantine-AppShell-navbar,.mobile-chats {container:side-nav / inline-size}
+html[data-style=ship] :is(.nav-tools,.nav-footer) .mantine-Button-label {line-height:round(up,1.4em,1px)}
+.room-list .chat-card :is(strong,.card-state) {line-height:max(18px,1.3em)}
+@container side-nav (max-width:12.5rem) {
+ .nav-qualifier,.room-lookup .lookup-total,.room-list .chat-card>:is(svg,.participant-stack) {display:none}
+ html[data-style=ship] :is(.live.ship,.mobile-chats) .nav-tools button.mantine-Button-root {padding-inline:4px}
+ .nav-tools .mantine-Button-section {margin-inline-end:4px}
+ html[data-style=ship] .nav-footer .mantine-Group-root:last-child {flex-wrap:wrap;gap:0}
+ html[data-style=ship] :is(.live.ship,.mobile-chats) .nav-footer button.mantine-Button-root {padding-inline:4px;width:auto}
+ .room-list .chat-card {padding-inline:4px}
+}
+@container side-nav (max-width:9rem) {
+ .room-list .chat-card {flex-wrap:wrap;row-gap:0}
+ .room-list .chat-card strong {flex-basis:52%}
+ .room-list .chat-card .card-state {margin-left:auto}
+ .room-lookup {gap:4px}
+}
+@container side-nav (max-width:7rem) {
+ html .live.ship .mantine-AppShell-navbar>.nav-tools,.live.ship .nav-scroll {padding-inline:6px}
+ .nav-tools .mantine-Button-section {display:none}
+ .live.ship .room-lookup {margin-inline:6px}
+}

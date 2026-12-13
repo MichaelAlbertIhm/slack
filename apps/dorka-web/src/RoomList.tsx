@@ -80,6 +80,7 @@ export function RoomList({trail,rooms,tags,active,enabled,busy,onOpen}:Props){
      document.removeEventListener('pointerdown',outside,true);
    };
  },[enabled,trail]);
+ const tools=<button className="room-tools" aria-label="작업실 메뉴" aria-expanded={actions} onClick={()=>showActions(v=>!v)}><IconMenu2 size={16}/></button>;
  return <div ref={root} className="room-list" data-actions={actions} role="navigation" aria-label="작업실 목록" tabIndex={-1}
    onBlurCapture={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))trail.focus=undefined;}}
    onFocusCapture={e=>{
@@ -88,18 +89,18 @@ export function RoomList({trail,rooms,tags,active,enabled,busy,onOpen}:Props){
      trail.focus=room&&e.target.matches(':focus-visible')?{room}:undefined;
    }}>
    {searchable?<div className="room-lookup">
-     <button className="room-tools" aria-label="작업실 메뉴" aria-expanded={actions} onClick={()=>showActions(v=>!v)}><IconMenu2 size={16}/></button>
+     {tools}
      <IconSearch size={14} aria-hidden/>
-     <input type="search" data-autofocus={resume&&'input' in resume||undefined} aria-label="작업실 검색" ref={box} placeholder="작업실 검색" autoComplete="off" value={query}
+     <input type="search" data-autofocus={resume&&'input' in resume||undefined} aria-label="작업실 검색" ref={box} placeholder="검색" autoComplete="off" value={query}
        onChange={e=>search(e.target.value)} onSelect={focusSearch}
        onKeyDown={e=>{
          if(e.nativeEvent.isComposing||e.nativeEvent.keyCode===229)return;
          if(e.key==='Escape'&&query){e.stopPropagation();e.preventDefault();search('');}
          if(e.key==='ArrowDown'){e.preventDefault();cards()[0]?.focus();}
        }}/>
-     <span role="status" aria-label="검색 결과">{query?filtered.length+'/':''}{rooms.length}</span>
+     <span role="status" aria-label="검색 결과">{query?<>{filtered.length}<span className="lookup-total">/{rooms.length}</span></>:rooms.length}</span>
      {query&&<button aria-label="작업실 검색 지우기" onClick={()=>{search('');box.current?.focus();}}><IconX size={14}/></button>}
-   </div>:<div className="nav-caption">대화 <span>{rooms.length}</span></div>}
+   </div>:<div className="nav-caption">{tools}대화 <span>{rooms.length}</span></div>}
    <ScrollArea className="nav-scroll" viewportRef={pane} onScrollPositionChange={remember}
      onKeyDown={e=>{
        if(!['ArrowDown','ArrowUp'].includes(e.key)||!(e.target instanceof HTMLButtonElement))return;
