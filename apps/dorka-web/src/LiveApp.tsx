@@ -1,3 +1,4 @@
+import {profileOrigin,returnToList,returnToChip,type ProfileOrigin} from './profileTrail';
 import {MessageFinder} from './MessageFinder';
 import {PreviewGuide} from './PreviewGuide';
 import React,{useEffect,useRef,useState} from 'react';
@@ -126,7 +127,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const [,render]=useState(0);const [error,setError]=useState('');
   const [models,setModels]=useState<'choose'|'local'|''>('');
   const [codexOpen,setCodexOpen]=useState(false);const [menu,setMenu]=useState(false);const [rail,setRail]=useState(false);const [newRoom,setNewRoom]=useState(false);const [startImport,setStartImport]=useState(false);
-  const [selectedTask,setSelectedTask]=useState<Task|null>(null);const [agentSelection,setSelectedAgent]=useState<{room:string;id:string}|null>(null);
+  const [selectedTask,setSelectedTask]=useState<Task|null>(null);const [agentSelection,setSelectedAgent]=useState<ProfileOrigin|null>(null);
   const [team,setTeam]=useState(false);
   const [teamQuery,setTeamQuery]=useState('');
   const composer=useRef<HTMLTextAreaElement>(null);const saveTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
@@ -149,7 +150,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     const poll=async()=>{await loadWorkspace(()=>!disposed);if(!disposed)timer=setTimeout(poll,3000);};
     void poll();return()=>{disposed=true;clearTimeout(timer);clearTimeout(saveTimer.current);model.notify=()=>{};};
   },[model]);
-  useEffect(()=>{setSearchRoom('');setTeam(false);setTeamQuery('');setSelectedAgent(null);setApprovalId('');setFlowId('');setApprovalPick('');setAttentionOpen(false);setSelectedTask(null);setTasksOpen(false);setArchiveFilter('');},[model.selected]);
+  useEffect(()=>{setRail(false);back.current=null;restoreTrigger.current=false;setSearchRoom('');setTeam(false);setTeamQuery('');setSelectedAgent(null);setApprovalId('');setFlowId('');setApprovalPick('');setAttentionOpen(false);setSelectedTask(null);setTasksOpen(false);setArchiveFilter('');},[model.selected]);
   useEffect(()=>{const warn=(event:BeforeUnloadEvent)=>{if(model.creating||[...model.peers.values()].some(d=>d.dirty)||[...model.credits.values()].some(c=>c.dirty)||[...model.goalEntries.values()].some(g=>g.dirty)||[...model.corrections.values()].some(c=>c.changed&&!c.sent)||[...model.drafts.values()].some(d=>d.dirty)||model.submissions.size||[...model.placements.values()].some(p=>p.pending)){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[model]);
   useEffect(()=>{if(!mobile&&model.state?.rooms.length)setMenu(false);},[mobile,model.state?.rooms.length]);
   useEffect(()=>{if(showRail)setRail(false);},[showRail]);
@@ -158,7 +159,38 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const selectedApproval=room?.approvals.find(a=>a.id===approvalId);
   const selectedCrew=agentSelection?.room===room?.room.id?crew.find(a=>a.id===agentSelection?.id):undefined;
   const planFor=(id:string)=>assignmentPlan(id,crew,draft?.content,model.submissions.has(model.selected),!!draft?.conflict);
-  const openProfile=(id:string)=>{if(room){setRail(false);setSelectedAgent({room:room.room.id,id});}};
+  const railContent=useRef<HTMLDivElement>(null);
+  const back=useRef<ProfileOrigin|null>(null);
+  const restoreTrigger=useRef(false);
+  const openProfile=(id:string,fromList=false)=>{
+    if(!room)return;
+    back.current=null;
+    setSelectedAgent(profileOrigin(room.room.id,id,fromList?railContent.current:null));
+    setRail(false);
+  };
+  const closeProfile=()=>{
+    if(!agentSelection)return;
+    back.current=agentSelection;
+    setSelectedAgent(null);
+    if(agentSelection.list&&!showRail)setRail(true);
+  };
+  useEffect(()=>{
+    if(agentSelection?.room===room?.room.id&&agentSelection&&!selectedCrew)closeProfile();
+  },[agentSelection,selectedCrew,room?.room.id]);
+  const focusOrigin=()=>{
+    const origin=back.current;
+    if(!origin||origin.room!==model.selected||agentSelection)return;
+    if(origin.list){
+      if(!railContent.current||!showRail&&!rail)return;
+      returnToList(railContent.current,origin);
+    }else returnToChip(origin.id);
+    back.current=null;
+  };
+  useEffect(()=>{
+    if(!back.current||agentSelection||back.current.list&&!showRail)return;
+    const frame=requestAnimationFrame(focusOrigin);
+    return ()=>cancelAnimationFrame(frame);
+  },[agentSelection,showRail,model.selected]);
   const edit=(change:Parameters<NonNullable<typeof draft>['edit']>[0])=>{if(!draft?.loaded)return;draft.edit(change);clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>void run(()=>draft.flush()),500);};
   const pickWorker=()=>picker.current?.click();
   const selectRoom=(id:string)=>run(async()=>{
@@ -171,15 +203,16 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const showAttention=()=>{setApprovalPick('');setRail(false);setError('');setAttentionOpen(true);};
   const openReview=(id:string)=>{
     const route=room&&approvalRoute(room,id);
-    if(!route)return;
+    if(!route)return false;
     setError('');setApprovalPick(route.pick);
     if(route.pick)setAttentionOpen(true);
     else setApprovalId(route.id);
+    return true;
   };
-  const assignAgent=(id:string,confirmed=false)=>{
+  const assignAgent=(id:string,confirmed=false,fromList=false)=>{
     const plan=planFor(id);
     if(!room||model.selected!==room.room.id||!draft?.loaded)return;
-    if(plan.reason||((plan.change||plan.release)&&!confirmed)){openProfile(id);return;}
+    if(plan.reason||((plan.change||plan.release)&&!confirmed)){if(!confirmed)openProfile(id,fromList);return;}
     setSelectedAgent(null);setRail(false);edit({mode:true,recipient:id,...(plan.release?{[plan.release]:''}:{})});
     requestAnimationFrame(()=>{if(model.draft===draft)composer.current?.focus();});
   };
@@ -187,9 +220,9 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     const agent=crew.find(a=>a.id===id);
     if(!agent)return;
     const current=room?.tasks.find(t=>t.id===agent.taskId&&t.agent_id===id);
-    if(!current){assignAgent(id);return;}
+    if(!current){assignAgent(id,false,true);return;}
     const issue=issues.find(i=>i.task.id===current.id);
-    if(issue&&issues.filter(i=>i.task.agent_id===id).length>1){openProfile(id);return;}
+    if(issue&&issues.filter(i=>i.task.agent_id===id).length>1){openProfile(id,true);return;}
     setRail(false);
     if(issue?.approvals.length)openReview(issue.approvals[0].id);
     else if(issue?.holds.length)setFlowId(issue.holds[0].id);
@@ -201,15 +234,35 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     hasCandidates:!crew.length&&!!available(model.state?.agents??[],room,model.owner).length,
     interrupted:!!draft?.conflict||!!draft?.error||model.submissions.has(model.selected)
   }):null;
-  const railContent=useRef<HTMLDivElement>(null);
+  const listTrigger=useRef<HTMLElement|null>(null);
+  const closeList=()=>{
+    back.current=null;
+    restoreTrigger.current=true;
+    setRail(false);
+  };
+  const focusTrigger=()=>{
+    if(!restoreTrigger.current)return;
+    restoreTrigger.current=false;
+    if(listTrigger.current?.offsetWidth)listTrigger.current.focus({preventScroll:true});
+    else {
+      const fallback=document.querySelector<HTMLElement>('.show-crew,.agent-rail-trigger');
+      if(fallback?.offsetWidth)fallback.focus({preventScroll:true});
+      else returnToChip('');
+    }
+  };
   const showPeople=()=>{
-    if(!showRail){setRail(true);return;}
+    if(!showRail){
+      listTrigger.current=document.activeElement instanceof HTMLButtonElement?document.activeElement:null;
+      restoreTrigger.current=false;
+      setRail(true);
+      return;
+    }
     const first=railContent.current?.querySelector<HTMLElement>('.roster-search input, .crew-open');
     first?.focus();first?.scrollIntoView({block:'nearest'});
   };
-  const agentRail=<div ref={railContent} className="agent-rail-content"><header className="agent-rail-heading"><Text fw={600} size="sm">이 대화의 에이전트</Text><Badge size="sm" color="gray">{agents.length}명</Badge></header>
+  const agentRail=<div ref={railContent} className="agent-rail-content" tabIndex={-1} role="region" aria-label="이 대화의 에이전트"><header className="agent-rail-heading"><Text fw={600} size="sm">이 대화의 에이전트</Text><Badge size="sm" color="gray">{agents.length}명</Badge></header>
     {agents.length===0&&<Text size="sm" c="dimmed">이 작업실에 배치된 에이전트가 없습니다.</Text>}
-    {room&&<CrewCards key={room.room.id} groupBy={groupBy} onGroup={setGroupBy} onAdd={canPlace?()=>{setRail(false);setTeam(true);}:undefined} agents={crew} onSelect={openProfile} onAttention={agentAction} onAction={agentAction}/>}<Text className="agent-rail-footnote" size="xs" c="dimmed">{demo?'샘플 작업 · 실제 모델 호출 없음':'작업실 상태 · 3초마다 갱신'}</Text></div>;
+    {room&&<CrewCards key={room.room.id} resume={back.current?.list&&back.current.room===room.room.id?{id:back.current.id,query:back.current.list.query}:undefined} groupBy={groupBy} onGroup={setGroupBy} onAdd={canPlace?()=>{setRail(false);setTeam(true);}:undefined} agents={crew} onSelect={id=>openProfile(id,true)} onAttention={agentAction} onAction={agentAction}/>}<Text className="agent-rail-footnote" size="xs" c="dimmed">{demo?'샘플 작업 · 실제 모델 호출 없음':'작업실 상태 · 3초마다 갱신'}</Text></div>;
   const first=!room&&!model.state?.rooms.length;
   const standalone=first||(!room&&!!model.creating);
   const accountDrawer=mobile||standalone;
@@ -287,7 +340,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     {mobile&&room&&<nav className="mobile-dock" aria-label="작업실 메뉴">
       <button ref={mobileChats} onClick={()=>setMenu(true)}><IconMessages size={15}/>대화</button>
       <button disabled={!model.selected} onClick={()=>setTasksOpen(true)}><IconListCheck size={15}/>작업 기록</button>
-      <button disabled={!room} onClick={()=>setRail(true)}><IconUsers size={15}/>에이전트</button>
+      <button className="show-crew" disabled={!room} onClick={showPeople}><IconUsers size={15}/>에이전트</button>
     </nav>}
     </section></AppShell.Main>
   </AppShell>
@@ -312,10 +365,10 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   <NewRoomDialog model={model} opened={newRoom} onClose={()=>setNewRoom(false)} onExpired={onExpired}/>
   {team&&room&&model.selected===room.room.id&&<TeamPanel initialQuery={teamQuery} key={'team:'+room.room.id} model={model} room={room} onExpired={onExpired}
     onPlaced={id=>{setTeam(false);setTeamQuery('');openProfile(id);}} onClose={()=>{setTeam(false);setTeamQuery('');}}/>}
-  {!showRail&&<Drawer opened={rail} onClose={()=>setRail(false)} title="에이전트 상태" position="right" size={360} className="agent-rail-drawer">{agentRail}</Drawer>}
+  {!showRail&&<Drawer opened={rail} onEnterTransitionEnd={focusOrigin} onExitTransitionEnd={focusTrigger} returnFocus={false} onClose={closeList} title="에이전트 상태" position="right" size={360} className="agent-rail-drawer">{agentRail}</Drawer>}
   {room&&selectedCrew&&<AgentProfile model={model} demo={demo} key={selectedCrew.id} room={room} agent={selectedCrew} plan={planFor(selectedCrew.id)}
-    onClose={()=>setSelectedAgent(null)} onAssign={()=>assignAgent(selectedCrew.id,true)}
-    onReview={openReview} onTask={setSelectedTask} onFlow={setFlowId}/>}
+    onClose={closeProfile} onAssign={()=>assignAgent(selectedCrew.id,true)}
+    onReview={id=>{if(openReview(id))setSelectedAgent(null);}} onTask={task=>{setSelectedAgent(null);setSelectedTask(task);}} onFlow={id=>{setSelectedAgent(null);setFlowId(id);}}/>}
   <TaskPanel model={model} onRequest={()=>{setTasksOpen(false);setSelectedTask(null);setArchiveFilter('');requestAnimationFrame(()=>composer.current?.focus());}} key={'tasks:'+model.selected} live={room} initialFilter={archiveFilter} reviewing={attentionOpen||!!approvalId||!!flowId} onApproval={openReview} onProblem={setFlowId} api={model.api} owner={model.owner} room={model.selected} opened={tasksOpen||!!selectedTask} initial={selectedTask} onClose={()=>{setTasksOpen(false);setArchiveFilter('');setSelectedTask(null);}} onUpdated={()=>model.refresh()}/>
   {room&&approvalId&&<ApprovalReview key={approvalId} id={approvalId} onTask={task=>{setApprovalId('');setAttentionOpen(false);setSelectedTask(task);}} model={model} room={room} approval={selectedApproval}
     mobile={!!mobile} demo={demo} onClose={()=>setApprovalId(current=>current===approvalId?'':current)}/>}

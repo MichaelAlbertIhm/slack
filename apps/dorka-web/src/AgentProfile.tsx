@@ -27,10 +27,7 @@ export function AgentProfile({model,demo,room,agent,plan,onClose,onAssign,onRevi
   const common=model.state?.common_skills;
   if(skills==='edit'&&common?.length&&editable(profile,model.owner))return <SkillEditor agent={profile} common={common} name={fullName(agent)} model={model} demo={demo} back={saved=>setSkills(saved?'saved':'')}/>;
   const documentOnly=profile.capability_status==='configured_only'&&agent.provider==='문서 검사';
-  const task=(t:Task)=>{onClose();onTask(t);};
-  const flow=(id:string)=>{onClose();onFlow(id);};
-  const review=(id:string)=>{onClose();onReview(id);};
-  return <Drawer opened onClose={onClose} title="에이전트 프로필" position="right" size={400}
+  return <Drawer opened returnFocus={false} onClose={onClose} title="에이전트 프로필" position="right" size={400}
     classNames={{content:'profile-sheet',body:'profile-body'}} closeButtonProps={{'aria-label':'프로필 닫기'}}>
     <div className="profile-scroll">
       <header className="profile-person">
@@ -54,8 +51,8 @@ export function AgentProfile({model,demo,room,agent,plan,onClose,onAssign,onRevi
           const view=taskCard(t,room);
           const more=attention.find(i=>i.task.id===t.id)?.holds.filter(h=>h.id!==view.flowId);
           return <div key={t.id}>
-            <WorkCard room={room} task={t} onOpen={()=>task(t)} onApproval={review} onProblem={flow}/>
-            {more?.map(h=><button className="profile-hold" key={h.id} onClick={()=>flow(h.id)}>
+            <WorkCard room={room} task={t} onOpen={()=>onTask(t)} onApproval={onReview} onProblem={onFlow}/>
+            {more?.map(h=><button className="profile-hold" key={h.id} onClick={()=>onFlow(h.id)}>
               <span>협업 보류 · {h.reason||h.note||'사유 확인'}</span><IconChevronRight size={15}/>
             </button>)}
           </div>;
@@ -66,7 +63,7 @@ export function AgentProfile({model,demo,room,agent,plan,onClose,onAssign,onRevi
         <summary>최근 기록 {rest.length}건 {problems>0&&<span>실패·미확인 {problems}</span>}</summary>
         {rest.slice(0,shown).map(t=>{
           const v=taskCard(t,room);
-          return <button key={t.id} onClick={()=>task(t)}><span>{t.title}</span><small data-tone={v.color}>{v.label}</small><IconChevronRight size={14}/></button>;
+          return <button key={t.id} onClick={()=>onTask(t)}><span>{t.title}</span><small data-tone={v.color}>{v.label}</small><IconChevronRight size={14}/></button>;
         })}
         {rest.length>shown&&<button className="profile-more" onClick={()=>setShown(n=>n+6)}>기록 더 보기</button>}
       </details>}
