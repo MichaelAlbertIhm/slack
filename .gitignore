@@ -29,6 +29,7 @@
 **/node_modules/
 
 /apps/dorka-web/dist/
+/apps/dorka-web/dist-review/
 
 /apps/dorka-web/*.tsbuildinfo
 

@@ -3,6 +3,9 @@
 One worker/store, separate Google attempts and Dorka identities per browser session.
 No identity injection endpoint and no provider credentials in browser storage.
 """
+import gzip
+from hashlib import sha256
+import re
 import argparse
 import asyncio
 from contextlib import asynccontextmanager
@@ -13,7 +16,7 @@ import time
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from app import create_app
 from desktop_host import DesktopHost, MAX_LINE
 from google_login import GoogleLogin
@@ -21,6 +24,41 @@ from google_login import GoogleLogin
 COOKIE = 'dorka_web_session'
 SESSION_TTL = 8 * 3600
 
+
+STATIC_TYPES={'dorka.js':'text/javascript','dorka-web-design.css':'text/css'}
+ASSET_TYPES={'png':'image/png','woff2':'font/woff2'}
+ASSET_REF=re.compile(rb'/assets/([0-9a-f]{64}\.(?:png|woff2))')
+
+def static_files(root):
+    # Only public resources in the two production bundles. No directory mount.
+    entries, media = {}, {}
+    for name,mime in STATIC_TYPES.items():
+        source=root/name
+        if not source.is_file():
+            continue
+        raw=source.read_bytes()
+        entries[name]=(mime,raw,gzip.compress(raw,compresslevel=5,mtime=0))
+        for match in ASSET_REF.findall(raw):
+            resource=match.decode('ascii')
+            path=root/'assets'/resource
+            if path.resolve().parent!=root.resolve()/'assets' or path.is_symlink():
+                raise ValueError('Invalid web resource path')
+            contents=path.read_bytes()
+            digest,ext=resource.split('.')
+            if sha256(contents).hexdigest()!=digest:
+                raise ValueError('Web resource does not match its name')
+            media[resource]=(ASSET_TYPES[ext],contents)
+    return entries,media
+
+def accepts_gzip(value):
+    for token in value.lower().split(','):
+        name,_,quality=token.strip().partition(';')
+        if name.strip()=='gzip':
+            try:
+                return not quality or 0<float(quality.strip().removeprefix('q='))<=1
+            except ValueError:
+                return False
+    return False
 
 @dataclass
 class BrowserSession:
@@ -39,6 +77,7 @@ def create_web_app(data_dir, static_dir, origin='http://127.0.0.1:14630', *,
     if parsed.scheme not in ('http', 'https') or not parsed.netloc or parsed.path or parsed.query or parsed.fragment:
         raise ValueError('A single exact origin is required')
     data_dir, static_dir = Path(data_dir), Path(static_dir)
+    entries, media = static_files(static_dir)
     domain = create_app(data_dir, invite=secrets.token_urlsafe(32), worker=worker)
     sessions = {}
 
@@ -79,7 +118,8 @@ def create_web_app(data_dir, static_dir, origin='http://127.0.0.1:14630', *,
             if not 0 <= length <= MAX_LINE:
                 return error(413, 'Request too large')
         response = await call_next(request)
-        response.headers['Cache-Control'] = 'no-store'
+        if not request.url.path.startswith('/assets/') or response.status_code!=200:
+            response.headers['Cache-Control'] = 'no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'no-referrer'
         response.headers['Content-Security-Policy'] = (
@@ -151,11 +191,23 @@ def create_web_app(data_dir, static_dir, origin='http://127.0.0.1:14630', *,
     async def index():
         return FileResponse(static_dir / 'index.html')
 
-    @app.get('/{asset}')
-    async def asset(asset: str):
-        if asset not in ('dorka.js', 'dorka-web-design.css'):
+    @app.get('/assets/{name}')
+    async def resource(name: str):
+        if name not in media:
             return error(404, 'Not found')
-        return FileResponse(static_dir / asset)
+        mime,data=media[name]
+        return Response(data,media_type=mime,headers={'Cache-Control':'private, max-age=31536000, immutable'})
+
+    @app.get('/{asset}')
+    async def asset(asset: str, request: Request):
+        if asset not in entries:
+            return error(404, 'Not found')
+        mime,raw,compressed=entries[asset]
+        headers={'Vary':'Accept-Encoding'}
+        if accepts_gzip(request.headers.get('Accept-Encoding','')):
+            headers['Content-Encoding']='gzip'
+            return Response(compressed, media_type=mime, headers=headers)
+        return Response(raw, media_type=mime, headers=headers)
 
     return app
 

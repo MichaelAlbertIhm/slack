@@ -108,3 +108,35 @@ def test_quit_after_acceptance_without_client_cleanup(tmp_path):
         assert again.post(room+'/messages',json=send).status_code==200
         assert again.get(room+'/draft').json()==draft
         assert len(again.get(room).json()['messages'])==1
+
+def test_static_resources_are_hash_checked_and_login_does_not_cache(tmp_path):
+    from hashlib import sha256
+    import pytest
+    web=tmp_path/'web'
+    folder=web/'assets'
+    folder.mkdir(parents=True)
+    font=b'font fixture'
+    name=sha256(font).hexdigest()+'.woff2'
+    (folder/name).write_bytes(font)
+    hidden=sha256(b'not linked').hexdigest()+'.png'
+    (folder/hidden).write_bytes(b'not linked')
+    script=b'console.log(1);'*150
+    (web/'dorka.js').write_bytes(script)
+    (web/'dorka-web-design.css').write_text('src:url(/assets/'+name+')')
+    (web/'index.html').write_text('login')
+    app=create_web_app(tmp_path/'data',web,worker=False)
+    with TestClient(app,base_url=ORIGIN,headers=HEADERS) as c:
+        for coding,gz in [('gzip, br',True),('gzip;q=0, br',False),('identity',False)]:
+            r=c.get('/dorka.js',headers={'Accept-Encoding':coding})
+            assert r.content==script and r.headers['vary']=='Accept-Encoding'
+            assert (r.headers.get('content-encoding')=='gzip')==gz
+        r=c.get('/assets/'+name)
+        assert r.content==font and r.headers['content-type']=='font/woff2'
+        assert 'immutable' in r.headers['cache-control'] and 'private' in r.headers['cache-control']
+        for path in ('/assets/'+hidden,'/assets/dorka.js','/assets/other.woff2'):
+            assert c.get(path).status_code==404
+        for path in ('/','/api/auth/status','/api/state','/dorka.js'):
+            assert c.get(path).headers['cache-control']=='no-store'
+    (folder/name).write_bytes(b'changed')
+    with pytest.raises(ValueError,match='does not match'):
+        create_web_app(tmp_path/'other',web,worker=False)

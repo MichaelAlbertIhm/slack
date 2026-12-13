@@ -26,6 +26,12 @@ npm run build
 C:/Python312/python.exe build-review.py
 ```
 
+The live HTTP app uses `dist/` with hashed local fonts and images. Deploy
+the complete web folder together with its matching host. The comparison build
+uses `dist-review/` and stays embedded in the offline HTML. After changing
+Korean copy, the optional `build-ui-font.py` script can refresh the bundled
+subset with fontTools and Brotli. Missing glyphs still use the original font.
+
 Open `../../output/dorka-ui-comparison/index.html` in a browser. All runtime JS/CSS
 and ship artwork is included. The default is the dark Mantine ship theme.
 `?style=t3` and `?style=mantine` select the earlier light variants. The Settings menu

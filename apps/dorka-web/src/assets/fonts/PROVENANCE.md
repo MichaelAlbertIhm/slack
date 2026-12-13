@@ -18,3 +18,9 @@ native font bundling and a refreshed executable package are not part of this web
 
 The regular mono font is used at weight 400. Do not imply additional bundled weights
 or italic variants. Keep both license files with distributions containing these fonts.
+
+The HTTP build loads a 641-codepoint UI subset of Noto Sans KR first. It is
+generated locally from the bundled original by `build-ui-font.py` with
+fontTools 4.62.1 and Brotli. It keeps the original variable weights. The full
+face is still available for characters outside this subset. Both are shipped
+with NotoSansKR-OFL.txt. No user messages or imported records are inputs.

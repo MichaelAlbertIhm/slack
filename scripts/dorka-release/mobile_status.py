@@ -18,6 +18,8 @@ def asset_identity(root):
     if release['content_sha256']!=digest or release['release']!='mvp-'+digest[:12]:
         raise ValueError('Inconsistent manifest')
     assets={name:hashes[name] for name in ASSETS}
+    assets.update({name:value for name,value in hashes.items()
+                   if re.fullmatch(r'web/assets/[0-9a-f]{64}\.(?:woff2|png)',name)})
     for name,expected in assets.items():
         if sha256((root/name).read_bytes()).hexdigest()!=expected:
             raise ValueError('Local file changed')
@@ -57,7 +59,7 @@ def compare(config,candidate,read=get):
     data=json.loads(read(site,'/healthz')[0])
     if data.get('app')!='dorka-mvp' or data.get('status')!='ready':
         raise ValueError('Unknown mobile service')
-    remote={name:sha256(read(site,path)[0]).hexdigest() for name,path in ASSETS.items()}
+    remote={name:sha256(read(site,ASSETS.get(name,name[3:]))[0]).hexdigest() for name in expected}
     if remote!=expected:
         raise ValueError('Live assets do not match the registered release')
     try:

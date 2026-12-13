@@ -104,6 +104,7 @@ def check_web(client, built):
             'Missing foldable viewport')
     assets=re.findall(r'(?:src|href)="(/[^"]+)"',html.text)
     require(sorted(assets)==['/dorka-web-design.css','/dorka.js'], 'Unexpected web assets')
+    linked=set()
     for asset in ['/',*assets]:
         response=html if asset=='/' else client.get(asset)
         require(response.status_code==200 and response.content, 'Unavailable asset: '+asset)
@@ -111,7 +112,19 @@ def check_web(client, built):
             source=Path(built)/(asset.lstrip('/') or 'index.html')
             require(sha256(response.content).digest()==sha256(source.read_bytes()).digest(),
                     'Build differs from packaged file: '+asset)
-    return assets
+        linked.update(re.findall(r'/assets/[0-9a-f]{64}\.(?:woff2|png)',response.text))
+    for path in sorted(linked):
+        response=client.get(path)
+        digest,ext=path.split('/')[-1].split('.')
+        mime={'woff2':'font/woff2','png':'image/png'}[ext]
+        require(response.status_code==200 and response.headers.get('content-type')==mime,'Unexpected resource type')
+        require(sha256(response.content).hexdigest()==digest,'Resource digest mismatch')
+        if built:
+            require(sha256((Path(built)/path.lstrip('/')).read_bytes()).hexdigest()==digest,'Built resource differs')
+    if built and (Path(built)/'assets').exists():
+        expected={'/assets/'+p.name for p in (Path(built)/'assets').iterdir()}
+        require(expected==linked,'Unexpected or missing static resources')
+    return assets+sorted(linked)
 
 def check_room_refresh(create_app, client_type):
     """Contract probe on a fresh throw-away domain, separate from all cloned data."""

@@ -1,4 +1,5 @@
 """Assemble a local desktop package without databases, sessions or test evidence."""
+import re
 import argparse
 import hashlib
 import json
@@ -33,10 +34,19 @@ if args.web_dir:
     web.mkdir(exist_ok=True)
     for name in ('dorka.js', 'dorka-web-design.css'):
         shutil.copy2(args.web_dir / name, web / name)
+    for subdir,pattern in (('assets','*'),('font-licenses','*.txt')):
+        if (args.web_dir / subdir).is_dir():
+            (web / subdir).mkdir(exist_ok=True)
+            for item in (args.web_dir / subdir).glob(pattern):
+                if subdir=='assets' and not re.fullmatch(r'[a-f0-9]{64}\.(?:png|woff2)', item.name):
+                    raise ValueError('Unexpected static resource')
+                if not item.is_file() or item.is_symlink():
+                    raise ValueError('Invalid static resource')
+                shutil.copy2(item, web / subdir / item.name)
     (web / 'index.html').write_text('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Dorka</title>'
+        '<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><title>Dorka</title>'
         '<link rel="stylesheet" href="/dorka-web-design.css"></head><body><div id="root"></div>'
-        '<script src="/dorka.js" defer></script></body></html>', encoding='utf-8')
+        '<script type="module" src="/dorka.js"></script></body></html>', encoding='utf-8')
     shutil.copy2(app.parent / 'dorka-web' / 'README.md', output / 'WEB-README.md')
 manifest = {str(p.relative_to(output)): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in output.rglob('*') if p.is_file() and p.name != 'manifest.json'
