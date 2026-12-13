@@ -336,9 +336,10 @@ class History:
             body = json.loads(row['body'])
             messages = body.pop('messages')
             context = self.excerpt(messages)
+            reference = self.reference(row, messages)
             return {**dict(row), 'body': {**body, 'messages': messages[offset:offset+40]},
                     'total': len(messages), 'offset': offset, 'room_id': project['room_id'],
-                    'reference': self.reference(row, messages),
+                    'reference': reference, 'history_version': self.version(row, project, reference),
                     'context': f"[가져온 과거 대화 · 실행 재개 아님 · {row['provider']}]\n{context}\n\n다음 요청: "}
 
         @app.post('/api/history/onboarding/complete')
@@ -369,6 +370,11 @@ class History:
                 width += 1
             tags.update((cid, cid[-width:]) for cid in ids)
         return [{**dict(row), **({'tag': tags[row['id']]} if row['id'] in tags else {})} for row in rows]
+
+    @staticmethod
+    def version(row, project, reference):
+        # A repeat import with the same handoff must not invalidate an open draft.
+        return key(row['id'], project['id'], project['room_id'], reference)
 
     @staticmethod
     def excerpt(messages):

@@ -4,7 +4,12 @@ import time
 from uuid import uuid4
 
 from fastapi import Depends, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class HistoryChanged(Exception):
+    """The referenced excerpt or its project was replaced before dispatch."""
 
 
 class CollaborationInput(BaseModel):
@@ -16,6 +21,7 @@ class CollaborationInput(BaseModel):
     source_message_id: str = ''
     source_task_id: str = ''
     history_chat_id: str = Field(default='',max_length=64)
+    history_version: str = Field(default='',max_length=32)
     client_id: str = Field(min_length=8, max_length=80)
 
 
@@ -43,6 +49,12 @@ class Collaboration:
                 original_id TEXT PRIMARY KEY REFERENCES collaborations(id),
                 replacement_id TEXT NOT NULL UNIQUE REFERENCES collaborations(id))''')
 
+        @app.exception_handler(HistoryChanged)
+        async def history_changed(request, exc):
+            # Both the desktop JSONL bridge and web proxy retain the body, not custom headers.
+            return JSONResponse({'detail':'첨부를 전송하지 않았습니다. 내용을 다시 확인하세요.',
+                                 'code':'history_changed'}, status_code=409)
+
         @app.post('/api/rooms/{rid}/collaborations')
         def start(rid: str, body: CollaborationInput, user=Depends(actor)):
             return create(rid,body,user)
@@ -54,7 +66,7 @@ class Collaboration:
         def create(rid,body,user,original=''):
             with store.db(True) as c:
                 room = store.room(c, rid, user['id'])
-                payload = body.model_dump_json()
+                payload = body.model_dump_json(exclude={'history_version'} if not body.history_version else set())
                 old = c.execute('SELECT * FROM collaborations WHERE requester_id=? AND client_id=?',
                                 (user['id'],body.client_id)).fetchone()
                 if old:
@@ -225,6 +237,9 @@ class Collaboration:
             source=self.store.history.owned(c,'history_chats',body.history_chat_id,owner)
             data=json.loads(source['body'])
             content=self.store.history.reference(source,data['messages'])
+            project=self.store.history.owned(c,'history_projects',source['project_id'],owner)
+            if body.history_version != self.store.history.version(source,project,content):
+                raise HistoryChanged()
             tag=self.store.history.with_tags(c,owner,[source])[0].get('tag','')
             attachment=(source['id'],source['title'],source['provider'],tag,content)
         if body.source_message_id:

@@ -130,8 +130,17 @@ export class HistoryBrowser {
     if(!this.job)return;
     await this.workspace.api.request('POST',`/api/history/jobs/${this.job.id}/cancel`);await this.poll();
   }
+  async reconfirm(id:string){
+    const chat=this.chat,w=this.workspace,draft=w.draft;
+    if(!chat?.history_version||!draft||draft.content.history_chat_id!==id||chat.id!==id||
+       chat.room_id!==draft.room||w.selected!==draft.room||w.submissions.has(draft.room))
+      throw new Error('대상 작업실 또는 첨부가 달라졌습니다. 초안을 확인하세요.');
+    draft.edit({history_version:chat.history_version});
+    if(!await draft.flush())throw new Error(draft.error||'참조를 저장하지 못했습니다.');
+  }
   async prepare(){
     const chat=this.chat;if(!chat)throw new Error('참조할 대화를 먼저 선택하세요.');
+    if(!chat.history_version)throw new Error('서버를 업데이트한 뒤 과거 대화를 첨부하세요.');
     const w=this.workspace;
     if(w.submissions.has(chat.room_id))throw new Error('이 작업실에서 결과가 확인되지 않은 요청을 먼저 재시도하세요.');
     const switched=await w.selectRoom(chat.room_id,c=>{
@@ -140,7 +149,7 @@ export class HistoryBrowser {
     });
     if(!switched)throw new Error('기존 초안을 저장한 후 다시 시도하세요.');
     const draft=w.draft!;
-    draft.edit({history_chat_id:chat.id,mode:true});
+    draft.edit({history_chat_id:chat.id,history_version:chat.history_version,mode:true});
     if(!await draft.flush())throw new Error(draft.error||'참조를 저장하지 못했습니다.');
   }
 }

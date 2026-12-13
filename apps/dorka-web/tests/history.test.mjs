@@ -13,7 +13,7 @@ function fixture(){
   if(path==='/api/history/scan')throw Error('network');
   return {room:{id}};
  }};
- const w=new Workspace(api,'alice'),h=new HistoryBrowser(w);h.chat={id:'chat',room_id:'b',title:'기록'};
+ const w=new Workspace(api,'alice'),h=new HistoryBrowser(w);h.chat={id:'chat',room_id:'b',title:'기록',history_version:'v1'};
  return {w,h,records,calls};
 }
 test('handoff preserves both room drafts, roles, whitespace and selection; stores a reference only',async()=>{
@@ -150,4 +150,19 @@ test('a delayed read after closing the library cannot replace the new thread or 
  await late;
  assert.equal(browser.chat.id,'second');
  assert.deepEqual(browser.chat.body.messages.map(m=>m.text),['second 0','second 1']);
+});
+test('only an explicit confirmation may update a pinned excerpt in the same draft and room',async()=>{
+ const {w,h,records}=fixture();
+ await h.prepare();assert.equal(records.get('b').content.history_version,'v1');
+ w.draft.edit({text:'내 요청',recipient:'agent',reviewer:'reviewer',selection_start:3});
+ h.chat={...h.chat,history_version:'v2',room_id:'moved'};
+ await assert.rejects(h.reconfirm('chat'),/작업실/);
+ assert.equal(w.selected,'b');assert.equal(w.draft.content.history_version,'v1');
+ h.chat.room_id='b';await h.reconfirm('chat');
+ const saved=records.get('b').content;
+ assert.equal(saved.text,'내 요청');assert.equal(saved.recipient,'agent');assert.equal(saved.reviewer,'reviewer');
+ assert.equal(saved.history_version,'v2');assert.equal(saved.selection_start,3);
+ w.draft.edit({history_chat_id:''});assert.ok(!('history_version' in w.draft.content));
+ await assert.rejects(h.reconfirm('chat'),/첨부/);
+ delete h.chat.history_version;await assert.rejects(h.prepare(),/업데이트/);
 });

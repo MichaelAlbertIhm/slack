@@ -25,6 +25,7 @@ def test_reference_draft_ownership_and_submission_snapshot(world,tmp_path):
     other=world[1][1].put(f'/api/rooms/{rid}/draft',json={'owner_id':world[2][1],'revision':0,'content':content})
     assert other.status_code==404,other.text
     payload={'text':content['text'],'agent_id':world[3],'history_chat_id':item['id'],'client_id':'history-context-test'}
+    payload['history_version']=client.get('/api/history/chats/'+item['id']).json()['history_version']
     response=client.post(f'/api/rooms/{rid}/collaborations',json=payload)
     assert response.status_code==200,response.text
     with world[0].state.store.db(True) as c:
@@ -62,6 +63,7 @@ def test_private_reference_requires_unambiguous_requester_and_current_membership
                        json={'kind':'human','participant_id':people[2]}).status_code==200
     assert item['id'] not in admin.get(f'/api/rooms/{project_room}').text
     payload={'text':'공개 요청','agent_id':aid,'history_chat_id':item['id'],'client_id':'sent-history-privacy'}
+    payload['history_version']=client.get('/api/history/chats/'+item['id']).json()['history_version']
     sent=client.post(f'/api/rooms/{rid}/collaborations',json=payload).json()
     tid,cid=sent['task_id'],sent['id']
     detail=f'/api/tasks/{tid}'
@@ -104,3 +106,51 @@ def test_private_reference_requires_unambiguous_requester_and_current_membership
     with app.state.store.db(True) as c:
         c.execute("UPDATE members SET active=0 WHERE room_id=? AND participant_id=?",(rid,people[0]))
     assert client.get(detail).status_code in (403,404)
+
+def test_reimport_requires_confirmation_only_for_a_changed_handoff(world,tmp_path):
+    from test_history_import import write,codex
+    client,item=imported(world,tmp_path)
+    url='/api/history/chats/'+item['id']
+    room='/api/rooms/'+item['room_id']
+    assert client.post(room+'/members',json={'kind':'agent','participant_id':world[3]}).status_code==200
+    initial=client.get(url).json()
+    payload={'text':'본문 보존','agent_id':world[3],'history_chat_id':item['id'],'client_id':'reimported-history'}
+    content={'text':payload['text'],'recipient':world[3],'history_chat_id':item['id'],'history_version':initial['history_version']}
+    assert client.put(room+'/draft',json={'owner_id':world[2][0],'revision':0,'content':content}).status_code==200
+    def reimport(cwd='C:/work/sample',answer='검토 결과입니다.'):
+        rows=codex(cwd=cwd)
+        rows[-2]['payload']['content'][0]['text']=answer
+        write(tmp_path/'source-codex'/'2026'/'sample.jsonl',rows)
+        scan=job(client,'/api/history/scan',{'provider':'codex'})
+        record=job(client,'/api/history/import',{'candidate_ids':[scan['result']['candidates'][0]['id']]})
+        assert record['result']['imported'][0]['id']==item['id']
+        return client.get(url).json()
+    def rejected():
+        result=client.post(room+'/collaborations',json=payload)
+        assert result.status_code==409 and result.json()['code']=='history_changed'
+        assert not client.get(room).json()['collaborations']
+    rejected()
+    payload['history_version']=initial['history_version']
+    assert reimport()['history_version']==initial['history_version']
+    changed=reimport(answer='변경된 발췌')
+    assert changed['history_version']!=initial['history_version']
+    rejected()
+    payload['history_version']=changed['history_version']
+    moved=reimport('C:/work/new','변경된 발췌')
+    assert moved['reference']==changed['reference'] and moved['room_id']!=initial['room_id']
+    rejected()
+    draft=client.get(room+'/draft').json()['content']
+    assert all(draft[k]==value for k,value in content.items())
+    current=reimport(answer='확인한 발췌')
+    payload['history_version']=current['history_version']
+    sent=client.post(room+'/collaborations',json=payload).json()
+    reimport(answer='이후 발췌')
+    assert client.post(room+'/collaborations',json=payload).json()==sent
+    assert len(client.get(room).json()['collaborations'])==1
+    detail=client.get('/api/tasks/'+sent['task_id']).json()
+    assert detail['history_attachment']['reference']==current['reference']
+    # An accepted pre-upgrade request is still idempotent after an upgrade.
+    payload.pop('history_version')
+    with world[0].state.store.db(True) as c:
+        c.execute("UPDATE collaborations SET payload=json_remove(payload,'$.history_version') WHERE id=?",(sent['id'],))
+    assert client.post(room+'/collaborations',json=payload).json()==sent

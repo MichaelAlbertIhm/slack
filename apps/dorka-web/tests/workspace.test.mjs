@@ -84,7 +84,7 @@ test('a change while saving cannot silently retarget a send',async()=>{
 });
 test('room messages retain private task references without forwarding them',async()=>{
  const f=fixture(),w=new Workspace(f.api,'alice');await w.selectRoom('a');
- const refs={history_chat_id:'private',source_message:'original',source_task:'link'};
+ const refs={history_chat_id:'private',history_version:'pinned',source_message:'original',source_task:'link'};
  w.draft.edit({...refs,text:'ordinary',mode:false,recipient:'agent'});
  await w.submit();const post=f.calls.find(c=>c.method==='POST');
  assert.deepEqual(post.body,{body:'ordinary',target_kind:'agent',target_id:'agent',client_id:post.body.client_id});
@@ -243,4 +243,13 @@ test('retry stays on the initial target even without storage when room order cha
  f.api.request=async(m,p,b)=>{if(fail&&p==='/api/rooms/a')throw new Error('offline');return orig(m,p,b);};
  const w=inTab(f);await w.refresh();await assert.rejects(w.openInitial(),/offline/);
  fail=false;f.state.rooms.reverse();await w.refresh();await w.openInitial(true);assert.equal(w.selected,'a');
+});
+test('pre-version history drafts require confirmation before posting',async()=>{
+ const f=fixture(),w=new Workspace(f.api,'alice');await w.selectRoom('a');
+ w.draft.edit({mode:true,text:'확인 전',recipient:'agent',history_chat_id:'legacy'});
+ await assert.rejects(w.submit(),e=>e.code==='history_changed');
+ assert.ok(!f.calls.some(c=>c.method==='POST'));assert.equal(w.draft.content.text,'확인 전');
+ w.draft.edit({history_version:'checked'});await w.submit();
+ assert.equal(f.calls.find(c=>c.method==='POST').body.history_version,'checked');
+ assert.ok(!w.draft.content.history_version);
 });

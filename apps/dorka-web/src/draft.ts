@@ -2,7 +2,7 @@ import { ApiError } from './api.ts';
 import type { Transport } from './api.ts';
 
 export type DraftContent = {text:string;mode:boolean;recipient:string;reviewer:string;moderator:string;
-  source_message:string;source_task:string;history_chat_id:string;selection_start:number;selection_end:number;reversed:boolean;scroll:number};
+  source_message:string;source_task:string;history_chat_id:string;history_version?:string;selection_start:number;selection_end:number;reversed:boolean;scroll:number};
 export type DraftRecord = {content:DraftContent;revision:number;updated:number|null};
 export const emptyDraft = ():DraftContent=>({text:'',mode:true,recipient:'',reviewer:'',moderator:'',
   source_message:'',source_task:'',history_chat_id:'',selection_start:0,selection_end:0,reversed:false,scroll:0});
@@ -39,7 +39,11 @@ export class DraftSession {
       change={recipient:this.inactiveRecipient,...change};
       this.inactiveRecipient=this.content.recipient;
     }
-    this.content={...this.content,...change};this.generation++;this.dirty=true;this.notify();
+    const previous=this.content;
+    this.content={...previous,...change};
+    if(!this.content.history_chat_id||(previous.history_chat_id!==this.content.history_chat_id&&!change.history_version))
+      delete this.content.history_version;
+    this.generation++;this.dirty=true;this.notify();
   }
   flush():Promise<boolean> {
     if(this.inFlight)return this.inFlight;

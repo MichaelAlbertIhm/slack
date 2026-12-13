@@ -126,8 +126,16 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
     if(view==='projects'){setQuery(value);void run(()=>history.projectsPage(value));}
     else if(project){setThreadQuery(value);void run(()=>history.project(project.id,false,value));}
   };
+  const saved=model.draft?.content;
+  const moved=!!(reference&&chat&&chat.room_id!==model.selected);
+  const changed=!!(reference&&chat&&!moved&&chat.history_version&&saved?.history_version!==chat.history_version);
+  const warning=moved?'원본이 다른 작업실로 이동했습니다. 초안에서 첨부를 해제하세요.':
+    changed?(saved?.history_version?'첨부 내용이 바뀌었습니다. 새 발췌를 확인하세요.':'보낼 발췌를 확인하세요.'):
+    chat&&!chat.history_version?'첨부하려면 서버 업데이트가 필요합니다.':'';
   const confirm=()=>void run(async()=>{
+    if(changed&&!excerpt){setExcerpt(true);return;}
     if(!reference)await history.prepare();
+    else if(changed)await history.reconfirm(reference);
     onClose();onRequest();
   });
   const canGoBack=view!=='projects'&&!reference;
@@ -198,6 +206,7 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
       </>}
       {view==='reader'&&chat&&<>
         <header className="history-reader-title"><span>{provider(chat.provider)} · {chat.total}개</span><h3>{chat.title||'제목 없는 대화'}</h3><Tag value={chat.tag}/></header>
+        {warning&&<p role="alert" className="history-partial">{warning}</p>}
         {(chat.body.limited||!!chat.body.omitted_messages)&&<p className="history-partial">가져오기 한도로 일부만 저장된 대화입니다.</p>}
         {excerpt&&chat.reference?<div className="history-attachment">
           <strong>담당자와 지정한 검토자·모더레이터에게 전달됩니다.</strong>
@@ -212,8 +221,8 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
       <div className="history-destination"><IconArrowRight size={14} aria-hidden/><strong title={target?.name}>{target?.name||'연결된 작업실'}</strong><Tag value={roomTags.get(chat.room_id)}/>
         {chat.reference&&<button type="button" onClick={toggleExcerpt}>{excerpt?'기록 보기':'첨부 미리보기'}</button>}
       </div>
-      <Button className="history-primary" disabled={locked} onClick={confirm}>{reference?'초안으로':'새 요청에 첨부'}</Button>
-      <p>{excerpt?'답변은 방에 공개됩니다. 민감한 기록은 첨부하지 마세요.':<>{chat.total>6?'첫 글과 최근 5개':'저장된 대화'} 중 최대 4,000자 · 실행 재개 안 됨</>}</p>
+      <Button className="history-primary" disabled={locked||(!reference&&!chat.history_version)} onClick={confirm}>{changed?(excerpt?'새 발췌 적용':'발췌 확인'):reference?'초안으로':'새 요청에 첨부'}</Button>
+      <p>{excerpt?'답변은 방에 공개됩니다. 민감한 기록은 첨부하지 마세요.':<>{chat.total>6?'첫 글과 최근 5개':'저장된 대화'} 중 최대 4,000자 · 답변은 방에 공개</>}</p>
     </footer>}
     {view==='import'&&<ImportRecords onNewRoom={onNewRoom} history={history} busy={busy} run={run} preview={preview} read={read}
       showPreview={id=>{setPreview(id);setError('');}}
@@ -285,7 +294,7 @@ export function HistoryReference({model,id,active,open,remove}:{model:Workspace;
   const audience=['담당자',draft?.reviewer&&'검토자',draft?.moderator&&'모더레이터'].filter(Boolean).join('·');
   return <div className="history-reference history-chip" data-active={active}>
     <button onClick={open} title={title}><IconMessages size={17}/>
-      <span><small>{active?audience+'에게 전달':'일반 대화에는 첨부되지 않음'}</small><strong>{title}</strong></span>
+      <span><small>{active?draft?.history_version?audience+'에게 전달':'발췌 확인 필요':'일반 대화에는 첨부되지 않음'}</small><strong>{title}</strong></span>
     </button>
     <button aria-label="과거 대화 참조 해제" onClick={remove}><IconX size={18}/></button>
   </div>;

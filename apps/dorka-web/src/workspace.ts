@@ -305,8 +305,11 @@ export class Workspace {
         const limit=member.profile.id===c.moderator?moderatorLimit(member,this.owner):requestLimit(member,this.owner);
         if(limit)throw new Error(member.profile.name+' · '+limit);
       }
+      if(c.mode&&c.history_chat_id&&!c.history_version)
+        throw new ApiError(409,'보낼 첨부를 다시 확인하세요.','history_changed');
       const body=c.mode?{text:c.text,agent_id:c.recipient,reviewer_id:c.reviewer,moderator_id:c.moderator,
-        source_message_id:c.source_message,source_task_id:c.source_task,history_chat_id:c.history_chat_id}:
+        source_message_id:c.source_message,source_task_id:c.source_task,history_chat_id:c.history_chat_id,
+        ...(c.history_chat_id?{history_version:c.history_version}:{})}:
         {body:c.text,target_kind:c.recipient?'agent':'all',target_id:c.recipient};
       const request=new Submission();
       request.begin('POST',`/api/rooms/${room}/${c.mode?'collaborations':'messages'}`,body,crypto.randomUUID());

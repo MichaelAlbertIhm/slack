@@ -106,6 +106,9 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
     try{await action();}
     catch(error){
       if(error instanceof ApiError&&(error.status===401||error.code==='account_changed'))onExpired();
+      else if(error instanceof ApiError&&error.code==='history_changed'&&model.draft===draft&&
+              draft.content.history_chat_id&&draft.content.history_chat_id===c.history_chat_id&&draft.content.history_version===c.history_version)
+        showHistory(c.history_chat_id);
       else setNotice(error instanceof Error?error.message:'처리하지 못했습니다.');
     }finally{setBusy(false);}
   };

@@ -16,6 +16,7 @@ class Content(BaseModel):
     source_message: str = Field(default='', max_length=64)
     source_task: str = Field(default='', max_length=64)
     history_chat_id: str = Field(default='', max_length=64)
+    history_version: str = Field(default='', max_length=32)
     selection_start: int = Field(default=0, ge=0, le=128000)
     selection_end: int = Field(default=0, ge=0, le=128000)
     reversed: bool = False
@@ -62,6 +63,8 @@ class Drafts:
             if body.owner_id != user['id']:
                 raise HTTPException(403, '로그인 계정이 바뀌어 이전 계정의 초안을 저장하지 않았습니다.')
             content = body.content.model_dump()
+            if not body.content.history_chat_id or not body.content.history_version:
+                content.pop('history_version')
             with store.db(True) as c:
                 store.room(c, rid, user['id'])
                 if body.content.history_chat_id:
@@ -83,4 +86,4 @@ class Drafts:
         row = c.execute('SELECT content,revision,updated FROM private_drafts WHERE user_id=? AND room_id=?',
                         (user_id, rid)).fetchone()
         return ({'content': json.loads(row['content']), 'revision': row['revision'], 'updated': row['updated']}
-                if row else {'content': Content().model_dump(), 'revision': 0, 'updated': None})
+                if row else {'content': Content().model_dump(exclude={'history_version'}), 'revision': 0, 'updated': None})

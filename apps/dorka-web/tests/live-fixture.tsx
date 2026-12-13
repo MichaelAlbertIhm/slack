@@ -281,6 +281,7 @@ function summary(room:typeof rooms[number]){
   latest_title:list[0]?.title??''
  },participants:members(room.id).map(({id,name,role,character_id})=>({id,name,role,character_id}))};
 }
+let revisedHistory=false;
 const historyProjects:any[]=[];let historyJob:any=null;
 if(!firstVisit&&(preview||location.search.includes('cards')))historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',path:'C:/fixture',room_id:'b',chat_count:1});
 const historyCandidate={id:'fixture-candidate',title:'프로젝트 설계 검토',provider:'codex',project_path:'C:/fixture/dorka'};
@@ -535,9 +536,11 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
     if(twins&&chat.id==='fixture-chat-52')await new Promise(resolve=>setTimeout(resolve,4100));
     if(twins&&chat.id==='fixture-chat-52'&&location.search.includes('late-error'))throw new ApiError(404,'늦은 읽기 오류');
     const lines=twins?historyMessages.map((m,i)=>({...m,text:i===0?'검증 스레드 '+chat.id:i===43?'긴 대화에서 위치 확인 '.repeat(77):m.text})):historyMessages;
+    if(revisedHistory)lines[lines.length-1]={role:'assistant',text:'다시 가져온 대화의 최신 발췌입니다.'};
     const selected=lines.length>6?[lines[0],...lines.slice(-5)]:lines;
     const reference='[읽기 전용 과거 대화 · 실행 재개 아님 · '+chat.provider+' · '+chat.title+']\n'+Array.from(selected.map(m=>'['+m.role+'] '+m.text).join('\n\n')).slice(0,4000).join('');
-    return {...chat,tag:chatTags.get(chat.id),reference,room_id:historyProjects.find(p=>p.id===chat.project_id)?.room_id??'b',body:{messages:lines.slice(offset,offset+40)},total:lines.length,offset};
+    return {...chat,tag:chatTags.get(chat.id),reference,history_version:revisedHistory?'revision2':'revision1',
+      room_id:revisedHistory&&location.search.includes('history-moved')?'a':historyProjects.find(p=>p.id===chat.project_id)?.room_id??'b',body:{messages:lines.slice(offset,offset+40)},total:lines.length,offset};
   }
  }
  if(path.startsWith('/api/local-api')){
@@ -665,6 +668,10 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(method==='POST'&&(path.endsWith('/messages')||path.endsWith('/collaborations'))){
   if(messages.some(m=>m.id===body.client_id&&m.room_id===id))return {id:body.client_id};
   const collab=path.endsWith('/collaborations');
+  if(collab&&body.history_chat_id&&body.history_version==='revision1'&&/history-(revised|moved)/.test(location.search)){
+    revisedHistory=true;
+    throw new ApiError(409,'기록을 다시 확인하세요.','history_changed');
+  }
   const target=members(id).find(a=>a.id===(collab?body.agent_id:body.target_id));
   const m=appendMessage(id,collab?body.text:body.body,{id:body.client_id,target_kind:target?'agent':'all',target_id:target?.id??'',target_name:target?.name??'모두'});
   if(collab){

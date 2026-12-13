@@ -131,6 +131,15 @@ try{
  await history.prepare();assert.equal(next.draft.content.text,'새 요청만 작성');assert.equal(next.draft.content.history_chat_id,history.chat.id);
  assert.equal(next.draft.content.recipient,'');await assert.rejects(next.submit(),/담당자/);
  next.draft.edit({recipient:setup.deployed});
+ const pinnedHistory=next.draft.content.history_version;
+ assert.ok(pinnedHistory);
+ next.draft.edit({history_version:'stale'});
+ await assert.rejects(next.submit(),e=>e.code==='history_changed'&&e.status===409);
+ assert.equal(next.draft.content.recipient,setup.deployed);
+ assert.equal(next.draft.content.text,'새 요청만 작성');
+ assert.equal(next.submissions.size,0);
+ await history.reconfirm(history.chat.id);
+ assert.equal(next.draft.content.history_version,pinnedHistory);
  const goal=next.goalEntry;
  goal.values={name:'미해결 항목',criterion:'확인된 문제만 집계',baseline:'12',target:'0',unit:'건'};
  const metricId=await goal.submit(next);assert.ok(metricId,goal.error);

@@ -24,6 +24,32 @@ Sources: [Codex app-server](https://learn.chatgpt.com/docs/app-server),
 [Claude permissions](https://code.claude.com/docs/en/agent-sdk/permissions),
 [Gemini ACP mode](https://geminicli.com/docs/cli/acp-mode/).
 
+## Imported history in a task
+
+Read a selected transcript with `GET /api/history/chats/{id}`. The owner receives
+a bounded `reference` and opaque `history_version`. Store the version with
+`history_chat_id` in the private draft and send both on a new collaboration.
+A version is tied to the exact provider/title/excerpt, source identity, project
+and source room. Import time and display tags do not affect it. A legacy server
+without a version can still display its records. Update it before attaching.
+
+When a submitted version is missing or differs, the host rejects the new task
+with HTTP 409 and `code=history_changed`. Keep the draft and assignments.
+Show the current excerpt for explicit approval before updating the version.
+A moved source requires a new choice in its destination room. Never automatically
+resubmit. A retry of an already accepted identical request keeps the original
+receipt even if the source changed, including pre-version receipts.
+
+The assigned worker and designated review and moderation agents may receive
+the excerpt. Their public output may quote it. Shared room responses omit
+execution context and private chat IDs. An authorized requester can read
+`history_attachment` from the linked task detail while still a room member.
+An archived entry contains the exact submitted reference plus title, provider
+and optional disambiguation tag. A legacy entry with `archived=false` has
+no separate snapshot. Never infer a historical excerpt from today's transcript.
+This contract covers structured attachments. Text pasted into the public request
+body is visible to room members.
+
 ## Identity and delivery
 
 Every dispatch retains the Dorka requester, connection owner, target snapshot,
