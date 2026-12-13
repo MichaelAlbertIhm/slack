@@ -1,3 +1,4 @@
+import {usePanelBack} from './useOverlayGuard';
 import {MatchExcerpt} from './TaskHighlight';
 import {Button,Drawer,TextInput} from '@mantine/core';
 import {IconArrowLeft,IconSearch} from '@tabler/icons-react';
@@ -65,11 +66,11 @@ export function MessageFinder({room,name,owner,api,close,onExpired}:Props){
   };
   const change=(s:string)=>{prior.current=null;model.change(s);};
   const blank=!model.input.trim();
+  const title=usePanelBack(true,context?'context':'matches',()=>context?model.back():close());
   const heading=context?<button ref={back} className="find-back" onClick={()=>model.back()}>
     <IconArrowLeft size={16}/>검색 결과</button>:'메시지 검색';
-  return <Drawer opened closeOnEscape={!context} returnFocus={false} onClose={close} position="right" size={520} title={heading}
-    classNames={{content:'finder-sheet',body:'finder-body'}} closeButtonProps={{'aria-label':'메시지 검색 닫기'}}
-    onKeyDownCapture={e=>{if(context&&e.key==='Escape'&&!e.nativeEvent.isComposing){e.stopPropagation();model.back();}}}>
+  return <Drawer opened closeOnEscape={false} returnFocus={false} onClose={close} position="right" size={520} title={<div ref={title}>{heading}</div>}
+    classNames={{content:'finder-sheet',body:'finder-body'}} closeButtonProps={{'aria-label':'메시지 검색 닫기'}}>
     <div className="find-scope"><strong title={name}>{name}</strong>
       <span>{sharedDay?sharedDay+' · 앞뒤 메시지만':context?'앞뒤 메시지 포함 · 작업 결과 제외':'메시지 · 작업 요청'}</span>
     </div>

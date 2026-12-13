@@ -1,3 +1,4 @@
+import {usePanelBack} from './useOverlayGuard';
 import {onInputEnter} from './enter';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Alert,Button,Drawer,Loader,TextInput} from '@mantine/core';
@@ -105,13 +106,22 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
     setExcerpt(!excerpt);
     requestAnimationFrame(()=>{if(scroll.current)scroll.current.scrollTop=excerpt?readerPosition.current:0;});
   };
-  const title=<div className="history-heading">
-    {canGoBack&&<button className="history-back" aria-label="이전 목록" onClick={back} disabled={busy}><IconArrowLeft size={20}/></button>}
+  const attachment=view==='reader'&&excerpt&&!reference;
+  const previousStage=()=>{
+    if(busy)return;
+    if(attachment)toggleExcerpt();
+    else if(canGoBack)back();
+    else onClose();
+  };
+  const stage=attachment?'attachment':view==='import'&&preview?'preview':view;
+  const heading=usePanelBack(opened,stage,previousStage,!busy);
+  const title=<div ref={heading} className="history-heading">
+    {canGoBack&&<button className="history-back" aria-label={attachment?'대화 기록으로':'이전 목록'} onClick={previousStage} disabled={busy}><IconArrowLeft size={20}/></button>}
     <span>{view==='import'&&preview?'대화 미리보기':headings[view]}</span>
     {busy&&<Loader size={16} aria-label="불러오는 중"/>}
   </div>;
   const matches=history.matches;
-  return <Drawer opened={opened} onClose={onClose} title={title} size={552} position="right"
+  return <Drawer opened={opened} closeOnEscape={false} onClose={onClose} title={title} size={552} position="right"
     classNames={{content:'history-sheet',body:'history-panel'}} closeButtonProps={{'aria-label':'기록 닫기'}}>
     {error&&<Alert className="history-error" color="orange" role="alert" withCloseButton onClose={()=>setError('')}>{error}</Alert>}
     {view==='projects'&&<div className="history-controls">

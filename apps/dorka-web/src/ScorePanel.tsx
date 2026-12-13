@@ -118,7 +118,8 @@ export function ScorePanel({model,live,board,onClose}:Props){
       button?.focus({preventScroll:true});button?.scrollIntoView({block:'nearest'});
     });
   };
-  const heading=usePanelBack(true,adding?'goal':current?current+phase:'board',close);
+  const stage=reset?'reset':adding?'goal':current?current+phase:'board';
+  const heading=usePanelBack(true,stage,close,!sending&&!(adding&&entry.busy));
   return <Drawer opened position="right" size={580} closeOnEscape={false} returnFocus={false} onClose={close} title={<div ref={heading} className="score-title">
     <button aria-label={current&&phase!=='summary'?'이전 단계':adding||current?'팀 성과로':'작업 기록으로'} onClick={close}><IconArrowLeft size={17}/></button>
     <span>{current?phase==='summary'?'완료 협업':phase==='form'?'기여도 평가':'평가 확인':adding?'목표 추가':'팀 성과'}</span><small>{live.room.name}</small>

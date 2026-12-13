@@ -185,7 +185,8 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
     if(!browsing&&page){back();return;}
     onClose();
   };
-  const heading=usePanelBack(opened&&!suspended,git?'git':browsing?'list':confirm?'confirm':'details',previous);
+  const stage=git?(archive.diff?'diff':'files'):browsing?'list':confirm?'confirm':'details';
+  const heading=usePanelBack(opened&&!suspended,stage,previous,!busy);
   const title=git?<div ref={heading} className="archive-heading">
     <button aria-label={archive.diff?'변경 목록으로':'작업 상세로'} onClick={leaveReview}><IconArrowLeft size={20}/></button>
     <span>{archive.diff?'파일 비교 · 읽기 전용':'Git 변경 파일'}</span>

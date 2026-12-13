@@ -106,7 +106,7 @@ export function FeedbackPanel({task,live,model,onClose,onRequest}:Props){
   };
   const canWrite=!!(page?.request||page?.result);
   const issue=desk.issue();
-  const heading=usePanelBack(true,mode,close);
+  const heading=usePanelBack(true,reset?'reset':mode,close,!desk.busy&&!append);
   return <Drawer opened returnFocus={false} closeOnEscape={false} onClose={close} withCloseButton={false} position="right" size={492}
     classNames={{content:'profile-sheet score-sheet peer-sheet',body:'profile-body'}}
     title={<div ref={heading} className="score-title">

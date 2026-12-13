@@ -132,9 +132,11 @@ export function CreditPanel({model,live,board,flow,phase,step,reset,askReset,sen
     const shares=sharesOf(d.target.participants,d.split);
     const points=goal?creditPoints(goal,decimal(d.measured)):NaN;
     const submit=async()=>{
-      const result=d.send(model);render();
-      if(await result){model.credits.delete(flow.id);step('summary');}
-      render();
+      send(true);
+      try{
+        const result=d.send(model);render();
+        if(await result){model.credits.delete(flow.id);step('summary');}
+      }finally{send(false);render();}
     };
     const confirm=phase==='confirm';
     const permission=direct?'기여점 즉시 게시':d.auditor?'감사 승인 시 자동 게시':'평가안 요청';
