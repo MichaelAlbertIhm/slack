@@ -38,10 +38,10 @@
 .import-check input:disabled {opacity:.6}
 .import-check svg {display:none;position:absolute;color:#10312a;pointer-events:none}
 .import-check input:checked+svg {display:block}
-.history-panel .import-row button {min-width:0;flex:1;min-height:60px;color:inherit;justify-content:space-between;padding:8px 4px;text-align:left}
+.history-panel .import-row button {min-width:0;flex:1;min-height:52px;color:inherit;justify-content:space-between;padding:5px 4px;text-align:left}
 .import-row button span {min-width:0;display:grid;gap:2px}
-.import-row strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;line-height:22px}
-.import-row small,.import-row button svg {font-size:13px;line-height:18px;color:#b4cbdf}
+.import-row strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;line-height:20px;font-weight:500}
+.import-row small,.import-row button svg {font-size:12px;line-height:18px;color:#b4cbdf}
 .import-omitted {text-align:center;font-size:13px;color:#afc8db;padding:6px;border-block:1px solid #2a4053}
 .history-footer.import-actions {display:flex;gap:12px;align-items:center;padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 .import-actions .import-count {flex:none;font-size:14px;font-weight:500}

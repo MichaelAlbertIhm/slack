@@ -94,7 +94,7 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
       {!task&&<div className="compose-scope"><span>모두에게 공개{c.recipient?' · '+name(c.recipient)+' 언급':''}</span>
         {(c.history_chat_id||c.source_message||c.source_task)&&<small>작업용 보관</small>}</div>}
       <Textarea ref={input} className="composer-input" aria-label="요청 작성" variant="unstyled" placeholder={task?'어떤 작업을 맡길까요?':'메시지를 입력하세요…'}
-        autosize minRows={mobile?1:2} maxRows={mobile?4:7} maxLength={6000} value={c.text}
+        autosize minRows={1} maxRows={mobile?4:7} maxLength={6000} value={c.text}
         onChange={e=>update(e.currentTarget)} onSelect={e=>update(e.currentTarget)}
         onScroll={e=>{if(e.currentTarget.scrollTop!==draft.content.scroll)edit({scroll:e.currentTarget.scrollTop});}}
         onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}}

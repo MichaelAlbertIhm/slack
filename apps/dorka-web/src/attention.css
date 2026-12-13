@@ -7,12 +7,12 @@ html[data-style=ship] .decision-sheet .mantine-Modal-header {
   flex:none;min-height:60px;padding:8px 12px 8px 16px;border-bottom:1px solid #304559;
 }
 html[data-style=ship] .attention-sheet .attention-items {min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px}
-.attention-item {padding:12px 14px;margin-bottom:12px;border-radius:12px;background:#182a3d;border:1px solid #31495f;overflow-wrap:anywhere}
-.attention-identity {display:flex;align-items:center;gap:8px;color:#c8daea;font-size:14px}
+.attention-item {padding:8px 10px;margin-bottom:6px;border-radius:7px;background:#152638;border:1px solid #2a3e51;overflow-wrap:anywhere}
+.attention-identity {display:flex;align-items:center;gap:8px;color:#c8daea;font-size:12px}
 .attention-identity strong {white-space:normal;overflow-wrap:anywhere;font-weight:500}
-.attention-item h3,.decision-scroll h3 {font-size:16px;line-height:24px;font-weight:600;overflow-wrap:anywhere;margin:6px 0 12px;color:#f1f6ff}
+.attention-item h3,.decision-scroll h3 {font-size:14px;line-height:20px;font-weight:500;overflow-wrap:anywhere;margin:4px 0 6px;color:#f1f6ff}
 .attention-item h3 {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.issue-row {border:0;border-top:1px solid #354b5f;background:transparent;display:flex;width:100%;min-height:48px;gap:8px;text-align:left;align-items:center;padding:6px 0;color:#ffd098;cursor:pointer;font:inherit;font-size:14px}
+.issue-row {border:0;border-top:1px solid #354b5f;background:transparent;display:flex;width:100%;min-height:44px;gap:8px;text-align:left;align-items:center;padding:6px 0;color:#ffd098;cursor:pointer;font:inherit;font-size:13px}
 .issue-row>span:first-of-type {flex:1}
 .issue-row:hover:enabled {background:#20364b}
 .issue-row:disabled {opacity:.68;cursor:default}

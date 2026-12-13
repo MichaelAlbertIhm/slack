@@ -22,16 +22,16 @@ export function taskCard(task:Task,room:Room){
      const name=approvalLabel(a.kind);
      kinds.set(name,(kinds.get(name)??0)+1);
    }
-   const summary=approvals.length===1?approvalLabel(approval.kind)+' 승인이 필요합니다':
+   const summary=approvals.length===1?approvalLabel(approval.kind)+' 승인 필요':
      [...kinds].map(([name,count])=>name+' '+count+'건').join(' · ');
    return {...base,label:'승인 대기',color:'orange',summary,action:approvals.length>1?approvals.length+'건 검토':'요청 검토',approvalId:approval.id};
  }
  if(flow&&['held','blocked'].includes(flow.state))return {...base,flowId:flow.id,label:'협업 보류',color:'orange',summary:excerpt(flow.reason||flow.note)||'모더레이터 확인이 필요합니다',action:'문제 확인'};
- if(task.state==='stop_requested')return {...base,label:'중지 확인 중',summary:'중지 요청됨 · 실제 종료를 기다립니다'};
- if(['failed','interrupted','detached'].includes(task.state))return {...base,label:task.state==='failed'?'실행 실패':'결과 미확인',color:'red',summary:excerpt(result?.reason)||'실행 기록과 복구 가능 여부 확인',action:'문제 확인'};
- if(task.state==='stopped')return {...base,label:'중지됨',summary:'중지된 실행의 기록을 확인할 수 있습니다',action:'기록 보기'};
- if(task.state==='queued')return {...base,label:'대기 중',summary:task.queue_position?`실행 순번 ${task.queue_position}`:'담당자 실행 대기'};
- if(task.state==='running')return {...base,label:flow?.review_task_id===task.id?'검토 중':'실행 중',color:'teal',summary:excerpt(result?.text)||'첫 진행 보고 대기 중',action:'진행 보기'};
+ if(task.state==='stop_requested')return {...base,label:'중지 확인 중',summary:'종료 대기'};
+ if(['failed','interrupted','detached'].includes(task.state))return {...base,label:task.state==='failed'?'실행 실패':'결과 미확인',color:'red',summary:excerpt(result?.reason)||'복구 가능 여부 확인',action:'문제 확인'};
+ if(task.state==='stopped')return {...base,label:'중지됨',summary:'실행 기록 있음',action:'기록 보기'};
+ if(task.state==='queued')return {...base,label:'대기 중',summary:task.queue_position?`실행 순번 ${task.queue_position}`:'실행 순번 미정'};
+ if(task.state==='running')return {...base,label:flow?.review_task_id===task.id?'검토 중':'실행 중',color:'teal',summary:excerpt(result?.text)||'첫 보고 대기',action:'진행 보기'};
  if(task.state==='completed')return {...base,label:flow?.state==='reviewing'?'검토 중':'실행 완료',color:flow?.state==='reviewing'?'blue':'gray',summary:flow?.state==='reviewing'?'작업 결과를 검토자에게 전달했습니다':excerpt(result?.text)||'결과가 준비됐습니다 · 내용 확인이 필요합니다',action:'결과 보기'};
  return base;
 }

@@ -22,14 +22,14 @@ html[data-style=ship] .archive-drawer .task-archive {display:flex;flex:1;flex-di
 .archive-scroll {min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#41566d transparent;padding:12px 16px calc(16px + env(safe-area-inset-bottom));flex:1}
 .archive-count {font-size:13px;color:#abc3d7;line-height:20px;padding-bottom:8px;white-space:nowrap}
 .archive-count span {overflow:hidden;text-overflow:ellipsis}
-.task-archive-list {display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
-.task-archive .task-archive-list .archive-row {display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:stretch;text-align:left;padding:10px 12px;row-gap:6px;column-gap:8px;color:#e1ecf7;border-radius:12px;border:1px solid #30485c;background:#17293b}
+.task-archive-list {display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
+.task-archive .task-archive-list .archive-row {display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:stretch;text-align:left;padding:6px 10px;row-gap:2px;column-gap:8px;color:#e1ecf7;border-radius:6px;border:1px solid #293e51;background:#152638;min-height:56px}
 .archive-row>svg {grid-row:1/3;grid-column:2;color:#a8c3d8}
-.archive-title {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:15px;font-weight:600;line-height:22px;overflow:hidden;overflow-wrap:anywhere}
-.archive-meta {font-size:13px;color:#c5d8eb}
+.archive-title {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:14px;font-weight:500;line-height:20px;overflow:hidden;overflow-wrap:anywhere}
+.archive-meta {font-size:12px;color:#c5d8eb}
 .archive-meta strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500}
-.archive-meta .task-portrait {width:24px;height:24px}
-.archive-meta .card-state {border-radius:6px;background:color-mix(in srgb,var(--tone,#c2d8ea) 10%,transparent);padding:1px 7px;font-size:12px}
+.archive-meta .task-portrait {width:18px;height:18px}
+.archive-meta .card-state {border-radius:6px;background:color-mix(in srgb,var(--tone,#c2d8ea) 10%,transparent);padding:0 5px;font-size:12px}
 .archive-meta time {font-size:12px;margin-left:auto;white-space:nowrap;color:#a7bed3}
 .archive-pages,.archive-review {flex:none;border-top:1px solid #30465b;background:#142638;padding:8px 16px calc(8px + env(safe-area-inset-bottom));font-size:14px}
 .archive-pages {justify-content:space-between}
@@ -39,7 +39,7 @@ html[data-style=ship] .archive-drawer .task-archive {display:flex;flex:1;flex-di
 .archive-summary {padding:4px 0 16px;border-bottom:1px solid #304659;overflow-wrap:anywhere}
 .archive-summary .archive-meta time {display:none}
 .archive-summary .archive-meta strong {white-space:normal;overflow-wrap:anywhere}
-.archive-summary .archive-meta .task-portrait {width:28px;height:28px}
+.archive-summary .archive-meta .task-portrait {width:20px;height:20px}
 .archive-summary h3 {margin:8px 0 0;font-size:18px;line-height:28px}
 .archive-facts {margin-top:8px;font-size:13px;color:#b3c6d9;flex-wrap:wrap;column-gap:16px}
 .archive-body {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;overflow-wrap:anywhere;padding-top:16px}

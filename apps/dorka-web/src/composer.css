@@ -1,7 +1,7 @@
 .compose-actions,.compose-modes,.compose-target,.compose-roles,.compose-scope,.compose-role,.compose-warning {
   display:flex;align-items:center;min-width:0;gap:4px
 }
-.compose-actions {margin-top:8px;gap:8px}
+.compose-actions {margin-top:4px;gap:6px}
 .compose-actions button:not(.mantine-ActionIcon-root),.compose-panel button:not(.mantine-Button-root),.compose-warning {
   border:0;cursor:pointer;background:transparent;color:#cce0f0;padding:0;font-size:14px;min-height:44px;min-width:44px;border-radius:8px
 }
@@ -9,10 +9,10 @@
 .compose-actions .mantine-ActionIcon-root:enabled {color:#082f2a;background:#72dfc8}
 .compose-actions button:not(.mantine-ActionIcon-root):enabled:hover,.compose-panel button:not(.mantine-Button-root):enabled:hover {background-color:#27425a}
 .compose-modes {background:#102236;gap:0;border-radius:8px;flex:none}
-.compose-actions .compose-modes button[aria-pressed=true] {background:#274b55;color:#93f3df;box-shadow:inset 0 0 0 1px #41746e;font-weight:600}
+.compose-actions .compose-modes button[aria-pressed=true] {background:#274b55;color:#93f3df;box-shadow:inset 0 0 0 1px #41746e;font-weight:500}
 .compose-actions button.compose-target {max-width:240px;flex:1;justify-content:center;padding:0 4px}
 .compose-actions .compose-target[data-required=true] {background:#183f46;color:#98f5de}
-.compose-target .task-portrait {width:24px;height:24px}
+.compose-target .task-portrait {width:20px;height:20px}
 .compose-target svg,.compose-role svg {flex:none}
 .compose-target span,.compose-scope span,.compose-role span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .compose-roles {position:relative;justify-content:center;flex:none}
@@ -20,7 +20,7 @@
 .compose-scope {font-size:13px;line-height:20px;color:#bedaec;padding:0 2px 4px;justify-content:space-between}
 .compose-scope small {color:#b7cadd;font-size:12px;flex:none}
 .compose-panel {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:14px;color:#c5d8e7;word-break:keep-all;overflow-wrap:anywhere}
-.compose-panel button:is(.worker-option,.compose-role) {text-align:left;padding:8px 10px;min-height:52px;background:#192e42;gap:8px}
+.compose-panel button:is(.worker-option,.compose-role) {text-align:left;padding:6px 10px;min-height:48px;background:#192e42;gap:8px}
 .compose-role span {margin-left:auto}
 .compose-panel button.worker-option[aria-pressed=true] {color:#93f3df;box-shadow:inset 0 0 0 1px #528c86}
 .compose-panel button.worker-option:disabled {background:#102034;cursor:default;color:#a4b5c4}

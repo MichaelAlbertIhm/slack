@@ -147,9 +147,9 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     <div className="nav-footer"><Group justify="space-between" wrap="nowrap"><Text size="sm" truncate>{accountName}</Text>{mobile&&<LayoutLayers/>}</Group>
       <Group gap={4}><Button variant="subtle" color="gray" onClick={()=>{setMenu(false);setCodexOpen(true);}}>Codex 연결</Button><Button variant="subtle" color="gray" onClick={onLogout}>로그아웃</Button></Group>
     </div></>;
-  return <><AppShell className="dorka ship live" style={{'--ship-art':`url("${shipDeck}")`}} header={{height:mobile?56:64}} navbar={{width:256,breakpoint:'sm',collapsed:{mobile:true}}} aside={{width:256,breakpoint:1280,collapsed:{mobile:true}}} padding={0} transitionDuration={0}>
+  return <><AppShell className="dorka ship live" header={{height:48}} navbar={{width:256,breakpoint:'sm',collapsed:{mobile:true}}} aside={{width:256,breakpoint:1280,collapsed:{mobile:true}}} padding={0} transitionDuration={0}>
     <AppShell.Header><Group h="100%" px={16} wrap="nowrap">
-      <Text className="header-brand" fw={600}><IconRocket size={22}/>Dorka</Text>
+      <Text className="header-brand" fw={600}><IconRocket size={18}/>Dorka</Text>
       <Text className="header-title" title={room?.room.name} truncate>{room?.room.name||'작업실'}</Text>
       {demo&&<span className="demo-tag" title="샘플 데이터로만 동작하며 실제 모델을 호출하지 않습니다">체험판</span>}
       {!mobile&&<><LayoutLayers/><ActionIcon className="agent-rail-trigger" variant="subtle" aria-label="에이전트 상태" onClick={()=>setRail(true)}><IconUsers size={18}/></ActionIcon></>}
