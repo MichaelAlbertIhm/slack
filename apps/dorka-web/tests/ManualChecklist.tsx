@@ -105,7 +105,7 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
   const replaceScene=()=>{
     if(pending||item.real)return;
     const url=new URL(location.href);url.search=item.scene;
-    url.hash=progress.replace(/^#qa1\//,'#open1/');
+    url.hash=['stay','compose'].includes(item.target)?progress:progress.replace(/^#qa1\//,'#open1/');
     location.replace(url.href);
   };
   const launch=()=>{
@@ -119,7 +119,7 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
   return <>
     <button className="manual-toggle" aria-label="테스트 체크리스트" aria-haspopup="dialog" aria-expanded={open}
       title="테스트 체크리스트" onClick={()=>{show(true);}}><IconMenu2 size={17}/></button>
-    <Drawer opened={open} onClose={close} title="테스트 체크리스트" position="left" size={428}
+    <Drawer opened={open} onClose={close} title="테스트 체크리스트" position="left" size="min(94vw, max(328px, 18rem))"
       onEnterTransitionEnd={reveal} onExitTransitionEnd={()=>{const next=jump.current;jump.current=undefined;next?.();}}
       closeButtonProps={{'aria-label':'체크리스트 닫기'}} classNames={{content:'manual-sheet',body:'manual-body'}}>
       <div className="manual-top">
@@ -132,7 +132,6 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
             }}>{real?'실계정':'체험판'} <b>{count('pass',list)} / {list.length}</b></button>;
           })}
         </div>
-        <progress value={done} max={active.length} aria-label="통과한 항목"/>
         <div className="manual-filters" role="group" aria-label="결과 필터">
           {(['all','pending','issue','hold','pass'] as const).map(key=><button key={key}
             aria-pressed={filter===key} onClick={()=>pickFilter(key)}>{labels[key]}{key!=='all'&&' '+count(key)}</button>)}
@@ -167,8 +166,9 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
                 </button>
                 {selected&&!compact&&<div className="manual-steps">
                   <p>{item.steps}</p><p className="manual-expected"><IconCheck size={14}/>{item.expect}</p>
+                  {!item.real&&!current&&<small>{pending||'전환하면 예시만 초기화됩니다.'}</small>}
+                  <div className="manual-controls">
                   {!item.real&&<>
-                    {!current&&<small>{pending||'예시 전환 시 체험 데이터만 초기화됩니다. 체크 결과는 유지됩니다.'}</small>}
                     <button className="manual-start" onClick={launch} disabled={!current&&!!pending}>
                       {current?(actions[item.target]&&launchLabels[item.target]||'직접 해보기'):'예시 전환'}<IconArrowRight size={14}/>
                     </button>
@@ -178,7 +178,7 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
                       const Symbol=icons[v];
                       return <button key={v} data-result={v} aria-pressed={value===v} onClick={()=>mark(v)}><Symbol size={14}/>{labels[v]}</button>;
                     })}
-                  </div>
+                  </div></div>
                 </div>}
               </div>;
             })}
@@ -210,7 +210,7 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
         </div>}
       </div>
       <div className="manual-footer" data-notice={!!notice}>
-        <span role="status">{notice||'직접 확인한 뒤 결과를 표시하세요.'}</span>
+        <span role="status">{notice}</span>
         {last&&<button onClick={()=>{save(last);undo(undefined);apply('all');collapse(false);fold(false);say('표시를 되돌렸습니다.');}}><IconRotateClockwise size={14}/>되돌리기</button>}
       </div>
     </Drawer>
