@@ -87,3 +87,62 @@ test('poll begun while switching rooms cannot show a late error for the previous
  const late=w.refresh();await poll.promise;blocked.resolve();await switching;
  finish.resolve();await late;assert.equal(w.room.room.id,'b');
 });
+
+function withResults(){
+ const {w,f}=server();
+ const request=w.api.request;
+ const digest='a'.repeat(64);
+ f.full=[{id:'t',result:{text:'긴 답변'.repeat(2000)}},{id:'u',result:null}];
+ f.delta={tasks:[{id:'u'},{id:'t',state:'completed',peer_count:7}],approvals:[{id:'changed'}],
+   result_digest:digest,results_unchanged:true};
+ w.api.request=async(m,path)=>{
+    const data=await request(m,path);
+    if(!data.room)return data;
+    if(data.room.id!=='a')return {...data,tasks:[]};
+    if(path.includes('known_results=')){
+      if(f.wait){f.wait.resolve();await f.release.promise;}
+      return {...data,...structuredClone(f.delta)};
+    }
+    return {...data,tasks:structuredClone(f.full),result_digest:digest,results_unchanged:false};
+ };
+ return {w,f};
+}
+test('unmodified result content is joined by id while metadata and message windows advance',async()=>{
+ const {w,f}=withResults();
+ await w.selectRoom('a');
+ const prior=w.room.tasks[0].result;
+ f.data.a=range(304);
+ await w.refresh();
+ assert.equal(w.room.tasks[1].result,prior);
+ assert.equal(w.room.tasks[0].result,null);
+ assert.equal(w.room.tasks[1].peer_count,7);
+ assert.equal(w.room.approvals[0].id,'changed');
+ assert.equal(w.room.messages.at(-1).seq,304);
+ assert.equal(f.calls.filter(p=>p.includes('known_results=')).length,1);
+});
+test('partial, duplicate, wrong-id or mismatched digest replies always reload full results',async()=>{
+ for(const mutate of [d=>d.tasks.pop(),d=>d.tasks[1].id='u',d=>d.tasks[1].id='v',
+    d=>d.tasks[0].result=null,d=>d.result_digest='b'.repeat(64)]){
+   const {w,f}=withResults();
+   await w.selectRoom('a');
+   mutate(f.delta);
+   f.full[0].result={text:'변경된 결과'};
+   await w.refresh();
+   assert.equal(f.calls.at(-1),'/api/rooms/a?include_messages=false');
+   assert.equal(w.room.tasks[0].result.text,'변경된 결과');
+ }
+});
+test('a late compact response cannot attach previous results to another room',async()=>{
+ const {w,f}=withResults();
+ await w.selectRoom('a');
+ f.wait=pause();f.release=pause();
+ const poll=w.refresh();await f.wait.promise;
+ await w.selectRoom('b');
+ f.release.resolve();await poll;
+ assert.equal(w.selected,'b');assert.deepEqual(w.room.tasks,[]);
+ await w.selectRoom('a');
+ assert.equal(f.calls.filter(p=>p.includes('known_results=')).length,1);
+ f.accessible=false;
+ await assert.rejects(w.refresh());
+ assert.equal(w.room,null);assert.equal(w.selected,'');
+});

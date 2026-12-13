@@ -186,6 +186,12 @@ if(location.search.includes('skills')&&agents.length>1){
 }
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);
 const members=(id:string)=>agents.filter(a=>memberships.get(id)?.has(a.id));
+const refreshSample=location.search.includes('room-refresh');
+let compactCount=0;
+if(refreshSample)for(let i=1;i<=100;i++){
+ tasks.push({id:'refresh-'+i,room_id:'a',agent_id:'work',state:'completed',title:'보고서 '+i,
+   result:{text:'점검 결과 '+i+'\n'+'대화와 프로젝트의 자료를 확인했습니다.\n'.repeat(1100)},created:Date.now()/1000+i});
+}
 const roomTasks=(id:string)=>tasks.filter(t=>t.room_id===id);
 const goalWrites=new Map<string,any>();
 const goals:any[]=[];
@@ -612,8 +618,17 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
    const next=page.at(-1)?.seq??after;
    return structuredClone({messages:page,next_seq:next,latest_seq:rows.length,has_more:next<rows.length});
   }
-  return structuredClone({room:{...rooms.find(r=>r.id===id),owner_id:location.search.includes('guest')?'someone':me.id},members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a,draining:a.id==='crew-0006'||location.search.includes('draining')&&a.id===agent.id})),
-    messages:params.get('include_messages')==='false'?[]:rows.slice(-100),latest_message_seq:rows.length,tasks:roomTasks(id),
+  const testing=refreshSample&&id==='a'&&roomTasks(id).length===104;
+  const unchanged=testing&&params.get('known_results')==='a'.repeat(64);
+  if(unchanged)compactCount++;
+  const list=roomTasks(id).map(t=>{
+    if(!unchanged)return t;
+    const {result,...meta}=t;
+    if(t.id==='refresh-100')meta.title='보고서 100 · 갱신 '+compactCount;
+    return meta;
+  });
+  return structuredClone({...(testing?{result_digest:'a'.repeat(64),results_unchanged:unchanged}:{}),room:{...rooms.find(r=>r.id===id),owner_id:location.search.includes('guest')?'someone':me.id},members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a,draining:a.id==='crew-0006'||location.search.includes('draining')&&a.id===agent.id})),
+    messages:params.get('include_messages')==='false'?[]:rows.slice(-100),latest_message_seq:rows.length,tasks:list,
     scoreboard:scores(id),approvals:id==='a'?approvals:[],collaborations:flows.filter(f=>(f.room_id??'a')===id),server_time:Date.now()/1000,objects:[]});
  }
  throw new ApiError(400,`테스트에서 지원하지 않는 요청: ${path}`);

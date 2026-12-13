@@ -65,7 +65,7 @@ class Feedback:
                 return {'task_id':tid,'room_id':rid,'owner_id':user['id'],'total':total,
                         'requester_id':task['requester_id'],'agent_id':task['agent_id'],
                         'request':sources[0],'result':sources[1],
-                        'items':[self.public(c,r,sources) for r in rows[:limit]],
+                        'items':self.public_rows(c,rows[:limit],{tid:sources}),
                         'next_cursor':rows[limit-1]['id'] if len(rows)>limit else ''}
 
         @app.post('/api/tasks/{tid}/feedback')
@@ -108,18 +108,31 @@ class Feedback:
         return (request if isinstance(request,str) else '',result if isinstance(result,str) else '')
 
     @staticmethod
-    def public(c,source,sources):
-        row=dict(source)
-        row.pop('client_id',None)
-        row['source']='request' if row['evidence'] in sources[0] else 'result' if row['evidence'] in sources[1] else ''
-        if not row['source']:
-            row['evidence']=''
-        row['disputes']=[dict(r) for r in c.execute('''SELECT d.*,u.name author_name FROM feedback_disputes d
-            LEFT JOIN users u ON u.id=d.author_id WHERE d.feedback_id=? ORDER BY d.created,d.id''',(row['id'],))]
-        table='agents' if row['author_kind']=='agent' else 'users'
-        author=c.execute('SELECT name FROM '+table+' WHERE id=?',(row['author_id'],)).fetchone()
-        row['author_name']=author[0] if author else ''
-        return row
+    def public_rows(c,rows,sources):
+        if not rows:
+            return []
+        ids=[r['id'] for r in rows]  # At most one bounded page, never caller-supplied SQL.
+        slots=','.join('?' for _ in ids)
+        disputes={}
+        for d in c.execute(f'''SELECT d.*,u.name author_name FROM feedback_disputes d
+                LEFT JOIN users u ON u.id=d.author_id WHERE d.feedback_id IN ({slots})
+                ORDER BY d.created,d.id''',ids):
+            disputes.setdefault(d['feedback_id'],[]).append(dict(d))
+        authors=dict(c.execute(f'''SELECT f.id,CASE WHEN f.author_kind='agent' THEN a.name ELSE u.name END
+                FROM peer_feedback f LEFT JOIN agents a ON a.id=f.author_id
+                LEFT JOIN users u ON u.id=f.author_id WHERE f.id IN ({slots})''',ids))
+        results=[]
+        for source in rows:
+            row=dict(source)
+            row.pop('client_id',None)
+            request,result=sources.get(row['task_id'],('',''))
+            row['source']='request' if row['evidence'] in request else 'result' if row['evidence'] in result else ''
+            if not row['source']:
+                row['evidence']=''
+            row['disputes']=disputes.get(row['id'],[])
+            row['author_name']=authors.get(row['id']) or ''
+            results.append(row)
+        return results
 
     def save(self,c,task,body,kind,author,source,key):
         # The task's actual requester and executor are the only attributable subjects.
@@ -152,14 +165,23 @@ class Feedback:
             except (ValidationError,HTTPException):
                 self.store.audit(c,flow['room_id'],review['agent_id'],'feedback.rejected',review['id'])
 
-    def rows(self,c,rid):
-        rows=c.execute('SELECT * FROM peer_feedback WHERE room_id=? ORDER BY created DESC,id DESC LIMIT 100',(rid,))
-        cache={}
-        results=[]
-        for row in rows:
-            tid=row['task_id']
-            if tid not in cache:
-                task=c.execute('SELECT id,room_id,result FROM tasks WHERE id=? AND room_id=?',(tid,rid)).fetchone()
-                cache[tid]=self.sources(c,task) if task else ('','')
-            results.append(self.public(c,row,cache[tid]))
-        return results
+    def rows(self,c,rid,visible=None):
+        rows=c.execute('SELECT * FROM peer_feedback WHERE room_id=? ORDER BY created DESC,id DESC LIMIT 100',(rid,)).fetchall()
+        if not rows:
+            return []
+        visible=visible or {}
+        tids={row['task_id'] for row in rows}
+        # Only public responses and the initiating collaboration's text can be quoted.
+        answers={tid:visible[tid].get('text') for tid in tids if tid in visible}
+        missing=list(tids-answers.keys())
+        if missing:
+            slots=','.join('?' for _ in missing)
+            for tid,raw in c.execute(f'SELECT id,result FROM tasks WHERE room_id=? AND id IN ({slots})',[rid,*missing]):
+                answers[tid]=json.loads(raw).get('text')
+        slots=','.join('?' for _ in tids)
+        requests={tid:json.loads(raw).get('text') for tid,raw in c.execute(
+            f'SELECT worker_task_id,payload FROM collaborations WHERE room_id=? AND worker_task_id IN ({slots})',[rid,*tids])}
+        def text(value):
+            return value if isinstance(value,str) else ''
+        sources={tid:(text(requests.get(tid)),text(answer)) for tid,answer in answers.items()}
+        return self.public_rows(c,rows,sources)

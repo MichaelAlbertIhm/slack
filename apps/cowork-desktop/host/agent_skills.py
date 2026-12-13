@@ -59,7 +59,11 @@ class Skills:
     @staticmethod
     def config(c,aid):
         r=c.execute('SELECT config FROM agent_skill_configs WHERE agent_id=?',(aid,)).fetchone()
-        return json.loads(r[0]) if r else {'disabled':[],'custom':[],'deny_tools':[]}
+        return Skills.parse_config(r[0] if r else None)
+
+    @staticmethod
+    def parse_config(raw):
+        return json.loads(raw) if raw else {'disabled':[],'custom':[],'deny_tools':[]}
 
     @staticmethod
     def validate(config,binding):

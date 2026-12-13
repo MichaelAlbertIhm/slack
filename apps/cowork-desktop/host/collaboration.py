@@ -283,10 +283,15 @@ class Collaboration:
 
     def rows(self,c,rid,user,room_owner):
         rows = []
-        for raw in c.execute('''SELECT * FROM collaborations WHERE room_id=? AND
+        query = """SELECT * FROM collaborations WHERE room_id=? AND
             (state IN ('working','reviewing','held','blocked') OR id IN
             (SELECT id FROM collaborations WHERE room_id=? ORDER BY created DESC LIMIT 100))
-            ORDER BY created DESC''',(rid,rid)):
+            ORDER BY created DESC"""
+        checks = {}
+        for check in c.execute(f'''SELECT m.* FROM moderation_checks m JOIN ({query}) f
+                ON f.id=m.collaboration_id ORDER BY m.created,m.rowid''',(rid,rid)):
+            checks.setdefault(check['collaboration_id'],[]).append(dict(check))
+        for raw in c.execute(query,(rid,rid)):
             row = dict(raw)
             payload = json.loads(row.pop('payload'))
             row['request_text'] = payload['text']
@@ -296,7 +301,7 @@ class Collaboration:
             row['source_task_id'] = payload['source_task_id']
             row['history_chat_id'] = payload.get('history_chat_id','')
             row['moderator_id'] = payload.get('moderator_id','')
-            row['checks'] = [dict(r) for r in c.execute('SELECT * FROM moderation_checks WHERE collaboration_id=? ORDER BY created',(row['id'],))]
+            row['checks'] = checks.get(row['id'],[])
             row['can_stop'] = user in (row['requester_id'],room_owner)
             rows.append(row)
         return rows

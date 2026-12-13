@@ -132,14 +132,16 @@ class Scoreboard:
         ids += [r[0] for r in c.execute('SELECT task_id FROM moderation_checks WHERE collaboration_id=?',(flow['id'],))]
         return {r['agent_id'] for tid in ids if tid for r in c.execute('SELECT agent_id FROM tasks WHERE id=?',(tid,))}
 
-    def board(self,c,rid):
+    def board(self,c,rid,visible=None):
         metrics = [dict(r) for r in c.execute('SELECT * FROM kpi_metrics WHERE room_id=? ORDER BY rowid',(rid,))]
         evaluations = [dict(r) for r in c.execute('SELECT e.* FROM kpi_evaluations e JOIN kpi_metrics m ON m.id=e.metric_id WHERE m.room_id=? ORDER BY e.created DESC',(rid,))]
         agents = {}
+        visible = visible or {}
+        names = {r['id']:r['name'] for r in c.execute(
+            'SELECT id,name FROM agents WHERE id IN (SELECT agent_id FROM tasks WHERE room_id=?)',(rid,))}
         def agent(aid):
             if aid not in agents:
-                name = c.execute('SELECT name FROM agents WHERE id=?',(aid,)).fetchone()
-                agents[aid] = {'id':aid,'name':name[0] if name else '이전 작업자','points':0,'known_tokens':0,'known_usage_tasks':0,'unknown_usage_tasks':0,'tasks':0,'completed':0}
+                agents[aid] = {'id':aid,'name':names.get(aid,'이전 작업자'),'points':0,'known_tokens':0,'known_usage_tasks':0,'unknown_usage_tasks':0,'tasks':0,'completed':0}
             return agents[aid]
         publications = {p['evaluation_id']:dict(p) for p in c.execute('''SELECT p.* FROM credit_publications p
             JOIN kpi_evaluations e ON p.evaluation_id=e.id JOIN kpi_metrics m ON e.metric_id=m.id WHERE m.room_id=?''',(rid,))}
@@ -150,36 +152,45 @@ class Scoreboard:
             e['shares'] = json.loads(e['shares'])
             for aid,share in e['shares'].items():
                 agent(aid)['points'] += e['points']*share
-        for task in c.execute('SELECT agent_id,state,result FROM tasks WHERE room_id=?',(rid,)):
+        # Reuse the current transaction's decoded results, keep only cost metadata
+        # for historical tasks and never hydrate a different room's task.
+        details = {}
+        for task in c.execute('SELECT id,agent_id,state,result FROM tasks WHERE room_id=?',(rid,)):
             a = agent(task['agent_id'])
             a['tasks'] += 1
             a['completed'] += task['state']=='completed'
-            result = json.loads(task['result'])
+            tid=task['id']
+            result = visible[tid] if tid in visible else json.loads(task['result'])
             count=reported_tokens(result)
+            details[tid]={'task_id':tid,'agent_id':task['agent_id'],'state':task['state'],
+                          'tokens':count,'engine':result.get('engine','local')}
             if count is not None:
                 a['known_usage_tasks'] += 1
                 a['known_tokens'] += count
             elif result.get('engine') and task['state'] != 'queued':
                 a['unknown_usage_tasks'] += 1
+        checks,assessments = {},{}
+        for row in c.execute('''SELECT m.collaboration_id,m.task_id FROM moderation_checks m
+                JOIN collaborations f ON f.id=m.collaboration_id WHERE f.room_id=? ORDER BY m.rowid''',(rid,)):
+            checks.setdefault(row[0],[]).append(row[1])
+        for row in c.execute('''SELECT collaboration_id,grade_task_id,audit_task_id FROM credit_assessments
+                WHERE room_id=? ORDER BY rowid''',(rid,)):
+            assessments.setdefault(row[0],[]).append((row[1],row[2]))
         flows = []
         for f in c.execute("""SELECT * FROM collaborations WHERE room_id=? AND
             (id IN (SELECT collaboration_id FROM credit_assessments WHERE room_id=? AND state IN ('grading','auditing','ready'))
              OR id IN (SELECT id FROM collaborations WHERE room_id=? ORDER BY created DESC LIMIT 100))
              ORDER BY created DESC""",(rid,rid,rid)):
-            tids = [f['worker_task_id'],f['review_task_id']]+[r[0] for r in c.execute('SELECT task_id FROM moderation_checks WHERE collaboration_id=?',(f['id'],))]
+            tids = [f['worker_task_id'],f['review_task_id']]+checks.get(f['id'],[])
+            participants = sorted({details[tid]['agent_id'] for tid in tids if tid in details})
             roles={f['worker_task_id']:'담당',f['review_task_id']:'검토'}
-            for assessment in c.execute('SELECT grade_task_id,audit_task_id FROM credit_assessments WHERE collaboration_id=?',(f['id'],)):
-                tids.extend(assessment)
-                roles[assessment['grade_task_id']]='평가'
-                roles[assessment['audit_task_id']]='감사'
-            costs = []
-            for tid in filter(None,tids):
-                t = c.execute('SELECT id,agent_id,state,result FROM tasks WHERE id=?',(tid,)).fetchone()
-                r = json.loads(t['result'])
-                costs.append({'task_id':tid,'role':roles.get(tid,'관찰'),'agent_id':t['agent_id'],'state':t['state'],
-                              'tokens':reported_tokens(r), 'engine':r.get('engine','local')})
+            for grade,audit in assessments.get(f['id'],[]):
+                tids.extend((grade,audit))
+                roles[grade]='평가'
+                roles[audit]='감사'
+            costs = [details[tid] | {'role':roles.get(tid,'관찰')} for tid in tids if tid in details]
             flows.append({'id':f['id'],'state':f['state'],'tasks':costs,
-                          'created':f['created'],'title':json.loads(f['payload'])['text'].splitlines()[0][:100],'participants':sorted(self.participants(c,f))})
+                          'created':f['created'],'title':json.loads(f['payload'])['text'].splitlines()[0][:100],'participants':participants})
         return {'metrics':metrics,'evaluations':evaluations,'agents':sorted(agents.values(),key=lambda a:-a['points']),
                 'flows':flows,'attribution':'human_evaluated','formula':'100 × (평가 후 값 − 평가 전 값) / (목표 − 시작값)'}
 

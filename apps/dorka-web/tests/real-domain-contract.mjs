@@ -146,6 +146,22 @@ try{
  await desk.submit(next);assert.equal(desk.page.total,1,desk.error);
  desk.dispute=desk.page.items[0];desk.mode='dispute';desk.response='추가 확인 요청';
  await desk.submit(next);assert.equal(desk.page.items[0].disputes.length,1,desk.error);
+ await next.refresh();
+ const heldResult=next.room.tasks.find(t=>t.id===completed).result;
+ const compactReads=[];
+ const originalApi=next.api;
+ next.api={request:async(m,url,b)=>{
+   const data=await originalApi.request(m,url,b);
+   if(url.includes('&known_results='))compactReads.push(data);
+   return data;
+ }};
+ await next.refresh();
+ next.api=originalApi;
+ assert.equal(compactReads.length,1);
+ assert.equal(compactReads[0].results_unchanged,true);
+ assert.ok(compactReads[0].tasks.every(t=>!Object.hasOwn(t,'result')));
+ assert.equal(next.room.tasks.find(t=>t.id===completed).result,heldResult);
+ assert.ok(next.room.scoreboard.feedback.length);
  const score=next.room.scoreboard;
  const scorable=score.flows.find(f=>f.tasks.some(t=>t.task_id===completed));
  const credit=new CreditDraft(me.id,next.selected,scorable);
@@ -198,5 +214,5 @@ try{
  assert.equal(origin.room.tasks.filter(t=>t.title==='수정 요청 한 건').length,1);
  assert.deepEqual(origin.draft.content,preserved);
  assert.equal((await client.request('GET','/api/tasks/'+correction.sent)).corrects_flow_id,activity.id);
- console.log('REAL_DOMAIN_CONTROLLER_OK: peer feedback, dispute, direct credit, KPI prompt, skill settings, correction, result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
+ console.log('REAL_DOMAIN_CONTROLLER_OK: compact refresh, peer feedback, dispute, direct credit, KPI prompt, skill settings, correction, result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
 }finally{child.stdin.end();}

@@ -646,12 +646,13 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         response.delete_cookie('cowork_session')
         return {'ok': True}
 
-    def agent_view(row, user, c):
+    def agent_view(row, user):
         a = dict(row)
+        settings = a.pop('private_config')
         a['spec'] = json.loads(a['spec'])
         if a['owner_id'] == user:
             # The skill settings and revision must describe the same read transaction.
-            a['skill_config'] = store.skills.config(c,a['id'])
+            a['skill_config'] = store.skills.parse_config(settings)
         a['binding'] = json.loads(a['binding'])
         a['capability_status'] = 'orca' if a['binding'].get('provider') == 'orca' and a['binding'].get('orca_session_id') else 'configured_only'
         if a['binding'].get('provider') == 'local_api' and a['binding'].get('connection_id'):
@@ -700,7 +701,10 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 WHERE viewer.kind='human' AND viewer.participant_id=? AND viewer.active=1 GROUP BY t.room_id''', (user['id'], user['id'])):
                 data = dict(activity)
                 by_room[data.pop('room_id')]['activity'] = data
-            agents = [agent_view(r, user['id'], c) for r in c.execute('SELECT a.*,u.name owner_name FROM agents a JOIN users u ON u.id=a.owner_id WHERE a.shared=1 OR a.owner_id=? ORDER BY a.name', (user['id'],))]
+            agents = [agent_view(r,user['id']) for r in c.execute('''SELECT a.*,u.name owner_name,s.config private_config
+                FROM agents a JOIN users u ON u.id=a.owner_id
+                LEFT JOIN agent_skill_configs s ON s.agent_id=a.id AND a.owner_id=?
+                WHERE a.shared=1 OR a.owner_id=? ORDER BY a.name''',(user['id'],user['id']))]
             humans = [dict(r) for r in c.execute('SELECT id,name FROM users ORDER BY name')]
         return {'me': user, 'rooms': rooms, 'agents': agents, 'humans': humans, 'can_connect_orca': user['username'] == orca_owner, 'common_skills': __import__('agent_skills').COMMON,
                 **store.connections.list(user['id']), 'local_connections': store.local_api.list(user['id']),
@@ -877,19 +881,29 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         return {'messages': messages, 'next_seq': next_seq, 'latest_seq': latest,
                 'has_more': next_seq < latest, 'server_time': time.time()}
 
+    # Process-local validator, scoped to the authorized caller and visible task set.
+    # A restart invalidates all validators. No results or per-user state are cached.
+    result_key = secrets.token_bytes(32)
+
     @app.get('/api/rooms/{rid}')
-    def get_room(rid: str, include_messages: bool = True, user=Depends(actor)):
+    def get_room(rid: str, include_messages: bool = True, known_results: str = Query('', max_length=64), user=Depends(actor)):
         with store.db() as c:
             room = dict(store.room(c, rid, user['id']))
             members = []
+            agents = {r['id']:agent_view(r,user['id']) for r in c.execute('''SELECT a.*,u.name owner_name,s.config private_config
+                FROM members m JOIN agents a ON a.id=m.participant_id JOIN users u ON u.id=a.owner_id
+                LEFT JOIN agent_skill_configs s ON s.agent_id=a.id AND a.owner_id=?
+                WHERE m.room_id=? AND m.active=1 AND m.kind='agent' ''',(user['id'],rid))}
+            people = {r['id']:dict(r) for r in c.execute('''SELECT u.id,u.name FROM members m
+                JOIN users u ON u.id=m.participant_id WHERE m.room_id=? AND m.active=1 AND m.kind='human' ''',(rid,))}
             for m in c.execute('SELECT * FROM members WHERE room_id=? AND active=1', (rid,)):
-                if m['kind'] == 'agent':
-                    a = c.execute('SELECT a.*,u.name owner_name FROM agents a JOIN users u ON u.id=a.owner_id WHERE a.id=?', (m['participant_id'],)).fetchone()
-                    participant = agent_view(a, user['id'], c)
-                else:
-                    participant = dict(c.execute('SELECT id,name FROM users WHERE id=?', (m['participant_id'],)).fetchone()) | {'avatar': 'human', 'role': '방 관리자' if room['owner_id'] == m['participant_id'] else '협업 참여자'}
-                members.append(dict(m) | {'profile': participant})
+                pid=m['participant_id']
+                participant=agents[pid] if m['kind']=='agent' else people[pid] | {
+                    'avatar':'human','role':'방 관리자' if room['owner_id']==pid else '협업 참여자'}
+                members.append(dict(m) | {'profile':participant})
             tasks = []
+            digest = hmac.new(result_key, digestmod=hashlib.sha256)
+            digest.update(json.dumps([user['id'],rid]).encode())
             positions = queue_positions(c)
             for t in c.execute('''SELECT t.*,u.name requester_name,
                 (SELECT count(*) FROM peer_feedback f WHERE f.task_id=t.id) peer_count FROM tasks t JOIN users u ON u.id=t.requester_id
@@ -898,11 +912,16 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 (SELECT worker_task_id FROM collaborations WHERE room_id=? AND state IN ('held','blocked')
                  UNION SELECT review_task_id FROM collaborations WHERE room_id=? AND state IN ('held','blocked')))
                 ORDER BY t.created DESC''', (rid,rid,rid,rid)):
+                digest.update(b'\0'+t['id'].encode()+b'\0')
+                digest.update(t['result'].encode())
                 tasks.append(task_view(t, user['id'], room['owner_id'], positions))
+            result_digest = digest.hexdigest()
+            unchanged = not include_messages and hmac.compare_digest(known_results.encode(),result_digest.encode())
             draft = store.drafts.read(c, rid, user['id'])
-            scoreboard = store.scoreboard.board(c,rid)
+            visible = {t['id']:t['result'] for t in tasks}
+            scoreboard = store.scoreboard.board(c,rid,visible)
             scoreboard['assessments'] = store.assessment.rows(c,rid)
-            scoreboard['feedback'] = store.feedback.rows(c,rid)
+            scoreboard['feedback'] = store.feedback.rows(c,rid,visible)
             collaborations = store.collaboration.rows(c, rid, user['id'], room['owner_id'])
             approvals = [dict(r) for r in c.execute("SELECT p.* FROM provider_approvals p JOIN tasks t ON t.id=p.task_id WHERE t.room_id=? AND p.owner_id=? AND t.state='running' AND p.status='pending' AND p.expires>?", (rid,user['id'],time.time()))]
             for approval in approvals:
@@ -911,7 +930,11 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             latest_message_seq = c.execute('SELECT COALESCE(MAX(seq),0) FROM messages WHERE room_id=?', (rid,)).fetchone()[0]
             objects = [dict(r) for r in c.execute('SELECT * FROM objects WHERE room_id=? ORDER BY position', (rid,))]
             audit = [dict(r) for r in c.execute('SELECT * FROM audit WHERE room_id=? ORDER BY id DESC LIMIT 30', (rid,))]
+        if unchanged:
+            for task in tasks:
+                task.pop('result')
         return {'protocol_version': 'dorka.collaboration.v1', 'room': room, 'members': members, 'objects': objects, 'tasks': tasks,
+                'result_digest':result_digest, 'results_unchanged':unchanged,
                 'messages': messages, 'message_cursor': messages[-1]['seq'] if messages else 0,
                 'draft': draft, 'latest_message_seq': latest_message_seq, 'audit': audit, 'collaborations': collaborations, 'approvals': approvals, 'scoreboard': scoreboard, 'server_time': time.time()}
 

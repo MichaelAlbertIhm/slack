@@ -8,6 +8,27 @@ import {earlierRange,mergeMessages,readRange} from './messages.ts';
 import {assignmentError,DraftSession,Submission} from './draft.ts';
 import type {DraftContent} from './draft.ts';
 
+type RoomWire=Omit<Room,'tasks'>&{results_unchanged?:boolean;tasks:Array<Partial<Pick<Room['tasks'][number],'result'>>&Omit<Room['tasks'][number],'result'>>};
+function unpackRoom(wire:RoomWire,previous?:Room):Room|null{
+  const {results_unchanged,tasks,...rest}=wire;
+  if(!results_unchanged){
+    // Old servers and older test profiles can omit result for a task with no output.
+    if(rest.result_digest&&tasks.some(t=>t.result===undefined))return null;
+    return {...rest,tasks:tasks as Room['tasks']};
+  }
+  if(!previous?.result_digest||previous.result_digest!==rest.result_digest||
+     previous.room.id!==rest.room.id||previous.tasks.length!==tasks.length)return null;
+  const prior=new Map(previous.tasks.map(t=>[t.id,t.result]));
+  const restored:Room['tasks']=[];
+  for(const t of tasks){
+    const result=prior.get(t.id);
+    if(result===undefined||Object.hasOwn(t,'result'))return null;
+    restored.push({...t,result});
+    prior.delete(t.id);
+  }
+  return prior.size?null:{...rest,tasks:restored};
+}
+
 // One instance and transport per authenticated identity. Never retarget its owner.
 export class Workspace {
   api:Transport;owner:string;notify:()=>void;
@@ -100,8 +121,17 @@ export class Workspace {
   }
   private async snapshot(id:string,nav:number){
     const previous=this.windows.get(id);
-    const room=await this.api.request<Room>('GET','/api/rooms/'+encodeURIComponent(id)+(previous?'?include_messages=false':''));
-    if(room.room.id!==id)throw new Error('작업실이 일치하지 않습니다.');
+    const path='/api/rooms/'+encodeURIComponent(id)+(previous?'?include_messages=false':'');
+    const prior=previous&&this.selected===id&&this.room?.room.id===id?this.room:undefined;
+    const digest=prior?.result_digest;
+    const validate=digest&&/^[0-9a-f]{64}$/.test(digest);
+    const wire=await this.api.request<RoomWire>('GET',path+(validate?'&known_results='+digest:''));
+    if(wire.room.id!==id)throw new Error('작업실이 일치하지 않습니다.');
+    let room=unpackRoom(wire,validate&&this.room===prior?prior:undefined);
+    if(!room&&nav===this.navigation&&validate){
+      room=unpackRoom(await this.api.request<RoomWire>('GET',path));
+    }
+    if(!room||room.room.id!==id)throw new Error('작업 결과를 다시 확인해 주세요.');
     if(room.latest_message_seq==null||nav!==this.navigation)return room;
     const latest=room.latest_message_seq;
     const after=previous?.at(-1)?.seq??0;

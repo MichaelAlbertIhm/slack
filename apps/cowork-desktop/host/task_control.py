@@ -18,14 +18,16 @@ def execution_key(task):
     return ('agent', task['agent_id'])
 
 
-def recoverable(task):
-    result = json.loads(task['result'])
+def recoverable(task,result=None):
+    if task['state'] not in ('interrupted','detached','failed'):
+        return False
+    if result is None:
+        result = json.loads(task['result'])
     receipt = (result.get('engine') == 'orca' and isinstance(result.get('request_id'), str)
                and bool(result['request_id']))
     codex = (result.get('engine') == 'codex' and all(isinstance(result.get(k), str)
              and bool(result[k]) for k in ('thread_id', 'turn_id')))
-    return (task['state'] in ('interrupted', 'detached', 'failed')
-            and bool(receipt or codex) and result.get('phase') != 'completed')
+    return bool(receipt or codex) and result.get('phase') != 'completed'
 
 
 def queue_positions(c):
@@ -48,7 +50,7 @@ def task_view(task, user_id, room_owner, positions=None):
     d['owner_name'] = snapshot['owner_name']
     d['result'] = json.loads(d['result'])
     d['can_stop'] = user_id in (d['requester_id'], d['owner_id'], room_owner)
-    d['can_recover'] = bool(d['can_stop'] and recoverable(task))
+    d['can_recover'] = bool(d['can_stop'] and recoverable(task,d['result']))
     if d['result'].get('engine') == 'codex':
         d['can_recover'] = d['can_recover'] and user_id == d['owner_id']
     d['can_inspect_changes'] = bool(snapshot.get('execution', {}).get('cwd') and user_id == d['owner_id'])
