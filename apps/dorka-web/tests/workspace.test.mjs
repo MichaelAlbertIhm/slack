@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Workspace,selectionFromInput,restoreSelection} from '../src/workspace.ts';
 import {emptyDraft} from '../src/draft.ts';
+import {TabRoom} from '../src/tab-room.ts';
 import {ApiError} from '../src/api.ts';
 function fixture(){
  const records=new Map();const calls=[];
@@ -167,4 +168,79 @@ test('concurrent room choices commit only the first and a draft conflict blocks 
  assert.equal(w.selected,'b');
  assert.equal(w.draft.content.text,'작업실 B의 초안');
  assert.ok(w.draft.conflict);
+});
+function tabFixture(){
+ const values=new Map();
+ const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const tab=(owner='alice')=>new TabRoom(owner,()=>storage);
+ return {values,tab};
+}
+const inTab=(f,tab)=>new Workspace(f.api,'alice',()=>{},tab);
+test('reload restores the tab room, saved selection and draft without a write',async()=>{
+ const f=fixture(),a=tabFixture(),b=tabFixture();
+ const first=inTab(f,a.tab());await first.refresh();await first.openInitial();
+ const second=inTab(f,b.tab());await second.refresh();await second.selectRoom('b');
+ second.draft.edit({text:'개인 초안',selection_start:1,selection_end:3});await second.flushAll();
+ assert.deepEqual([...b.values.values()],['b']);assert.equal(b.tab('bob').read(),'');
+ f.state.rooms.reverse();f.calls.length=0;
+ for(const [session,id] of [[a,'a'],[b,'b']]){
+  const w=inTab(f,session.tab());await w.refresh();await w.openInitial();
+  assert.equal(w.selected,id);
+  if(id==='b'){assert.equal(w.draft.content.text,'개인 초안');assert.equal(w.draft.content.selection_end,3);}
+ }
+ assert.ok(f.calls.every(c=>c.method==='GET'));
+});
+test('missing or forbidden membership prompts for a room without jumping on polls',async()=>{
+ for(const status of [0,403,404]){
+  const f=fixture(),t=tabFixture();t.tab().save('b');
+  if(!status)f.state.rooms.pop();
+  const orig=f.api.request;
+  f.api.request=async(m,p,b)=>{if(status&&p==='/api/rooms/b')throw new ApiError(status,'access denied');return orig(m,p,b);};
+  const w=inTab(f,t.tab());
+  for(let i=0;i<3;i++){await w.refresh();await w.openInitial();}
+  assert.equal(t.tab().read(),'');assert.equal(w.selected,'');assert.equal(w.chooseRoom,true);
+  assert.deepEqual(f.calls.filter(c=>c.path==='/api/rooms/a'||!status&&c.path.startsWith('/api/rooms/b')),[]);
+  await w.selectRoom('a');assert.equal(w.chooseRoom,false);assert.equal(t.tab().read(),'a');
+  f.state.rooms.splice(0,1);await w.refresh();await w.openInitial();
+  assert.equal(w.selected,'');assert.equal(t.tab().read(),'');
+ }
+});
+test('failed draft load waits for an explicit retry, preserving the intended room',async()=>{
+ const f=fixture(),t=tabFixture();t.tab().save('b');
+ let attempts=0;const orig=f.api.request;
+ f.api.request=async(m,p,b)=>{if(p==='/api/rooms/b/draft'&&++attempts===1)throw new Error('offline');return orig(m,p,b);};
+ const w=inTab(f,t.tab());await w.refresh();await assert.rejects(w.openInitial(),/offline/);
+ await w.refresh();await w.openInitial();assert.equal(attempts,1);assert.equal(t.tab().read(),'b');
+ assert.equal(w.selected,'');assert.equal(w.restoreError,'offline');
+ await w.openInitial(true);assert.equal(w.selected,'b');assert.equal(w.restoreError,'');
+});
+test('an explicit choice during refresh takes precedence and a conflict keeps the previous room',async()=>{
+ const f=fixture(),t=tabFixture();t.tab().save('b');let finish;
+ const orig=f.api.request;
+ f.api.request=async(m,p,b)=>p==='/api/state'?await new Promise(resolve=>finish=resolve):orig(m,p,b);
+ const w=inTab(f,t.tab());const loading=w.refresh();await w.selectRoom('a');finish(f.state);await loading;await w.openInitial();
+ assert.equal(w.selected,'a');w.draft.edit({text:'unsaved'});
+ f.records.set('a',{content:emptyDraft(),revision:9});
+ assert.equal(await w.selectRoom('b'),false);assert.equal(t.tab().read(),'a');
+ await assert.rejects(w.logout(),/초안/);assert.equal(t.tab().read(),'a');
+ assert.equal(f.calls.some(c=>c.path==='/api/auth/logout'),false);
+});
+test('logout clears only the successful session and prevents delayed updates',async()=>{
+ const f=fixture(),t=tabFixture();const tab=t.tab();t.tab('bob').save('b');const w=inTab(f,tab);
+ await w.selectRoom('a');const orig=f.api.request;
+ f.api.request=async()=>{throw new Error('offline');};
+ await assert.rejects(w.logout(),/offline/);assert.equal(t.tab().read(),'a');
+ f.api.request=orig;await w.logout();tab.save('b');assert.equal(t.tab().read(),'');assert.equal(t.tab('bob').read(),'b');
+});
+test('blocked storage is optional, mismatched identity never selects a remembered room',async()=>{
+ const f=fixture();const w=inTab(f,new TabRoom('alice',()=>{throw new Error('blocked');}));
+ await w.refresh();await w.openInitial();assert.equal(w.selected,'a');await w.logout();
+ const t=tabFixture();t.tab().save('b');const other=inTab(f,t.tab());f.state.me.id='bob';
+ await assert.rejects(other.refresh(),e=>e.code==='account_changed');await other.openInitial();assert.equal(other.selected,'');
+});
+test('retry stays on the initial target even without storage when room order changes',async()=>{
+ const f=fixture();let fail=true;const orig=f.api.request;
+ f.api.request=async(m,p,b)=>{if(fail&&p==='/api/rooms/a')throw new Error('offline');return orig(m,p,b);};
+ const w=inTab(f);await w.refresh();await assert.rejects(w.openInitial(),/offline/);
+ fail=false;f.state.rooms.reverse();await w.refresh();await w.openInitial(true);assert.equal(w.selected,'a');
 });

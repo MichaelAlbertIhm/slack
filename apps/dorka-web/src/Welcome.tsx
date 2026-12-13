@@ -5,8 +5,12 @@ import {IconFolder,IconPlus,IconRocket,IconRefresh} from '@tabler/icons-react';
 import {ApiError} from './api';
 import type {Workspace} from './workspace';
 
-type StartProps={model:Workspace;error:string;retry:()=>void;onCreate:()=>void;onImport:()=>void};
-export function Welcome({model,error,retry,onCreate,onImport}:StartProps){
+type StartProps={model:Workspace;choose?:()=>void;error:string;retry:()=>void;onCreate:()=>void;onImport:()=>void};
+export function Welcome({model,error,retry,onCreate,onImport,choose}:StartProps){
+  if(!model.busy&&model.chooseRoom&&!!model.state?.rooms.length)return <section className="first-room">
+    <p role="status">{error||(choose?'이전 작업실을 열 수 없습니다.':'이전 작업실을 열 수 없어 왼쪽 목록에서 선택해 주세요.')}</p>
+    {choose&&<Button onClick={choose}>대화 목록 열기</Button>}
+  </section>;
   if(error)return <section className="first-room" role="alert">
     <p>{error}</p>
     <Button variant="light" disabled={model.busy} leftSection={<IconRefresh size={14}/>} onClick={retry}>다시 불러오기</Button>

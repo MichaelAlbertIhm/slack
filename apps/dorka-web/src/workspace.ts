@@ -1,3 +1,4 @@
+import type {TabRoom} from './tab-room.ts';
 import {GoalEntry} from './scores.ts';
 import type {Correction} from './correction.ts';
 import {ApiError} from './api.ts';
@@ -55,7 +56,42 @@ export class Workspace {
   readonly corrections=new Map<string,Correction>();
   readonly closingFlows=new Map<string,'pending'|'unknown'|'accepted'>();
   readonly approvalAttempts=new Map<string,'sending'|'unknown'|'accepted'>();
-  constructor(api:Transport,owner:string,notify=()=>{}){this.api=api;this.owner=owner;this.notify=notify;}
+  private readonly tab?:TabRoom;
+  chooseRoom=false;
+  restoreError='';
+  private retryRoom='';
+  constructor(api:Transport,owner:string,notify=()=>{},tab?:TabRoom){
+    this.api=api;this.owner=owner;this.notify=notify;this.tab=tab;
+  }
+  async openInitial(retry=false){
+    if(this.selected||this.busy||this.creating||!this.state)return;
+    const rooms=this.state.rooms;
+    const remembered=this.retryRoom||this.tab?.read();
+    if(remembered&&!rooms.some(r=>r.id===remembered)){
+      this.tab?.clear();this.chooseRoom=!!rooms.length;this.retryRoom='';this.restoreError='';this.notify();return;
+    }
+    if(!rooms.length){this.chooseRoom=false;return;}
+    if(this.chooseRoom||this.restoreError&&!retry)return;
+    const id=remembered||rooms[0].id;
+    this.restoreError='';this.retryRoom='';
+    try{await this.selectRoom(id);}
+    catch(e){
+      if(e instanceof ApiError&&(e.status===403||e.status===404)){
+        this.tab?.clear();this.chooseRoom=true;this.notify();return;
+      }
+      if(!(e instanceof ApiError&&(e.status===401||e.code==='account_changed'))){
+        this.restoreError=e instanceof Error&&e.message?e.message:'작업실을 불러오지 못했습니다.';
+        this.retryRoom=id;
+        this.notify();
+      }
+      throw e;
+    }
+  }
+  async logout(){
+    if(!await this.flushAll())throw new Error('초안을 저장하지 못해 로그아웃을 멈췄습니다. 충돌 또는 연결 상태를 확인하세요.');
+    await this.api.request('POST','/api/auth/logout');
+    this.navigation++;this.tab?.close();
+  }
   get draft(){return this.drafts.get(this.selected);}
   async refresh(){
     if(this.refreshRequest)return this.refreshRequest;
@@ -115,7 +151,10 @@ export class Workspace {
       if(error.status===401||error.code==='account_changed'){
         this.windows.clear();this.drafts.clear();this.submissions.clear();this.approvalAttempts.clear();this.placements.clear();this.goalEntries.clear();this.credits.clear();this.peers.clear();this.creating=null;this.state=null;
         this.forget(this.selected);
-      }else if(nav===this.navigation&&(error.status===403||error.status===404))this.forget(id);
+      }else if(nav===this.navigation&&id&&(error.status===403||error.status===404)){
+        if(this.selected===id){this.tab?.clear();this.chooseRoom=true;}
+        this.forget(id);
+      }
     }
     throw error;
   }
@@ -181,7 +220,7 @@ export class Workspace {
       if(state.rooms){
         const memberships=new Set(state.rooms.map(r=>r.id));
         for(const id of this.windows.keys())if(!memberships.has(id))this.forget(id);
-        if(selected&&!memberships.has(selected)){this.forget(selected);return;}
+        if(selected&&!memberships.has(selected)){this.tab?.clear();this.chooseRoom=!!memberships.size;this.forget(selected);return;}
       }
       if(selected){
         const room=await this.snapshot(selected,nav);
@@ -205,7 +244,8 @@ export class Workspace {
       const [room]=await Promise.all([this.snapshot(id,nav),draft.loaded?Promise.resolve():draft.load()]);
       if(nav!==this.navigation)return false;
       beforeSwitch?.(draft.content);
-      this.accept(room);this.selected=id;this.error='';return true;
+      this.accept(room);this.selected=id;this.error='';this.chooseRoom=false;this.restoreError='';this.retryRoom='';
+      this.tab?.save(id);return true;
     }catch(e){return this.handleReadError(e,id,nav);}
     finally{this.busy=false;this.notify();}
   }

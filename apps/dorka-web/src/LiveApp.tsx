@@ -6,6 +6,7 @@ import {IconDeviceDesktop,IconBrandGoogle,IconRocket,IconUsers,IconPlus,IconFold
 import {Api,ApiError} from './api';
 import type {Auth,Task,Transport} from './api';
 import {Workspace} from './workspace';
+import {TabRoom} from './tab-room';
 import {LayoutLayers} from './LayoutLayers';
 import {LocalSettings,ModelChooser} from './LocalSettings';
 import {CodexSettings} from './CodexSettings';
@@ -75,12 +76,14 @@ export function LiveApp({makeTransport=transport,demo=false}:{demo?:boolean;make
   let workspace:Workspace|undefined;
   if(auth?.authenticated&&auth.me){
     workspace=sessions.current.get(auth.me.id);
-    if(!workspace){workspace=new Workspace(makeTransport(auth.me.id),auth.me.id,()=>render(v=>v+1));sessions.current.set(auth.me.id,workspace);}
+    if(!workspace){workspace=new Workspace(makeTransport(auth.me.id),auth.me.id,()=>render(v=>v+1),demo?undefined:new TabRoom(auth.me.id));sessions.current.set(auth.me.id,workspace);}
   }
   return <MantineProvider theme={theme} forceColorScheme="dark">
     {workspace?<LiveWorkspace demo={demo} key={workspace.owner} model={workspace} accountName={auth!.me!.name}
       onExpired={()=>{setAuth(null);void refresh();}}
-      onLogout={()=>action(async()=>{if(!await workspace.flushAll())throw new Error('초안을 저장하지 못해 로그아웃을 멈췄습니다. 충돌 또는 연결 상태를 확인하세요.');await workspace.api.request('POST','/api/auth/logout');})}/>:<main className="live-login">
+      onLogout={()=>action(async()=>{
+        await workspace.logout();sessions.current.delete(workspace.owner);setAuth(null);
+      })}/>:<main className="live-login">
       <section className="login-panel">
         <div className="login-art" style={{backgroundImage:`url("${shipDeck}")`}} aria-hidden="true"/>
         <Stack gap={12} className="login-body">
@@ -125,11 +128,11 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const fail=(e:unknown)=>{setError(errorText(e));if(e instanceof ApiError&&(e.status===401||e.code==='account_changed'))onExpired();};
   const run=async(fn:()=>Promise<unknown>)=>{try{await fn();setError('');}catch(e){fail(e);}finally{render(v=>v+1);}};
   const [loadError,setLoadError]=useState('');
-  const loadWorkspace=async(active=()=>true)=>{
+  const loadWorkspace=async(active=()=>true,retry=false)=>{
     try{
       await model.refresh();
       if(!active())return;
-      if(!model.selected&&!model.busy&&!model.creating&&model.state?.rooms[0])await model.selectRoom(model.state.rooms[0].id);
+      await model.openInitial(retry);
       if(active())setLoadError('');
     }catch(e){
       if(!active())return;
@@ -154,7 +157,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const edit=(change:Parameters<NonNullable<typeof draft>['edit']>[0])=>{if(!draft?.loaded)return;draft.edit(change);clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>void run(()=>draft.flush()),500);};
   const pickWorker=()=>picker.current?.click();
   const selectRoom=(id:string)=>run(async()=>{
-    if(await model.selectRoom(id)){setMenu(false);setSelectedAgent(null);setSelectedTask(null);}
+    if(await model.selectRoom(id)){setLoadError('');setMenu(false);setSelectedAgent(null);setSelectedTask(null);}
     else if(model.draft?.dirty)setMenu(false);
   });
   const issues=room?attentionItems(room):[];
@@ -235,7 +238,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
       <Text className="header-brand" fw={500}><IconRocket size={18}/>Dorka</Text>
       <Text className="header-title" title={title} truncate>{title||(mobile?'Dorka':'')}</Text>
       {demo&&<PreviewGuide model={model}/>}
-      {accountDrawer&&!room&&<Button variant="subtle" onClick={()=>setMenu(true)}>내 계정</Button>}
+      {accountDrawer&&!room&&(!model.chooseRoom||standalone)&&<Button variant="subtle" onClick={()=>setMenu(true)}>{standalone?'내 계정':'대화 목록'}</Button>}
       {!mobile&&<><LayoutLayers/>{room&&<ActionIcon className="agent-rail-trigger" variant="subtle" aria-label="에이전트 상태" onClick={showPeople}><IconUsers size={18}/></ActionIcon>}</>}
       {attentionCount>0&&<button className="attention-trigger" onClick={showAttention}><IconBell size={15}/>확인 필요 {attentionCount}</button>}
     </Group></AppShell.Header>
@@ -244,8 +247,8 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     <AppShell.Main><section className="conversation" aria-label="대화">{room&&(agents.length>0||room.tasks.length>0||room.messages.length>0)&&<Participants onAll={showPeople} agents={crew} onSelect={openProfile} onManage={canPlace?()=>setTeam(true):undefined}/>}<Timeline room={room} model={model} earlier={()=>void run(()=>model.loadEarlier())}
       onOpen={setSelectedTask} onApproval={openReview} onProblem={setFlowId}>
       {room&&(error||loadError)&&<Alert color="red" title="확인이 필요합니다">{error||loadError}</Alert>}
-      {!room&&<Welcome model={model} error={loadError||error} retry={()=>{setLoadError('');setError('');void loadWorkspace();}}
-        onCreate={create} onImport={()=>openHistory(true)}/>}
+      {!room&&<Welcome model={model} error={loadError||error||model.restoreError} retry={()=>{setLoadError('');setError('');void loadWorkspace(undefined,true);}}
+        choose={mobile?()=>setMenu(true):undefined} onCreate={create} onImport={()=>openHistory(true)}/>}
       {start&&<div className="room-start">
         {start.setup&&<IconUsers size={20} aria-hidden/>}
         {start.title&&<Text fw={500}>{start.title}</Text>}
