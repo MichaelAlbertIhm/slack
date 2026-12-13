@@ -296,6 +296,10 @@ if(twins&&historyProjects[0]){
 }
 const historyMessages=[{role:'user',text:'작업실 설계를 확인해주세요.'},{role:'assistant',text:'정리된 레이아웃과 상태 표시를 우선 검토했습니다.'}];
 if(location.search.includes('many'))for(let i=3;i<=83;i++)historyMessages.push({role:i%2?'user':'assistant',text:'모바일 테스트 메시지 '+i});
+if(location.search.includes('excerpt-limit')){
+ historyMessages[0].text='가'.repeat(3992)+'🙂넘침';
+ historyMessages[1].text='  단계 1\n    들여쓰기\n\n마지막 문단';
+}
 const candidates=library.map((c,i)=>({id:i?'candidate-'+i:historyCandidate.id,title:c.title,provider:c.provider,
  project_path:i<10?historyCandidate.project_path:'C:/fixture/research/project-'+Math.floor(i/10),
  modified:1765000000-i*600}));
@@ -526,7 +530,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
     if(twins&&chat.id==='fixture-chat-52'&&location.search.includes('late-error'))throw new ApiError(404,'늦은 읽기 오류');
     const lines=twins?historyMessages.map((m,i)=>({...m,text:i===0?'검증 스레드 '+chat.id:i===43?'긴 대화에서 위치 확인 '.repeat(77):m.text})):historyMessages;
     const selected=lines.length>6?[lines[0],...lines.slice(-5)]:lines;
-    const reference='[읽기 전용 과거 대화 · 실행 재개 아님 · '+chat.provider+' · '+chat.title+']\n'+selected.map(m=>'['+m.role+'] '+m.text).join('\n\n').slice(0,4000);
+    const reference='[읽기 전용 과거 대화 · 실행 재개 아님 · '+chat.provider+' · '+chat.title+']\n'+Array.from(selected.map(m=>'['+m.role+'] '+m.text).join('\n\n')).slice(0,4000).join('');
     return {...chat,reference,room_id:historyProjects.find(p=>p.id===chat.project_id)?.room_id??'b',body:{messages:lines.slice(offset,offset+40)},total:lines.length,offset};
   }
  }

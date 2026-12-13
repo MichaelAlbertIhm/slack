@@ -38,3 +38,16 @@ def test_reference_draft_ownership_and_submission_snapshot(world,tmp_path):
         assert json.dumps(dict(c.execute('SELECT * FROM tasks WHERE id=?',(response.json()['task_id'],)).fetchone()),ensure_ascii=False)==original
     payload.update(client_id='history-context-ambiguous',source_task_id=response.json()['task_id'])
     assert client.post(f'/api/rooms/{rid}/collaborations',json=payload).status_code==422
+
+def test_read_only_preview_selects_first_and_latest_five_then_caps_unicode_body():
+    from history_import import History
+    source = {'title': '이전 대화', 'provider': 'codex'}
+    for n in (6, 7, 83):
+        messages = [{'role': 'user', 'text': f'메시지 {i}'} for i in range(n)]
+        header, excerpt = History.reference(source, messages).split('\n', 1)
+        assert 'codex' in header and '이전 대화' in header
+        assert excerpt == '\n\n'.join('[user] 메시지 ' + str(i) for i in [0, *range(n-5, n)])
+    messages[0]['text'] = '가' * 3992 + '🙂넘침'
+    body = History.reference(source, messages).split('\n', 1)[1]
+    assert len(body) == 4000 and body.endswith('🙂')
+    assert '메시지 82' not in body

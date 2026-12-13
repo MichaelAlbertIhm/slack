@@ -154,6 +154,7 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
   const title=<div ref={heading} className="history-heading" tabIndex={-1} data-autofocus>
     {canGoBack&&<button className="history-back" aria-label={attachment?'대화 기록으로':'이전 목록'} onClick={previousStage} disabled={busy}><IconArrowLeft size={20}/></button>}
     <span>{view==='import'&&preview?'대화 미리보기':headings[view]}</span>
+    {view==='reader'&&<small>읽기 전용</small>}
     {busy&&<Loader size={16} aria-label="불러오는 중"/>}
   </div>;
   const matches=history.matches;
@@ -193,10 +194,10 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
         {!busy&&!history.chats.length&&<EmptyResult searched={!!history.chatQuery} clear={()=>search('')}/>}
       </>}
       {view==='reader'&&chat&&<>
-        <header className="history-reader-title"><span>{provider(chat.provider)} · 읽기 전용 · 메시지 {chat.total}개</span><h3>{chat.title||'제목 없는 대화'}</h3></header>
+        <header className="history-reader-title"><span>{provider(chat.provider)} · {chat.total}개</span><h3>{chat.title||'제목 없는 대화'}</h3></header>
         {(chat.body.limited||!!chat.body.omitted_messages)&&<p className="history-partial">가져오기 한도로 일부만 저장된 대화입니다.</p>}
         {excerpt&&chat.reference?<div className="history-attachment">
-          <strong>작업 요청에 첨부할 내용</strong>
+          <strong>새 요청에 첨부할 내용</strong>
           <pre>{chat.reference}</pre>
         </div>:<>
         <Transcript messages={chat.body.messages}/>
@@ -204,12 +205,12 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
         </>}
       </>}
     </div>}
-    {view==='reader'&&chat&&<footer className="history-footer">
-      <div className="history-destination"><IconArrowRight size={16}/><strong>{target?.name||'연결된 작업실'}</strong>
+    {view==='reader'&&chat&&<footer className="history-footer history-handoff">
+      <div className="history-destination"><IconArrowRight size={14} aria-hidden/><strong title={target?.name}>{target?.name||'연결된 작업실'}</strong>
         {chat.reference&&<button type="button" onClick={toggleExcerpt}>{excerpt?'기록 보기':'첨부 미리보기'}</button>}
       </div>
-      <p>{chat.total>6?'첫 메시지와 최근 5개에서 ':'저장된 대화에서 '}최대 4,000자를 새 작업에 첨부합니다. 기존 실행은 재개되지 않습니다.</p>
-      <Button className="history-primary" disabled={locked} onClick={confirm}>{reference?'작성 중인 요청으로 돌아가기':'이 맥락으로 요청 작성'}</Button>
+      <Button className="history-primary" disabled={locked} onClick={confirm}>{reference?'초안으로':'새 요청에 첨부'}</Button>
+      <p>{chat.total>6?'첫 글과 최근 5개':'저장된 대화'} 중 최대 4,000자 · 실행 재개 안 됨</p>
     </footer>}
     {view==='import'&&<ImportRecords onNewRoom={onNewRoom} history={history} busy={busy} run={run} preview={preview} read={read}
       showPreview={id=>{setPreview(id);setError('');}}
@@ -253,7 +254,7 @@ function EmptyResult({searched,clear}:{searched:boolean;clear:()=>void}){
 function Transcript({messages}:{messages:{role:string;text:string}[]}){
   return <div className="history-transcript">{messages.map((m,i)=><article key={i} data-role={m.role} tabIndex={-1}>
     <strong>{m.role==='user'?'사용자':'에이전트'}</strong>
-    <p>{m.text}</p>
+    <p dir="auto">{m.text}</p>
   </article>)}</div>;
 }
 

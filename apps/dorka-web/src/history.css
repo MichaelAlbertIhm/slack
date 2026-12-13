@@ -37,19 +37,28 @@ html[data-style=ship] .history-sheet .history-panel {min-width:0;min-height:0;fl
 .history-chat-copy strong,.history-chat-copy small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .history-chat-copy strong {font-size:var(--text-main);font-weight:400;line-height:18px;min-width:0;flex:1}
 .history-chat-copy small {font-size:var(--text-sub);color:#b5c8da;max-width:38%}
-.history-reader-title {padding-block:8px 16px;border-bottom:1px solid #2a4053}
-.history-reader-title span,.history-path {font-size:var(--text-main);color:#aec6db}
-.history-reader-title h3 {font-size:var(--text-main);line-height:28px;margin:8px 0 0;overflow-wrap:anywhere}
-.history-transcript article {display:grid;gap:6px;margin-top:16px}
-.history-transcript article strong {font-size:var(--text-main);color:#93e2d3;font-weight:500}
-.history-transcript article[data-role=user] {border-left:3px solid #6b8ba7;padding-left:12px}
+.history-heading small,.history-reader-title span,.history-path {font-size:var(--text-sub);color:#aec6db;font-weight:400}
+.history-reader-title {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding-bottom:7px;border-bottom:1px solid #2a4053}
+.history-reader-title span {flex:none}
+.history-reader-title h3 {font-size:var(--text-main);line-height:20px;font-weight:500;margin:0;overflow-wrap:anywhere}
+.history-transcript article {display:flow-root;padding:6px 0;border-bottom:1px solid #233649}
+.history-transcript article strong {float:left;width:54px;font-size:var(--text-sub);line-height:20px;color:#93e2d3;font-weight:500}
 .history-transcript article[data-role=user] strong {color:#b6d5ef}
-.history-transcript p {font-size:var(--text-main);line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.history-transcript p {font-weight:var(--reading-weight,400);font-size:var(--text-main);line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;user-select:text}
 .history-panel .history-scroll .history-more {width:100%;margin:8px 0}
 .history-footer {background:#142638;border-top:1px solid #32485e;padding:8px 12px calc(8px + env(safe-area-inset-bottom));flex:none}
 .history-footer p {font-size:var(--text-main);line-height:20px;color:#b6cadc;margin:4px 0 12px;word-break:keep-all}
 .history-footer .history-destination {font-size:var(--text-main);color:#d3e4f3}
-.history-footer .history-destination svg {color:#77dbc5}
+.history-footer .history-destination svg {color:#77dbc5;flex:none}
+.history-panel .history-handoff {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px;padding:5px 12px calc(7px + env(safe-area-inset-bottom))}
+.history-handoff .history-destination {gap:5px}
+.history-handoff .history-destination strong {font-weight:500}
+.history-panel .history-handoff p {grid-column:1/-1;font-size:var(--text-sub);line-height:17px;margin:0;color:#bbcee0}
+html[data-style=ship] .history-sheet .history-handoff .history-primary {width:auto;padding:0 10px;border-radius:5px}
+.history-panel .history-handoff .history-destination button {padding-inline:5px;font-size:var(--text-sub)}
+@media(max-width:355px){
+  .history-handoff .history-destination svg {display:none}
+}
 html[data-style=ship] .history-sheet .history-primary {min-height:var(--control);font-size:var(--text-main);border-radius:10px}
 .history-empty {margin-top:40px;display:grid;justify-items:center;gap:12px;font-size:var(--text-main);text-align:center;word-break:keep-all;color:#c7deee}
 .history-empty span {font-size:var(--text-main);color:#9fb4cb}
@@ -67,8 +76,6 @@ html[data-style=ship] .history-sheet .history-primary {min-height:var(--control)
 }
 .history-panel .history-destination button {margin-left:auto;flex:none;font-size:var(--text-main);font-weight:500}
 .history-destination strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.history-footer:has(.history-destination button) {padding-top:0}
-.history-footer .history-destination+p {margin-top:0}
 .history-partial {color:#f4c88a;font-size:var(--text-main)}
 .history-attachment {padding-top:14px}
 .history-attachment strong {color:#93e2d3;font-size:var(--text-main)}
@@ -84,14 +91,6 @@ html[data-style=ship] .history-sheet .history-primary {min-height:var(--control)
 .history-chip[data-active=true] small,.history-chip[data-active=true] button:first-child svg {color:#8ce5d2}
 .history-chip[data-active=false] small {color:#f6ca86}
 @media(min-width:520px) and (max-height:480px){
-  .history-sheet .history-footer:has(.history-destination) {
-    display:grid;grid-template-columns:minmax(0,1fr) minmax(172px,37%);column-gap:12px;align-items:center;
-    padding:4px 12px calc(4px + env(safe-area-inset-bottom));
-  }
-  .history-sheet .history-footer:has(.history-destination) .history-primary {grid-column:2;grid-row:1/3}
-  .history-sheet .history-footer p {grid-column:1}
-  .history-sheet .history-reader-title {padding:0 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
-  .history-sheet .history-reader-title h3 {margin:0;font-size:var(--text-main);line-height:24px}
   .history-sheet .history-attachment {padding-top:8px}
   .history-sheet .history-attachment pre {margin:4px 0}
   .history-sheet .history-scroll {padding-top:6px}
