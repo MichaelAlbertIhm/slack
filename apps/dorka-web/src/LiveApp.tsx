@@ -125,6 +125,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const [approvalId,setApprovalId]=useState('');const [archiveFilter,setArchiveFilter]=useState('');
   const [historyOpen,setHistoryOpen]=useState(false);const [historyReference,setHistoryReference]=useState('');
   const [,render]=useState(0);const [error,setError]=useState('');
+  const connectDraft=useRef<Workspace['draft']>(undefined);
   const [models,setModels]=useState<'choose'|'local'|''>('');
   const [codexOpen,setCodexOpen]=useState(false);const [menu,setMenu]=useState(false);const [rail,setRail]=useState(false);const [newRoom,setNewRoom]=useState(false);const [startImport,setStartImport]=useState(false);
   const [selectedTask,setSelectedTask]=useState<Task|null>(null);const [agentSelection,setSelectedAgent]=useState<ProfileOrigin|null>(null);
@@ -336,7 +337,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
       </div>}
     </Timeline>
     {draft?.loaded&&<Composer roomTitle={title} key={draft.room} input={composer} picker={picker} draft={draft} model={model} crew={crew} mobile={!!mobile}
-      edit={edit} onExpired={onExpired} showTeam={q=>{setTeamQuery(q??'');setTeam(true);}} showHistory={id=>{rememberLibraryOrigin();setStartImport(false);setHistoryReference(id);setHistoryOpen(true);}}/>}
+      edit={edit} onExpired={onExpired} connect={()=>{connectDraft.current=draft;setModels('choose');}} showTeam={q=>{setTeamQuery(q??'');setTeam(true);}} showHistory={id=>{rememberLibraryOrigin();setStartImport(false);setHistoryReference(id);setHistoryOpen(true);}}/>}
     {mobile&&room&&<nav className="mobile-dock" aria-label="작업실 메뉴">
       <button ref={mobileChats} onClick={()=>setMenu(true)}><IconMessages size={15}/>대화</button>
       <button disabled={!model.selected} onClick={()=>setTasksOpen(true)}><IconListCheck size={15}/>작업 기록</button>
@@ -357,9 +358,12 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     onArchive={()=>{setAttentionOpen(false);setArchiveFilter('attention');setTasksOpen(true);}}/>}
   {room&&flowId&&<ModerationPanel key={flowId} id={flowId} room={room} model={model} onClose={()=>setFlowId('')}
     onTask={task=>{setFlowId('');setAttentionOpen(false);setSelectedAgent(null);setSelectedTask(task);}}/>}
-  <ModelChooser model={model} opened={models==='choose'} onClose={()=>setModels('')}
-    onCodex={()=>{setModels('');setCodexOpen(true);}} onLocal={()=>setModels('local')}/>
-  {models==='local'&&<LocalSettings demo={demo} model={model} onClose={()=>setModels('')} onPlaced={id=>{setModels('');openProfile(id);}}/>}
+  <ModelChooser model={model} opened={models==='choose'} onClose={()=>{setModels('');if(connectDraft.current===draft)picker.current?.focus();connectDraft.current=undefined;}}
+    onCodex={()=>{connectDraft.current=undefined;setModels('');setCodexOpen(true);}} onLocal={()=>setModels('local')}/>
+  {models==='local'&&<LocalSettings demo={demo} model={model} onClose={()=>{setModels('');connectDraft.current=undefined;}} onPlaced={id=>{
+    setModels('');const origin=connectDraft.current;connectDraft.current=undefined;
+    if(origin&&origin===draft)assignAgent(id);else openProfile(id);
+  }}/>}
   <CodexSettings demo={demo} model={model} opened={codexOpen} onClose={()=>setCodexOpen(false)} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
   <HistoryPanel model={model} opened={historyOpen} startImport={startImport} onNewRoom={first?()=>{setHistoryOpen(false);create();}:undefined} reference={historyReference} onClose={closeHistory} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
   <NewRoomDialog model={model} opened={newRoom} onClose={()=>setNewRoom(false)} onExpired={onExpired}/>

@@ -53,3 +53,23 @@ test('mention and assignee are independent within one room and reset on remote r
   draft.edit({mode:true,recipient:'chosen'});assert.equal(draft.content.recipient,'chosen');
   await draft.inspectConflict();draft.useRemote();draft.edit({mode:false});assert.equal(draft.content.recipient,'');
 });
+test('one-shot model follows its worker, survives chat, clears on acceptance or reassignment',async()=>{
+  const calls=[];
+  const draft=new DraftSession({request:async(method,path,body)=>{
+    if(method==='GET')return {...record(),request_options:true,consume_on_send:true};
+    calls.push(body.content);return {revision:calls.length};
+  }},'alice','room');
+  await draft.load();
+  const run_model={agent_id:'a',agent_revision:2,connection_id:'c',connection_revision:1,model:'plus'};
+  draft.edit({mode:true,text:'draft',recipient:'a',run_model});
+  draft.edit({mode:false});draft.edit({recipient:'b'});draft.edit({mode:true});
+  await draft.flush();assert.deepEqual(calls[0].run_model,run_model);
+  const sent=draft.content,at=draft.generation;
+  draft.edit({text:'next'});draft.consumed(1,sent,at);
+  assert.equal(draft.content.text,'next');assert.equal(draft.content.run_model,undefined);
+  draft.edit({run_model});draft.edit({recipient:'c'});await draft.flush();
+  assert.equal(calls.at(-1).run_model,null);
+  draft.edit({recipient:'a',run_model});const second=draft.content,gen=draft.generation;
+  draft.edit({run_model});draft.consumed(undefined,second,gen);
+  assert.deepEqual(draft.content.run_model,run_model);
+});

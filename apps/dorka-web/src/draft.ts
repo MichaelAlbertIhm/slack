@@ -1,9 +1,10 @@
 import { ApiError } from './api.ts';
 import type { Transport } from './api.ts';
 
-export type DraftContent = {text:string;mode:boolean;recipient:string;reviewer:string;moderator:string;
+export type RunModel = {agent_id:string;agent_revision:number;connection_id:string;connection_revision:number;model:string};
+export type DraftContent = {run_model?:RunModel;text:string;mode:boolean;recipient:string;reviewer:string;moderator:string;
   source_message:string;source_task:string;history_chat_id:string;history_version?:string;selection_start:number;selection_end:number;reversed:boolean;scroll:number};
-export type DraftRecord = {consume_on_send?:boolean;content:DraftContent;revision:number;updated:number|null};
+export type DraftRecord = {request_options?:boolean;consume_on_send?:boolean;content:DraftContent;revision:number;updated:number|null};
 export const emptyDraft = ():DraftContent=>({text:'',mode:true,recipient:'',reviewer:'',moderator:'',
   source_message:'',source_task:'',history_chat_id:'',selection_start:0,selection_end:0,reversed:false,scroll:0});
 
@@ -29,6 +30,7 @@ export class DraftSession {
   // The desktop draft format stores only the active addressee. Keep the
   // other mode's choice private to this room and signed-in session.
   atomicSend=false;
+  requestOptions=false;
   private sending:Promise<void>|null=null;
   // Serialize saves only until a send settles. Never block the editor itself.
   holdSaves(){
@@ -38,20 +40,22 @@ export class DraftSession {
     return ()=>{this.sending=null;release();};
   }
   // An explicit reattachment is new intent even if both ID and version match.
-  private referenceEdits={history_chat_id:0,source_task:0,source_message:0};
+  private referenceEdits={run_model:0,history_chat_id:0,source_task:0,source_message:0};
   consumed(revision:number|undefined,sent:DraftContent,generation:number){
     if(this.conflict||(revision!==undefined&&this.revision!==revision))return;
     if(revision!==undefined)this.revision=revision+1;
     const patch:Partial<DraftContent>={};
     let reselected=false;
     if(sent.mode){
+      if(this.referenceEdits.run_model>generation)reselected=true;
+      else if(sent.run_model&&sent.run_model===this.content.run_model)patch.run_model=undefined;
       for(const key of ['history_chat_id','source_task','source_message'] as const){
         if(this.referenceEdits[key]>generation){reselected=true;continue;}
         if(sent[key]&&sent[key]===this.content[key]&&
             (key!=='history_chat_id'||sent.history_version===this.content.history_version))patch[key]='';
       }
     }
-    const fields=['text','mode','recipient','reviewer','moderator','source_message','source_task','history_chat_id','history_version'] as const;
+    const fields=['run_model','text','mode','recipient','reviewer','moderator','source_message','source_task','history_chat_id','history_version'] as const;
     const unchanged=!reselected&&fields.every(key=>sent[key]===this.content[key]);
     if(unchanged)Object.assign(patch,{text:'',selection_start:0,selection_end:0,reversed:false,scroll:0});
     if(Object.keys(patch).length)this.edit(patch);
@@ -69,6 +73,7 @@ export class DraftSession {
   async load() {
     const record=await this.api.request<DraftRecord>('GET',this.path);
     this.atomicSend=record.consume_on_send===true;
+    this.requestOptions=record.request_options===true;
     this.inactiveRecipient='';
     this.content={...emptyDraft(),...record.content};this.revision=record.revision;this.loaded=true;this.notify();
   }
@@ -82,7 +87,9 @@ export class DraftSession {
     this.content={...previous,...change};
     if(!this.content.history_chat_id||(previous.history_chat_id!==this.content.history_chat_id&&!change.history_version))
       delete this.content.history_version;
+    if(this.content.mode&&this.content.run_model?.agent_id!==this.content.recipient)delete this.content.run_model;
     this.generation++;
+    if('run_model' in change)this.referenceEdits.run_model=this.generation;
     for(const key of ['history_chat_id','source_task','source_message'] as const){
       if(key in change||(key==='history_chat_id'&&'history_version' in change))this.referenceEdits[key]=this.generation;
     }
@@ -101,7 +108,7 @@ export class DraftSession {
       while(this.dirty) {
         const generation=this.generation;
         const result=await this.api.request<{revision:number}>('PUT',this.path,
-          {owner_id:this.owner,revision:this.revision,content:{...this.content}});
+          {owner_id:this.owner,revision:this.revision,content:{...this.content,...(this.requestOptions?{run_model:this.content.run_model??null}:{})}});
         this.revision=result.revision;
         if(generation===this.generation)this.dirty=false;
       }
@@ -120,7 +127,7 @@ export class DraftSession {
     this.inactiveRecipient='';
     this.content={...emptyDraft(),...this.remote.content};this.revision=this.remote.revision;
     this.remote=null;this.dirty=false;this.conflict=false;this.error='';this.generation++;
-    this.referenceEdits={history_chat_id:this.generation,source_task:this.generation,source_message:this.generation};
+    this.referenceEdits={run_model:this.generation,history_chat_id:this.generation,source_task:this.generation,source_message:this.generation};
     this.notify();
   }
   async keepLocal() {

@@ -3,7 +3,8 @@ import {IconCheck,IconSearch,IconX} from '@tabler/icons-react';
 import {crewStates,type CrewCardData} from './crew';
 import {characterImage} from './characters';
 import {fullName,searchRoster} from './identity';
-import type {DraftContent} from './draft';
+import type {Agent,LocalConnection} from './api';
+import type {DraftContent,RunModel} from './draft';
 import './roster.css';
 
 export const roles={recipient:'담당자',reviewer:'검토자',moderator:'모더레이터'};
@@ -20,18 +21,49 @@ export function CrewName({agent}:{agent:Pick<CrewCardData,'name'|'tag'>}){
 export function RosterSearch({value,label,onChange}:{value:string;label:string;onChange:(q:string)=>void}){
   const field=useRef<HTMLInputElement>(null);
   return <div className="roster-search">
-    <IconSearch size={15}/><input aria-label={label} ref={field} placeholder="이름·역할·서비스·소유자" value={value}
+    <IconSearch size={15}/><input aria-label={label} ref={field} placeholder={label==='모델 검색'?label:'이름·역할·서비스·소유자'} value={value}
       onChange={e=>onChange(e.target.value)} maxLength={100} enterKeyHint="search"/>
     {value&&<button aria-label={label+' 지우기'} onClick={()=>{onChange('');field.current?.focus();}}><IconX size={15}/></button>}
   </div>;
 }
 
-type Props={crew:CrewCardData[];role:Role;c:DraftContent;pick:(id:string)=>void;place?:(query:string)=>void};
-export function RolePicker({crew,role,c,pick,place}:Props){
+type Routes={workers:Agent[];connections:LocalConnection[];connect?:()=>void};
+type Props={routes?:Routes;crew:CrewCardData[];role:Role;c:DraftContent;pick:(id:string,option?:RunModel)=>void;place?:(query:string)=>void};
+export function RolePicker({crew,role,c,pick,place,routes}:Props){
   const [query,setQuery]=useState('');
-  const filtered=searchRoster(crew,query);
+  const [choosing,choose]=useState('');
+  const [filter,filterModels]=useState('');
+  const route=(id:string)=>{
+    const worker=routes?.workers.find(a=>a.id===id);
+    const api=worker?.binding?.provider==='local_api'?routes?.connections.find(x=>x.id===worker.binding.connection_id):undefined;
+    return {worker,api};
+  };
+  const filtered=searchRoster(crew.map(a=>{
+    const {api}=route(a.id);
+    return {...a,provider:api?[a.provider,api.name,...api.models].join(' '):a.provider,service:a.provider};
+  }),query);
+  const selected=crew.find(a=>a.id===choosing);
+  const {api,worker}=route(choosing);
   const rows=useRef<HTMLDivElement>(null);
   const search=query.trim();
+  if(selected&&api&&worker){
+    const options=api.models.filter(m=>m.toLowerCase().includes(filter.trim().toLowerCase()));
+    const current=(c.run_model?.agent_id===worker.id&&c.run_model.model)||worker.binding.model;
+    return <div className="role-picker">
+      <button className="compose-role" onClick={()=>choose('')}>‹ 담당자 · {fullName(selected)}</button>
+      <small className="route-context">{api.name} · 이번 요청만 변경</small>
+      {(api.models.length>6||filter)&&<RosterSearch value={filter} label="모델 검색" onChange={filterModels}/>}
+      <div className="role-list">
+        {options.map(m=><button key={m} className="compose-role route-option" aria-pressed={current===m}
+          disabled={!!selected.unavailable||[c.reviewer,c.moderator].includes(worker.id)}
+          onClick={()=>pick(worker.id,m===worker.binding.model?undefined:{agent_id:worker.id,agent_revision:worker.revision,
+            connection_id:api.id,connection_revision:api.revision,model:m})}>
+          <bdi>{m}</bdi>{m===worker.binding.model&&<small>기본</small>}{current===m&&<IconCheck size={15}/>}
+        </button>)}
+        {!options.length&&<small role="status">일치하는 모델이 없습니다</small>}
+      </div>
+    </div>;
+  }
   return <div className="role-picker">
     {(crew.length>6||query)&&<RosterSearch value={query} label="참여자 검색" onChange={v=>{
       setQuery(v);if(rows.current)rows.current.scrollTop=0;
@@ -45,18 +77,28 @@ export function RolePicker({crew,role,c,pick,place}:Props){
         const limit=c.mode&&(role==='moderator'?a.moderatorLimit:a.unavailable);
         const reason=limit||(taken?roles[taken]+' 배정됨':'');
         const selected=c[role]===a.id;
-        const info=[fullName(a),a.role,a.provider,a.ownerLabel].filter(Boolean).join(' · ');
-        return <button key={a.id} className="worker-option" data-agent={a.id} aria-pressed={selected}
+        const {worker,api}=route(a.id);
+        const model=api?worker?.binding.model:'';
+        const info=[fullName(a),a.role,a.service,a.ownerLabel,api?.name,model].filter(Boolean).join(' · ');
+        const row=<button key={a.id} className="worker-option" data-agent={a.id} aria-pressed={selected}
           title={info} aria-label={info+' · '+(reason||crewStates[a.state].label)}
           disabled={!!reason} onClick={()=>pick(a.id)}>
           <span className="task-portrait"><img alt="" src={characterImage(a.character)}/></span>
-          <span className="worker-option-name"><CrewName agent={a}/><small>{a.tag?a.ownerLabel:a.role+' · '+a.provider}</small></span>
+          <span className="worker-option-name"><CrewName agent={a}/><small>{a.tag?a.ownerLabel:api?api.name:a.role+' · '+a.service}</small></span>
           {selected&&!reason?<IconCheck size={17}/>:<span data-status={reason?'taken':a.state}>{reason||crewStates[a.state].label}</span>}
         </button>;
+        if(!api||!model)return row;
+        return <div key={a.id} className="route-row">{row}
+          <button className="route-model" aria-label={fullName(a)+' 모델 선택 · 기본 '+model}
+            title={model} disabled={!!reason} onClick={()=>{choose(a.id);filterModels('');}}>
+            <bdi>{selected&&c.run_model?.model||model}</bdi>⌄
+          </button>
+        </div>;
       })}
       {!filtered.length&&<div className="roster-none"><span role="status">{search?'일치하는 참여자가 없습니다':'참여한 작업자가 없습니다'}</span>
         {place&&role==='recipient'&&<button onClick={()=>place(search)}>작업자 배치</button>}
       </div>}
     </div>
+    {routes?.connect&&<button className="compose-role route-connect" onClick={routes.connect}>＋ 모델 연결</button>}
   </div>;
 }

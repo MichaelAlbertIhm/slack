@@ -3,6 +3,8 @@ import json
 import time
 from uuid import uuid4
 
+from drafts import RunModel
+
 from fastapi import Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,6 +15,7 @@ class HistoryChanged(Exception):
 
 
 class CollaborationInput(BaseModel):
+    run_model: RunModel | None = None
     draft_revision: int | None = Field(default=None, ge=1, strict=True)
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     text: str = Field(min_length=1, max_length=6000)
@@ -80,6 +83,8 @@ class Collaboration:
                 if not original:
                     store.drafts.consume(c,rid,user['id'],body,task=True)
                 if original:
+                    if body.run_model:
+                        raise HTTPException(422,'교정 요청은 기존 담당자의 기본 모델로 실행됩니다.')
                     source = c.execute('SELECT * FROM collaborations WHERE room_id=? AND id=?',(rid,original)).fetchone()
                     if not source:
                         raise HTTPException(404,'원 협업을 이 작업실에서 찾을 수 없습니다.')
@@ -117,7 +122,7 @@ class Collaboration:
                 requested_at = time.time()
                 task = self.enqueue(c,rid,self.task_input(agent_id=body.agent_id,object_id=obj['id'],
                     title=body.text.splitlines()[0][:100],text=body.text+context,
-                    client_id='collab-'+uuid4().hex),user)
+                    client_id='collab-'+uuid4().hex),user,run_model=body.run_model)
                 mid,cid = uuid4().hex,uuid4().hex
                 seq = c.execute('SELECT COALESCE(MAX(seq),0)+1 FROM messages WHERE room_id=?',(rid,)).fetchone()[0]
                 c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?,?)',

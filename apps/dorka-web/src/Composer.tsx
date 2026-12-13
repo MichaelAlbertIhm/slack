@@ -4,7 +4,7 @@ import {IconAdjustmentsHorizontal,IconArrowUp,IconChevronDown,IconChevronRight,I
 import {ApiError} from './api';
 import {characterImage} from './characters';
 import type {CrewCardData} from './crew';
-import {containsImportedText,assignmentError,type DraftContent,type DraftSession} from './draft';
+import {containsImportedText,assignmentError,type RunModel,type DraftContent,type DraftSession} from './draft';
 import {HistoryReference,useHistoryTitle} from './HistoryPanel';
 import {restoreSelection,selectionFromInput,type Workspace,type PublicReview} from './workspace';
 import {sendShortcut} from './enter';
@@ -18,7 +18,7 @@ type Props={
   roomTitle:string; model:Workspace; draft:DraftSession; crew:CrewCardData[]; mobile:boolean;
   input:React.RefObject<HTMLTextAreaElement|null>; picker:React.RefObject<HTMLButtonElement|null>;
   edit:(patch:Partial<DraftContent>)=>void; showTeam:(query?:string)=>void; showHistory:(id:string)=>void;
-  onExpired:()=>void;
+  connect:()=>void;onExpired:()=>void;
 };
 
 function ReferenceSummary({model,value}:{model:Workspace;value:DraftContent}){
@@ -29,7 +29,7 @@ function ReferenceSummary({model,value}:{model:Workspace;value:DraftContent}){
     task?.title||message?.body.slice(0,80)||'원문 확인 필요 · '+(value.source_task||value.source_message).slice(-6)}</small>;
 }
 
-export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,showTeam,showHistory,onExpired}:Props){
+export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,showTeam,showHistory,onExpired,connect}:Props){
   const [panel,setPanel]=useState<Panel>('');
   const [review,showReview]=useState<PublicReview>();
   const [busy,setBusy]=useState(false);
@@ -41,6 +41,13 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
   const c=draft.content;
   const task=c.mode;
   const selected=crew.find(a=>a.id===c.recipient);
+  const workers=model.room?.members.filter(m=>m.kind==='agent').map(m=>m.profile)??[];
+  const worker=workers.find(a=>a.id===c.recipient);
+  const api=worker?.binding?.provider==='local_api'&&worker.owner_id===model.owner?model.state?.local_connections?.find(a=>a.id===worker.binding.connection_id):undefined;
+  const pinned=c.run_model;
+  const stale=task&&pinned&&(!api||api.revision!==pinned.connection_revision||worker?.revision!==pinned.agent_revision||
+    pinned.connection_id!==api.id||pinned.agent_id!==worker?.id||!api.models.includes(pinned.model));
+  const engine=task&&selected?(pinned?.model||api&&worker?.binding.model||selected.provider):'';
   const target=task?'담당자':'언급할 에이전트';
   const missing=task&&!c.recipient;
   const broken=task&&allRoles.find(role=>{
@@ -49,7 +56,7 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
   });
   const unavailable=broken?crew.find(a=>a.id===c[broken]):undefined;
   const reason=broken==='moderator'?unavailable?.moderatorLimit:unavailable?.unavailable;
-  const issue=broken?roles[broken]+' · '+(reason||'참여 종료'):assignmentError(c,crew.map(a=>a.id));
+  const issue=stale?'모델 연결이 변경됐습니다. 담당자를 다시 선택하세요.':broken?roles[broken]+' · '+(reason||'참여 종료'):assignmentError(c,crew.map(a=>a.id));
   const request=model.submissions.get(draft.room)?.request;
   const pending=request?.pending?.body;
   const unsent=pending&&!busy;
@@ -132,7 +139,8 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
     }
     else if(missing&&!composing.current)picker.current?.focus();
   };
-  const assign=(r:Role,id:string)=>{
+  const assign=(r:Role,id:string,option?:RunModel)=>{
+    if(r==='recipient'&&task){refocus.current=true;setNotice('');edit({recipient:id,run_model:option});close();return;}
     if(r==='recipient')refocus.current=true;
     setNotice('');edit({[r]:id});setPanel(r==='recipient'?'':'options');
   };
@@ -143,6 +151,7 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
   };
   const details=(value:DraftContent)=> <div className="compose-summary">
     <strong>{value.mode?'작업 요청 · '+name(value.recipient):'대화 · 모두에게 공개'+(value.recipient?' · '+name(value.recipient)+' 언급':'')}</strong>
+    {value.mode&&value.run_model&&<small>이번 요청만 · {value.run_model.model}</small>}
     {value.mode&&value.reviewer&&<small>검토자 · {name(value.reviewer)}</small>}
     {value.mode&&value.moderator&&<small>모더레이터 · {name(value.moderator)}</small>}
     {(value.history_chat_id||value.source_message||value.source_task)&&<ReferenceSummary key={value.history_chat_id} value={value} model={model}/>}
@@ -178,9 +187,9 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
           <button aria-label="작업 요청" aria-pressed={task} onClick={()=>change({mode:true})}>작업</button>
         </div>
         {!hideTarget&&<button ref={picker} className="compose-target" disabled={noWorker} data-required={missing&&!!c.text.trim()} onClick={pick}
-          aria-label={c.recipient||!task?target+' 변경 · '+label:label} title={noWorker?'관리자만 작업자를 배치할 수 있습니다.':label} aria-haspopup="dialog">
+          aria-label={c.recipient||!task?target+' 변경 · '+label:label} title={noWorker?'관리자만 작업자를 배치할 수 있습니다.':label+(engine?' · '+engine:'')} aria-description={engine||undefined} aria-haspopup="dialog">
           {selected&&<span className="task-portrait"><img src={characterImage(selected.character)} alt=""/></span>}
-          {selected?<CrewName agent={selected}/>:<span>{missing&&!noWorker?<>{crew.length?'담당자':'작업자'}<span className="compose-verb">{crew.length?' 선택':' 배치'}</span></>:label}</span>}{!noWorker&&<IconChevronDown size={14}/>}
+          {selected?<CrewName agent={selected}/>:<span>{missing&&!noWorker?<>{crew.length?'담당자':'작업자'}<span className="compose-verb">{crew.length?' 선택':' 배치'}</span></>:label}</span>}{engine&&<span className="compose-engine" data-pinned={!!pinned}>{engine}</span>}{!noWorker&&<IconChevronDown size={14}/>}
         </button>}
         {task&&(!!crew.length||!!extra)&&<button className="compose-roles" aria-label="작성 옵션" aria-haspopup="dialog" title="검토자와 모더레이터" onClick={()=>setPanel('options')}>
           <IconAdjustmentsHorizontal size={16}/>{extra>0&&<small>{extra}</small>}
@@ -210,10 +219,11 @@ export function Composer({roomTitle,model,draft,crew,mobile,input,picker,edit,sh
         </button>)}
         <Button onClick={()=>{refocus.current=true;close();}}>완료</Button>
       </>}
-      {role&&<RolePicker key={role} role={role} crew={crew} c={c} pick={id=>assign(role,id)}
+      {role&&<RolePicker key={role} role={role} crew={crew} c={c} pick={(id,option)=>assign(role,id,option)}
+        routes={task&&role==='recipient'?{workers,connections:draft.requestOptions?model.state?.local_connections??[]:[],connect:canPlace?()=>{close();connect();}:undefined}:undefined}
         place={canPlace?q=>{close();showTeam(q);}:undefined}/>}
       {panel==='retry'&&pending&&<Stack gap={12}>
-        {details({...c,text:String(pending.text??pending.body),recipient:String(pending.agent_id??pending.target_id??''),
+        {details({...c,run_model:pending.run_model as RunModel|undefined,text:String(pending.text??pending.body),recipient:String(pending.agent_id??pending.target_id??''),
           mode:!!pending.agent_id,reviewer:String(pending.reviewer_id??''),moderator:String(pending.moderator_id??''),
           history_chat_id:String(pending.history_chat_id??''),source_message:String(pending.source_message_id??''),source_task:String(pending.source_task_id??'')})}
         <span className="receipt-status" data-error={!!notice} role="status">{busy?'접수 확인 중…':notice||'재시도해도 같은 요청은 한 번만 처리됩니다.'}</span>

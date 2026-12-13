@@ -331,7 +331,7 @@ export class Workspace {
       }
       if(c.mode&&c.history_chat_id&&!c.history_version)
         throw new ApiError(409,'보낼 첨부를 다시 확인하세요.','history_changed');
-      const body=c.mode?{text:c.text,agent_id:c.recipient,reviewer_id:c.reviewer,moderator_id:c.moderator,
+      const body=c.mode?{text:c.text,...(c.run_model?{run_model:c.run_model}:{}),agent_id:c.recipient,reviewer_id:c.reviewer,moderator_id:c.moderator,
         source_message_id:c.source_message,source_task_id:c.source_task,history_chat_id:c.history_chat_id,
         ...(c.history_chat_id?{history_version:c.history_version}:{})}:
         {body:c.text,target_kind:c.recipient?'agent':'all',target_id:c.recipient};

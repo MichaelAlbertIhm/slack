@@ -160,3 +160,39 @@ def test_slow_check_does_not_block_ui_and_fences_config_changes(world,endpoint,m
         time.sleep(.01)
     assert row['check']['status']=='obsolete' and not row['check']['current']
     assert row['models']==['local-small'] and 'old-server-model' not in json.dumps(row)
+
+
+def test_request_model_is_private_one_shot_and_replay_safe(world, endpoint):
+    cid,_=create(world,endpoint,models=['local-small','local-large'])
+    app,clients,users,aid,rid,*_=world
+    client=clients[1]
+    binding={'provider':'local_api','connection_id':cid,'model':'local-small','revision':1}
+    assert client.put(f'/api/agents/{aid}/binding',json=binding).status_code==200
+    base=f'/api/rooms/{rid}'
+    option=dict(agent_id=aid,agent_revision=2,connection_id=cid,connection_revision=1,model='local-large')
+    draft=dict(text='request',mode=True,recipient=aid)
+    job=dict(client_id='choose-model',agent_id=aid,text='request')
+    rev=0
+    for patch,code in [({'agent_revision':1},409),({'connection_revision':2},409),({'model':'unknown'},422),
+                       ({'agent_id':'different'},409),({'connection_id':'different'},409),({},200)]:
+        selected={**option,**patch}
+        res=client.put(base+'/draft',json=dict(owner_id=users[1],revision=rev,content={**draft,'run_model':selected}))
+        rev=res.json()['revision']
+        assert client.put(base+'/draft',json=dict(owner_id=users[1],revision=rev,content=draft)).status_code==409
+        assert client.post(base+'/collaborations',json=job).status_code==409
+        payload=dict(**job,draft_revision=rev,run_model=selected)
+        res=client.post(base+'/collaborations',json=payload)
+        assert res.status_code==code,res.text
+    assert 'run_model' not in client.get(base+'/draft').json()['content']
+    assert client.post(base+'/collaborations',json=payload).json()==res.json()
+    assert client.post(base+'/collaborations',json={**payload,'run_model':{**option,'model':'local-small'}}).status_code==409
+    app.state.store.tick()
+    for _ in range(100):
+        if endpoint[1]: break
+        time.sleep(.02)
+    assert endpoint[1][-1][2]['model']=='local-large'
+    with app.state.store.db() as c:
+        assert json.loads(c.execute('SELECT binding FROM agents WHERE id=?',(aid,)).fetchone()[0])['model']=='local-small'
+    other=clients[0]
+    assert other.put(base+'/draft',json=dict(owner_id=users[0],revision=0,content={**draft,'run_model':option})).status_code==200
+    assert other.post(base+'/collaborations',json={**payload,'draft_revision':1}).status_code==403

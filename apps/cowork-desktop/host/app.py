@@ -1071,7 +1071,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             store.audit(c, rid, user['id'], 'object.edited', oid)
         return {'ok': True}
 
-    def enqueue_task(c, rid, body, user):
+    def enqueue_task(c, rid, body, user, *, run_model=None):
         tid = uid()
         store.room(c, rid, user['id'])
         old = c.execute('SELECT * FROM tasks WHERE requester_id=? AND client_id=?', (user['id'], body.client_id)).fetchone()
@@ -1097,8 +1097,18 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         store.skills.validate(a['skill_config'],execution)
         is_orca = execution.get('provider') == 'orca' and execution.get('orca_session_id')
         is_api = execution.get('provider') == 'local_api'
+        if run_model:
+            if a['owner_id'] != user['id']:
+                fail(403, '자신의 연결에서만 모델을 변경할 수 있습니다.')
+            if (not is_api or run_model.agent_id != a['id'] or run_model.agent_revision != a['revision']
+                    or run_model.connection_id != execution.get('connection_id')):
+                fail(409, '담당자 연결이 변경됐습니다. 모델을 다시 선택하세요.')
+            execution['model'] = run_model.model
+            a['binding'] = encode(execution)
         if is_api:
-            store.local_api.binding(c, execution, a['owner_id'])
+            connection = store.local_api.binding(c, execution, a['owner_id'])
+            if run_model and run_model.connection_revision != connection['revision']:
+                fail(409, 'API 설정이 변경됐습니다. 모델을 다시 선택하세요.')
         is_codex = execution.get('provider') == 'codex' and execution.get('target_id')
         if execution.get('provider') in ('claude','gemini'):
             fail(409, '이 제공자의 직접 연결 어댑터는 아직 구현되지 않았습니다. 로컬 검사로 대신 실행하지 않습니다.')
