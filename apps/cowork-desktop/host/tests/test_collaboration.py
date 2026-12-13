@@ -298,6 +298,8 @@ def test_room_approvals_only_visible_to_owner_while_active(world):
     owner,member=world[1][0],world[1][2]
     assert [t['id'] for t in owner.get(archive+'approval').json()['tasks']]==[result['task_id']]
     assert not member.get(archive+'approval').json()['tasks']
+    assert not member.get(archive+'attention').json()['tasks']
+    assert len(owner.get(archive+'attention').json()['tasks'])==1
     assert not owner.get(archive+'active').json()['tasks']
     assert owner.get(archive+'running').json()['tasks']
     with world[0].state.store.db(True) as c:

@@ -12,12 +12,47 @@ export class Workspace {
   private navigation=0;
   private refreshRequest:Promise<void>|null=null;
   private sending=new Set<string>();
+  readonly approvalAttempts=new Map<string,'sending'|'unknown'|'accepted'>();
   constructor(api:Transport,owner:string,notify=()=>{}){this.api=api;this.owner=owner;this.notify=notify;}
   get draft(){return this.drafts.get(this.selected);}
   async refresh(){
     if(this.refreshRequest)return this.refreshRequest;
     this.refreshRequest=this.readState().finally(()=>{this.refreshRequest=null;});
     return this.refreshRequest;
+  }
+  async refreshAfterWrite(){
+    // A poll that started before the mutation may still be reading the old room.
+    if(this.refreshRequest)await this.refreshRequest.catch(()=>{});
+    await this.refresh();
+  }
+  async decideApproval(id:string,decision:'approve'|'deny'){
+    const room=this.room;
+    const item=room?.approvals.find(a=>a.id===id);
+    if(!room||!item||room.room.id!==this.selected||this.approvalAttempts.has(id)||
+      !room.tasks.some(t=>t.id===item.task_id&&t.state==='running')||
+      (item.expires!=null&&room.server_time!=null&&item.expires<=room.server_time))
+      throw new Error('현재 검토할 수 없는 요청입니다.');
+    this.approvalAttempts.set(id,'sending');
+    try{
+      await this.api.request('POST','/api/approvals/'+encodeURIComponent(id),{decision});
+      this.approvalAttempts.set(id,'accepted');
+      await this.refreshAfterWrite();
+      if(this.room?.room.id===room.room.id&&!this.room.approvals.some(a=>a.id===id))this.approvalAttempts.delete(id);
+    }catch(e){
+      if(this.approvalAttempts.get(id)==='sending')this.approvalAttempts.set(id,'unknown');
+      throw e;
+    }finally{this.notify();}
+  }
+  async inspectApproval(id:string){
+    const roomId=this.selected;
+    if(this.approvalAttempts.get(id)==='sending')throw new Error('결정을 처리하고 있습니다.');
+    await this.refreshAfterWrite();
+    if(!roomId||this.selected!==roomId||this.room?.room.id!==roomId)throw new Error('작업실이 변경되었습니다.');
+    const pending=this.room.approvals.some(a=>a.id===id);
+    const accepted=this.approvalAttempts.get(id)==='accepted';
+    if(!pending||!accepted)this.approvalAttempts.delete(id);
+    this.notify();
+    return {pending,accepted};
   }
   private async readState(){
     const state=await this.api.request<State>('GET','/api/state');

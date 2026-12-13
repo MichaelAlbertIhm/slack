@@ -68,19 +68,12 @@
 .live .crew-action,.agent-rail-drawer .crew-action {font-size:12px; background:#29475c; color:#e3f3ff}
 .live .crew-action:hover,.agent-rail-drawer .crew-action:hover {background:#3b6278}
 .live .crew-task.has-attention,.agent-rail-drawer .crew-task.has-attention {padding-right:48px}
-.issue-row {text-align:left; border:1px solid #3b546c; background:#1b3043; color:#f0f6fd; border-radius:8px; padding:12px 16px; font-size:14px; cursor:pointer; overflow-wrap:anywhere}
-.issue-row span {display:block; font-size:13px; margin-bottom:4px; color:#ffd193}
-.issue-row.failed span {color:#ffa6ab}
-.issue-row:hover {background:#294256}
 .room-start {display:grid; gap:8px; padding:clamp(16px,8dvh,88px) 16px 16px; text-align:center; justify-items:center; word-break:keep-all}
 .room-start>svg {color:#7ddbc9}
 .room-start .mantine-Button-root {max-width:100%; min-height:44px; margin-top:8px; background:#82e2cb; color:#092c29; border-radius:10px}
 .room-start .mantine-Button-label {display:block; height:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:24px}
 .start-crew {display:flex; justify-content:center; align-items:flex-end; height:72px}
 .start-crew img {height:92px; width:auto; margin-inline:-8px; image-rendering:pixelated}
-.approval-review {overflow-wrap:anywhere}
-.approval-details {display:grid; gap:12px}
-.approval-details .live-json {margin:4px 0 0; font-size:13px; color:#e3f2fb; background:#0b1826; border-radius:8px; padding:10px 12px}
 html[data-style=ship] .mantine-Drawer-body.task-archive .mantine-Title-root {overflow-wrap:anywhere; font-size:18px}
 html[data-style=ship] .mantine-Drawer-body.mobile-chats {display:flex; flex-direction:column; min-height:0; flex:1; padding:0 12px}
 html[data-style=ship] .mantine-Drawer-content:has(.mobile-chats) {display:flex; flex-direction:column}

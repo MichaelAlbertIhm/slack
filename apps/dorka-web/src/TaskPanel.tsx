@@ -5,11 +5,12 @@ import type {Room,Task,Transport} from './api';
 import {TaskArchive} from './tasks';
 import {taskCard} from './cards';
 import {characterImage} from './characters';
+import {useOverlayGuard} from './useOverlayGuard';
 import './tasks.css';
 
-const labels:Record<string,string>={'':'전체 상태',approval:'승인 대기',held:'협업 보류',active:'실행 중',queued:'대기 중',completed:'실행 완료',failed:'실패',stop_requested:'중지 요청',stopped:'중지됨',interrupted:'중단됨',detached:'수신 중지'};
+const labels:Record<string,string>={'':'전체 상태',attention:'확인 필요',approval:'승인 대기',held:'협업 보류',active:'실행 중',queued:'대기 중',completed:'실행 완료',failed:'실패',stop_requested:'중지 요청',stopped:'중지됨',interrupted:'중단됨',detached:'수신 중지'};
 type Props={
-  api:Transport;owner:string;room:string;live:Room|null;reviewing:boolean;
+  api:Transport;owner:string;room:string;live:Room|null;reviewing:boolean;initialFilter?:string;
   opened:boolean;initial:Task|null;onClose:()=>void;onUpdated:()=>Promise<unknown>;
   onApproval:(id:string)=>void;onProblem:(id:string)=>void;
 };
@@ -28,23 +29,14 @@ function Meta({task,live}:{task:Task;live:Room}){
   </span>;
 }
 
-export function TaskPanel({api,owner,room,live,reviewing,opened,initial,onClose,onUpdated,onApproval,onProblem}:Props){
+export function TaskPanel({api,owner,room,live,reviewing,opened,initial,initialFilter='',onClose,onUpdated,onApproval,onProblem}:Props){
   const [,render]=useState(0);
   const archive=useMemo(()=>new TaskArchive(api,owner,room,()=>render(v=>v+1)),[api,owner,room,opened]);
   const [browsing,setBrowsing]=useState(!initial);
   const [query,setQuery]=useState(''),[filter,setFilter]=useState('');
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [atBottom,setAtBottom]=useState(false);
-  // The overlay and drawer both handle Escape on window. Keep the drawer suspended
-  // through the event that dismisses the overlay, even after a synchronous render.
-  const [reviewLayer,setReviewLayer]=useState(false);
-  const suspended=reviewing||reviewLayer;
-  useLayoutEffect(()=>{
-    if(reviewing){setReviewLayer(true);return;}
-    if(!reviewLayer)return;
-    const frame=requestAnimationFrame(()=>setReviewLayer(false));
-    return ()=>cancelAnimationFrame(frame);
-  },[reviewing,reviewLayer]);
+  const suspended=useOverlayGuard(reviewing);
   const area=useRef<HTMLDivElement>(null);
   const position=useRef(0);
   const prior=useRef('');
@@ -59,11 +51,11 @@ export function TaskPanel({api,owner,room,live,reviewing,opened,initial,onClose,
   };
   useEffect(()=>{
     if(!opened||!room)return;
-    setQuery('');setFilter('');setBrowsing(!initial);setAtBottom(false);
+    setQuery('');setFilter(initialFilter);setBrowsing(!initial);setAtBottom(false);
     position.current=0;prior.current='';restoreFocus.current=false;
-    void run(()=>initial?archive.select(initial.id):archive.load());
+    void run(()=>initial?archive.select(initial.id):archive.load('',initialFilter));
     return ()=>{++ticket.current;};
-  },[opened,archive,initial?.id,room]);
+  },[opened,archive,initial?.id,initialFilter,room]);
   useLayoutEffect(()=>{
     if(opened&&live?.room.id===room){
       archive.sync(live.tasks);render(v=>v+1);

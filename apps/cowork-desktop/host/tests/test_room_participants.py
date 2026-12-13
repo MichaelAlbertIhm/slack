@@ -42,6 +42,7 @@ def test_chat_participants_are_scoped_and_leave_updates_summary(tmp_path):
         assert snapshot['activity']['latest_title']
         archive = f'/api/rooms/{rooms[0]}/tasks?state='
         assert not alice.get(archive+'held').json()['tasks']
+        assert len(alice.get(archive+'attention').json()['tasks']) == 1
         with store.db(True) as c:
             c.execute("UPDATE provider_approvals SET status='denied' WHERE id='card-approval'")
         assert alice.get(archive+'held').json()['tasks'][0]['id']==submitted['task_id']

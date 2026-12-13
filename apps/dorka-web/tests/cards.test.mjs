@@ -34,3 +34,9 @@ test('chat summary favors attention and never invents progress or a goal',()=>{
  assert.equal(chatCard(r).summary,'실제 작업');
  assert.equal(chatCard({name:'Empty'}).summary,'에이전트를 배치해 시작하세요');
 });
+test('multiple decisions on the same task are counted and distinguished',()=>{
+ const approvals=['item/fileChange/requestApproval','item/commandExecution/requestApproval','item/commandExecution/requestApproval']
+   .map((kind,i)=>({id:String(i),task_id:'t',kind}));
+ const card=taskCard(task,{...room,approvals});
+ assert.equal(card.action,'3건 검토');assert.equal(card.summary,'파일 변경 1건 · 명령 실행 2건');
+});

@@ -1,3 +1,4 @@
+import {approvalLabel} from './attention.ts';
 import type {Task,Room,RoomSummary} from './api.ts';
 
 export function chatCard(room:RoomSummary){
@@ -9,12 +10,22 @@ export function chatCard(room:RoomSummary){
 }
 
 export function taskCard(task:Task,room:Room){
- const approval=room.approvals.find(a=>a.task_id===task.id);
+ const approvals=room.approvals.filter(a=>a.task_id===task.id);
+ const approval=approvals[0];
  const flow=room.collaborations.find(f=>f.worker_task_id===task.id||f.review_task_id===task.id);
  const result=task.result;
  const excerpt=(value:unknown)=>typeof value==='string'?value.replace(/\s+/g,' ').trim().slice(0,160):'';
  const base={label:'실행 확인',color:'gray',summary:'저장된 실행 상태를 확인하세요',action:'작업 보기',approvalId:'',flowId:''};
- if(approval)return {...base,label:'승인 대기',color:'orange',summary:'실행 전 승인이 필요합니다',action:'요청 검토',approvalId:approval.id};
+ if(approval){
+   const kinds=new Map<string,number>();
+   for(const a of approvals){
+     const name=approvalLabel(a.kind);
+     kinds.set(name,(kinds.get(name)??0)+1);
+   }
+   const summary=approvals.length===1?approvalLabel(approval.kind)+' 승인이 필요합니다':
+     [...kinds].map(([name,count])=>name+' '+count+'건').join(' · ');
+   return {...base,label:'승인 대기',color:'orange',summary,action:approvals.length>1?approvals.length+'건 검토':'요청 검토',approvalId:approval.id};
+ }
  if(flow&&['held','blocked'].includes(flow.state))return {...base,flowId:flow.id,label:'협업 보류',color:'orange',summary:excerpt(flow.reason||flow.note)||'모더레이터 확인이 필요합니다',action:'문제 확인'};
  if(task.state==='stop_requested')return {...base,label:'중지 확인 중',summary:'중지 요청됨 · 실제 종료를 기다립니다'};
  if(['failed','interrupted','detached'].includes(task.state))return {...base,label:task.state==='failed'?'실행 실패':'결과 미확인',color:'red',summary:excerpt(result?.reason)||'실행 기록과 복구 가능 여부 확인',action:'문제 확인'};

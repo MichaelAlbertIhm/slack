@@ -15,12 +15,31 @@ const rooms=[{id:'a',name:'첫 작업실'},{id:'b',name:'두 번째 작업실'},
 
 const drafts=new Map<string,any>();const messages:any[]=[];const tasks:any[]=[];
 const approvals:any[]=[];
+const flows:any[]=[];
+const attentionDemo=location.search.includes('issues');
 if(preview||location.search.includes('crew')){
  for(const [id,name,role,state] of [['work','아리','구현','running'],['wait','노아','검토','running'],['queue','루나','검토','queued'],['error','미오','조사','failed']]){
   agents.push({...agent,id,name,role,capability_status:'codex',character_id:({work:'ari',wait:'noah',queue:'rin',error:'kai'} as Record<string,string>)[id],binding:{provider:'codex'}});
   tasks.push({room_id:'a',id:`task-${id}`,agent_id:id,agent_name:name,can_stop:state==='queued'||state==='running',can_recover:state==='failed',title:id==='work'?'프로젝트 가져오기 흐름 검토':id==='queue'?'검색 결과 비교':id==='wait'?'모바일 회귀 테스트':'대화 목록 동기화',state,result:null});
  }
  approvals.push({id:'fixture-approval',task_id:'task-wait',kind:'명령 실행 승인',details:{command:'npm test',cwd:'Dorka / web',reason:'체험용 예시입니다. 승인해도 명령을 실행하지 않습니다.'}});
+}
+if(attentionDemo&&approvals.length){
+  const when=Date.now()/1000;
+  const file='Dorka / web / '+('디자인가이드-'.repeat(16))+'설정';
+  Object.assign(approvals[0],{expires:when+254,kind:'item/commandExecution/requestApproval',
+    details:{command:'npm run test -- '+('profile '.repeat(28)),cwd:file,reason:'모바일 목록에서 상태가 올바르게 보이는지 확인합니다.',threadId:'sample-thread',turnId:'sample-turn',itemId:'sample-item'}});
+  approvals.push({id:'file-change',task_id:'task-wait',kind:'item/fileChange/requestApproval',expires:when+114,
+    details:{grantRoot:'Dorka / web / components',reason:'좁은 화면에서 작업 카드가 잘리지 않도록 수정합니다.'}});
+  approvals.push({id:'other-command',task_id:'task-work',kind:'item/commandExecution/requestApproval',expires:when+32,
+    details:{command:'npm run build',reason:'웹 빌드를 확인합니다.'}});
+  if(location.search.includes('same-kind')){
+    approvals.push({id:'scoped-command',task_id:'task-wait',kind:'item/commandExecution/requestApproval',expires:when+160,
+      details:{command:'npm run test',cwd:'Dorka / desktop',additionalPermissions:{fileSystem:{read:['reports']}}}});
+  }
+  if(location.search.includes('expired'))approvals[0].expires=when-1;
+  flows.push({id:'flow-1',state:'held',worker_task_id:'task-wait',reason:'작업 범위를 벗어난 변경이 있어 검토가 필요합니다.'});
+  flows.push({id:'flow-2',state:'blocked',worker_task_id:'task-queue',note:'담당자가 아직 연결되지 않았습니다.'});
 }
 if(location.search.includes('long')&&tasks.length){
  rooms[0].name='모바일에서 프로젝트와 대화 가져오기 점검 회의';
@@ -41,7 +60,7 @@ function summary(room:typeof rooms[number]){
  return {...room,activity:{
   running:list.filter(t=>t.state==='running').length,
   queued:list.filter(t=>t.state==='queued').length,
-  attention:list.filter(t=>t.state==='failed'||approvals.some(a=>a.task_id===t.id)).length,
+  attention:list.filter(t=>t.state==='failed'||approvals.some(a=>a.task_id===t.id)||flows.some(f=>f.worker_task_id===t.id)).length,
   latest_title:list[0]?.title??''
  },participants:members(room.id).map(({id,name,role,character_id})=>({id,name,role,character_id}))};
 }
@@ -81,7 +100,10 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const query=params.get('q')??'',state=params.get('state')??'',room_id=path.split('/')[3];
   const hits=roomTasks(room_id).filter(t=>{
    const pending=approvals.some(a=>a.task_id===t.id);
-   return (!state||state===t.state||(state==='approval'&&pending)||(state==='active'&&!pending&&t.state==='running'))&&
+   const held=flows.some(f=>f.worker_task_id===t.id||f.review_task_id===t.id);
+   const attention=pending||held||['failed','interrupted','detached'].includes(t.state);
+   return (!state||state===t.state||(state==='approval'&&pending)||(state==='active'&&!pending&&!held&&t.state==='running')||
+     (state==='held'&&held&&!pending)||(state==='attention'&&attention))&&
      [t.title,t.result?.text].join(' ').toLowerCase().includes(query.trim().toLowerCase());
   });
   const before=params.get('before')??'',limit=Number(params.get('limit')||40),offset=before?hits.findIndex(t=>t.id===before)+1:0;
@@ -89,7 +111,10 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   return structuredClone({room_id,owner_id:me.id,tasks:page,query,state,before,next_cursor:page.at(-1)?.id??'',has_more:hits.length>offset+limit});
  }
  if(path==='/api/state')return structuredClone({me,rooms:rooms.map(summary),agents,connections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
- if(method==='POST'&&path.startsWith('/api/approvals/')){const index=approvals.findIndex(a=>a.id===path.split('/')[3]);if(index<0)throw new ApiError(409,'이미 처리됨');const [a]=approvals.splice(index,1);const t=tasks.find(t=>t.id===a.task_id);t.state=body.decision==='approve'?'completed':'stopped';t.can_stop=false;t.result={text:(body.decision==='approve'?'승인':'거절')+' 처리 완료 · 체험판에서는 실제 명령을 실행하지 않습니다.'};return {};}
+ if(method==='POST'&&path.startsWith('/api/approvals/')){const index=approvals.findIndex(a=>a.id===path.split('/')[3]);if(index<0)throw new ApiError(409,'이미 처리됨');
+    if(location.search.includes('uncertain'))throw new ApiError(0,'전송 결과 불명');
+    const [a]=approvals.splice(index,1);
+    if(location.search.includes('ack-lost'))throw new ApiError(0,'응답 유실');const t=tasks.find(t=>t.id===a.task_id);if(approvals.some(other=>other.task_id===a.task_id))return {};t.state=body.decision==='approve'?'completed':'stopped';t.can_stop=false;t.result={text:(body.decision==='approve'?'승인':'거절')+' 처리 완료 · 체험판에서는 실제 명령을 실행하지 않습니다.'};return {};}
  if(path.startsWith('/api/history/')){
   if(path.startsWith('/api/history/projects?')){
    const params=new URLSearchParams(path.split('?')[1]);
@@ -163,7 +188,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  }
  if(method==='POST'&&path.endsWith('/messages')){messages.push({room_id:id,id:body.client_id,sender_name:me.name,target_name:members(id).find(a=>a.id===body.target_id)?.name??'모두',body:body.body});return {id:body.client_id};}
  if(method==='POST'&&path.endsWith('/collaborations')){tasks.unshift({room_id:id,id:body.client_id,title:body.text,agent_id:body.agent_id,state:'completed',can_stop:false,result:{text:'요청을 접수했습니다. 체험판에서는 모델을 호출하지 않습니다.'}});return {id:body.client_id};}
- if(method==='GET'&&path.startsWith('/api/rooms/'))return {room:rooms.find(r=>r.id===id),members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a})),messages:messages.filter(m=>m.room_id===id),tasks:structuredClone(roomTasks(id)),approvals:id==='a'?structuredClone(approvals):[],collaborations:[],objects:[]};
+ if(method==='GET'&&path.startsWith('/api/rooms/'))return {room:rooms.find(r=>r.id===id),members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a})),messages:messages.filter(m=>m.room_id===id),tasks:structuredClone(roomTasks(id)),approvals:id==='a'?structuredClone(approvals):[],collaborations:id==='a'?flows:[],server_time:Date.now()/1000,objects:[]};
  throw new ApiError(400,`테스트에서 지원하지 않는 요청: ${path}`);
 }});
 createRoot(document.getElementById('root')!).render(<>{!preview&&<div style={{position:'fixed',bottom:0,right:0,zIndex:10000,fontSize:10,background:'#542522',color:'white'}}>UI 검증 대역 · 실제 인증/실행 아님</div>}<LiveApp makeTransport={makeTransport} demo={preview}/></>);

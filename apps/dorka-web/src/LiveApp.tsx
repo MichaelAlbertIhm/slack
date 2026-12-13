@@ -9,6 +9,8 @@ import {LayoutLayers} from './LayoutLayers';
 import {CodexSettings} from './CodexSettings';
 import {HistoryPanel,HistoryReference} from './HistoryPanel';
 import {TaskPanel} from './TaskPanel';
+import {AttentionPanel,ApprovalReview} from './AttentionPanel';
+import {attentionItems,approvalRoute} from './attention';
 import shipDeck from './assets/ship-deck-v1.png';
 import {CrewCards} from './CrewCards';
 import {roomCrew,crewStates} from './crew';
@@ -65,24 +67,15 @@ export function LiveApp({makeTransport=transport,demo=false}:{demo?:boolean;make
   </MantineProvider>;
 }
 
-function ApprovalDetails({details}:{details:Record<string,unknown>}){
-  const labels:Record<string,string>={command:'실행할 명령',cwd:'작업 폴더',reason:'요청 사유',grantRoot:'변경 허용 경로'};
-  return <div className="approval-details">{Object.entries(details).map(([key,value])=>
-    <div key={key}>
-      <Text size="xs" c="dimmed">{Object.hasOwn(labels,key)?labels[key]:key}</Text>
-      <pre className="live-json">{typeof value==='string'&&value.trim()?value:JSON.stringify(value,null,2)}</pre>
-    </div>
-  )}</div>;
-}
-
 function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean;model:Workspace;accountName:string;onLogout:()=>void;onExpired:()=>void}){
   const mobile=useMediaQuery('(max-width: 47.99em)');
   const [chooseRecipient,setChooseRecipient]=useState(false);
   const recipientInput=useRef<HTMLInputElement>(null);
+  const [approvalPick,setApprovalPick]=useState('');
   const [attentionOpen,setAttentionOpen]=useState(false);
   const [flowId,setFlowId]=useState('');
   const [tasksOpen,setTasksOpen]=useState(false);
-  const [approvalId,setApprovalId]=useState('');const [approving,setApproving]=useState(false);
+  const [approvalId,setApprovalId]=useState('');const [archiveFilter,setArchiveFilter]=useState('');
   const [historyOpen,setHistoryOpen]=useState(false);const [historyReference,setHistoryReference]=useState('');
   const [,render]=useState(0);const [error,setError]=useState('');const [sending,setSending]=useState(false);
   const [codexOpen,setCodexOpen]=useState(false);const [menu,setMenu]=useState(false);const [rail,setRail]=useState(false);const [newRoom,setNewRoom]=useState(false);const [roomName,setRoomName]=useState('');
@@ -96,16 +89,11 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     void poll();return()=>{disposed=true;clearTimeout(timer);clearTimeout(saveTimer.current);model.notify=()=>{};};
   },[model]);
   useEffect(()=>{if(composer.current&&model.draft?.loaded)restoreSelection(composer.current,model.draft.content);},[model.selected]);
-  useEffect(()=>{setSelectedAgent(null);setApprovalId('');setFlowId('');setAttentionOpen(false);setSelectedTask(null);setTasksOpen(false);setChooseRecipient(false);setOptions(false);},[model.selected]);
+  useEffect(()=>{setSelectedAgent(null);setApprovalId('');setFlowId('');setApprovalPick('');setAttentionOpen(false);setSelectedTask(null);setTasksOpen(false);setArchiveFilter('');setChooseRecipient(false);setOptions(false);},[model.selected]);
   useEffect(()=>{const warn=(event:BeforeUnloadEvent)=>{if([...model.drafts.values()].some(d=>d.dirty)||model.submissions.size){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[model]);
   const draft=model.draft;const room=model.room;const agents=room?.members.filter(m=>m.kind==='agent').map(m=>m.profile)??[];
   const crew=room?roomCrew(room):[];
   const selectedApproval=room?.approvals.find(a=>a.id===approvalId);
-  const decideApproval=async(decision:'approve'|'deny')=>{
-    if(!selectedApproval||approving)return;setApproving(true);
-    try{await model.api.request('POST',`/api/approvals/${selectedApproval.id}`,{decision});setApprovalId('');await model.refresh();}
-    catch(e){fail(e);}finally{setApproving(false);}
-  };
   const selectedAgent=agentSelection?.room===room?.room.id?agents.find(a=>a.id===agentSelection?.id):undefined;
   const selectedCrew=crew.find(a=>a.id===selectedAgent?.id);
   const openProfile=(id:string)=>{if(room){setRail(false);setSelectedAgent({room:room.room.id,id});}};
@@ -125,9 +113,17 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const selectRoom=(id:string)=>run(async()=>{if(await model.selectRoom(id)){setMenu(false);setSelectedAgent(null);setSelectedTask(null);}});
   const holds=room?.collaborations.filter(c=>['held','blocked'].includes(c.state))??[];
   const selectedFlow=holds.find(c=>c.id===flowId);
-  const failures=room?.tasks.filter(t=>['failed','interrupted','detached'].includes(t.state)&&!holds.some(c=>[c.worker_task_id,c.review_task_id].includes(t.id)))??[];
-  const attentionCount=(room?.approvals.length??0)+holds.length+failures.length;
-  const showAttention=()=>{setRail(false);setError('');setAttentionOpen(true);};
+  const issues=room?attentionItems(room):[];
+  const knownIssues=model.state?.rooms.find(r=>r.id===model.selected)?.activity?.attention??0;
+  const attentionCount=Math.max(issues.length,knownIssues);
+  const showAttention=()=>{setApprovalPick('');setRail(false);setError('');setAttentionOpen(true);};
+  const openReview=(id:string)=>{
+    const route=room&&approvalRoute(room,id);
+    if(!route)return;
+    setError('');setApprovalPick(route.pick);
+    if(route.pick)setAttentionOpen(true);
+    else setApprovalId(route.id);
+  };
   const taskLabel=(id:string)=>{
     const task=room?.tasks.find(t=>t.id===id);
     const name=agents.find(a=>a.id===task?.agent_id)?.name??task?.agent_name;
@@ -142,7 +138,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const showAgentAttention=(id:string)=>{
     const tasks=room?.tasks.filter(t=>t.agent_id===id)??[];
     const approval=room?.approvals.find(a=>tasks.some(t=>t.id===a.task_id));
-    if(approval){setRail(false);setError('');setApprovalId(approval.id);return;}
+    if(approval){setRail(false);openReview(approval.id);return;}
     const hold=holds.find(c=>tasks.some(t=>t.id===c.worker_task_id||t.id===c.review_task_id));
     if(hold){setRail(false);setFlowId(hold.id);return;}
     setRail(false);setSelectedTask(tasks.find(t=>['failed','interrupted','detached'].includes(t.state))??null);
@@ -184,7 +180,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
          :<Text size="sm" c="dimmed">{draft?.content.mode?'아래에 맡길 일을 적어 주세요.':'아래에 첫 메시지를 적어 주세요.'}</Text>}
       </div>}
       {room?.messages.map(m=><article className="message user" key={m.id}><div className="message-content"><Text size="xs" c="dimmed" mb={8}>{m.sender_name} → {m.target_name}</Text><div className="message-text">{m.body}</div></div></article>)}
-      {room?.tasks.map(t=><WorkCard key={t.id} task={t} room={room} onOpen={()=>setSelectedTask(t)} onApproval={id=>{setError('');setApprovalId(id);}} onProblem={setFlowId}/>)}
+      {room?.tasks.map(t=><WorkCard key={t.id} task={t} room={room} onOpen={()=>setSelectedTask(t)} onApproval={openReview} onProblem={setFlowId}/>)}
     </div></ScrollArea>
     {draft?.loaded&&<div className="composer-zone"><div className="chat-column">
       {(draft.error||draft.conflict)&&<Alert color="orange" title="초안을 저장하지 못했습니다"><Text size="sm">{draft.error}</Text>{draft.conflict?<Button variant="default" onClick={()=>void run(()=>draft.inspectConflict())}>저장된 초안과 비교</Button>:<Button variant="default" onClick={()=>void run(()=>draft.flush())}>저장 재시도</Button>}</Alert>}
@@ -219,14 +215,11 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     </section></AppShell.Main>
   </AppShell>
   {mobile&&<Drawer keepMounted opened={menu} onClose={()=>setMenu(false)} title="대화 목록" position="left" size="min(360px, 94vw)" classNames={{body:'mobile-chats'}}>{navigation}</Drawer>}
-  <Modal opened={attentionOpen} onClose={()=>setAttentionOpen(false)} title="확인 필요한 작업" centered>
-    <Stack gap={8}>
-      {!attentionCount&&<Text>확인할 작업이 없습니다.</Text>}
-      {room?.approvals.map(a=><button key={a.id} className="issue-row" onClick={()=>{setAttentionOpen(false);setApprovalId(a.id);}}><span>승인 대기</span>{taskLabel(a.task_id)}</button>)}
-      {holds.map(c=><button key={c.id} className="issue-row" onClick={()=>{setAttentionOpen(false);setFlowId(c.id);}}><span>협업 보류</span>{taskLabel(c.worker_task_id)}</button>)}
-      {failures.map(t=><button key={t.id} className="issue-row failed" onClick={()=>{setAttentionOpen(false);setSelectedTask(t);}}><span>{status[t.state]}</span>{taskLabel(t.id)}</button>)}
-    </Stack>
-  </Modal>
+  {room&&<AttentionPanel room={room} pick={approvalPick} items={issues} opened={attentionOpen} extra={attentionCount-issues.length}
+    reviewing={!!approvalId||!!selectedFlow} onClose={()=>setAttentionOpen(false)}
+    onTask={task=>{setAttentionOpen(false);setSelectedTask(task);}}
+    onApproval={setApprovalId} onFlow={setFlowId}
+    onArchive={()=>{setAttentionOpen(false);setArchiveFilter('attention');setTasksOpen(true);}}/>}
   <Modal zIndex={350} opened={!!selectedFlow} onClose={()=>setFlowId('')} title="협업 보류" centered>
     {selectedFlow&&<Stack><Text fw={600}>{taskLabel(selectedFlow.worker_task_id)}</Text><Text>{selectedFlow.reason||selectedFlow.note||'후속 작업이 보류됐습니다.'}</Text><details><summary>개입 근거</summary><pre className="live-json">{JSON.stringify(selectedFlow.moderation??selectedFlow,null,2)}</pre></details></Stack>}
   </Modal>
@@ -236,7 +229,8 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   <Modal opened={team} onClose={()=>{setTeam(false);setAgentChoice(null);}} title="작업자 배치" centered><Stack><Select label="작업자" placeholder="기존 프로필 선택 또는 새로 만들기" value={agentChoice} onChange={setAgentChoice} data={[...(model.state?.agents.filter(a=>!agents.some(m=>m.id===a.id)).map(a=>({value:a.id,label:`${a.name} · ${a.role}`}))??[]),{value:'new',label:'+ 새 프로필'}]}/>{agentChoice==='new'&&<><TextInput label="이름" value={agentName} maxLength={40} onChange={e=>setAgentName(e.currentTarget.value)}/><TextInput label="역할" value={agentRole} maxLength={80} onChange={e=>setAgentRole(e.currentTarget.value)}/><Text size="xs" c="dimmed">새 프로필은 문서 검사 전용입니다. LLM 연결은 별도로 필요합니다.</Text></>}<Button disabled={!agentChoice||(agentChoice==='new'&&(!agentName.trim()||!agentRole.trim()))} onClick={()=>void run(async()=>{const id=agentChoice==='new'?(await model.api.request<{id:string}>('POST','/api/agents',{name:agentName,role:agentRole,character_id:'sora'})).id:agentChoice;await model.api.request('POST',`/api/rooms/${model.selected}/members`,{kind:'agent',participant_id:id});await model.refresh();setTeam(false);setAgentChoice(null);setAgentName('');setAgentRole('구현 담당');})}>이 작업실에 배치</Button></Stack></Modal>
   <Drawer opened={rail} onClose={()=>setRail(false)} title="에이전트 상태" position="right" size={360} className="agent-rail-drawer">{agentRail}</Drawer>
     <Drawer opened={!!selectedAgent} onClose={()=>setSelectedAgent(null)} title={selectedAgent?.name??'에이전트'} position="right"><Stack>{selectedAgent&&<Group><img className="participant-profile-image" src={characterImage(selectedAgent.character_id)} alt={`${selectedAgent.name} 캐릭터`}/><Stack gap={8}><Text>{selectedAgent.role}</Text>{selectedCrew&&<Badge color={crewStates[selectedCrew.state].color}>{crewStates[selectedCrew.state].label}</Badge>}</Stack></Group>}<Text size="sm" c="dimmed">{selectedAgent?.capability_status==='configured_only'?'문서 검사 전용 · LLM 연결 필요':`${selectedAgent?.binding.provider||'LLM'} 연결 설정`}</Text>{selectedCrew&&<Text size="sm">{selectedCrew.detail}</Text>}{room?.tasks.filter(t=>t.agent_id===selectedAgent?.id).map(t=><Button variant="default" key={t.id} onClick={()=>{setSelectedAgent(null);setSelectedTask(t);}}>{t.title} · {status[t.state]??t.state}</Button>)}</Stack></Drawer>
-  <TaskPanel key={model.selected} live={room} reviewing={!!selectedApproval||!!selectedFlow} onApproval={id=>{setError('');setApprovalId(id);}} onProblem={setFlowId} api={model.api} owner={model.owner} room={model.selected} opened={tasksOpen||!!selectedTask} initial={selectedTask} onClose={()=>{setTasksOpen(false);setSelectedTask(null);}} onUpdated={()=>model.refresh()}/>
-  <Modal zIndex={350} opened={!!selectedApproval} onClose={()=>{if(!approving)setApprovalId('');}} title="실행 요청 검토" centered><Stack className="approval-review"><Text size="sm" fw={600}>{selectedApproval&&taskLabel(selectedApproval.task_id)}</Text><Text size="xs" c="dimmed">{selectedApproval?.kind==='item/commandExecution/requestApproval'?'명령 실행 승인':selectedApproval?.kind==='item/fileChange/requestApproval'?'파일 변경 승인':selectedApproval?.kind}</Text>{selectedApproval?.details&&<ApprovalDetails details={selectedApproval.details}/>} {error&&<Alert color="red">{error}</Alert>}<Group justify="flex-end"><Button variant="default" disabled={approving} onClick={()=>void decideApproval('deny')}>거절</Button><Button loading={approving} onClick={()=>void decideApproval('approve')}>이번 요청 승인</Button></Group></Stack></Modal>
+  <TaskPanel key={model.selected} live={room} initialFilter={archiveFilter} reviewing={attentionOpen||!!approvalId||!!selectedFlow} onApproval={openReview} onProblem={setFlowId} api={model.api} owner={model.owner} room={model.selected} opened={tasksOpen||!!selectedTask} initial={selectedTask} onClose={()=>{setTasksOpen(false);setArchiveFilter('');setSelectedTask(null);}} onUpdated={()=>model.refresh()}/>
+  {room&&approvalId&&<ApprovalReview key={approvalId} id={approvalId} onTask={task=>{setApprovalId('');setAttentionOpen(false);setSelectedTask(task);}} model={model} room={room} approval={selectedApproval}
+    mobile={!!mobile} demo={demo} onClose={()=>setApprovalId(current=>current===approvalId?'':current)}/>}
   </>;
 }
