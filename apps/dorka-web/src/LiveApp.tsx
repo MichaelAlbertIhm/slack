@@ -117,6 +117,9 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const [attentionOpen,setAttentionOpen]=useState(false);
   const [flowId,setFlowId]=useState('');
   const finderTrigger=useRef<HTMLButtonElement>(null);
+  const libraryTrigger=useRef<HTMLButtonElement>(null);
+  const mobileChats=useRef<HTMLButtonElement>(null);
+  const libraryOrigin=useRef<HTMLElement|null>(null);
   const [searchRoom,setSearchRoom]=useState('');
   const [tasksOpen,setTasksOpen]=useState(false);
   const [approvalId,setApprovalId]=useState('');const [archiveFilter,setArchiveFilter]=useState('');
@@ -212,7 +215,19 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const standalone=first||(!room&&!!model.creating);
   const accountDrawer=mobile||standalone;
   const create=()=>{setMenu(false);setNewRoom(true);};
-  const openHistory=(scan=false)=>{setMenu(false);setHistoryReference('');setStartImport(scan);setHistoryOpen(true);};
+  const rememberLibraryOrigin=()=>{
+    libraryOrigin.current=document.activeElement instanceof HTMLButtonElement?document.activeElement:null;
+  };
+  const closeHistory=()=>{
+    setHistoryOpen(false);
+    const origin=libraryOrigin.current;
+    libraryOrigin.current=null;
+    requestAnimationFrame(()=>{
+      const target=[origin,libraryTrigger.current,mobileChats.current,finderTrigger.current].find(el=>el?.isConnected&&el.offsetWidth&&!el.closest('[aria-hidden=true]'));
+      target?.focus({preventScroll:true});
+    });
+  };
+  const openHistory=(scan=false)=>{rememberLibraryOrigin();setMenu(false);setHistoryReference('');setStartImport(scan);setHistoryOpen(true);};
   const [trail]=useState<RoomTrail>(()=>({query:''}));
   const rooms=model.state?.rooms??[];
   const tags=React.useMemo(()=>tagsFor(rooms),[rooms]);
@@ -228,7 +243,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const navigation=<>
     {!standalone&&<Stack className="nav-tools" gap={4}>
       <Button leftSection={<IconPlus size={18}/>} variant="light" onClick={create}>{model.creating?'생성 결과 확인':'새 작업실'}</Button>
-      <Button leftSection={<IconFolder size={18}/>} variant="subtle" color="gray" onClick={()=>openHistory()}>프로젝트·대화 찾기</Button>
+      <Button ref={libraryTrigger} leftSection={<IconFolder size={18}/>} variant="subtle" color="gray" onClick={()=>openHistory()}>프로젝트·대화 찾기</Button>
       {!mobile&&<Button leftSection={<IconListCheck size={18}/>} variant="subtle" color="gray" disabled={!model.selected} onClick={()=>setTasksOpen(true)}>작업 기록 · 결과</Button>}
     </Stack>}
     {!standalone&&<RoomList trail={trail} rooms={rooms.map(r=>r.id===room?.room.id?{...r,participants:agents}:r)}
@@ -269,9 +284,9 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
       </div>}
     </Timeline>
     {draft?.loaded&&<Composer key={draft.room} input={composer} picker={picker} draft={draft} model={model} crew={crew} mobile={!!mobile}
-      edit={edit} onExpired={onExpired} showTeam={q=>{setTeamQuery(q??'');setTeam(true);}} showHistory={id=>{setStartImport(false);setHistoryReference(id);setHistoryOpen(true);}}/>}
+      edit={edit} onExpired={onExpired} showTeam={q=>{setTeamQuery(q??'');setTeam(true);}} showHistory={id=>{rememberLibraryOrigin();setStartImport(false);setHistoryReference(id);setHistoryOpen(true);}}/>}
     {mobile&&room&&<nav className="mobile-dock" aria-label="작업실 메뉴">
-      <button onClick={()=>setMenu(true)}><IconMessages size={15}/>대화</button>
+      <button ref={mobileChats} onClick={()=>setMenu(true)}><IconMessages size={15}/>대화</button>
       <button disabled={!model.selected} onClick={()=>setTasksOpen(true)}><IconListCheck size={15}/>작업 기록</button>
       <button disabled={!room} onClick={()=>setRail(true)}><IconUsers size={15}/>에이전트</button>
     </nav>}
@@ -294,7 +309,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     onCodex={()=>{setModels('');setCodexOpen(true);}} onLocal={()=>setModels('local')}/>
   {models==='local'&&<LocalSettings demo={demo} model={model} onClose={()=>setModels('')} onPlaced={id=>{setModels('');openProfile(id);}}/>}
   <CodexSettings demo={demo} model={model} opened={codexOpen} onClose={()=>setCodexOpen(false)} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
-  <HistoryPanel model={model} opened={historyOpen} startImport={startImport} onNewRoom={first?()=>{setHistoryOpen(false);create();}:undefined} reference={historyReference} onClose={()=>setHistoryOpen(false)} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
+  <HistoryPanel model={model} opened={historyOpen} startImport={startImport} onNewRoom={first?()=>{setHistoryOpen(false);create();}:undefined} reference={historyReference} onClose={closeHistory} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
   <NewRoomDialog model={model} opened={newRoom} onClose={()=>setNewRoom(false)} onExpired={onExpired}/>
   {team&&room&&model.selected===room.room.id&&<TeamPanel initialQuery={teamQuery} key={'team:'+room.room.id} model={model} room={room} onExpired={onExpired}
     onPlaced={id=>{setTeam(false);setTeamQuery('');openProfile(id);}} onClose={()=>{setTeam(false);setTeamQuery('');}}/>}

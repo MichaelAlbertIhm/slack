@@ -1,3 +1,4 @@
+import {detailReading,type DetailPosition} from './reading';
 import {usePanelBack} from './useOverlayGuard';
 import {onInputEnter} from './enter';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
@@ -27,7 +28,9 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
   const [threadQuery,setThreadQuery]=useState('');
   const [preview,setPreview]=useState('');
   const scroll=useRef<HTMLDivElement>(null);
-  const positions=useRef<Partial<Record<View,number>>>({});
+  const positions=useRef<Partial<Record<View,{y:number;key?:string;offset?:number}>>>({});
+  const restoring=useRef(false);
+  const rowFor=(key?:string)=>key&&scroll.current?Array.from(scroll.current.querySelectorAll<HTMLButtonElement>('[data-library-key]')).find(el=>el.dataset.libraryKey===key):undefined;
   const session=useRef(0);
   const operation=useRef(0);
   const [,render]=useState(0);
@@ -38,19 +41,34 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
     catch(e){if(ticket===operation.current)setError(e instanceof Error?e.message:'기록을 읽지 못했습니다.');}
     finally{if(ticket===operation.current){setBusy(false);render(v=>v+1);}}
   };
-  const go=(next:View,restore=false)=>{
-    positions.current[view]=scroll.current?.scrollTop??0;
-    if(!restore)positions.current[next]=0;
+  const go=(next:View,restore=false,key?:string)=>{
+    const area=scroll.current,row=rowFor(key);
+    positions.current[view]={y:area?.scrollTop??0,key,offset:area&&row?row.getBoundingClientRect().top-area.getBoundingClientRect().top:undefined};
+    if(!restore)delete positions.current[next];
+    restoring.current=restore;
     setError('');setView(next);
   };
   useLayoutEffect(()=>{
-    if(!opened||!scroll.current)return;
-    scroll.current.scrollTop=positions.current[view]??0;
+    if(!opened)return;
+    const area=scroll.current;
+    const saved=restoring.current?positions.current[view]:undefined;
+    restoring.current=false;
+    if(area)area.scrollTop=saved?.y??0;
+    const frame=requestAnimationFrame(()=>{
+      const row=rowFor(saved?.key);
+      if(!area||!row||row.disabled){
+        heading.current?.focus({preventScroll:true});return;
+      }
+      const bounds=area.getBoundingClientRect(),rect=row.getBoundingClientRect();
+      area.scrollTop+=rect.top-bounds.top-Math.max(0,Math.min(saved?.offset??0,area.clientHeight-rect.height));
+      row.focus({preventScroll:true});
+    });
+    return ()=>cancelAnimationFrame(frame);
   },[opened,view]);
   useEffect(()=>{
     if(!opened)return;
     const ticket=++session.current;
-    positions.current={};
+    positions.current={};restoring.current=false;
     history.resetView();
     setExcerpt(!!reference);
     setView(reference?'reader':startImport?'import':'projects');setQuery('');setThreadQuery('');setPreview('');
@@ -59,7 +77,7 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
       await history.projectsPage();
       if(ticket===session.current)await history.recover();
     });
-    return ()=>{++session.current;++operation.current;};
+    return ()=>{++session.current;++operation.current;history.resetView();};
   },[opened,reference,history,startImport]);
   const running=history.job?.status==='running';
   useEffect(()=>{
@@ -75,14 +93,30 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
     const ticket=session.current;
     await history.project(id);
     if(ticket!==session.current)return;
-    setThreadQuery('');go('chats');
+    setThreadQuery('');go('chats',false,'project:'+id);
   });
   const read=(id:string)=>void run(async()=>{
     const ticket=session.current;
     await history.read(id);
     if(ticket!==session.current)return;
-    setPrevious(view);setExcerpt(false);go('reader');
+    setPrevious(view);setExcerpt(false);go('reader',false,'chat:'+id);
   });
+  const more=(selector:string,load:()=>Promise<unknown>)=>{
+    const area=scroll.current;
+    const index=area?.querySelectorAll(selector).length??0;
+    const ticket=session.current;
+    void run(async()=>{
+      await load();
+      requestAnimationFrame(()=>{
+        if(session.current!==ticket||!area||area!==scroll.current)return;
+        const next=area.querySelectorAll<HTMLElement>(selector)[index];
+        if(!next)return;
+        next.focus({preventScroll:true});
+        const row=next.getBoundingClientRect(),pane=area.getBoundingClientRect();
+        if(row.top<pane.top||row.bottom>pane.bottom)area.scrollTop+=row.top-pane.top-6;
+      });
+    });
+  };
   const search=(term:string)=>{
     const value=term.trim();
     if(scroll.current)scroll.current.scrollTop=0;
@@ -100,12 +134,14 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
       void run(async()=>{await history.projectsPage(history.projectQuery);go('projects',true);});
     }else go(view==='reader'?previous:'projects',true);
   };
-  const readerPosition=useRef(0);
-  const toggleExcerpt=()=>{
-    if(!excerpt)readerPosition.current=scroll.current?.scrollTop??0;
-    setExcerpt(!excerpt);
-    requestAnimationFrame(()=>{if(scroll.current)scroll.current.scrollTop=excerpt?readerPosition.current:0;});
-  };
+  const readerPosition=useRef<DetailPosition|null>(null);
+  const toggleExcerpt=()=>setExcerpt(!excerpt);
+  useLayoutEffect(()=>{
+    const area=scroll.current;
+    if(!area||!opened||view!=='reader'||!chat){readerPosition.current=null;return;}
+    if(excerpt)area.scrollTop=0;
+    return detailReading(area,excerpt?undefined:readerPosition);
+  },[opened,view,excerpt,chat?.id]);
   const attachment=view==='reader'&&excerpt&&!reference;
   const previousStage=()=>{
     if(busy)return;
@@ -115,13 +151,13 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
   };
   const stage=attachment?'attachment':view==='import'&&preview?'preview':view;
   const heading=usePanelBack(opened,stage,previousStage,!busy);
-  const title=<div ref={heading} className="history-heading">
+  const title=<div ref={heading} className="history-heading" tabIndex={-1} data-autofocus>
     {canGoBack&&<button className="history-back" aria-label={attachment?'대화 기록으로':'이전 목록'} onClick={previousStage} disabled={busy}><IconArrowLeft size={20}/></button>}
     <span>{view==='import'&&preview?'대화 미리보기':headings[view]}</span>
     {busy&&<Loader size={16} aria-label="불러오는 중"/>}
   </div>;
   const matches=history.matches;
-  return <Drawer opened={opened} closeOnEscape={false} onClose={onClose} title={title} size={552} position="right"
+  return <Drawer opened={opened} closeOnEscape={false} returnFocus={false} onClose={onClose} title={title} size={552} position="right"
     classNames={{content:'history-sheet',body:'history-panel'}} closeButtonProps={{'aria-label':'기록 닫기'}}>
     {error&&<Alert className="history-error" color="orange" role="alert" withCloseButton onClose={()=>setError('')}>{error}</Alert>}
     {view==='projects'&&<div className="history-controls">
@@ -139,21 +175,21 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
         {matches.length>0&&<>
           <SectionTitle title="대화" count={history.matchTotal}/>
           <ChatList chats={matches} disabled={busy} read={read}/>
-          {matches.length<history.matchTotal&&<More disabled={busy} onClick={()=>void run(()=>history.moreMatches())}>검색 결과 더 보기</More>}
+          {matches.length<history.matchTotal&&<More disabled={busy} onClick={()=>more('.history-chat',()=>history.moreMatches())}>검색 결과 더 보기</More>}
         </>}
         {history.projects.length>0&&<><SectionTitle title="프로젝트" count={history.projectTotal}/>
           <nav aria-label="가져온 프로젝트" className="history-projects">{history.projects.map(p=>
             <ProjectCard key={p.id} project={p} room={model.state?.rooms.find(r=>r.id===p.room_id)} active={false} disabled={locked}
               onBrowse={()=>browse(p.id)} onOpen={()=>void run(async()=>{if(await model.selectRoom(p.room_id))onClose();})}/>
           )}</nav>
-          {history.projects.length<history.projectTotal&&<More disabled={busy} onClick={()=>void run(()=>history.projectsPage(history.projectQuery,true))}>프로젝트 더 보기</More>}
+          {history.projects.length<history.projectTotal&&<More disabled={busy} onClick={()=>more('.project-browse',()=>history.projectsPage(history.projectQuery,true))}>프로젝트 더 보기</More>}
         </>}
         {!busy&&!error&&!matches.length&&!history.projects.length&&<EmptyResult searched={!!history.projectQuery} clear={()=>search('')}/>}
       </>}
       {view==='chats'&&<>
         <SectionTitle title="읽기 전용 대화" count={history.chatTotal}/>
         <ChatList chats={history.chats} disabled={busy} read={read}/>
-        {history.chats.length<history.chatTotal&&<More disabled={busy} onClick={()=>void run(()=>history.project(history.projectId,true))}>대화 더 보기</More>}
+        {history.chats.length<history.chatTotal&&<More disabled={busy} onClick={()=>more('.history-chat',()=>history.project(history.projectId,true))}>대화 더 보기</More>}
         {!busy&&!history.chats.length&&<EmptyResult searched={!!history.chatQuery} clear={()=>search('')}/>}
       </>}
       {view==='reader'&&chat&&<>
@@ -164,7 +200,7 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
           <pre>{chat.reference}</pre>
         </div>:<>
         <Transcript messages={chat.body.messages}/>
-        {chat.body.messages.length<chat.total&&<More disabled={busy} onClick={()=>void run(()=>history.read(chat.id,true))}>메시지 더 보기 ({chat.body.messages.length}/{chat.total})</More>}
+        {chat.body.messages.length<chat.total&&<More disabled={busy} onClick={()=>more('.history-transcript article',()=>history.read(chat.id,true))}>메시지 더 보기 ({chat.body.messages.length}/{chat.total})</More>}
         </>}
       </>}
     </div>}
@@ -196,7 +232,7 @@ function SearchForm({label,value,setValue,search,busy}:{label:string;value:strin
 }
 function ChatList({chats,disabled,read}:{chats:(ChatSummary|ChatMatch)[];disabled:boolean;read:(id:string)=>void}){
   return <div className="history-chat-list">{chats.map(c=>
-    <button className="history-chat" key={c.id} title={c.title} disabled={disabled} onClick={()=>read(c.id)}>
+    <button className="history-chat" data-library-key={'chat:'+c.id} key={c.id} title={c.title} disabled={disabled} onClick={()=>read(c.id)}>
       <IconMessages size={14}/>
       <span className="history-chat-copy"><strong>{c.title||'제목 없는 대화'}</strong><small>{provider(c.provider)}{'project_name' in c?' · '+c.project_name:''}</small></span>
       <IconChevronRight size={14}/>
@@ -215,7 +251,7 @@ function EmptyResult({searched,clear}:{searched:boolean;clear:()=>void}){
   </div>;
 }
 function Transcript({messages}:{messages:{role:string;text:string}[]}){
-  return <div className="history-transcript">{messages.map((m,i)=><article key={i} data-role={m.role}>
+  return <div className="history-transcript">{messages.map((m,i)=><article key={i} data-role={m.role} tabIndex={-1}>
     <strong>{m.role==='user'?'사용자':'에이전트'}</strong>
     <p>{m.text}</p>
   </article>)}</div>;

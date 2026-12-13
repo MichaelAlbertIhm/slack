@@ -96,3 +96,4 @@ html[data-style=ship] .history-sheet .history-primary {min-height:var(--control)
   .history-sheet .history-attachment pre {margin:4px 0}
   .history-sheet .history-scroll {padding-top:6px}
 }
+.history-heading:focus-visible,.history-transcript article:focus-visible {outline:1px solid #8de4d1;outline-offset:2px}

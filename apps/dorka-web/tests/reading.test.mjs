@@ -86,3 +86,15 @@ test('an expanded request and answer retain independent character positions',t=>
  env.area.querySelector=()=>block;
  assert.equal(textShift(env.area,60,answer),0);
 });
+test('temporarily showing an attachment cannot reset the original character on a wider line',t=>{
+ const env=layout(t),bookmark={current:null};
+ const release=detailReading(env.area,bookmark);
+ env.columns(40);env.resize();release();
+ assert.equal(bookmark.current.mark.character,260);
+ env.area.scrollTop=0;
+ const finish=detailReading(env.area,bookmark);
+ assert.equal(env.area.scrollTop,120);
+ env.columns(20);env.resize();
+ assert.equal(env.area.scrollTop,260);
+ finish();
+});

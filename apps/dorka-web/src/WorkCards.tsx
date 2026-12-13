@@ -21,7 +21,7 @@ export function ChatCard({room,tag,resume,active,disabled,onOpen}:{room:RoomSumm
 
 export function ProjectCard({project,room,active,disabled,onBrowse,onOpen}:{project:Project;room?:RoomSummary;active:boolean;disabled:boolean;onBrowse:()=>void;onOpen:()=>void}){
  return <article className={`project-card ${active?'active':''}`} aria-label={project.name}>
-  <button className="project-browse" disabled={disabled} onClick={onBrowse} aria-pressed={active}
+  <button className="project-browse" data-library-key={'project:'+project.id} disabled={disabled} onClick={onBrowse} aria-pressed={active}
     title={project.name} aria-label={`${project.name} 대화 보기`} aria-description={`읽기 전용 대화 ${project.chat_count}개`}>
    <IconFolder size={15} aria-hidden/><strong>{project.name}</strong><small>대화 {project.chat_count}</small>
    {!room&&<IconChevronRight size={14} aria-hidden/>}

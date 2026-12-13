@@ -134,3 +134,19 @@ test('changed source needs a new scan before a retry and cannot be silently resu
  h.choose('source',false);assert.throws(()=>h.choose('source',true),/다시/);
  await h.poll('fresh');h.choose('source',true);assert.equal(h.staleSelection,false);
 });
+test('a delayed read after closing the library cannot replace the new thread or its second page',async()=>{
+ let done;
+ const old=new Promise(resolve=>done=resolve);
+ const browser=new HistoryBrowser({api:{request:async(_,path)=>{
+   if(path.includes('/first?'))return old;
+   const offset=Number(new URL(path,'https://example.test').searchParams.get('offset'));
+   return {id:'second',title:'검토',room_id:'b',imported:4,offset,total:2,body:{messages:[{text:'second '+offset}]}};
+ }}});
+ const late=browser.read('first');
+ browser.resetView();
+ await browser.read('second');await browser.read('second',true);
+ done({id:'first',title:'검토',room_id:'a',offset:0,body:{messages:[{text:'first'}]}});
+ await late;
+ assert.equal(browser.chat.id,'second');
+ assert.deepEqual(browser.chat.body.messages.map(m=>m.text),['second 0','second 1']);
+});

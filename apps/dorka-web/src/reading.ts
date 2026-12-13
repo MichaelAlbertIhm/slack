@@ -4,7 +4,7 @@ export type TextMark={block:number;character:number;offset:number};
 // The optional request sits above the answer. Give it its own address so
 // opening or closing it cannot renumber the answer paragraphs.
 const originalSelector='.feed-original .feed-text';
-const selector='.result-content :is(p,h4,code,tr),.archive-result,.feed-text[data-limited=false]';
+const selector='.result-content :is(p,h4,code,tr),.archive-result,.history-transcript p,.history-attachment pre,.feed-text[data-limited=false]';
 
 export function firstVisible(count:number,above:(i:number)=>boolean){
   let lo=0,hi=count;
@@ -56,7 +56,8 @@ export function textShift(item:HTMLElement,top:number,mark?:TextMark){
 
 // Task details have a single scrolling result. A temporary fit (no scrollbar
 // while the phone is open) must not overwrite the compact reading position.
-export function detailReading(area:HTMLElement){
+export type DetailPosition={scroll:number;bottom:boolean;mark?:TextMark};
+export function detailReading(area:HTMLElement,bookmark?:{current:DetailPosition|null}){
   const size=()=>[area.clientWidth,area.clientHeight].join('/');
   let measured=size();
   const capture=()=>({
@@ -64,22 +65,28 @@ export function detailReading(area:HTMLElement){
     bottom:area.scrollTop>0&&area.scrollHeight-area.clientHeight-area.scrollTop<2,
     mark:area.scrollTop?markText(area,area.getBoundingClientRect().top):undefined,
   });
-  let saved=capture();
+  let saved=bookmark?.current??capture();
   let applied=area.scrollTop;
   const scroll=()=>{
     if(size()!==measured||!area.clientHeight||applied===area.scrollTop)return;
     saved=capture();
     applied=area.scrollTop;
   };
-  const resize=()=>{
-    if(!area.clientHeight||!area.clientWidth||size()===measured)return;
+  const restore=()=>{
     measured=size();
     const move=textShift(area,area.getBoundingClientRect().top,saved.mark);
     area.scrollTop=saved.bottom?area.scrollHeight:move===undefined?saved.scroll:area.scrollTop+move;
     applied=area.scrollTop;
   };
+  if(bookmark?.current)restore();
+  const resize=()=>{
+    if(area.clientHeight&&area.clientWidth&&size()!==measured)restore();
+  };
   area.addEventListener('scroll',scroll,{passive:true});
   const observer=new ResizeObserver(resize);
   observer.observe(area);
-  return ()=>{area.removeEventListener('scroll',scroll);observer.disconnect();};
+  return ()=>{
+    if(bookmark)bookmark.current=saved;
+    area.removeEventListener('scroll',scroll);observer.disconnect();
+  };
 }
