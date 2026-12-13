@@ -1,6 +1,7 @@
 import {spawn} from 'node:child_process';import {createInterface} from 'node:readline';import assert from 'node:assert/strict';import path from 'node:path';
 import {Workspace} from '../src/workspace.ts';import {ApiError} from '../src/api.ts';
 import {newProfile,presets} from '../src/placement.ts';
+import {attachResult} from '../src/results.ts';
 import {LocalSetup} from '../src/local-model.ts';
 import {CodexSetup} from '../src/codex-setup.ts';
 import {HistoryBrowser} from '../src/history.ts';
@@ -142,5 +143,13 @@ try{
  for(let i=0;i<150&&localRoom.room.tasks[0].state!=='completed';i++)await localRoom.refresh();
  const sample=localRoom.room.tasks[0];assert.equal(sample.state,'completed');
  assert.equal(sample.result.text,'로컬 응답');assert.equal(sample.result.usage.totalTokens,18);
- console.log('REAL_DOMAIN_CONTROLLER_OK: local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
+ localRoom.draft.edit({text:'검토를 계속하세요',mode:true,recipient:connected});
+ assert.ok(await attachResult(localRoom,sample));
+ const restored=await client.request('GET','/api/rooms/'+localRoom.selected+'/draft');
+ assert.equal(restored.content.text,'검토를 계속하세요');assert.equal(restored.content.source_task,sample.id);
+ assert.equal(restored.content.recipient,connected);
+ assert.equal(localRoom.room.tasks.length,1);
+ await localRoom.submit();assert.equal(localRoom.room.tasks.length,2);
+ assert.ok(localRoom.room.collaborations.some(c=>c.source_task_id===sample.id));
+ console.log('REAL_DOMAIN_CONTROLLER_OK: result follow-up, local model settings, probes, placement, streaming, account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
 }finally{child.stdin.end();}

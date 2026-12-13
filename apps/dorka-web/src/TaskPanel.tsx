@@ -1,5 +1,5 @@
 import {onInputEnter} from './enter';
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Button,Drawer,Group,Loader,Text,TextInput} from '@mantine/core';
 import {IconArrowLeft,IconChevronLeft,IconChevronRight,IconListCheck,IconRefresh,IconSearch,IconX} from '@tabler/icons-react';
 import type {Room,Task,Transport} from './api';
@@ -8,9 +8,12 @@ import {taskCard} from './cards';
 import {characterImage} from './characters';
 import {useOverlayGuard} from './useOverlayGuard';
 import './tasks.css';
+import {ResultReader} from './ResultReader';
+import type {Workspace} from './workspace';
 
 const labels:Record<string,string>={'':'전체 상태',attention:'확인 필요',approval:'승인 대기',held:'협업 보류',active:'실행 중',queued:'대기 중',completed:'실행 완료',failed:'실패',stop_requested:'중지 요청',stopped:'중지됨',interrupted:'중단됨',detached:'수신 중지'};
 type Props={
+  model:Workspace;onRequest:()=>void;
   api:Transport;owner:string;room:string;live:Room|null;reviewing:boolean;initialFilter?:string;
   opened:boolean;initial:Task|null;onClose:()=>void;onUpdated:()=>Promise<unknown>;
   onApproval:(id:string)=>void;onProblem:(id:string)=>void;
@@ -30,15 +33,18 @@ function Meta({task,live}:{task:Task;live:Room}){
   </span>;
 }
 
-export function TaskPanel({api,owner,room,live,reviewing,opened,initial,initialFilter='',onClose,onUpdated,onApproval,onProblem}:Props){
+export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,initial,initialFilter='',onClose,onUpdated,onApproval,onProblem}:Props){
   const [,render]=useState(0);
   const archive=useMemo(()=>new TaskArchive(api,owner,room,()=>render(v=>v+1)),[api,owner,room,opened]);
   const [browsing,setBrowsing]=useState(!initial);
   const [query,setQuery]=useState(''),[filter,setFilter]=useState('');
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [overflow,setOverflow]=useState(false);
   const [atBottom,setAtBottom]=useState(false);
   const suspended=useOverlayGuard(reviewing);
-  const area=useRef<HTMLDivElement>(null);
+  const area=useRef<HTMLDivElement|null>(null);
+  const [scrollArea,setScrollArea]=useState<HTMLDivElement|null>(null);
+  const mountArea=useCallback((el:HTMLDivElement|null)=>{area.current=el;setScrollArea(el);},[]);
   const position=useRef(0);
   const prior=useRef('');
   const ticket=useRef(0);
@@ -67,7 +73,7 @@ export function TaskPanel({api,owner,room,live,reviewing,opened,initial,initialF
     const el=area.current;
     el.scrollTop=browsing?position.current:0;
     if(!browsing)el.focus({preventScroll:true});
-  },[opened,browsing]);
+  },[opened,browsing,scrollArea]);
   useLayoutEffect(()=>{
     if(!opened||!browsing||busy||!area.current||!restoreFocus.current)return;
     restoreFocus.current=false;
@@ -76,6 +82,20 @@ export function TaskPanel({api,owner,room,live,reviewing,opened,initial,initialF
     (priorRow??area.current).focus({preventScroll:true});
   },[opened,browsing,busy]);
   const task=archive.selected;
+  useLayoutEffect(()=>{
+    const el=scrollArea;
+    if(!opened||browsing||!el||!task){setOverflow(false);return;}
+    const measure=()=>{
+      const footer=el.parentElement?.querySelector('.archive-jump')?.clientHeight??0;
+      setOverflow(el.scrollHeight-el.clientHeight>footer+2);
+      setAtBottom(el.scrollHeight-el.scrollTop-el.clientHeight<24);
+    };
+    const observer=new ResizeObserver(measure);
+    observer.observe(el);
+    for(const child of el.children)observer.observe(child);
+    measure();
+    return ()=>observer.disconnect();
+  },[opened,browsing,scrollArea,task?.id,!!live]);
   const view=task&&live?taskCard(task,live):null;
   const page=archive.page;
   const resetPosition=()=>{position.current=0;prior.current='';if(area.current)area.current.scrollTop=0;};
@@ -115,7 +135,7 @@ export function TaskPanel({api,owner,room,live,reviewing,opened,initial,initialF
         {Object.entries(labels).map(([id,label])=><option key={id} value={id}>{label}</option>)}
       </select>
     </div>}
-    <div className="archive-scroll" ref={area} role="region" aria-label={browsing?'작업 목록':'작업 내용'} tabIndex={0}
+    <div className="archive-scroll" ref={mountArea} role="region" aria-label={browsing?'작업 목록':'작업 내용'} tabIndex={0}
       onScroll={e=>{const el=e.currentTarget;setAtBottom(el.scrollHeight-el.scrollTop-el.clientHeight<24);}}>
       {browsing&&page&&live&&<>
         <div className="archive-count" role="status">
@@ -135,12 +155,12 @@ export function TaskPanel({api,owner,room,live,reviewing,opened,initial,initialF
         <header className="archive-summary">
           <Meta task={task} live={live}/><h3>{task.title||'제목 없는 작업'}</h3>
           {(task.requester_name||task.elapsed_seconds!=null||task.created)&&<div className="archive-facts">
-            {task.created&&<time dateTime={new Date(task.created*1000).toISOString()}>{new Date(task.created*1000).toLocaleString('ko-KR',{dateStyle:'medium',timeStyle:'short'})}</time>}
+            {task.created&&<time dateTime={new Date(task.created*1000).toISOString()}>{new Date(task.created*1000).getFullYear()===new Date().getFullYear()?timestamp.format(task.created*1000):new Date(task.created*1000).toLocaleString('ko-KR',{dateStyle:'short',timeStyle:'short'})}</time>}
             {task.requester_name&&<span>요청자 {task.requester_name}</span>}
             {task.elapsed_seconds!=null&&<span>경과 {duration(task.elapsed_seconds)}</span>}
           </div>}
         </header>
-        <TaskBody key={task.id} task={task} summary={view.summary} archive={archive} busy={busy} run={run} onUpdated={onUpdated}/>
+        <TaskBody model={model} onRequest={onRequest} key={task.id} task={task} summary={view.summary} archive={archive} busy={busy} run={run} onUpdated={onUpdated}/>
       </>}
     </div>
     {browsing&&page&&(page.has_more||archive.cursors.length>1)&&<footer className="archive-pages">
@@ -150,15 +170,15 @@ export function TaskPanel({api,owner,room,live,reviewing,opened,initial,initialF
     </footer>}
     {!browsing&&view&&(view.approvalId||view.flowId)?<footer className="archive-review">
       <Button disabled={busy} onClick={()=>view.approvalId?onApproval(view.approvalId):onProblem(view.flowId)}>{view.action}</Button>
-    </footer>:!browsing&&typeof task?.result?.text==='string'&&task.result.text.length>800&&
-      <footer className="archive-pages"><button onClick={()=>{
+    </footer>:!browsing&&typeof task?.result?.text==='string'&&overflow&&
+      <footer className="archive-pages archive-jump"><button onClick={()=>{
         const el=area.current;if(el)el.scrollTop=atBottom?0:el.scrollHeight;
       }}>{atBottom?'처음으로':'결과 끝으로'}</button></footer>}
   </Drawer>;
 }
 
-function TaskBody({task,summary,archive,busy,run,onUpdated}:{
-  task:Task;summary:string;archive:TaskArchive;busy:boolean;run:Run;onUpdated:()=>Promise<unknown>
+function TaskBody({model,onRequest,task,summary,archive,busy,run,onUpdated}:{
+  model:Workspace;onRequest:()=>void;task:Task;summary:string;archive:TaskArchive;busy:boolean;run:Run;onUpdated:()=>Promise<unknown>
 }){
   const result=task.result;
   const text=typeof result?.text==='string'?result.text:'';
@@ -169,7 +189,7 @@ function TaskBody({task,summary,archive,busy,run,onUpdated}:{
   const stopLabel=task.state==='queued'?'대기 취소':'실행 중지 요청';
   return <section className="archive-body">
     {reason&&<Alert color="orange">{reason}</Alert>}
-    {text?<p className="archive-result">{text}</p>:!reason&&<p className="archive-note">{summary}</p>}
+    {text?task.state==='completed'?<ResultReader task={task} model={model} onRequest={onRequest}/>:<p className="archive-result">{text}</p>:!reason&&<p className="archive-note">{summary}</p>}
     {task.can_recover&&<div>
       <Button disabled={busy||archive.busy} onClick={()=>void run(async()=>{await archive.act('recover');await onUpdated();})}>저장된 실행 결과 복구</Button>
       <p className="archive-note">기존 실행의 결과만 조회합니다. 새 요청은 전송하지 않습니다.</p>

@@ -1,3 +1,5 @@
+import {answerPreview,collapsedText} from './results';
+import {ReadableText} from './ResultReader';
 import {Fragment,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {IconArrowDown,IconArrowBackUp,IconChevronRight,IconMessages} from '@tabler/icons-react';
 import type {ReactNode} from 'react';
@@ -27,8 +29,14 @@ function agentFor(task:Task,room:Room){
 function FeedText({text,large=false,preserve}:{text:string;large?:boolean;preserve:()=>void}){
   const [open,setOpen]=useState(false);
   const long=text.length>(large?720:500)||text.split('\n',11).length>10;
+  if(large)return <div className="answer-copy">
+    {long&&<button className="feed-expand" aria-expanded={open} onClick={()=>{preserve();setOpen(!open);}}>{open?'접기':'전체 읽기'}</button>}
+    {long&&!open?<div className="feed-text" data-limited="true" dir="auto">{answerPreview(text)}</div>:<ReadableText text={text}/>}
+  </div>;
   return <>
-    <div className="feed-text" data-limited={long&&!open} dir="auto">{text}</div>
+    <div className="feed-text" data-limited={long&&!open} dir="auto">
+      {long&&!open?collapsedText(text,500):text}
+    </div>
     {long&&<button className="feed-expand" aria-expanded={open} onClick={()=>{preserve();setOpen(!open);}}>{open?'접기':'전체 읽기'}</button>}
   </>;
 }
@@ -138,7 +146,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
               <div className="feed-bubble" data-inline={!m.body.includes('\n')&&m.body.length<=64&&!links.length}>
                 <div className="feed-meta">
                   <strong>{me?'나':m.sender_name}</strong>
-                  {m.target_kind!=='all'&&m.target_name&&<span>→ {m.target_name}</span>}
+                  {m.target_kind!=='all'&&m.target_name&&<span title={m.target_name}>→ {m.target_name}</span>}
                   {compact&&linked(links[0],room,true)}
                   <Time value={entry.time}/>
                 </div>

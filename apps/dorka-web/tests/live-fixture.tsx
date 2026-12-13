@@ -95,6 +95,18 @@ if(location.search.includes('lengthy')&&tasks.length){
   tasks.push({room_id:'a',id:'long-answer',agent_id:'work',state:'completed',created:Date.now()/1000,
     title:'최종 점검 보고서',result:{text:Array.from({length:52},(_,i)=>'검토 항목 '+(i+1)+' · 대화 위치를 확인했습니다.').join('\n')}});
 }
+if(location.search.includes('render-result')){
+ const code='const status = checks.filter(item => item.passed).map(item => item.title).join(", ");';
+ const text=['## 모바일 작업실 점검','접은 화면과 펼친 화면에서 같은 작업을 이어갈 수 있습니다.','',
+   '| 화면 | 작업 기록 | 담당자 |','| --- | ---: | --- |','| 커버 | 13 | 아리 |','| 가로 | 12 | 노아 |',
+   '','### 점검 코드','```js',code,'if (status) {','  console.log(status);','}','```',
+   '','- 작성하던 내용 유지','- 승인 위치와 결과 확인','',...Array.from({length:15},(_,i)=>'검토 '+(i+1)+' · 폭 변경 후 표시 상태를 확인했습니다.')].join('\n');
+ tasks.push({id:'formatted',room_id:'a',agent_id:'work',state:'completed',title:'작업실 표시 검토',requester_name:'한결',elapsed_seconds:78,result:{text},created:Date.now()/1000});
+}
+if(location.search.includes('huge-result')){
+ for(let i=0;i<4;i++)tasks.push({id:'huge'+i,room_id:'a',agent_id:'work',state:'completed',title:'긴 점검 결과 '+i,
+   result:{text:('검토 결과 🙂\n').repeat(22000)+'마지막 확인 '+i},created:Date.now()/1000+i});
+}
 if(firstVisit){rooms.length=0;agents.length=0;}
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);
 const members=(id:string)=>agents.filter(a=>memberships.get(id)?.has(a.id));

@@ -94,7 +94,7 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
     <div className="composer-box">
       {task&&c.history_chat_id&&<HistoryReference key={c.history_chat_id} id={c.history_chat_id} model={model}
         active open={()=>showHistory(c.history_chat_id)} remove={()=>change({history_chat_id:''})}/>}
-      {task&&(c.source_message||c.source_task)&&<div className="history-reference"><Badge color="gray">기존 메시지·작업 참조</Badge>
+      {task&&(c.source_message||c.source_task)&&<div className="history-reference"><Badge color="gray">{c.source_task?'작업 결과 · '+(model.room?.tasks.find(t=>t.id===c.source_task)?.title||'이전 작업'):'기존 메시지 참조'}</Badge>
         <ActionIcon variant="subtle" aria-label="기존 참조 해제" size={28} onClick={()=>change({source_message:'',source_task:''})}><IconX size={18}/></ActionIcon></div>}
       {!task&&<div className="compose-scope"><span>모두에게 공개{c.recipient?' · '+name(c.recipient)+' 언급':''}</span>
         {(c.history_chat_id||c.source_message||c.source_task)&&<small>작업용 보관</small>}</div>}

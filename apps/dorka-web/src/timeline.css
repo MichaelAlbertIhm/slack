@@ -40,7 +40,7 @@
 }
 .feed-bubble[data-inline=true] {display:flex;gap:8px;align-items:baseline;max-width:min(96%,720px)}
 .feed-bubble[data-inline=true] .feed-meta {display:contents}
-.feed-bubble[data-inline=true] .feed-meta :is(strong,span) {max-width:28%;flex:none;line-height:18px;font-size:var(--text-sub)}
+.feed-bubble[data-inline=true] .feed-meta :is(strong,span) {max-width:min(108px,29vw);flex:none;line-height:18px;font-size:var(--text-sub)}
 .feed-bubble[data-inline=true] .feed-meta time {order:1;margin:0;line-height:18px}
 .feed-bubble[data-inline=true] .feed-text {min-width:0;flex:1;line-height:18px}
 .feed-scroll [data-entry]:has(>.work-card)+[data-entry]:has(>.work-card) {margin-top:-4px}
@@ -48,3 +48,8 @@
 .feed-meta .feed-progress .card-state {margin:0;color:#9de5d7}
 .feed-meta .feed-progress .card-state::before {display:none}
 .feed-bubble:has(.feed-progress) .feed-meta {gap:5px}
+.answer-copy {display:flex;flex-direction:column;min-width:0}
+.answer-copy .feed-expand {align-self:start}
+.answer-copy .feed-expand[aria-expanded=false] {order:1}
+.answer-copy .feed-text[data-limited=true] {-webkit-line-clamp:4}
+.feed-bubble[data-inline=true] .feed-meta strong {max-width:min(88px,20vw)}
