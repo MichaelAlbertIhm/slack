@@ -499,6 +499,11 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   if(lostGoal){lostGoal=false;throw new ApiError(0,'접수 결과 유실');}
   return {id};
  }
+ if(method==='POST'&&path.endsWith('/character')){
+   const a=agents.find(v=>v.id===path.split('/')[3]&&v.owner_id===me.id);
+   if(!a||a.revision!==body.revision||a.character_id!==body.expected_character_id)throw new ApiError(409,'프로필을 다시 확인하세요.');
+   a.character_id=body.character_id;return {character_id:a.character_id,revision:a.revision};
+ }
  if(method==='POST'&&path.endsWith('/chat-control')){
    const a=agents.find(v=>v.id===path.split('/')[3]&&v.owner_id===me.id);
    if(!a||body.revision!==a.revision)throw new ApiError(409,'연결 상태를 다시 확인하세요.');
@@ -608,6 +613,11 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const [,, ,cid,op]=path.split('?')[0].split('/');
   const conn=connections.find(c=>c.id===cid);
   if(!conn)throw new ApiError(404,'알 수 없는 연결입니다.');
+  if(op==='device'){
+    loggedInto.add(cid);
+    return {attempt:'a'.repeat(32),verification_url:'https://auth.openai.com/codex/device',user_code:'SAMPLE-ONLY',ttl_seconds:300};
+  }
+  if(op==='device-cancel'){loggedInto.delete(cid);return {ok:true};}
   if(op==='login'){loggedInto.add(cid);return {message:'체험판 로그인 완료 · 계정을 확인하세요.'};}
   if(op==='refresh'){
     const login=conn.mode==='isolated'&&!loggedInto.has(cid);
@@ -643,7 +653,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
    const old=agents.find(a=>claude?body.target_id&&a.binding?.claude_target_id===body.target_id:a.id===body.agent_id);
    const provider=claude?'claude_code':'orca';
    const added=old??{...agent,id:crypto.randomUUID(),name:body.name,role:claude?'Claude 대화':'Orca 대화',revision:1,
-     private_chat:true,chat_paused:false,chat_rooms:1,owner_id:me.id,thread_title:claude?body.title:session?.title,capability_status:provider,
+     private_chat:true,chat_paused:false,chat_rooms:1,character_id:claude?'noah':'rin',owner_id:me.id,thread_title:claude?body.title:session?.title,capability_status:provider,
      binding:{provider,connected:true,...(claude?{claude_target_id:crypto.randomUUID(),model:body.model}:{orca_session_id:session?.orcaSessionId,chat_agent:session?.agent})}};
    if(!old)agents.push(added);
    const roster=memberships.get(room)??new Set<string>();roster.add(added.id);memberships.set(room,roster);

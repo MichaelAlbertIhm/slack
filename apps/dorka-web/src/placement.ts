@@ -2,8 +2,9 @@ import {ApiError} from './api.ts';
 import type {Agent,Room} from './api.ts';
 import type {Workspace} from './workspace.ts';
 
+export const featured=['sora','ari','noah','rin'] as const;
 export const faces={
-  sora:'소라',ari:'아리',noah:'노아',rin:'린',kai:'카이',
+  sora:'쿠파gal',ari:'굼바gal',noah:'샤이gal',rin:'ppgal',kai:'카이',
   patch:'패치',echo:'에코',yuna:'유나',index:'인덱스',min:'민',
   orbit:'오빗',jin:'진',muse:'뮤즈',bolt:'볼트',pip:'핍'
 };
@@ -21,7 +22,7 @@ type Preset={name:string;role:string;face:Face;persona:string;blocks:Block[]};
 export const presets:Preset[]=[
   {name:'다온',role:'문서 검토',face:'sora',persona:'문서의 주장과 근거를 대조하고 빠진 내용을 찾습니다.',blocks:['evidence','open']},
   {name:'하람',role:'품질 점검',face:'noah',persona:'예상 결과와 실제 동작의 차이를 확인하고 재현 조건을 기록합니다.',blocks:['steps','risk']},
-  {name:'여울',role:'요구사항 정리',face:'orbit',persona:'요구사항을 합의한 범위, 미결정 사항, 다음 행동으로 분류합니다.',blocks:['scope','open','handoff']}
+  {name:'여울',role:'요구사항 정리',face:'rin',persona:'요구사항을 합의한 범위, 미결정 사항, 다음 행동으로 분류합니다.',blocks:['scope','open','handoff']}
 ];
 export function suggestName(name:string,agents:Agent[]){
   const used=new Set(agents.map(a=>a.name.trim()));

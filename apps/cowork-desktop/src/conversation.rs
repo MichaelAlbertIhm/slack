@@ -381,7 +381,7 @@ impl Desktop {
                 .find(|m| m["id"] == id)
                 .unwrap_or(Value::Null);
             page=page.child(div().p_2().bg(rgb(theme::current().message)).rounded_md().flex().gap_3().items_center()
-                .child(img(self.character_image(&text(&profile,"character_id"),"idle",false)).w(px(40.)).h(px(46.)))
+                .child(img(self.portrait_image(&text(&profile,"character_id"),"idle",false)).w(px(40.)).h(px(46.)))
                 .child(div().flex_1().flex().flex_col().gap_1()
                     .child(div().flex().flex_wrap().items_center().gap_2()
                         .child(text(&a,"name"))

@@ -48,3 +48,10 @@ html[data-style=ship] .codex-footer .mantine-Button-root {width:auto;flex:none}
 .codex-scroll .chat-option {grid-template-columns:minmax(0,1fr) minmax(0,49%)}
 .codex-scroll .codex-line small {min-width:0;overflow-wrap:anywhere}
 .codex-scroll .codex-line button {flex:none}
+.codex-device-option {display:flex;gap:6px;align-items:center;min-height:var(--list-row);font-size:var(--text-main);cursor:pointer}
+.codex-device-option input {accent-color:#63d7bd}
+.codex-device a {font-size:var(--text-main);color:#94e6dc;display:inline-flex;min-height:var(--list-row);align-items:center}
+.codex-code {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;background:#1d3247;border-radius:5px}
+.codex-code bdi {font-family:var(--font-mono);font-size:var(--text-main);letter-spacing:.08em;overflow-wrap:anywhere;user-select:all}
+.codex-code button {flex:none}
+.codex-account .device-alternative {margin:0 6px 4px 0}

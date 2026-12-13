@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ApiError} from '../src/api.ts';
 import {ChatSetup,orcaChats} from '../src/chat-setup.ts';
-import {CodexSetup} from '../src/codex-setup.ts';
+import {CodexSetup,validDeviceCode} from '../src/codex-setup.ts';
 
 const empty=()=>({owner:'own',selected:'room',submissions:new Map(),state:{can_connect_orca:true,agents:[],connections:[]},
  room:{room:{id:'room',owner_id:'own'},members:[],tasks:[],approvals:[],collaborations:[]},refreshAfterWrite:async()=>{}});
@@ -86,4 +86,51 @@ test('Codex browser login only starts for a new isolated connection',async()=>{
  const f=new CodexSetup(w);await f.startLogin();await assert.rejects(f.startLogin());
  assert.deepEqual(calls,['/api/connections','/api/connections/codex/refresh','/api/connections/codex/login']);
  f.chooseConnection('');f.mode='existing';await assert.rejects(f.startLogin());assert.equal(calls.length,3);
+});
+
+const example={attempt:'c'.repeat(32),user_code:'SAMPLE-ONLY',verification_url:'https://auth.openai.com/codex/device',ttl_seconds:300};
+test('Codex device authorization only accepts a direct provider link and short-lived code',()=>{
+ assert.equal(validDeviceCode(example),true);
+ for(const url of ['http://auth.openai.com/codex/device',example.verification_url+'?to=elsewhere','https://auth.openai.com.example.test/codex/device'])
+  assert.equal(validDeviceCode({...example,verification_url:url}),false);
+ for(const invalid of [{user_code:'1'},{user_code:'has space'},{attempt:'not-an-attempt'},{ttl_seconds:0},{ttl_seconds:301}])
+  assert.equal(validDeviceCode({...example,...invalid}),false);
+});
+test('Codex late code is cancelled by opaque handle and never displayed after close',async()=>{
+ const w=empty(),calls=[];
+ w.state.connections=[{id:'c',mode:'isolated',status:'login_required',account:{}}];
+ const f=new CodexSetup(w);f.chooseConnection('c');
+ let finish;
+ w.api={request:async(m,p,body)=>{
+   if(p.endsWith('/refresh'))return {status:'login_required',account:{}};
+   if(p.endsWith('/device'))return new Promise(resolve=>{finish=resolve});
+   calls.push({p,body});
+ }};
+ const start=f.beginDevice();
+ await new Promise(resolve=>setImmediate(resolve));await f.cancelDevice();finish(example);
+ await assert.rejects(start);assert.equal(f.device,undefined);
+ assert.deepEqual(calls,[{p:'/api/connections/c/device-cancel',body:{attempt:example.attempt}}]);
+ assert.ok(!JSON.stringify(calls).includes(example.user_code));
+});
+test('account verification consumes the code without retrying authorization',async()=>{
+ const w=empty(),c={id:'c',mode:'isolated',status:'login_required',account:{}};w.state.connections=[c];
+ let issued=0;
+ w.api={request:async(m,p)=>{if(p.endsWith('/device')){issued++;return example;}return {status:c.status,account:c.account};}};
+ const f=new CodexSetup(w);f.chooseConnection('c');await f.beginDevice();assert.equal(f.device.user_code,example.user_code);
+ c.status='connected';c.account={type:'chatgpt',email:'test@example.test'};await f.checkAccount();
+ assert.equal(f.checked,true);assert.equal(f.device,undefined);assert.equal(issued,1);
+});
+test('failed cancellation cannot immediately trigger a second device sign-in',async()=>{
+ const w=empty();w.state.connections=[{id:'c',mode:'isolated',status:'login_required',account:{}}];
+ let release;
+ w.api={request:async(m,p)=>{
+  if(p.endsWith('/refresh'))return {status:'login_required',account:{}};
+  if(p.endsWith('/device-cancel'))return new Promise((_,reject)=>{release=reject});
+  return example;
+ }};
+ const f=new CodexSetup(w);f.chooseConnection('c');await f.beginDevice();
+ const cancel=f.cancelDevice();assert.equal(f.cancelling,true);
+ assert.equal(f.device,undefined);await assert.rejects(f.beginDevice());release(new Error('unavailable'));await cancel;
+ assert.equal(f.requiresCheck,true);await assert.rejects(f.beginDevice());
+ await f.checkAccount();assert.equal(f.requiresCheck,false);
 });

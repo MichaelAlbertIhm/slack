@@ -135,7 +135,7 @@ class ClaudeAccounts:
                         target, aid = uuid4().hex, uuid4().hex
                         spec = dict(persona='', skills=[], context='', folders=[], mcp=[], env_refs=[])
                         c.execute("""INSERT INTO agents(id,owner_id,name,role,avatar,shared,spec,binding,character_id)
-                            VALUES(?,?,?,'Claude Code','fox',0,?,?,'sora')""",
+                            VALUES(?,?,?,'Claude Code','fox',0,?,?,'noah')""",
                             (aid, owner, body.name, json.dumps(spec), json.dumps(binding_for(target, body.model))))
                         c.execute("""INSERT INTO claude_targets(id,owner_id,agent_id,title,model,session_id,created)
                             VALUES(?,?,?,?,?,?,?)""",

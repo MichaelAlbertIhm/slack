@@ -18,7 +18,21 @@ RECOVERY = {
     'provider_approvals': ('status', {'pending'}, 'expired', ()),
     'local_api_checks': ('status', {'running'}, 'interrupted', ('result','finished')),
 }
+# Keep both verbs when listing and creating share a path.
+CONNECTION_ROUTES = [
+    ('GET','/api/connections'), ('POST','/api/connections'), ('DELETE','/api/connections/{cid}'),
+    ('POST','/api/connections/{cid}/login'), ('POST','/api/connections/{cid}/refresh'),
+    ('POST','/api/connections/{cid}/device'), ('POST','/api/connections/{cid}/device-cancel'),
+    ('GET','/api/connections/{cid}/models'), ('GET','/api/connections/{cid}/targets'),
+    ('POST','/api/connections/{cid}/targets'), ('POST','/api/rooms/{rid}/connections/{cid}/deploy'),
+    ('POST','/api/claude/login'), ('POST','/api/claude/refresh'), ('POST','/api/claude/reauth'),
+    ('POST','/api/rooms/{rid}/claude/deploy'),
+    ('GET','/api/orca/sessions'), ('POST','/api/rooms/{rid}/orca/deploy'),
+    ('PUT','/api/agents/{aid}/binding'), ('POST','/api/agents/{aid}/chat-control'),
+    ('POST','/api/agents/{aid}/character'),
+]
 ROUTES = [
+    *CONNECTION_ROUTES,
     ('GET','/api/history/projects/{pid}'), ('GET','/api/rooms/{rid}/messages'),
     ('GET','/api/rooms/{rid}'), ('GET','/api/tasks/{tid}'), ('GET','/api/rooms/{rid}/tasks'),
     ('POST','/api/rooms/{rid}/assessments'), ('POST','/api/assessments/{aid}/confirm'),
@@ -27,7 +41,6 @@ ROUTES = [
     ('POST','/api/rooms/{rid}/files'), ('GET','/api/rooms/{rid}/files/{fid}'), ('DELETE','/api/rooms/{rid}/files/{fid}'),
     ('GET','/api/rooms/{rid}/receipts'), ('GET','/api/rooms/{rid}/draft'), ('PUT','/api/rooms/{rid}/draft'),
     ('POST','/api/rooms/{rid}/placements'), ('PUT','/api/agents/{aid}/skills'),
-    ('GET','/api/connections/{cid}/models'),
     ('GET','/api/local-api'), ('POST','/api/local-api'), ('PUT','/api/local-api/{cid}'),
     ('POST','/api/local-api/{cid}/models'), ('POST','/api/local-api/{cid}/test'),
     ('GET','/api/collaborations/{cid}'), ('POST','/api/collaborations/{cid}/stop'),
@@ -100,13 +113,24 @@ def check_snapshot(c, saved):
             require(digest(row)==fingerprint, 'Unexpected change or recovery state: '+name)
         require(next(rows,None) is None, 'Unexpected new records: '+name)
 
+def probe_path(pattern):
+    return re.sub(r'\{[a-z_]+\}', 'a'*32, pattern)
+
 def check_routes(client, domain, allowed):
     registered={(m,r.path) for r in domain.routes for m in (getattr(r,'methods',None) or ())}
     for method,pattern in ROUTES:
-        path=re.sub(r'\{[a-z]+\}', 'a'*32, pattern)
-        require((method,pattern) in registered, 'Missing domain route: '+pattern)
-        require(allowed.fullmatch(path), 'Missing desktop route: '+pattern)
-        require(client.request(method,path).status_code==401, 'Missing sign-in gate: '+pattern)
+        path=probe_path(pattern)
+        label=method+' '+pattern
+        require((method,pattern) in registered, 'Missing domain route: '+label)
+        require(allowed.fullmatch(path), 'Missing desktop route: '+label)
+        require(client.request(method,path,follow_redirects=False).status_code==401, 'Missing web sign-in gate: '+label)
+
+async def check_desktop_connections(host):
+    # The web middleware rejects signed-out writes before the desktop handler.
+    # Check that the desktop adapter itself also rejects those same calls.
+    for method,pattern in CONNECTION_ROUTES:
+        result=await host.request(method,probe_path(pattern))
+        require(result['status']==401, 'Missing desktop sign-in gate: '+method+' '+pattern)
 
 def check_web(client, built):
     html=client.get('/')
@@ -137,15 +161,19 @@ def check_web(client, built):
         require(expected==linked,'Unexpected or missing static resources')
     return assets+sorted(linked)
 
-def check_room_refresh(create_app, client_type):
+def check_room_refresh(create_app, client_type, desktop_type=None):
     """Contract probe on a fresh throw-away domain, separate from all cloned data."""
     import json
+    import asyncio
     from secrets import token_hex
     from tempfile import TemporaryDirectory
     with TemporaryDirectory(prefix='dorka-refresh-check-') as folder:
         invite=token_hex(12)
         domain=create_app(Path(folder),invite=invite,worker=False)
         with client_type(domain,headers={'x-cowork-request':'1'}) as client:
+            if desktop_type is not None:
+                host=desktop_type(Path(folder),app=domain,google=object())
+                asyncio.run(check_desktop_connections(host))
             def post(path,payload):
                 result=client.post('/api/'+path,json=payload)
                 require(result.is_success,'Synthetic setup failed: '+path.split('/')[0])

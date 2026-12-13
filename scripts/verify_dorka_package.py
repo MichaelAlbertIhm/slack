@@ -8,7 +8,7 @@ import sqlite3
 import sys
 import tempfile
 
-from dorka_qualification import ROUTES, check_room_refresh, snapshot, check_snapshot, check_routes, check_web, require
+from dorka_qualification import CONNECTION_ROUTES, ROUTES, check_room_refresh, snapshot, check_snapshot, check_routes, check_web, require
 sys.dont_write_bytecode=True
 
 p=argparse.ArgumentParser();p.add_argument('--package',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--existing-data',type=Path)
@@ -19,10 +19,10 @@ verify(package)
 sys.path.insert(0,str(package/'host'))
 from fastapi.testclient import TestClient
 from web_host import create_web_app
-from desktop_host import ROUTES as allowed
+from desktop_host import DesktopHost, ROUTES as allowed
 from app import create_app
 
-check_room_refresh(create_app,TestClient)
+check_room_refresh(create_app,TestClient,DesktopHost)
 
 with tempfile.TemporaryDirectory(prefix='dorka-package-check-') as directory:
     data=Path(directory)
@@ -53,6 +53,7 @@ require(meta['release']=='mvp-'+meta['content_sha256'][:12],'Release identifier 
 result={'passed':True,'release':meta['release'],'source_commit':meta['source_commit'],'source_dirty':meta['source_dirty'],
         'content_sha256':meta['content_sha256'],'synthetic_refresh_verified':True,
         'signed_out_gate':True,'gated_routes':len(ROUTES),'boots':2,'built_web_equal':bool(a.built_web),
+        'desktop_signed_out_connection_routes':len(CONNECTION_ROUTES),
         'compared_tables':sorted(preserved),'viewport':True,'assets':assets,'existing_database_clone_preserved':bool(a.existing_data),
         'source_database_unchanged':bool(a.existing_data),'listener_started':False,'real_browser_login':False,'real_provider_run':False}
 a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(json.dumps(result,indent=2),encoding='utf-8');print(json.dumps(result))

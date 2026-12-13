@@ -25,6 +25,7 @@ from PIL import Image
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chat_control
+from codex_device import DeviceLogin
 import orca_accounts
 from claude_accounts import ClaudeAccounts
 from orca_bridge import OrcaBridge, OrcaError, task_prompt
@@ -78,6 +79,14 @@ class AgentSpec(Input):
     mcp: list[MCP] = Field(default_factory=list, max_length=20)
     env_refs: list[EnvRef] = Field(default_factory=list, max_length=30)
 
+CharacterId = Literal['sora', 'patch', 'ari', 'kai', 'echo', 'yuna', 'index',
+                      'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip']
+
+class CharacterChange(Input):
+    character_id: CharacterId
+    expected_character_id: CharacterId
+    revision: int = Field(strict=True, ge=1)
+
 class AgentInput(Input):
     name: str = Field(min_length=1, max_length=40)
     role: str = Field(min_length=1, max_length=80)
@@ -85,8 +94,7 @@ class AgentInput(Input):
     shared: bool = False
     spec: AgentSpec = Field(default_factory=AgentSpec)
     revision: int | None = None
-    character_id: Literal['sora', 'patch', 'ari', 'kai', 'echo', 'yuna', 'index',
-                          'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip'] | None = None
+    character_id: CharacterId | None = None
 
 class LocalModel(Input):
     connection_id: str = Field(pattern=r'^[a-f0-9]{32}$')
@@ -467,6 +475,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             if worker:
                 thread.join(timeout=10)
             store.recover()
+            store.device.close()
             store.connections.close()
             store.claude.close()
             for job in list(store.orca_jobs.values()):
@@ -546,17 +555,27 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
     def create_connection(body: ConnectionInput, user=Depends(actor)):
         return store.connections.create(user['id'], body.name, body.mode, body.cwd, body.client_id)
 
+    store.device = DeviceLogin(app, store, actor)
+
     @app.post('/api/connections/{cid}/refresh')
     def refresh_connection(cid: str, user=Depends(actor)):
-        return store.connections.refresh(cid, user['id'])
+        with store.device.guard(cid, user['id']):
+            state = store.connections.refresh(cid, user['id'])
+            if state['status'] == 'connected':
+                store.device.finish(cid, user['id'])
+            return state
 
     @app.post('/api/connections/{cid}/login')
     def login_connection(cid: str, user=Depends(actor)):
-        return store.connections.login(cid, user['id'])
+        with store.device.guard(cid, user['id']):
+            store.device.require_idle(cid, user['id'])
+            return store.connections.login(cid, user['id'])
 
     @app.delete('/api/connections/{cid}')
     def disconnect_connection(cid: str, user=Depends(actor)):
-        return store.connections.disconnect(cid, user['id'])
+        with store.device.guard(cid, user['id']):
+            store.device.require_idle(cid, user['id'])
+            return store.connections.disconnect(cid, user['id'])
 
     @app.get('/api/connections/{cid}/models')
     def codex_models(cid: str, user=Depends(actor)):
@@ -644,6 +663,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             if not task:
                 fail(404, '작업을 찾을 수 없습니다.')
             store.room(c, task['room_id'], user['id'])
+            if user['id'] != task['owner_id']:
+                fail(403, '연결 소유자만 제공자 이벤트를 확인할 수 있습니다.')
             return {'events': [dict(r) | {'payload': json.loads(r['payload'])} for r in c.execute(
                 'SELECT * FROM provider_events WHERE task_id=? ORDER BY id DESC LIMIT 100', (tid,))]}
 
@@ -688,6 +709,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
 
     @app.post('/api/logout')
     def logout(request: Request, response: Response, user=Depends(actor)):
+        store.device.cancel_owner(user['id'])
         with store.db(True) as c:
             c.execute('DELETE FROM sessions WHERE token=?', (hashlib.sha256(request.cookies['cowork_session'].encode()).hexdigest(),))
         response.delete_cookie('cowork_session')
@@ -863,6 +885,23 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             c.execute('UPDATE agents SET name=?,role=?,avatar=?,shared=?,spec=?,character_id=?,revision=revision+1 WHERE id=?', (body.name, body.role, avatar, body.shared, body.spec.model_dump_json(), body.character_id or a['character_id'], aid))
             store.audit(c, None, user['id'], 'agent.edited', aid)
         return {'ok': True}
+
+    @app.post('/api/agents/{aid}/character')
+    def change_character(aid: str, body: CharacterChange, user=Depends(actor)):
+        with store.db(True) as c:
+            current = c.execute('SELECT character_id,revision FROM agents WHERE id=? AND owner_id=?',
+                                (aid, user['id'])).fetchone()
+            if not current:
+                fail(403, '캐릭터는 소유자만 변경할 수 있습니다.')
+            if current['revision'] != body.revision:
+                fail(409, '프로필이 변경되었습니다. 다시 열어 주세요.')
+            if current['character_id'] == body.character_id:
+                return dict(current)
+            if current['character_id'] != body.expected_character_id:
+                fail(409, '캐릭터가 변경되었습니다. 다시 열어 주세요.')
+            # Active moderator and model selections depend on the execution revision.
+            c.execute('UPDATE agents SET character_id=? WHERE id=?', (body.character_id, aid))
+            return {'character_id': body.character_id, 'revision': current['revision']}
 
     @app.put('/api/agents/{aid}/binding')
     def binding(aid: str, body: Binding, user=Depends(actor)):

@@ -6,13 +6,14 @@ import type {Agent,Room} from './api';
 import {ApiError} from './api';
 import {characterImage} from './characters';
 import {providerName} from './crew';
+import {FaceGallery} from './FaceGallery';
 import {available,faces,instructions,newProfile,presets,suggestName} from './placement';
 import type {Face,Block,Selection} from './placement';
 import type {Workspace} from './workspace';
 import './team.css';
 
 type Props={initialQuery?:string;model:Workspace;room:Room;onClose:()=>void;onPlaced:(id:string)=>void;onExpired:()=>void};
-const list=Object.keys(faces) as Face[];
+
 const blocks=Object.keys(instructions) as Block[];
 const portrait=(id:string)=><span className="task-portrait"><img alt="" src={characterImage(id)}/></span>;
 
@@ -93,10 +94,7 @@ export function TeamPanel({initialQuery,model,room,onClose,onPlaced,onExpired}:P
           <TextInput aria-label="작업자 이름" maxLength={40} value={name} onChange={e=>setName(e.currentTarget.value)} placeholder={example}/>
           <TextInput aria-label="작업자 역할" maxLength={80} value={role} onChange={e=>setRole(e.currentTarget.value)} placeholder={p.role}/>
         </div>
-        {showFaces&&<div className="team-faces" role="group" aria-label="캐릭터 목록">
-          {list.map(id=><button key={id} aria-pressed={character===id} title={faces[id]} aria-label={faces[id]+' 선택'}
-            onClick={()=>{setFace(id);setShowFaces(false);}}>{portrait(id)}</button>)}
-        </div>}
+        {showFaces&&<FaceGallery current={character} choose={id=>{setFace(id);setShowFaces(false);}}/>}
         <div className="team-section">작업 지침 <span>{selected.length}</span></div>
         <div className="team-blocks" role="group" aria-label="작업 지침">
           {blocks.map(id=><button key={id} aria-pressed={selected.includes(id)} aria-description={instructions[id][1]}

@@ -28,3 +28,5 @@ html[data-style=ship] .mantine-Menu-dropdown,html[data-style=ship] .mantine-Comb
 @supports not (backdrop-filter:blur(1px)){.ship .mantine-AppShell-header,.ship .mantine-AppShell-navbar,.ship .composer-box{background:#172a3b}}
 @media(prefers-reduced-transparency:reduce){.ship .mantine-AppShell-header,.ship .mantine-AppShell-navbar,.ship .composer-box,html[data-style=ship] .mantine-Modal-content,html[data-style=ship] .mantine-Drawer-content{background:#172a3b;backdrop-filter:none}}
 @media(max-width:767px){.ship .header-brand{display:none}.ship-location{margin-top:18px}.ship .message-text{font-size:14px}.deck-preview{height:112px;margin-bottom:22px}.deck-preview-label{inset:14px auto auto 14px;gap:6px}.deck-preview-label strong{font-size:16px}.deck-preview-label>span:last-child{font-size:10px}.crew-pin>img{width:32px;height:38px}.crew-pin>span{font-size:11px;padding:3px 6px}.crew-pin small{display:none}}
+:is(.inline-crew,.crew-pin,.crew-profile)>img[src$="#gal-0"]{object-view-box:inset(0 50% 50% 0)}
+:is(.inline-crew,.crew-pin,.crew-profile)>img[src$="#gal-1"]{object-view-box:inset(0 0 50% 50%)}

@@ -121,7 +121,7 @@ def install(app, store, actor, require_orca_owner):
                            'chat_agent': session['agent']}
                 spec = {'persona': '', 'skills': [], 'context': '', 'folders': [], 'mcp': [], 'env_refs': []}
                 c.execute("""INSERT INTO agents(id,owner_id,name,role,avatar,shared,spec,binding,character_id)
-                             VALUES(?,?,?,'Orca 대화','fox',0,?,?,'sora')""",
+                             VALUES(?,?,?,'Orca 대화','fox',0,?,?,'rin')""",
                           (aid, owner, body.name, json.dumps(spec), json.dumps(binding, ensure_ascii=False)))
                 store.audit(c, rid, owner, 'agent.created', aid)
                 store.audit(c, rid, owner, 'agent.binding.changed', aid)

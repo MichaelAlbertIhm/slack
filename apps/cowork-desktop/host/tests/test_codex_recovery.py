@@ -7,10 +7,12 @@ from test_connections import FreshRPC
 class ReadRPC(FreshRPC):
     read_status = 'completed'
     read_id = 'turn-1'
+    thread_id = 'fresh-thread'
     def request(self, method, params):
         if method == 'thread/read' and params.get('includeTurns'):
             self.methods.append(method)
-            return {'thread': {'id': 'fresh-thread', 'turns': [{'id': self.read_id,
+            assert params['threadId'] == 'fresh-thread'
+            return {'thread': {'id': self.thread_id, 'turns': [{'id': self.read_id,
                 'status': self.read_status, 'items': [
                     {'type': 'reasoning', 'text': 'PRIVATE_REASONING_SENTINEL'},
                     {'type': 'agentMessage', 'text': 'saved public answer'},
@@ -93,3 +95,15 @@ def test_account_target_mismatch_rejected_before_rpc(world, tmp_path):
     before = list(rpc.methods)
     assert world[1][1].post(f'/api/tasks/{tid}/recover').status_code == 409
     assert rpc.methods == before
+
+
+def test_recovery_ignores_matching_turn_in_different_conversation(world, tmp_path):
+    store, tid, rpc = prepared(world, tmp_path)
+    rpc.thread_id = 'private-wrong-thread'
+    before = list(rpc.methods)
+    assert world[1][1].post(f'/api/tasks/{tid}/recover').status_code == 200
+    step(store)
+    row = task_row(world, tid)
+    assert row['state'] == 'failed'
+    assert 'saved public answer' not in json.dumps(row) and 'private-wrong-thread' not in json.dumps(row)
+    assert rpc.methods[len(before):] == ['account/read', 'thread/read']

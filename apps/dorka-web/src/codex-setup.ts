@@ -7,7 +7,49 @@ import {Submission} from './draft.ts';
 
 const identity=(account:Connection['account'])=>JSON.stringify([account?.type??'',account?.email??'']);
 export type Target={id:string;title:string;cwd:string;external_id:string;connection_id:string;status?:{type?:string}};
+type DeviceCode={attempt:string;verification_url:string;user_code:string;ttl_seconds:number};
+export function validDeviceCode(v:DeviceCode){
+  return !!v&&['https://auth.openai.com/codex/device','https://chatgpt.com/activate'].includes(v.verification_url)&&
+    typeof v.attempt==='string'&&/^[a-f0-9]{32}$/.test(v.attempt)&&
+    typeof v.user_code==='string'&&v.user_code.length>=4&&v.user_code.length<=32&&/^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$/.test(v.user_code)&&
+    Number.isInteger(v.ttl_seconds)&&v.ttl_seconds>0&&v.ttl_seconds<=300;
+}
 export class CodexSetup {
+  device?:DeviceCode&{cid:string;expires:number};
+  private deviceEpoch=0;
+  cancelling=false;
+  private cancellationErrors=new Set<string>();
+  get requiresCheck(){return this.cancellationErrors.has(this.selected);}
+  private async discard(cid:string,attempt:string){
+    await this.model.api.request('POST','/api/connections/'+cid+'/device-cancel',{attempt});
+  }
+  async cancelDevice(){
+    const device=this.device;
+    this.device=undefined;this.deviceEpoch++;
+    if(!device)return;
+    this.cancelling=true;this.info='';this.notify();
+    try{await this.discard(device.cid,device.attempt);}
+    catch{this.cancellationErrors.add(device.cid);this.error='취소 여부를 확인하지 못했습니다. 코드 사용을 멈추고 계정을 확인하세요.';}
+    finally{this.cancelling=false;this.notify();}
+  }
+  async beginDevice(){
+    if(this.device||this.cancelling||this.requiresCheck||this.createRequest.pending||(!this.selected&&this.mode!=='isolated'))
+      throw new Error('새 계정에서 기기 로그인을 선택하세요.');
+    const epoch=++this.deviceEpoch;
+    if(!this.selected)await this.create();
+    else await this.checkAccount();
+    if(epoch!==this.deviceEpoch)return;
+    if(this.checked){await this.loadTargets();return;}
+    if(this.connection?.mode!=='isolated'||this.connection.status!=='login_required')
+      throw new Error('새 계정에서만 기기로 로그인할 수 있습니다.');
+    const cid=this.selected;
+    const ticket=await this.model.api.request<DeviceCode>('POST','/api/connections/'+cid+'/device');
+    if(!validDeviceCode(ticket)||epoch!==this.deviceEpoch||this.selected!==cid){
+      if(typeof ticket?.attempt==='string'&&/^[a-f0-9]{32}$/.test(ticket.attempt))await this.discard(cid,ticket.attempt);
+      throw new Error('인증 안내를 확인하지 못했습니다. 다시 시작하세요.');
+    }
+    this.device={...ticket,cid,expires:Date.now()+ticket.ttl_seconds*1000};this.info='';
+  }
   model:Workspace;notify:()=>void;busy=false;error='';info='';selected='';
   name='Codex';cwd='';mode='isolated';targets:Target[]=[];cursor:string|null=null;target='';
   worker='new';workerName='Codex 작업자';workerRole='구현 담당';deployed='';deployedRoom='';
@@ -46,7 +88,7 @@ export class CodexSetup {
     finally{this.busy=false;this.notify();}
   }
   chooseConnection(id:string){
-    if(this.busy||this.createRequest.pending||this.deployRequest.pending)return;
+    if(this.device||this.cancelling||this.busy||this.createRequest.pending||this.deployRequest.pending)return;
     this.selected=id;this.resetTargets();this.info='';this.error='';this.notify();
   }
   chooseTarget(id:string){
@@ -77,15 +119,17 @@ export class CodexSetup {
   }
   async checkAccount(){
     if(!this.selected)throw new Error('연결을 선택하세요.');
-    const id=this.selected;
+    const id=this.selected,epoch=this.deviceEpoch;
     this.resetTargets();this.info='';this.notify();
     let status:Pick<Connection,'status'|'account'>;
     try{status=await this.model.api.request<typeof status>('POST',`/api/connections/${id}/refresh`);}
     catch(e){await this.model.refreshAfterWrite();throw e;}
     await this.model.refreshAfterWrite();
-    if(id!==this.selected)return;
+    if(id!==this.selected||epoch!==this.deviceEpoch)return;
+    this.cancellationErrors.delete(id);
     if(status.status==='connected'&&this.connection?.status==='connected'&&identity(this.connection.account)===identity(status.account)){
       this.verifiedAccount=identity(status.account);
+      this.device=undefined;
     }else this.info=status.status==='login_required'?'Codex 로그인이 필요합니다.':'계정 정보가 바뀌었습니다. 다시 확인하세요.';
   }
   async login(){

@@ -32,7 +32,7 @@ impl Desktop {
                     .bg(rgb(0xe9f0eb))
                     .cursor_pointer()
                     .child(
-                        img(self.character_image(&text(a, "character_id"), state.clip, false))
+                        img(self.portrait_image(&text(a, "character_id"), state.clip, false))
                             .w(px(32.))
                             .h(px(38.)),
                     )

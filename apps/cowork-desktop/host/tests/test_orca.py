@@ -69,7 +69,8 @@ def test_orca_task_roundtrip_snapshot_and_idempotence(world):
     assert task(world).json()['id'] == tid
     step(world)
     assert task_row(world, tid)['state'] == 'running'
-    assert task_row(world, tid)['result']['request_id'] == 'request-fixture'
+    assert 'request_id' not in task_row(world, tid)['result']
+    assert world[1][1].get(f'/api/tasks/{tid}').json()['result']['request_id'] == 'request-fixture'
     step(world)
     row = task_row(world, tid)
     assert row['state'] == 'completed' and row['processed'] == 1
@@ -128,7 +129,8 @@ def test_stop_during_send_preserves_receipt_without_publishing_answer(world):
         for thread in list(world[0].state.store.orca_jobs.values()):
             thread.join(5)
     row = task_row(world, tid)
-    assert row['result']['request_id'] == 'request-fixture'
+    assert 'request_id' not in row['result']
+    assert world[1][1].get(f'/api/tasks/{tid}').json()['result']['request_id'] == 'request-fixture'
     assert 'text' not in row['result']
 
 

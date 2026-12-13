@@ -1,0 +1,11 @@
+.face-gallery {margin:6px 0 10px}
+.face-grid {display:grid;gap:4px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.face-gallery .face-grid button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid #2b4155;background:#16293c;border-radius:6px;cursor:pointer;min-width:0;padding:6px 1px;color:#cfdfef;font-size:var(--text-sub);line-height:1.35;overflow-wrap:anywhere}
+.face-gallery .face-grid button[aria-pressed=true] {border-color:#5be1c0;background:#183e45;color:#a3f4df}
+.face-gallery .face-grid button:hover {background:#254460}
+.face-gallery .face-grid .task-portrait {width:min(42px,95%);height:auto;aspect-ratio:1;background:#30445b}
+.face-gallery .face-grid.secondary {grid-template-columns:repeat(6,minmax(0,1fr))}
+.face-gallery .face-grid.secondary .task-portrait {width:24px;height:24px}
+.face-gallery details summary {cursor:pointer;color:#a6bece;line-height:var(--control-hit);font-size:var(--text-sub)}
+.profile-scroll .change-face {margin-top:6px}
+.profile-scroll .change-face[aria-expanded=true] svg {transform:rotate(90deg)}

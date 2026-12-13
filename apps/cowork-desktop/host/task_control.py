@@ -105,6 +105,17 @@ def task_view(task, user_id, room_owner, positions=None):
     d['can_recover'] = bool(d['can_stop'] and recoverable(task,d['result']))
     if d['result'].get('engine') == 'codex' or binding.get('owner_only'):
         d['can_recover'] = d['can_recover'] and user_id == d['owner_id']
+    if user_id != d['owner_id'] and d['result'].get('engine'):
+        # Keep connection receipts, raw diagnostics, tool IDs and account-specific
+        # fields off the shared feed, archive and task detail. Recovery uses DB data.
+        raw = d['result']
+        d['result'] = {k: raw[k] for k in ('engine','phase','activity','text','usage','recovery_count') if k in raw}
+        if raw.get('reason'):
+            d['result']['reason'] = '작업의 상세 원인은 연결 소유자가 확인할 수 있습니다.'
+        if 'execution_checks' in raw:
+            d['result']['execution_checks'] = [
+                {k: item[k] for k in ('status','exitCode','durationMs') if k in item}
+                for item in raw['execution_checks'] if isinstance(item,dict)]
     d['can_inspect_changes'] = bool(snapshot.get('execution', {}).get('cwd') and user_id == d['owner_id'])
     d['queue_position'] = (positions or {}).get(d['id'])
     d['elapsed_seconds'] = round(max(0, (d['ended'] or time.time()) - d['created']), 1)

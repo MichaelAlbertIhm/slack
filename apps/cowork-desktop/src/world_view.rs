@@ -36,7 +36,7 @@ impl Desktop {
                 .flex_col()
                 .gap_2()
                 .child(
-                    img(self.character_image(
+                    img(self.portrait_image(
                         &text(a, "character_id"),
                         if moving { "walk" } else { s.clip },
                         self.online,

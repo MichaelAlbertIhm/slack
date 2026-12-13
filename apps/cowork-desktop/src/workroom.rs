@@ -71,6 +71,16 @@ impl Desktop {
     }
 
     pub(super) fn character_image(&self, id: &str, clip: &str, animate: bool) -> ImageSource {
+        if self.portraits.contains_key(id) {
+            let pose = match clip {
+                "walk" if animate && !self.reduced_motion => 1 + self.frame % 2,
+                "work" | "inspect" => 3,
+                _ => 0,
+            };
+            if let Some(tile) = self.images.get(&format!("gal/{id}/{pose}")) {
+                return tile.clone().into();
+            }
+        }
         let path = self
             .characters
             .frame(id, clip, self.frame, animate && !self.reduced_motion);
@@ -81,12 +91,34 @@ impl Desktop {
             .unwrap_or_else(|| self.assets.join(path).into())
     }
 
+    pub(super) fn portrait_image(&self, id: &str, clip: &str, animate: bool) -> ImageSource {
+        self.portraits
+            .get(id)
+            .cloned()
+            .map(ImageSource::from)
+            .unwrap_or_else(|| self.character_image(id, clip, animate))
+    }
+
+    fn portrait_label(&self, id: &str) -> String {
+        if self.portraits.contains_key(id) {
+            if let Some((_, label)) = characters::PORTRAITS.iter().find(|(slot, _)| *slot == id) {
+                return (*label).into();
+            }
+        }
+        text(self.characters.get(id), "name")
+    }
+
     pub(super) fn character_picker(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut grid = div().flex().flex_wrap().gap_2();
-        for character in self.characters.entries() {
+        let mut entries: Vec<_> = self.characters.entries().iter().collect();
+        entries.sort_by_key(|entry| {
+            characters::PORTRAITS.iter().position(|(slot, _)| entry["id"] == *slot)
+                .unwrap_or(usize::MAX)
+        });
+        for character in entries {
             let id = text(character, "id");
             let selected = self.selected_character == id;
-            let sprite = self.character_image(&id, "idle", false);
+            let sprite = self.portrait_image(&id, "idle", false);
             grid = grid.child(
                 div()
                     .id(SharedString::from(format!("character-{id}")))
@@ -106,7 +138,7 @@ impl Desktop {
                     .child(div().text_size(px(12.)).child(format!(
                         "{}{}",
                         if selected { "✓ " } else { "" },
-                        text(character, "name")
+                        self.portrait_label(&id)
                     )))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.selected_character = id.clone();
@@ -135,13 +167,23 @@ impl Desktop {
                     })),
             );
         }
+        let preview = if self.preview_clip == "idle" {
+            self.portrait_image(&self.selected_character, "idle", true)
+        } else {
+            self.character_image(&self.selected_character, &self.preview_clip, true)
+        };
+        let kind = if self.portraits.contains_key(self.selected_character.as_str()) {
+            "프로필 · 동작은 작업실 모습".to_owned()
+        } else {
+            text(self.characters.get(&self.selected_character), "kind")
+        };
         div().flex().flex_col().gap_2()
             .child(caption("작업실 캐릭터 · 외형을 바꿔도 계정 연결과 역할은 유지됩니다."))
             .child(div().id("character-grid").max_h(px(354.)).overflow_y_scroll().child(grid))
             .child(div().flex().items_center().gap_3()
-                .child(img(self.character_image(&self.selected_character, &self.preview_clip, true)).w(px(96.)).h(px(112.)))
+                .child(img(preview).w(px(96.)).h(px(112.)))
                 .child(div().flex_1().flex().flex_col().gap_2()
-                    .child(format!("{} · {}", text(self.characters.get(&self.selected_character), "name"), text(self.characters.get(&self.selected_character), "kind")))
+                    .child(format!("{} · {}", self.portrait_label(&self.selected_character), kind))
                     .child(actions).child(caption("저장을 눌러 적용합니다. 같은 캐릭터를 여러 작업자에게 지정할 수도 있습니다."))))
             .into_any_element()
     }

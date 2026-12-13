@@ -268,6 +268,7 @@ struct Desktop {
     started: Instant,
     assets: PathBuf,
     images: HashMap<String, Arc<RenderImage>>,
+    portraits: HashMap<&'static str, Arc<RenderImage>>,
     reduced_motion: bool,
     frame: usize,
     last_frame: Instant,
@@ -370,6 +371,7 @@ impl Desktop {
         })
         .detach();
         let mut images = HashMap::new();
+        let mut portraits = HashMap::new();
         let characters = Characters::load();
         let mut folders = vec![assets.clone()];
         for character in characters.entries() {
@@ -383,6 +385,20 @@ impl Desktop {
                             let mut pixels = image.to_rgba8();
                             for pixel in pixels.pixels_mut() {
                                 pixel.0.swap(0, 2);
+                            }
+                            if file.path() == assets.join("gal-world.png") {
+                                for (key,tile) in characters::world_tiles(&pixels) {
+                                    images.insert(key,Arc::new(RenderImage::new(vec![image::Frame::new(tile)])));
+                                }
+                                continue;
+                            }
+                            if file.path() == assets.join("gal-portraits.png") {
+                                for (id, tile) in characters::split_portraits(&pixels) {
+                                    portraits.insert(id, Arc::new(RenderImage::new(vec![
+                                        image::Frame::new(tile),
+                                    ])));
+                                }
+                                continue;
                             }
                             images.insert(
                                 file.path()
@@ -450,6 +466,7 @@ impl Desktop {
             started: Instant::now(),
             assets,
             images,
+            portraits,
             reduced_motion: false,
             frame: 0,
             last_frame: Instant::now(),

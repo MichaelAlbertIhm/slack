@@ -75,3 +75,7 @@
  .work-card .card-summary,.work-card .decision-type span {display:none}
  .work-card .card-action {padding-inline:2px 5px}
 }
+/* Portrait atlas. The older 96x112 sprites retain their original face crop. */
+:is(.task-portrait,.participant-face) img[src*="#gal-"] {width:210%;height:210%;max-width:none;left:-2.5%;top:-2%;image-rendering:auto}
+:is(.task-portrait,.participant-face) img:is([src$="#gal-1"],[src$="#gal-3"]) {left:-107.5%}
+:is(.task-portrait,.participant-face) img:is([src$="#gal-2"],[src$="#gal-3"]) {top:-105%}

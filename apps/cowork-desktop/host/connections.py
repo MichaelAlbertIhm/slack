@@ -20,6 +20,15 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False)
 
 
+def _verified_thread(reply, expected):
+    """Never adopt the provider's current conversation in place of the selected one."""
+    thread = reply.get('thread') if isinstance(reply, dict) else None
+    if (not isinstance(expected, str) or not expected.strip()
+            or not isinstance(thread, dict) or thread.get('id') != expected):
+        raise ProviderError('선택한 Codex 대화와 응답이 일치하지 않아 중단했습니다.')
+    return thread
+
+
 def account_identity(reply):
     """Use the legacy key format, but never mistake a credential type for a person."""
     if not isinstance(reply, dict) or 'account' not in reply:
@@ -388,12 +397,16 @@ class Connections:
                 result = json.loads(t['result'])
                 if result.get('phase'):
                     raise ProviderError('전송 여부가 불확실합니다. 자동 재전송하지 않습니다.')
-                binding = json.loads(json.loads(t['snapshot'])['binding'])
+                snapshot = json.loads(t['snapshot'])
+                binding = json.loads(snapshot['binding'])
                 target = self.target(c, binding['target_id'], t['owner_id'])
+                execution = snapshot.get('execution', {})
+                if (target['connection_id'] != binding['connection_id']
+                        or execution.get('external_id', target['external_id']) != target['external_id']):
+                    raise ProviderError('저장된 실행 대화와 현재 연결이 일치하지 않습니다.')
                 result['phase'] = 'preparing'
                 c.execute('UPDATE tasks SET result=? WHERE id=?', (encode(result), tid))
             row = self.row(target['connection_id'], t['owner_id'])
-            snapshot=json.loads(t['snapshot'])
             choice=snapshot.get('codex_override')
             rpc, _ = self._checked(row)
             thread_id = target['external_id']
@@ -402,11 +415,13 @@ class Connections:
             with self.lock:
                 fresh = self.fresh_targets.get(target['id']) is rpc
             if not fresh:
-                metadata = rpc.request('thread/read', {'threadId': thread_id, 'includeTurns': False})['thread']
+                metadata = _verified_thread(rpc.request('thread/read', {
+                    'threadId': thread_id, 'includeTurns': False}), thread_id)
                 if metadata.get('status', {}).get('type') == 'active':
                     raise ProviderError('선택한 Codex 대화가 다른 곳에서 실행 중입니다.')
-                rpc.request('thread/resume', {'threadId': thread_id, 'excludeTurns': True,
-                                              'sandbox': 'read-only', 'approvalPolicy': 'on-request'})
+                _verified_thread(rpc.request('thread/resume', {
+                    'threadId': thread_id, 'excludeTurns': True, 'sandbox': 'read-only',
+                    'approvalPolicy': 'on-request'}), thread_id)
             usage_baseline = None
             while True:
                 try:
@@ -570,9 +585,8 @@ class Connections:
                 raise ProviderError('저장된 실행 대화와 현재 연결이 일치하지 않습니다.')
             row = self.row(target['connection_id'], task['owner_id'])
             rpc, _ = self._checked(row)
-            thread = rpc.request('thread/read', {'threadId': result['thread_id'], 'includeTurns': True})['thread']
-            if thread.get('id') != result['thread_id']:
-                raise ProviderError('다른 대화의 응답이므로 복구하지 않았습니다.')
+            thread = _verified_thread(rpc.request('thread/read', {
+                'threadId': result['thread_id'], 'includeTurns': True}), result['thread_id'])
             turns = [t for t in thread.get('turns', []) if t.get('id') == result['turn_id']]
             if len(turns) != 1:
                 raise ProviderError('저장된 실행 턴을 확인하지 못했습니다. 새 요청을 보내지 않았습니다.')

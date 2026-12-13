@@ -1,3 +1,5 @@
+import {FaceGallery} from './FaceGallery';
+import {faces,type Face} from './placement';
 import {SkillEditor} from './SkillEditor';
 import {countSkills,editable} from './skills';
 import type {Workspace} from './workspace';
@@ -47,6 +49,9 @@ function ChatControl({model,profile}:{model:Workspace;profile:Agent}){
 }
 
 export function AgentProfile({model,demo,room,agent,plan,onClose,onAssign,onReview,onFlow,onTask}:Props){
+  const [painting,setPainting]=useState(false);
+  const [appearance,changeAppearance]=useState(false);
+  const [feedback,report]=useState('');
   const [shown,setShown]=useState(6);
   const {open,rest,problems,attention}=agentActivity(room,agent.id);
   const releaseLabel=plan.release==='reviewer'?'검토자':'모더레이터';
@@ -54,6 +59,20 @@ export function AgentProfile({model,demo,room,agent,plan,onClose,onAssign,onRevi
   const profile=room.members.find(m=>m.kind==='agent'&&m.profile.id===agent.id)!.profile;
   const [skills,setSkills]=useState<'edit'|'saved'|''>('');
   const common=model.state?.common_skills;
+  const editableFace=profile.owner_id===model.owner;
+  const faceName=faces[profile.character_id as Face]??'기본';
+  const chooseFace=async(id:Face)=>{
+    if(painting)return;
+    if(id===profile.character_id){changeAppearance(false);return;}
+    setPainting(true);report('');
+    try{
+      await model.api.request('POST','/api/agents/'+profile.id+'/character',{
+        character_id:id,expected_character_id:profile.character_id,revision:profile.revision});
+      await model.refreshAfterWrite();
+      changeAppearance(false);report(faces[id]+' 적용됨');
+    }catch(e){report(e instanceof Error?e.message:'캐릭터를 바꾸지 못했습니다.');}
+    finally{setPainting(false);}
+  };
   if(skills==='edit'&&common?.length&&editable(profile,model.owner))return <SkillEditor agent={profile} common={common} name={fullName(agent)} model={model} demo={demo} back={saved=>setSkills(saved?'saved':'')}/>;
   const documentOnly=profile.capability_status==='configured_only'&&agent.provider==='문서 검사';
   return <Drawer opened returnFocus={false} onClose={onClose} title="에이전트 프로필" position="right" size={400}
@@ -64,6 +83,9 @@ export function AgentProfile({model,demo,room,agent,plan,onClose,onAssign,onRevi
         <div><h2>{fullName(agent)}</h2><p>{[...new Set([agent.role,agent.provider])].filter(Boolean).join(' · ')}{agent.tag&&agent.ownerLabel?' · '+agent.ownerLabel:''}</p></div>
         <Badge variant="light" color={state.color}>{state.label}</Badge>
       </header>
+      {editableFace&&<><button className="skill-link change-face" aria-expanded={appearance} onClick={()=>{changeAppearance(!appearance);report('');}}>캐릭터 변경 <small>{faceName}</small><IconChevronRight size={15}/></button>
+        {appearance&&<><FaceGallery current={profile.character_id} disabled={painting} choose={id=>void chooseFace(id)}/><p className="profile-note">이 작업자가 있는 모든 방에 적용됩니다.</p></>}
+        {feedback&&<p className="profile-note" role="status">{feedback}</p>}</>}
       {profile.thread_title&&<p className="profile-note">대화 · <bdi>{profile.thread_title}</bdi></p>}
       {['local_api','claude_code'].includes(profile.binding?.provider??'')&&profile.binding.model&&<p className="profile-note">모델 · {profile.binding.model}</p>}
       <ChatControl model={model} profile={profile}/>
