@@ -51,3 +51,6 @@
   .composer-zone .compose-actions {grid-column:2;margin-top:0}
   .composer-zone :is(.history-reference,.compose-scope){grid-column:1/-1}
 }
+.receipt-actions {display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.receipt-status {font-size:var(--text-sub);line-height:18px}
+.receipt-status[data-error=true] {color:#ffd18e}

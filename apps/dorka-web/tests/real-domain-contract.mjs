@@ -59,9 +59,9 @@ try{
   return result;
  }};
  w.draft.edit({text:'TODO 확인',mode:true,recipient:agent,selection_start:0,selection_end:0});
- await assert.rejects(w.submit(),/receipt lost/);
- w.draft.edit({text:'newer draft'});await assert.rejects(w.submit(),/이전 전송/);
- await w.submit(sent[0].client_id);assert.deepEqual(sent[1],sent[0]);assert.equal(sent.length,2);
+ await w.submit();
+ assert.equal(sent.length,1);assert.equal(w.submissions.size,0);assert.equal(w.draft.content.text,'');
+ w.draft.edit({text:'newer draft'});
  assert.equal(w.draft.content.text,'newer draft');assert.equal(w.room.messages.length,2);w.api=client;
  assert.equal(w.room.tasks.length,1);assert.equal(w.room.tasks[0].state,'queued');assert.equal(w.room.collaborations.length,1);
  const find=new MessageSearch(client,first);find.change('todo 확인');await find.search();

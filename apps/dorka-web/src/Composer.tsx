@@ -49,12 +49,14 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
   const unavailable=broken?crew.find(a=>a.id===c[broken]):undefined;
   const reason=broken==='moderator'?unavailable?.moderatorLimit:unavailable?.unavailable;
   const issue=broken?roles[broken]+' · '+(reason||'참여 종료'):assignmentError(c,crew.map(a=>a.id));
-  const pending=model.submissions.get(draft.room)?.request.pending?.body;
+  const request=model.submissions.get(draft.room)?.request;
+  const pending=request?.pending?.body;
   const unsent=pending&&!busy;
   const ready=!busy&&!pending&&!issue&&!draft.conflict&&!!c.text.trim();
   const extra=Number(!!c.reviewer)+Number(!!c.moderator);
   const role=allRoles.find(r=>r===panel);
   const close=()=>setPanel('');
+  useEffect(()=>{if(panel==='retry'&&!pending)close();},[panel,pending]);
   const title=role?(role==='recipient'?target:roles[role])+' 선택':panel==='retry'?'이전 전송 확인':panel==='compare'?'초안 비교':'역할 배정';
   const name=(id:string)=>{const a=crew.find(a=>a.id===id);return a?fullName(a):id?'참여 종료':'미지정';};
   const canPlace=model.room?.room.owner_id===model.owner;
@@ -137,7 +139,8 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
     <p>{value.text||'내용 없음'}</p>
   </div>;
   return <div className="composer-zone"><div className="chat-column">
-    {unsent&&<button className="compose-warning" onClick={()=>setPanel('retry')}>전송 결과 미확인 · 내용 확인<IconChevronRight size={16}/></button>}
+    {request?.checking&&<div className="compose-warning" role="status">접수 확인 중…</div>}
+    {unsent&&!request?.checking&&<button className="compose-warning" onClick={()=>{setNotice('');setPanel('retry');}}>접수 미확인 · 요청 보기<IconChevronRight size={16}/></button>}
     {draft.error&&<button className="compose-warning" disabled={busy} title={draft.error} onClick={()=>void run(async()=>{
       if(draft.conflict){await draft.inspectConflict();setPanel('compare');}
       else await draft.flush();
@@ -190,8 +193,11 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
         {details({...c,text:String(pending.text??pending.body),recipient:String(pending.agent_id??pending.target_id??''),
           mode:!!pending.agent_id,reviewer:String(pending.reviewer_id??''),moderator:String(pending.moderator_id??''),
           history_chat_id:String(pending.history_chat_id??''),source_message:String(pending.source_message_id??''),source_task:String(pending.source_task_id??'')})}
-        <span>이미 접수됐다면 중복으로 등록되지 않습니다. 이후에 작성한 내용은 남습니다.</span>
-        <Button disabled={busy} onClick={()=>{close();void run(()=>model.submit(String(pending.client_id)));}}>같은 내용으로 재시도</Button>
+        <span className="receipt-status" data-error={!!notice} role="status">{busy?'접수 확인 중…':notice||'재시도해도 같은 요청은 한 번만 처리됩니다.'}</span>
+        <div className="receipt-actions">
+          <Button variant="default" disabled={busy} onClick={()=>{close();void run(()=>model.submit(String(pending.client_id)));}}>같은 내용으로 재시도</Button>
+          <Button disabled={busy} onClick={()=>void run(()=>model.submit(String(pending.client_id),true))}>접수 확인</Button>
+        </div>
       </Stack>}
       {panel==='compare'&&draft.remote&&<Stack gap={8}>
         <strong>이 화면</strong>{details(c)}

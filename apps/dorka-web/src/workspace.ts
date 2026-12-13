@@ -279,17 +279,17 @@ export class Workspace {
     for(const draft of this.drafts.values())if(draft.dirty&&!await draft.flush())return false;
     return true;
   }
-  async submit(retryId?:string){
+  async submit(retryId?:string,checkOnly=false){
     const selected=this.selected;
     if(this.sending.has(selected))throw new Error('요청을 전송하고 있습니다.');
     this.sending.add(selected);
-    try{return await this.performSubmit(retryId);}finally{this.sending.delete(selected);}
+    try{return await this.performSubmit(retryId,checkOnly);}finally{this.sending.delete(selected);}
   }
-  private async performSubmit(retryId?:string){
+  private async performSubmit(retryId?:string,checkOnly=false){
     const room=this.selected;const draft=this.draft;
     if(!draft?.loaded||!room)throw new Error('대화를 먼저 선택하세요.');
     let submission=this.submissions.get(room);
-    if(submission||retryId!==undefined){
+    if(submission||retryId!==undefined||checkOnly){
       if(!retryId||submission?.request.pending?.body.client_id!==retryId)
         throw new Error('이전 전송 내용을 먼저 확인하세요.');
     }else{
@@ -317,7 +317,24 @@ export class Workspace {
     }
     const task=submission.request.pending!.path.endsWith('/collaborations');
     try{
-      await submission.request.send(this.api);
+      const request=submission.request;
+      const check=async()=>{
+        const lookup=request.confirm(this.api,room,this.owner);
+        this.notify();
+        try{return await lookup;}
+        catch(e){
+          if(e instanceof ApiError&&(e.status===401||e.code==='account_changed'))throw e;
+          return false;
+        }
+      };
+      if(checkOnly){
+        if(!await check())throw new Error('접수 확인 불가 · 재전송하지 않았습니다.');
+      }else{
+        try{await request.send(this.api);}
+        catch(error){
+          if(!request.pending||this.submissions.get(room)!==submission||!await check())throw error;
+        }
+      }
       // A late receipt may clear only the exact draft that was sent, never later edits.
       if(this.drafts.get(room)===draft&&draft.generation===submission.generation){
         draft.edit({text:'',selection_start:0,selection_end:0,reversed:false,scroll:0,...(task?{source_message:'',source_task:'',history_chat_id:''}:{})});

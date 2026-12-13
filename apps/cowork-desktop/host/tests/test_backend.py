@@ -355,3 +355,28 @@ def test_search_does_not_read_other_rooms_private_drafts_or_task_context(world):
     with app.state.store.db(True) as c:
         c.execute('INSERT INTO private_drafts VALUES(?,?,?,?,?)',(people[0],rid,'{"text":"시험용-비공개"}',1,1))
     assert not clients[0].post(f'/api/rooms/{rid}/messages/search',json={'query':needle}).json()['results']
+
+def test_read_receipt_scopes_sender_kind_room_and_excludes_derived_messages(world):
+    app,(client,worker,other,outsider),people,aid,rid,*_=world
+    path=f'/api/rooms/{rid}'
+    key='client-origin-unique'
+    query=path+'/receipts?client_id='+key+'&kind='
+    msg={'client_id':key,'body':'공개 대화'}
+    task={'client_id':key,'text':'공개 작업','agent_id':aid}
+    assert client.get(query+'messages').json()['receipt'] is None
+    sent=client.post(path+'/collaborations',json=task).json()
+    assert client.get(query+'messages').json()['receipt'] is None
+    assert client.get(path+'/receipts?kind=messages&client_id=collab-'+sent['id']).json()['receipt'] is None
+    chat=client.post(path+'/messages',json=msg).json()
+    for kind in ('messages','collaborations'):
+        assert other.get(query+kind).json()['receipt'] is None
+        assert worker.get(query+kind).json()['receipt'] is None
+        assert outsider.get(query+kind).status_code in (403,404)
+    another=client.post('/api/rooms',json={'name':'다른 방'}).json()['id']
+    assert client.get(query.replace(rid,another)+'collaborations').json()['receipt'] is None
+    assert client.get(query+'messages').json()['receipt']==chat
+    receipt=client.get(query+'collaborations').json()
+    assert receipt['owner_id']==people[0] and receipt['room_id']==rid and receipt['client_id']==key
+    assert receipt['receipt']['id']==sent['id'] and receipt['receipt']['task_id']==sent['task_id']
+    assert set(receipt['receipt'])=={'id','task_id','message_id'}
+    assert client.get(query+'unrelated').status_code==422

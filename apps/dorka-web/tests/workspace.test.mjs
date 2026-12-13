@@ -253,3 +253,40 @@ test('pre-version history drafts require confirmation before posting',async()=>{
  assert.equal(f.calls.find(c=>c.method==='POST').body.history_version,'checked');
  assert.ok(!w.draft.content.history_version);
 });
+test('auto-confirmation only reads a receipt and protects edits made during the read',async()=>{
+ for(const mode of [true,false]){
+  const f=fixture();let resolve,posted,posts=0;
+  const api={request:async(m,p,b)=>{
+   if(m==='POST'){posts++;posted=b.client_id;throw new ApiError(503,'lost');}
+   if(p.includes('/receipts?'))return new Promise(r=>resolve=r);
+   return f.api.request(m,p,b);
+  }};
+  const w=new Workspace(api,'alice');await w.selectRoom('a');
+  w.draft.edit({mode,text:'same',recipient:'agent'});
+  const submit=w.submit();while(!resolve)await new Promise(r=>setImmediate(r));
+  assert.ok(w.submissions.get('a').request.checking);
+  w.draft.edit({text:'later'});await w.selectRoom('b');w.draft.edit({text:'mine'});
+  resolve({client_id:posted,owner_id:'alice',room_id:'a',kind:mode?'collaborations':'messages',
+    receipt:mode?{id:'flow',task_id:'task',message_id:'msg'}:{id:'msg',seq:1}});
+  await submit;
+  assert.equal(posts,1);assert.equal(w.submissions.size,0);
+  assert.equal(w.drafts.get('a').content.text,'later');assert.equal(w.draft.content.text,'mine');
+ }
+});
+test('manual receipt check never resubmits or clears a draft on a mismatched or missing receipt',async()=>{
+ const f=fixture();let posted,posts=0,record;
+ const api={request:async(m,p,b)=>{
+  if(m==='POST'){posts++;posted=b.client_id;throw new ApiError(0,'lost');}
+  if(p.includes('/receipts?'))return record;
+  return f.api.request(m,p,b);
+ }};
+ const w=new Workspace(api,'alice');await w.selectRoom('a');w.draft.edit({mode:false,text:'same'});
+ await assert.rejects(w.submit(),/lost/);
+ const valid={owner_id:'alice',room_id:'a',client_id:posted,kind:'messages',receipt:{id:'m',seq:2}};
+ for(const patch of [{owner_id:'bob'},{room_id:'b'},{kind:'collaborations'},{client_id:'different'},{receipt:null},{receipt:{id:'x',seq:0}}]){
+  record={...valid,...patch};
+  await assert.rejects(w.submit(posted,true),/접수/);assert.equal(w.draft.content.text,'same');
+ }
+ record=valid;await w.submit(posted,true);
+ assert.equal(w.draft.content.text,'');assert.equal(w.submissions.size,0);assert.equal(posts,1);
+});

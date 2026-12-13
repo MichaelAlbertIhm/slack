@@ -85,7 +85,27 @@ export class DraftSession {
 }
 
 /** Retains an idempotency key across ambiguous failures, including later retries. */
+type Receipt={room_id:string;owner_id:string;client_id:string;kind:string;
+  receipt:{id:string;task_id?:string;message_id?:string;seq?:number}|null};
 export class Submission {
+  checking=false;
+  async confirm(api:Transport,room:string,owner:string){
+    const pending=this.pending;
+    if(!pending||this.checking)return false;
+    const kind=pending.path.endsWith('/collaborations')?'collaborations':'messages';
+    const id=pending.body.client_id;
+    if(typeof id!=='string'||!id||pending.path!=='/api/rooms/'+room+'/'+kind)return false;
+    this.checking=true;
+    try{
+      const query=new URLSearchParams({client_id:id,kind});
+      const result=await api.request<Receipt>('GET','/api/rooms/'+encodeURIComponent(room)+'/receipts?'+query);
+      const entry=result?.receipt;
+      if(this.pending!==pending||result?.room_id!==room||result.owner_id!==owner||result.client_id!==id||
+          result.kind!==kind||!entry?.id||!(kind==='collaborations'?entry.task_id&&entry.message_id:
+          Number.isSafeInteger(entry.seq)&&(entry.seq??0)>0))return false;
+      this.pending=null;return true;
+    }finally{this.checking=false;}
+  }
   pending:{method:string;path:string;body:Record<string,unknown>}|null=null;
   begin(method:string,path:string,body:Record<string,unknown>,id:string) {
     if(this.pending)throw new Error('이전 요청의 결과를 먼저 확인하세요.');

@@ -872,6 +872,27 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             WHERE m.room_id=? AND m.seq>? ORDER BY m.seq {order} LIMIT ?''', (rid, after, limit))]
         return rows[::-1] if newest else rows
 
+    @app.get('/api/rooms/{rid}/receipts')
+    def receipt(rid: str, kind: Literal['messages','collaborations'],
+                client_id: str = Query(min_length=8, max_length=80), user=Depends(actor)):
+        with store.db() as c:
+            store.room(c, rid, user['id'])
+            args = (user['id'], client_id, rid)
+            if kind == 'collaborations':
+                row = c.execute("""SELECT f.id, f.worker_task_id AS task_id, f.message_id
+                    FROM collaborations f JOIN messages m ON m.id=f.message_id
+                        AND m.room_id=f.room_id AND m.sender_id=f.requester_id
+                    JOIN tasks t ON t.id=f.worker_task_id AND t.room_id=f.room_id AND t.requester_id=f.requester_id
+                    WHERE f.requester_id=? AND f.client_id=? AND f.room_id=?
+                    AND NOT EXISTS (SELECT 1 FROM collaboration_corrections l WHERE l.replacement_id=f.id)""",
+                    args).fetchone()
+            else:
+                row = c.execute("""SELECT id,seq FROM messages m WHERE sender_id=? AND client_id=? AND room_id=?
+                    AND NOT EXISTS (SELECT 1 FROM collaborations f WHERE f.room_id=m.room_id AND f.message_id=m.id)""",
+                    args).fetchone()
+            return {'owner_id':user['id'],'room_id':rid,'kind':kind,'client_id':client_id,
+                    'receipt':dict(row) if row else None}
+
     @app.get('/api/rooms/{rid}/messages')
     def get_messages(rid: str, after: int = Query(default=0, ge=0),
                      limit: int = Query(default=100, ge=1, le=200), user=Depends(actor)):

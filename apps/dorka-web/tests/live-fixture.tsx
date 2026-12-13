@@ -604,6 +604,14 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const receipt={id:added.id,room_id:room};simulatedDeployments.set(body.client_id,receipt);return receipt;
  }
  const id=path.split('?')[0].split('/')[3];
+ if(method==='GET'&&path.includes('/receipts?')){
+   const q=new URLSearchParams(path.split('?')[1]),client_id=q.get('client_id'),kind=q.get('kind');
+   const flow=flows.find(f=>f.room_id===id&&f.client_id===client_id);
+   const msg=messages.find(m=>m.room_id===id&&m.client_id===client_id);
+   if(location.search.includes('receipt-offline'))throw new ApiError(503,'접수 확인 불가');
+   return {owner_id:me.id,room_id:id,kind,client_id,receipt:kind==='messages'?msg&&{id:msg.id,seq:msg.seq}:
+      flow&&{id:flow.id,task_id:flow.worker_task_id,message_id:flow.message_id}};
+ }
  if(method==='POST'&&path==='/api/rooms'){
   if(body.client_id&&roomWrites.has(body.client_id))return roomWrites.get(body.client_id);
   const created={id:crypto.randomUUID(),name:body.name.trim()};
@@ -673,12 +681,12 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
     throw new ApiError(409,'기록을 다시 확인하세요.','history_changed');
   }
   const target=members(id).find(a=>a.id===(collab?body.agent_id:body.target_id));
-  const m=appendMessage(id,collab?body.text:body.body,{id:body.client_id,target_kind:target?'agent':'all',target_id:target?.id??'',target_name:target?.name??'모두'});
+  const m=appendMessage(id,collab?body.text:body.body,{id:body.client_id,client_id:collab?undefined:body.client_id,target_kind:target?'agent':'all',target_id:target?.id??'',target_name:target?.name??'모두'});
   if(collab){
    const taskId='fixture-'+body.client_id;
    tasks.unshift({room_id:id,id:taskId,title:body.text.split('\n')[0].slice(0,100),agent_id:body.agent_id,state:'completed',
      created:m.created,ended:m.created+.01,can_stop:false,result:{text:'요청을 접수했습니다. 체험판에서는 모델을 호출하지 않습니다.'}});
-   flows.push({room_id:id,id:'flow-'+body.client_id,worker_task_id:taskId,message_id:m.id,state:'completed'});
+   flows.push({room_id:id,client_id:body.client_id,id:'flow-'+body.client_id,worker_task_id:taskId,message_id:m.id,state:'completed'});
   }
   if(loseReceipt){loseReceipt=false;throw new ApiError(0,'응답을 받지 못했습니다.');}
   return {id:m.id};
