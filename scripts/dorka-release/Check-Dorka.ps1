@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $config=Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'TailnetApps\dorka\app.json'
 $registered=Get-Content -LiteralPath $config -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($registered.transport -eq 'direct-tailnet-tls') {
-    & $PythonPath -B (Join-Path $PSScriptRoot 'mobile_status.py') $config
+    & $PythonPath -B -X utf8 (Join-Path $PSScriptRoot 'mobile_status.py') $config
     if ($LASTEXITCODE -ne 0) { throw 'Unable to verify the current mobile site. No settings were changed.' }
     return
 }
