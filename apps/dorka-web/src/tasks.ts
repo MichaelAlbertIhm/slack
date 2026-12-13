@@ -2,13 +2,14 @@ import type {Task,Transport} from './api.ts';
 
 export type TaskPage={room_id:string;owner_id:string;tasks:Task[];query:string;state:string;before:string;next_cursor:string;has_more:boolean};
 export type Change={path:string;original_path:string|null;status:string;staged:boolean;unstaged:boolean};
-export type Changes={root:string;cwd:string;files:Change[];truncated:boolean;attribution:string};
-export type Diff={path:string;diff:string;binary:boolean;truncated:boolean;staged:boolean};
+type ReviewScope={task_id:string;read_only:true;attribution:"current_worktree"};
+export type Changes=ReviewScope & {root:string;cwd:string;files:Change[];truncated:boolean};
+export type Diff=ReviewScope & {path:string;diff:string;binary:boolean;truncated:boolean;staged:boolean};
 
 export class TaskArchive {
   api:Transport;owner:string;room:string;notify:()=>void;
   page:TaskPage|null=null;selected:Task|null=null;changes:Changes|null=null;diff:Diff|null=null;
-  cursors:string[]=[];busy=false;private pageEpoch=0;private detailEpoch=0;private diffEpoch=0;private refreshEpoch=0;
+  cursors:string[]=[];busy=false;private pageEpoch=0;private detailEpoch=0;private diffEpoch=0;private listEpoch=0;private refreshEpoch=0;
   constructor(api:Transport,owner:string,room:string,notify=()=>{}){this.api=api;this.owner=owner;this.room=room;this.notify=notify;}
   async load(query='',state='',before=''){
     const epoch=++this.pageEpoch;
@@ -21,7 +22,7 @@ export class TaskArchive {
   async next(){if(this.page?.has_more)await this.load(this.page.query,this.page.state,this.page.next_cursor);}
   async previous(){if(this.page&&this.cursors.length>1)await this.load(this.page.query,this.page.state,this.cursors[this.cursors.length-2]);}
   async select(id:string){
-    const epoch=++this.detailEpoch;++this.diffEpoch;this.selected=null;this.changes=null;this.diff=null;this.notify();
+    const epoch=++this.detailEpoch;this.resetReview();this.selected=null;this.notify();
     const task=await this.api.request<Task>('GET',`/api/tasks/${id}`);
     if(epoch===this.detailEpoch&&task.id===id&&task.room_id===this.room){this.selected=task;this.notify();}
   }
@@ -29,6 +30,7 @@ export class TaskArchive {
     const id=this.selected?.id,epoch=this.detailEpoch,refresh=++this.refreshEpoch;if(!id)return;
     const task=await this.api.request<Task>('GET',`/api/tasks/${id}`);
     if(epoch===this.detailEpoch&&refresh===this.refreshEpoch&&this.selected?.id===id&&task.id===id&&task.room_id===this.room){
+      if(!task.can_inspect_changes)this.resetReview();
       this.selected=task;if(this.page)this.page.tasks=this.page.tasks.map(t=>t.id===id?task:t);this.notify();
     }
   }
@@ -42,7 +44,7 @@ export class TaskArchive {
     };
     if(this.selected){
       const next=current(this.selected);
-      if(next!==this.selected){++this.refreshEpoch;this.selected=next;}
+      if(next!==this.selected){++this.refreshEpoch;if(!next.can_inspect_changes)this.resetReview();this.selected=next;}
     }
     if(this.page)this.page.tasks=this.page.tasks.map(current);
   }
@@ -61,14 +63,41 @@ export class TaskArchive {
       throw e;
     }finally{this.busy=false;this.notify();}
   }
+  resetReview(){
+    ++this.listEpoch;++this.diffEpoch;
+    this.changes=null;this.diff=null;
+  }
+  closeComparison(){
+    ++this.diffEpoch;this.diff=null;this.notify();
+  }
   async inspect(){
-    const id=this.selected?.id,epoch=this.detailEpoch;if(!id||!this.selected?.can_inspect_changes)return;
+    this.resetReview();this.notify();
+    const id=this.selected?.id,epoch=this.listEpoch;
+    if(!id||!this.selected?.can_inspect_changes)return;
     const changes=await this.api.request<Changes>('GET',`/api/tasks/${id}/changes`);
-    if(epoch===this.detailEpoch&&this.selected?.id===id){this.changes=changes;this.diff=null;this.notify();}
+    if(epoch!==this.listEpoch||this.selected?.id!==id||!this.selected.can_inspect_changes)return;
+    if(changes.task_id!==id||changes.read_only!==true||changes.attribution!=='current_worktree'||!Array.isArray(changes.files))
+      throw new Error('변경 목록이 현재 작업과 일치하지 않습니다.');
+    this.changes=changes;this.notify();
   }
   async compare(path:string,staged=false){
-    const id=this.selected?.id,detail=this.detailEpoch,epoch=++this.diffEpoch;if(!id)return;
-    this.diff=null;this.notify();const diff=await this.api.request<Diff>('GET',`/api/tasks/${id}/changes/diff?${new URLSearchParams({path,staged:String(staged)})}`);
-    if(epoch===this.diffEpoch&&detail===this.detailEpoch&&id===this.selected?.id){this.diff=diff;this.notify();}
+    this.closeComparison();
+    const id=this.selected?.id,epoch=this.diffEpoch;
+    const file=this.changes?.files.find(f=>f.path===path);
+    if(!id||!this.selected?.can_inspect_changes||this.changes?.task_id!==id||!file||!(staged?file.staged:file.unstaged))
+      throw new Error('선택한 비교를 찾지 못했습니다. 변경 목록을 새로고침하세요.');
+    let diff:Diff;
+    try{
+      diff=await this.api.request<Diff>('GET',`/api/tasks/${id}/changes/diff?${new URLSearchParams({path,staged:String(staged)})}`);
+    }catch(error){
+      if(epoch===this.diffEpoch&&error instanceof Error&&'status' in error&&[403,404,409].includes(Number(error.status))){
+        this.resetReview();this.notify();
+      }
+      throw error;
+    }
+    if(epoch!==this.diffEpoch||id!==this.selected?.id||!this.selected.can_inspect_changes)return;
+    if(diff.task_id!==id||diff.read_only!==true||diff.attribution!=='current_worktree'||diff.path!==path||diff.staged!==staged)
+      throw new Error('선택한 파일과 비교 기준을 확인할 수 없습니다.');
+    this.diff=diff;this.notify();
   }
 }

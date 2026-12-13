@@ -84,3 +84,32 @@ def test_symlink_outside_scope_is_not_read(world, tmp_path):
     except OSError:
         pytest.skip('Symlink privilege unavailable')
     assert world[1][1].get(url + '/diff', params={'path': 'link.txt'}).status_code == 409
+
+
+def test_comparison_basis_and_unterminated_lines(world, tmp_path):
+    repo, tid, url = setup(world, tmp_path)
+    owner = world[1][1]
+    target = repo / 'sample.txt'
+    target.write_bytes(b'staged')
+    git(repo, 'add', 'sample.txt')
+    params = {'path': 'sample.txt'}
+    assert owner.get(url + '/diff', params=params).status_code == 409
+    target.write_bytes(b'working')
+    diff = owner.get(url + '/diff', params=params).json()
+    assert diff['task_id'] == tid and diff['read_only'] and not diff['staged']
+    assert '-staged\n\\ No newline at end of file\n+working\n' in diff['diff']
+    target.write_bytes(b'x' * 122000)
+    short = owner.get(url + '/diff', params=params).json()
+    assert short['truncated'] and len(short['diff']) == 120000
+
+
+def test_rename_and_list_limit(world, tmp_path):
+    repo, _, url = setup(world, tmp_path)
+    owner = world[1][1]
+    git(repo, 'mv', 'sample.txt', 'renamed.txt')
+    item = owner.get(url).json()['files'][0]
+    assert item['original_path'] == 'sample.txt' and item['staged']
+    for i in range(500):
+        (repo / f'z{i}.md').touch()
+    listing = owner.get(url).json()
+    assert listing['truncated'] and len(listing['files']) == 500

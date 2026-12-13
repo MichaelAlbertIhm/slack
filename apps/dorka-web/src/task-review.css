@@ -1,0 +1,56 @@
+.review-tools,.git-controls,.git-search,.git-file,.git-path,.git-filename summary,.command-checks details summary {display:flex;gap:6px;align-items:center;min-width:0}
+.review-tools {justify-content:space-between;flex-wrap:wrap;gap:4px;font-size:var(--text-sub);border-bottom:1px solid #2b4357;padding-bottom:4px}
+.review-tools .open-git {margin-left:auto}
+.command-checks {max-width:100%}
+.command-checks[open] {flex:1 0 100%}
+.command-checks summary,.git-review summary {cursor:pointer;line-height:var(--control-hit);color:#b8d4e8;font-size:var(--text-sub);padding:0}
+.command-checks b,.command-checks [data-rank="0"],.git-review [role=alert] {color:#ffaaaa;font-weight:500}
+.command-checks em,.command-checks [data-rank="1"] {color:#ffd28d;font-style:normal}
+.command-checks details {border-top:1px solid #22384c}
+.command-checks details summary {display:grid;grid-template-columns:32px 1fr 1fr auto;font-variant-numeric:tabular-nums}
+.command-checks details summary::after {content:'⌄';grid-area:1/1;justify-self:end}
+.command-checks details summary span:first-child {grid-area:1/1}
+.command-checks details[open] summary::after {content:'⌃'}
+.command-checks strong,.git-controls strong {font-weight:500;color:#e4effa}
+.command-checks p,.command-checks code {font-size:var(--text-sub);color:#b0c7da;display:block;padding-bottom:5px}
+.command-checks code {font-family:var(--font-mono);user-select:text}
+.git-container,.git-review {display:flex;flex-direction:column;min-height:0;min-width:0;flex:1}
+.git-review {font-size:var(--text-sub);color:#afc5d8;padding-bottom:env(safe-area-inset-bottom)}
+.git-header {padding:4px 10px 6px;border-bottom:1px solid #2b445c;outline:none;overflow:auto;max-height:55%;flex-shrink:0}
+.git-header p {margin:0;overflow-wrap:anywhere;user-select:text}
+.git-controls {gap:2px}
+.git-controls strong {margin:0 auto 0 4px}
+.git-controls span {min-width:4ch;text-align:center}
+.git-controls button:disabled {opacity:.45}
+.git-search {position:relative;margin-top:4px;gap:10px;padding:0 4px}
+.git-search input {font:inherit;font-size:var(--text-main);min-height:var(--control-hit);min-width:0;flex:1;border:1px solid #354e64;border-radius:5px;padding:0 8px;background:#172d40;color:#e3eff9}
+.git-search input::placeholder {color:#a5bed0}
+.git-search span {white-space:nowrap}
+.git-files {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 8px 8px;min-height:0;flex:1}
+.git-file {border-bottom:1px solid #243a51;min-height:var(--list-row);gap:2px}
+.git-file small {font-size:inherit;flex:none;color:#a5bdd2;margin-inline:6px}
+.task-archive .git-file[data-both=false] button[data-name] {flex:1;min-width:0;justify-content:space-between;gap:8px}
+.task-archive .git-file button[data-name] {padding-inline:6px;flex-shrink:0}
+.git-path {flex:1;gap:0;text-align:left;overflow:hidden;white-space:nowrap;color:#a9bfd3;unicode-bidi:isolate}
+.git-path span,.git-path bdi {display:block;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left}
+.git-path bdi {color:#e7f0f8;font-size:var(--text-main);flex-shrink:1;max-width:100%;direction:ltr}
+.git-path span {flex:0 0 auto;max-width:44%}
+.git-filename summary {padding-inline:4px;gap:10px;color:#aac4da}
+.git-filename summary::after {content:'⌄'}
+.git-filename p {font:var(--text-sub)/1.5 var(--font-mono);max-height:75px;overflow:auto;padding:4px}
+.git-controls,.git-file {white-space:nowrap}
+.git-review>p {padding:4px 12px;overflow-wrap:anywhere}
+.git-patch {font:var(--text-sub)/1.7 var(--font-mono);white-space:pre;overflow:auto;tab-size:4;min-width:0;min-height:0;flex:1;margin:0;user-select:text;overscroll-behavior:contain;background:#0a1725;scrollbar-width:thin}
+.git-patch span {display:block;min-width:100%;width:max-content;padding:0 10px;color:#d9e8f5}
+.git-patch [data-kind=range],.git-patch [data-kind=path] {color:#a9c6e5;background:#142a42}
+.git-patch [data-kind=add] {color:#9deccf;background:#123732}
+.git-patch [data-kind=remove] {color:#ffb4ab;background:#3b2431}
+@media(max-width:370px){
+ .git-controls {flex-wrap:wrap}
+ .git-header {padding-inline:5px}
+ .task-archive .git-file button[data-name] {padding-inline:3px}
+}
+.git-file:has([aria-current=true]) {background:#153843;box-shadow:inset 2px 0 #70dfc8}
+.git-file button[aria-current=true] {text-decoration:underline;text-underline-offset:3px}
+.git-files {overflow-anchor:none}
+.git-review:focus-visible,.git-patch:focus-visible {outline:2px solid #9ae4d7;outline-offset:-2px}

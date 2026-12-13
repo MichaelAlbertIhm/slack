@@ -107,6 +107,18 @@ if(location.search.includes('huge-result')){
  for(let i=0;i<4;i++)tasks.push({id:'huge'+i,room_id:'a',agent_id:'work',state:'completed',title:'긴 점검 결과 '+i,
    result:{text:('검토 결과 🙂\n').repeat(22000)+'마지막 확인 '+i},created:Date.now()/1000+i});
 }
+const reviewRoot={task_id:'review',root:'C:/fixture',cwd:'C:/fixture',read_only:true,attribution:'current_worktree'};
+const reviewFiles=[
+ ['src/mobile/Composer.tsx','MM'],['app/styles.css',' M'],['tests/mobile/검색 결과.ts','R ','tests/query.ts'],
+ ['assets/icon.png','??'],['assets/bundle.js','??'],['tests/changes.txt',' M'],['src/mobile/empty.ts','A '],
+ ...Array.from({length:location.search.includes('many-files')?493:25},(_,i)=>['src/mobile/'+i+'/상세 보기 폴더/CompactComposerWithProjectAndTeamContext.ts',' M'])
+].map(([path,status,original_path])=>({path,status,original_path:original_path??null,staged:![' ','?'].includes(status[0]),unstaged:status[1]!==' '}));
+if(location.search.includes('git-review')){
+ const execution_checks=[['completed',0,1073],['failed',1,43],['completed',null,0],['completed',0,68],['declined',null,null]]
+  .map(([status,exitCode,durationMs],i)=>({id:'command-'+i,status,exitCode,durationMs}));
+ tasks.push({id:'review',room_id:'a',agent_id:'work',state:'completed',title:'모바일 입력창 수정',requester_name:'한결',elapsed_seconds:78,
+  can_inspect_changes:true,result:{text:'입력창 높이를 줄이고 폴드 화면 테스트를 추가했습니다. 일부 명령의 실패 원인을 확인해 주세요.',execution_checks},created:Date.now()/1000});
+}
 if(firstVisit){rooms.length=0;agents.length=0;}
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);
 const members=(id:string)=>agents.filter(a=>memberships.get(id)?.has(a.id));
@@ -140,6 +152,17 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(path==='/api/auth/logout'){authenticated=false;return {};}
  if(!authenticated)throw new ApiError(401,'로그인이 필요합니다.');
  if(owner!==me.id)throw new ApiError(409,'계정 변경','account_changed');
+ if(method==='GET'&&path==='/api/tasks/review/changes')return {...reviewRoot,files:reviewFiles,truncated:reviewFiles.length===500};
+ if(method==='GET'&&path.startsWith('/api/tasks/review/changes/diff?')){
+   const params=new URLSearchParams(path.split('?')[1]),name=params.get('path')||'',staged=params.get('staged')==='true';
+   if(location.search.includes('review-error'))throw new ApiError(409,'목록을 새로고침하세요.');
+   const binary=name.endsWith('.png'),large=name.endsWith('bundle.js'),truncated=large||name.endsWith('changes.txt');
+   const diff=['--- before/'+name,'+++ after/'+name,'@@ -1,3 +1,3 @@',' const active = true;',
+   '-const height = '+(staged?44:36)+';','+const height = '+(staged?36:28)+';',
+   ' const input = createComposerWithLongNameAndOptions(height, active, selectedRoom, taskId);',
+   ...Array.from({length:28},(_,i)=>['@@ -'+(i*9+10)+' +'+(i*9+10)+' @@','-export const mobile'+i+' = false;','+export const mobile'+i+' = true;']).flat()].join('\n');
+   return {...reviewRoot,path:name,staged,binary,truncated,diff:binary||large||name.endsWith('empty.ts')?'':diff};
+ }
  if(method==='GET'&&/^\/api\/tasks\/[^/]+$/.test(path)){const t=tasks.find(t=>t.id===path.split('/')[3]);if(!t)throw new ApiError(404,'작업 없음');return structuredClone(t);}
  if(method==='POST'&&/^\/api\/tasks\/[^/]+\/(stop|recover)$/.test(path.split('?')[0])){
   const t=tasks.find(t=>t.id===path.split('/')[3]);

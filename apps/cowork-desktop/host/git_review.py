@@ -96,6 +96,10 @@ def install(app, store, actor):
         selected = next((f for f in files if f['path'] == path), None)
         if selected is None:
             raise HTTPException(409, '현재 변경 목록에 없는 파일입니다. 목록을 새로고침하세요.')
+        if not selected['staged' if staged else 'unstaged']:
+            raise HTTPException(409, '선택한 비교 기준의 변경이 사라졌습니다. 목록을 새로고침하세요.')
+        if selected['status'] in ('DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU'):
+            raise HTTPException(409, '병합 충돌이 있는 파일입니다. 원본 저장소에서 확인하세요.')
         target = root / path
         if not target.resolve().is_relative_to(cwd) or target.is_symlink():
             raise HTTPException(403, '실행 경로 밖이나 심볼릭 링크의 내용은 표시하지 않습니다.')
@@ -115,10 +119,16 @@ def install(app, store, actor):
                 raise HTTPException(409, '파일이 변경됐거나 읽을 수 없습니다.') from None
         binary = b'\0' in before or b'\0' in after
         large = len(before) > MAX_FILE or len(after) > MAX_FILE
-        patch = '' if binary or large else ''.join(difflib.unified_diff(
-            before.decode('utf-8', 'replace').splitlines(keepends=True),
-            after.decode('utf-8', 'replace').splitlines(keepends=True),
-            fromfile='before/' + path, tofile='after/' + path))
+        patch = ''
+        if not binary and not large:
+            previous = selected['original_path'] if staged and selected['original_path'] else path
+            lines = difflib.unified_diff(
+                before.decode('utf-8', 'replace').splitlines(keepends=True),
+                after.decode('utf-8', 'replace').splitlines(keepends=True),
+                fromfile='before/' + previous, tofile='after/' + path)
+            # Mark unterminated lines so a deletion and addition never appear as one line.
+            patch = ''.join(line if line.endswith('\n') else line + '\n\\ No newline at end of file\n'
+                            for line in lines)
         return {'task_id': tid, 'path': path, 'staged': staged, 'binary': binary,
                 'truncated': large or len(patch) > 120_000, 'diff': patch[:120_000],
                 'attribution': 'current_worktree', 'read_only': True}

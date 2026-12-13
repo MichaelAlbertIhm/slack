@@ -13,9 +13,11 @@ test('wrong owner/room pages are discarded and recovery is sent only once while 
  const a=new TaskArchive(api,'owner','room');await a.load();assert.equal(a.page,null);a.selected=task('one');
  const work=a.act('recover');await a.act('recover');assert.equal(count,1);release({});await work;assert.equal(a.selected.state,'completed');
 });
+const scope={task_id:'first',read_only:true,attribution:'current_worktree'};
+const listing={...scope,files:[{path:'secret.txt',staged:true,unstaged:true},{path:'b',staged:false,unstaged:true}]};
 test('late diff is discarded after switching tasks',async()=>{
  let release;const api={request:async(m,p)=>p.includes('/diff?')?new Promise(r=>release=r):task('second')};
- const a=new TaskArchive(api,'owner','room');a.selected=task('first');const work=a.compare('secret.txt');await a.select('second');release({path:'secret.txt',diff:'old'});await work;assert.equal(a.diff,null);
+ const a=new TaskArchive(api,'owner','room');a.selected=task('first');a.changes=listing;const work=a.compare('secret.txt');await a.select('second');release({path:'secret.txt',diff:'old'});await work;assert.equal(a.diff,null);
 });
 
 test('an older poll cannot overwrite the refreshed completion',async()=>{
@@ -52,4 +54,32 @@ test('stop carries a server-side state guard and refreshes instead of retrying o
  }},'owner','room');
  a.selected=task('one','queued');await assert.rejects(a.act('stop','queued'),/conflict/);
  assert.deepEqual(sent,['/api/tasks/one/stop?expected_state=queued']);assert.equal(a.selected.state,'running');
+});
+test('fresh list invalidates a slow comparison and wins against a previous list',async()=>{
+ const jobs=[];const a=new TaskArchive({request:()=>new Promise(r=>jobs.push(r))},'owner','room');
+ a.selected=task('first');a.changes=listing;
+ const pending=a.compare('secret.txt'),first=a.inspect(),second=a.inspect();
+ jobs[2](listing);await second;jobs[1]({...scope,files:[]});await first;
+ jobs[0]({...scope,path:'secret.txt',diff:'+stale',staged:false});await pending;
+ assert.equal(a.changes,listing);assert.equal(a.diff,null);
+});
+test('comparison is scoped to current task, path and side, invalidated on failure or access loss',async()=>{
+ const ok={...scope,path:'secret.txt',diff:'+valid',staged:true};let response=ok;
+ const a=new TaskArchive({request:async()=>response},'owner','room');
+ a.selected=task('first');a.changes=listing;
+ await a.compare(ok.path,true);assert.equal(a.diff,ok);
+ for(const patch of [{path:'b'},{task_id:'other'},{staged:false},{read_only:false},{attribution:'task'}]){
+   response={...ok,...patch};await assert.rejects(a.compare(ok.path,true));assert.equal(a.diff,null);
+ }
+ await assert.rejects(a.compare('b',true));
+ response=ok;await a.compare(ok.path,true);
+ a.sync([{...task('first'),can_inspect_changes:false}]);assert.equal(a.changes,null);assert.equal(a.diff,null);
+ await assert.rejects(a.compare(ok.path,true));
+ a.selected=task('first');response={...listing,task_id:'other'};await assert.rejects(a.inspect());assert.equal(a.changes,null);
+});
+for (const status of [403,404,409]) test('access or folder change clears previous files and patch '+status,async()=>{
+ const api={request:async()=>{throw Object.assign(Error('no access'),{status});}};
+ const a=new TaskArchive(api,'owner','room');
+ a.selected=task('first');a.changes=listing;a.diff={...scope,path:'secret.txt',staged:true,diff:'old'};
+ await assert.rejects(a.compare('secret.txt',true));assert.equal(a.changes,null);assert.equal(a.diff,null);
 });

@@ -1,6 +1,6 @@
 import {onInputEnter} from './enter';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {Alert,Button,Drawer,Group,Loader,Text,TextInput} from '@mantine/core';
+import {Alert,Button,Drawer,Group,Loader,TextInput} from '@mantine/core';
 import {IconArrowLeft,IconChevronLeft,IconChevronRight,IconListCheck,IconRefresh,IconSearch,IconX} from '@tabler/icons-react';
 import type {Room,Task,Transport} from './api';
 import {TaskArchive} from './tasks';
@@ -8,6 +8,7 @@ import {taskCard} from './cards';
 import {characterImage} from './characters';
 import {useOverlayGuard} from './useOverlayGuard';
 import './tasks.css';
+import {CommandChecks,GitReview} from './TaskReview';
 import {ResultReader} from './ResultReader';
 import type {Workspace} from './workspace';
 
@@ -36,6 +37,7 @@ function Meta({task,live}:{task:Task;live:Room}){
 export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,initial,initialFilter='',onClose,onUpdated,onApproval,onProblem}:Props){
   const [,render]=useState(0);
   const archive=useMemo(()=>new TaskArchive(api,owner,room,()=>render(v=>v+1)),[api,owner,room,opened]);
+  const [review,setReview]=useState<TaskArchive|null>(null);
   const [browsing,setBrowsing]=useState(!initial);
   const [query,setQuery]=useState(''),[filter,setFilter]=useState('');
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -117,15 +119,26 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
     if(own===ticket.current){restoreFocus.current=true;setBrowsing(true);}
   });
   const refresh=()=>void run(async()=>{await archive.refresh();await onUpdated();});
-  const title=<div className="archive-heading">
+  const git=review===archive&&task?.can_inspect_changes&&!browsing;
+  const leaveReview=()=>{
+    if(archive.diff){archive.closeComparison();return;}
+    setReview(null);
+    requestAnimationFrame(()=>area.current?.querySelector<HTMLButtonElement>('.open-git')?.focus({preventScroll:true}));
+  };
+  const title=git?<div className="archive-heading">
+    <button aria-label={archive.diff?'변경 목록으로':'작업 상세로'} onClick={leaveReview}><IconArrowLeft size={20}/></button>
+    <span>{archive.diff?'파일 비교 · 읽기 전용':'Git 변경 파일'}</span>
+  </div>:<div className="archive-heading">
     {!browsing&&<button aria-label="작업 목록으로" disabled={busy} onClick={back}><IconArrowLeft size={20}/></button>}
     <span>{browsing?'작업 기록':'작업 상세'}</span>
     {busy&&<Loader size={16} aria-label="불러오는 중"/>}
     {!browsing&&!busy&&<button aria-label="상태 새로고침" onClick={refresh}><IconRefresh size={18}/></button>}
   </div>;
-  return <Drawer opened={opened} onClose={onClose} closeOnEscape={!suspended} trapFocus={!suspended} closeOnClickOutside={!suspended} title={title} position="right" size={640}
+  return <Drawer opened={opened} onClose={onClose} closeOnEscape={!suspended&&!git}
+    onKeyDownCapture={e=>{if(git&&!suspended&&e.key==='Escape'&&!e.nativeEvent.isComposing){e.stopPropagation();leaveReview();}}} trapFocus={!suspended} closeOnClickOutside={!suspended} title={title} position="right" size={640}
     closeButtonProps={{'aria-label':'작업 기록 닫기'}} classNames={{content:'archive-drawer',body:'task-archive'}}>
-    {error&&<Alert color="red" role="alert" withCloseButton onClose={()=>setError('')}>{error}</Alert>}
+    {git&&<div className="git-container"><GitReview archive={archive}/></div>}
+    {error&&!git&&<Alert color="red" role="alert" withCloseButton onClose={()=>setError('')}>{error}</Alert>}
     {browsing&&<div role="search" className="archive-search">
       <TextInput aria-label="제목, 요청 또는 결과 검색" placeholder="작업 검색" maxLength={200} value={query}
         onChange={e=>setQuery(e.currentTarget.value)} enterKeyHint="search" onKeyDown={onInputEnter(()=>search(query,filter),busy)}
@@ -135,7 +148,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
         {Object.entries(labels).map(([id,label])=><option key={id} value={id}>{label}</option>)}
       </select>
     </div>}
-    <div className="archive-scroll" ref={mountArea} role="region" aria-label={browsing?'작업 목록':'작업 내용'} tabIndex={0}
+    <div className="archive-scroll" hidden={!!git} ref={mountArea} role="region" aria-label={browsing?'작업 목록':'작업 내용'} tabIndex={0}
       onScroll={e=>{const el=e.currentTarget;setAtBottom(el.scrollHeight-el.scrollTop-el.clientHeight<24);}}>
       {browsing&&page&&live&&<>
         <div className="archive-count" role="status">
@@ -160,7 +173,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
             {task.elapsed_seconds!=null&&<span>경과 {duration(task.elapsed_seconds)}</span>}
           </div>}
         </header>
-        <TaskBody model={model} onRequest={onRequest} key={task.id} task={task} summary={view.summary} archive={archive} busy={busy} run={run} onUpdated={onUpdated}/>
+        <TaskBody inspect={()=>{setError('');setReview(archive);}} model={model} onRequest={onRequest} key={task.id} task={task} summary={view.summary} archive={archive} busy={busy} run={run} onUpdated={onUpdated}/>
       </>}
     </div>
     {browsing&&page&&(page.has_more||archive.cursors.length>1)&&<footer className="archive-pages">
@@ -168,17 +181,17 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
       <span>{archive.cursors.length}페이지</span>
       <button disabled={busy||!page.has_more} onClick={()=>void run(async()=>{await archive.next();resetPosition();})}>다음<IconChevronRight size={16}/></button>
     </footer>}
-    {!browsing&&view&&(view.approvalId||view.flowId)?<footer className="archive-review">
+    {!git&&!browsing&&view&&(view.approvalId||view.flowId)?<footer className="archive-review">
       <Button disabled={busy} onClick={()=>view.approvalId?onApproval(view.approvalId):onProblem(view.flowId)}>{view.action}</Button>
-    </footer>:!browsing&&typeof task?.result?.text==='string'&&overflow&&
+    </footer>:!git&&!browsing&&typeof task?.result?.text==='string'&&overflow&&
       <footer className="archive-pages archive-jump"><button onClick={()=>{
         const el=area.current;if(el)el.scrollTop=atBottom?0:el.scrollHeight;
       }}>{atBottom?'처음으로':'결과 끝으로'}</button></footer>}
   </Drawer>;
 }
 
-function TaskBody({model,onRequest,task,summary,archive,busy,run,onUpdated}:{
-  model:Workspace;onRequest:()=>void;task:Task;summary:string;archive:TaskArchive;busy:boolean;run:Run;onUpdated:()=>Promise<unknown>
+function TaskBody({inspect,model,onRequest,task,summary,archive,busy,run,onUpdated}:{
+  inspect:()=>void;model:Workspace;onRequest:()=>void;task:Task;summary:string;archive:TaskArchive;busy:boolean;run:Run;onUpdated:()=>Promise<unknown>
 }){
   const result=task.result;
   const text=typeof result?.text==='string'?result.text:'';
@@ -189,6 +202,10 @@ function TaskBody({model,onRequest,task,summary,archive,busy,run,onUpdated}:{
   const stopLabel=task.state==='queued'?'대기 취소':'실행 중지 요청';
   return <section className="archive-body">
     {reason&&<Alert color="orange">{reason}</Alert>}
+    {(Array.isArray(result?.execution_checks)||task.can_inspect_changes)&&<div className="review-tools">
+      {Array.isArray(result?.execution_checks)&&<CommandChecks checks={result.execution_checks}/>}
+      {task.can_inspect_changes&&<button className="open-git" disabled={busy} onClick={inspect}>Git 변경 보기 <IconChevronRight size={14}/></button>}
+    </div>}
     {text?task.state==='completed'?<ResultReader task={task} model={model} onRequest={onRequest}/>:<p className="archive-result">{text}</p>:!reason&&<p className="archive-note">{summary}</p>}
     {task.can_recover&&<div>
       <Button disabled={busy||archive.busy} onClick={()=>void run(async()=>{await archive.act('recover');await onUpdated();})}>저장된 실행 결과 복구</Button>
@@ -201,9 +218,5 @@ function TaskBody({model,onRequest,task,summary,archive,busy,run,onUpdated}:{
           setConfirmation('');await archive.act('stop',confirmation);await onUpdated();
         })}>{stopLabel}</Button></Group>
     </div>:<button className="archive-stop" disabled={busy||archive.busy} onClick={()=>setConfirmation(task.state)}>{stopLabel}</button>)}
-      {Array.isArray(result?.execution_checks)&&<details><summary>관측된 명령 실행 상태 · {(result.execution_checks as unknown[]).length}건</summary><Text size="xs" c="dimmed">명령 종료 상태이며 테스트 통과를 뜻하지는 않습니다.</Text><pre className="live-json">{JSON.stringify(result.execution_checks,null,2)}</pre></details>}
-      {task.can_inspect_changes&&<Button variant="default" disabled={busy} onClick={()=>void run(()=>archive.inspect())}>Git 변경 파일 검토</Button>}
-      {archive.changes&&<><Alert color="gray" title="현재 작업 폴더의 변경 · 읽기 전용"><Text size="xs">이 작업이 만든 변경만을 뜻하지 않습니다. 다른 작업의 변경도 포함될 수 있습니다.</Text><Text size="xs" style={{overflowWrap:'anywhere'}}>{archive.changes.cwd}</Text></Alert>{archive.changes.files.length===0&&<Text size="sm">현재 변경 파일이 없습니다.</Text>}{archive.changes.truncated&&<Text c="orange" size="xs">처음 500개 파일만 표시합니다.</Text>}{archive.changes.files.map(f=><Group key={f.path} justify="space-between"><Text size="sm" style={{overflowWrap:'anywhere',flex:1}}>{f.status} {f.path}</Text>{f.staged&&<Button size="xs" variant="default" disabled={busy} onClick={()=>void run(()=>archive.compare(f.path,true))}>스테이징 비교</Button>}{f.unstaged&&<Button size="xs" variant="default" disabled={busy} onClick={()=>void run(()=>archive.compare(f.path,false))}>작업 파일 비교</Button>}</Group>)}</>}
-      {archive.diff&&<section><Text size="sm" fw={600}>{archive.diff.path}</Text>{archive.diff.binary?<Text size="sm">바이너리 파일은 본문을 비교하지 않습니다.</Text>:<pre className="live-json" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:480,overflow:'auto'}}>{archive.diff.diff||'표시할 텍스트 차이가 없습니다.'}</pre>}{archive.diff.truncated&&<Text size="xs" c="orange">크기 제한으로 전체 차이를 표시하지 않았습니다.</Text>}</section>}
   </section>;
 }
