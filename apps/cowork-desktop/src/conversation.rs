@@ -877,6 +877,23 @@ impl Desktop {
                 return;
             }
         };
+        let pinned = self.chat.mode && !self.chat.history_chat_id.is_empty();
+        if pinned {
+            if self.drafts.room != self.room_id() || !self.chat.sync.atomic {
+                self.notice = "초안 동기화를 확인하세요. 최신 호스트가 필요합니다.".into();
+                cx.notify();
+                return;
+            }
+            let Some(revision) = self.chat.sync.send_revision(&self.current_draft(cx)) else {
+                self.autosave_drafts(true, cx);
+                self.notice =
+                    "초안 저장과 충돌 확인을 마친 뒤 다시 보내세요. 아직 전송하지 않았습니다."
+                        .into();
+                cx.notify();
+                return;
+            };
+            payload["draft_revision"] = json!(revision);
+        }
         let signature = format!("{}:{}:{}", self.room_id(), self.chat.mode, payload);
         if signature != self.chat.signature {
             self.chat.signature = signature;
@@ -907,6 +924,7 @@ impl Desktop {
             cx,
         );
         if self.pending {
+            self.chat.sync.submitting = pinned;
             self.pending_chat_room = self.room_id();
         }
     }
@@ -1549,6 +1567,17 @@ impl Desktop {
                         "chat-submit",
                         if self.pending {
                             "전송 중…"
+                        } else if self.chat.mode
+                            && !self.chat.history_chat_id.is_empty()
+                            && !self.chat.sync.settled(&self.current_draft(cx))
+                        {
+                            if self.chat.sync.recovered.is_some()
+                                || !self.chat.sync.error.is_empty()
+                            {
+                                "초안 확인"
+                            } else {
+                                "저장 중…"
+                            }
                         } else if contains_imported_text(&self.conversation_text(cx)) {
                             "공개 범위 확인"
                         } else if self.chat.mode && inspection_only {

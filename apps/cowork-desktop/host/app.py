@@ -965,7 +965,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 tasks.append(task_view(t, user['id'], room['owner_id'], positions))
             result_digest = digest.hexdigest()
             unchanged = not include_messages and hmac.compare_digest(known_results.encode(),result_digest.encode())
-            draft = store.drafts.read(c, rid, user['id'])
+            draft = {**store.drafts.read(c, rid, user['id']), 'consume_on_send': True}
             visible = {t['id']:t['result'] for t in tasks}
             scoreboard = store.scoreboard.board(c,rid,visible)
             scoreboard['assessments'] = store.assessment.rows(c,rid)

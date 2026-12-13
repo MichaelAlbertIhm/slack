@@ -4,6 +4,8 @@ use super::*;
 pub(super) struct Sync {
     pub loaded: bool,
     pub revision: u64,
+    pub atomic: bool,
+    pub submitting: bool,
     saved: Value,
     observed: Value,
     changed: Instant,
@@ -16,6 +18,8 @@ impl Default for Sync {
         Self {
             loaded: false,
             revision: 0,
+            atomic: false,
+            submitting: false,
             saved: Value::Null,
             observed: Value::Null,
             changed: Instant::now(),
@@ -32,6 +36,7 @@ impl Sync {
             self.changed = Instant::now();
         }
         if !self.loaded
+            || self.submitting
             || self.inflight.is_some()
             || !self.error.is_empty()
             || self.recovered.is_some()
@@ -43,7 +48,49 @@ impl Sync {
         Some(content.clone())
     }
     pub fn settled(&self, content: &Value) -> bool {
-        self.loaded && self.saved == *content && self.inflight.is_none() && self.recovered.is_none()
+        self.loaded
+            && !self.submitting
+            && self.saved == *content
+            && self.inflight.is_none()
+            && self.recovered.is_none()
+    }
+    pub fn send_revision(&self, current: &Value) -> Option<u64> {
+        (self.atomic && self.revision > 0 && self.error.is_empty() && self.settled(current))
+            .then_some(self.revision)
+    }
+    pub fn consumed(&mut self) {
+        if !std::mem::take(&mut self.submitting) {
+            return;
+        }
+        // The host increments the exact accepted revision once. A concurrent
+        // newer save will be detected by the next snapshot or conditional PUT.
+        self.revision += 1;
+        for field in ["text", "source_task", "source_message", "history_chat_id"] {
+            self.saved[field] = json!("");
+        }
+        if let Some(content) = self.saved.as_object_mut() {
+            content.remove("history_version");
+        }
+        self.saved["selection_start"] = json!(0);
+        self.saved["selection_end"] = json!(0);
+        self.saved["reversed"] = json!(false);
+        self.saved["scroll"] = json!(0.);
+    }
+    fn observe_remote(&mut self, incoming: &Value, current: &Value) {
+        let revision = incoming["revision"].as_u64().unwrap_or(0);
+        if revision <= self.revision
+            || self.submitting
+            || self.inflight.is_some()
+            || self.recovered.is_some()
+        {
+            return;
+        }
+        self.revision = revision;
+        self.saved = incoming["content"].clone();
+        self.error.clear();
+        if &self.saved != current {
+            self.recovered = Some(self.saved.clone());
+        }
     }
     fn accepted(&mut self, result: &Value) {
         if let Some(sent) = self.inflight.take() {
@@ -52,6 +99,19 @@ impl Sync {
         self.revision = result["revision"].as_u64().unwrap_or(self.revision);
         self.error.clear();
     }
+}
+
+pub(super) fn matches_receipt(reply: &Value, owner: &str, room: &str, id: &str) -> bool {
+    !owner.is_empty()
+        && !id.is_empty()
+        && !room.is_empty()
+        && reply["owner_id"] == owner
+        && reply["room_id"] == room
+        && reply["client_id"] == id
+        && reply["kind"] == "collaborations"
+        && ["id", "message_id", "task_id"]
+            .iter()
+            .all(|key| !text(&reply["receipt"], key).is_empty())
 }
 
 fn has_draft(value: &Value) -> bool {
@@ -151,15 +211,21 @@ impl Desktop {
         }
     }
     pub(super) fn load_draft(&mut self, saved: &Value, cx: &mut Context<Self>) {
-        if self.chat.sync.loaded || saved.is_null() {
+        if saved.is_null() {
             return;
         }
         let current = self.current_draft(cx);
+        self.chat.sync.atomic = saved["consume_on_send"] == true;
+        if self.chat.sync.loaded {
+            self.chat.sync.observe_remote(saved, &current);
+            return;
+        }
+        let reloading = self.chat.sync.revision > 0;
         self.chat.sync.loaded = true;
         self.chat.sync.revision = saved["revision"].as_u64().unwrap_or(0);
         self.chat.sync.saved = saved["content"].clone();
         if self.chat.sync.revision > 0
-            && has_draft(&saved["content"])
+            && (reloading || has_draft(&saved["content"]))
             && has_draft(&current)
             && current != saved["content"]
         {
@@ -271,21 +337,23 @@ impl Desktop {
                 .flex_col()
                 .gap_2()
                 .child(caption(
-                    "이 대화에 저장된 초안이 있습니다. 자동으로 덮어쓰지 않았습니다.",
+                    "다른 화면에서 변경하거나 보낸 초안이 있습니다. 두 버전을 확인하세요.",
                 ))
                 .child(
                     div()
                         .flex()
                         .gap_2()
-                        .child(button("draft-recover", "저장된 초안 불러오기").on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                // Keep the current draft available for a reversible swap.
-                                let current = this.current_draft(cx);
-                                this.apply_draft(&saved, cx);
-                                this.chat.sync.recovered = Some(current);
-                                cx.notify();
-                            }),
-                        ))
+                        .child(
+                            button("draft-recover", "다른 버전 보기").on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    // Keep the current draft available for a reversible swap.
+                                    let current = this.current_draft(cx);
+                                    this.apply_draft(&saved, cx);
+                                    this.chat.sync.recovered = Some(current);
+                                    cx.notify();
+                                },
+                            )),
+                        )
                         .child(button("draft-keep", "현재 초안 사용").on_click(cx.listener(
                             |this, _, _, cx| {
                                 this.chat.sync.recovered = None;
@@ -340,6 +408,44 @@ mod tests {
         assert!(clean.get("history_version").is_none());
     }
     use serde_json::json;
+    #[test]
+    fn pending_attachment_holds_only_its_save_and_cannot_skip_a_later_version() {
+        let mut sync = Sync::default();
+        let first = json!({"text":"original","recipient":"worker","history_chat_id":"private","history_version":"v1"});
+        sync.loaded = true;
+        sync.revision = 5;
+        sync.saved = first.clone();
+        assert_eq!(sync.send_revision(&first), None);
+        sync.atomic = true;
+        let next = json!({"text":"newer input"});
+        assert_eq!(sync.send_revision(&next), None);
+        assert_eq!(sync.send_revision(&first), Some(5));
+        sync.submitting = true;
+        assert!(sync.prepare(&next, true).is_none());
+        sync.consumed();
+        sync.consumed();
+        assert_eq!(sync.revision, 6);
+        assert_eq!(sync.saved["recipient"], "worker");
+        assert_eq!(sync.saved["history_chat_id"], "");
+        assert!(sync.saved.get("history_version").is_none());
+        assert_eq!(sync.prepare(&next, true), Some(next.clone()));
+        let other = json!({"text":"other tab"});
+        sync.observe_remote(&json!({"revision":7,"content":other}), &next);
+        assert_eq!(sync.recovered, Some(other));
+        assert!(sync.prepare(&next, true).is_none());
+        assert_eq!(sync.send_revision(&next), None);
+    }
+    #[test]
+    fn desktop_receipts_must_match_owner_room_kind_and_key() {
+        let receipt = json!({"owner_id":"a","room_id":"r","client_id":"key","kind":"collaborations",
+            "receipt":{"id":"flow","message_id":"message","task_id":"task"}});
+        assert!(super::matches_receipt(&receipt, "a", "r", "key"));
+        for field in ["owner_id", "room_id", "kind", "client_id", "receipt"] {
+            let mut wrong = receipt.clone();
+            wrong[field] = serde_json::Value::Null;
+            assert!(!super::matches_receipt(&wrong, "a", "r", "key"));
+        }
+    }
     #[test]
     fn save_receipt_does_not_accept_newer_unsent_edits() {
         let mut sync = Sync::default();

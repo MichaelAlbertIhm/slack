@@ -56,7 +56,14 @@ impl DraftBook {
 
 pub(super) fn acknowledge(chat: &mut conversation::Conversation, input: &mut String) {
     // Clear only the accepted draft, never edits made while the request was in flight.
-    if *input == chat.sent_text {
+    chat.sync.consumed();
+    chat.signature.clear();
+    chat.request_key.clear();
+    if *input == chat.sent_text
+        && chat
+            .sent_attachment
+            .is_none_or(|sent| sent == chat.attachment_change)
+    {
         input.clear();
         chat.editor = None;
     }
@@ -306,7 +313,10 @@ mod tests {
         assert!(chat.has_reference()); // plain message
         chat.sent_attachment = Some(chat.attachment_change);
         chat.restore_history(&data);
+        chat.sent_text = body.clone();
         acknowledge(&mut chat, &mut body);
+        assert_eq!(body, "next");
+        chat.sent_text = "sent".into();
         assert!(chat.has_reference()); // same item explicitly attached again
         chat.sent_attachment = Some(chat.attachment_change);
         acknowledge(&mut chat, &mut body);

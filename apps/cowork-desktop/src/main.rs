@@ -93,6 +93,7 @@ enum Command {
     Refresh,
     Sessions,
     Request {
+        owner: String,
         method: String,
         path: String,
         body: Value,
@@ -135,12 +136,33 @@ fn worker(
                 }
             }
             Ok(Command::Request {
+                owner,
                 method,
                 path,
                 body,
                 kind,
             }) => {
-                let result = client.request(&method, &path, body);
+                let lookup = if kind == "collaboration" && body["draft_revision"].is_u64() {
+                    path.strip_suffix("/collaborations").and_then(|base| {
+                        let rid = base.strip_prefix("/api/rooms/")?;
+                        Some((rid.to_owned(), text(&body, "client_id")))
+                    })
+                } else {
+                    None
+                };
+                let result = client.request(&method, &path, body).or_else(|error| {
+                    if let Some((rid, id)) = lookup {
+                        // Never submit again here. If IPC itself is down, the
+                        // original error remains and the user's text is retained.
+                        if let Ok(reply) = client.get(&format!(
+                            "/api/rooms/{rid}/receipts?kind=collaborations&client_id={id}"
+                        )) && drafts::matches_receipt(&reply, &owner, &rid, &id)
+                        {
+                            return Ok(reply["receipt"].clone());
+                        }
+                    }
+                    Err(error)
+                });
                 let update = match result {
                     Ok(v) => {
                         if kind == "room" {
@@ -464,6 +486,7 @@ impl Desktop {
             return;
         }
         match self.tx.try_send(Command::Request {
+            owner: text(&self.auth["me"], "id"),
             method: method.into(),
             path,
             body,
@@ -938,6 +961,14 @@ impl Desktop {
                 Update::Error(message, mutation) => {
                     self.notice = message;
                     if mutation {
+                        if !self.pending_chat_room.is_empty() {
+                            let room = std::mem::take(&mut self.pending_chat_room);
+                            if room == self.drafts.room {
+                                self.chat.sync.submitting = false;
+                            } else if let Some((chat, _)) = self.drafts.entries.get_mut(&room) {
+                                chat.sync.submitting = false;
+                            }
+                        }
                         self.pending = false;
                     } else {
                         self.online = false;

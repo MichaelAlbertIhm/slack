@@ -114,3 +114,40 @@ def test_google_accounts_never_merge_by_email_or_adopt_legacy_owner(tmp_path):
         assert (await host.request('GET', '/api/state'))['status'] == 401
         host.close_identity()
     asyncio.run(run())
+
+def test_desktop_receipt_matches_the_committed_attachment(tmp_path):
+    async def run():
+        host = DesktopHost(tmp_path, worker=False, google=VerifiedGoogle())
+        async with host.app.router.lifespan_context(host.app):
+            await sign_in(host)
+            async def call(method, path, body=None):
+                result = await host.request(method, path, body)
+                assert result['status'] == 200, result
+                return result['body']
+            owner = (await call('GET', '/api/state'))['me']['id']
+            aid = (await call('POST', '/api/agents', {'name': '윤서', 'role': '검토'}))['id']
+            rid = (await call('POST', '/api/rooms', {'name': '공유 작업실', 'agents': [aid]}))['id']
+            room = '/api/rooms/' + rid
+            pid, cid = 'a' * 32, 'b' * 32
+            transcript = {'messages': [{'role': 'user', 'text': 'private sample'}]}
+            with host.app.state.store.db(True) as db:
+                db.execute('INSERT INTO history_projects VALUES(?,?,?,?,?)', (pid, owner, 'test', rid, 'sample'))
+                db.execute('INSERT INTO history_chats VALUES(?,?,?,?,?,?,?,?,?,?)',
+                           (cid, owner, pid, 'source', 'codex', '51', 'sample', json.dumps(transcript), 1, 'test'))
+            assert (await call('GET', room))['draft']['consume_on_send'] is True
+            version = (await call('GET', '/api/history/chats/' + cid))['history_version']
+            ref = {'history_chat_id': cid, 'history_version': version, 'text': '검토 요청'}
+            content = {**ref, 'mode': True, 'recipient': aid}
+            saved = await call('PUT', room + '/draft', {'owner_id': owner, 'revision': 0, 'content': content})
+            payload = {**ref, 'agent_id': aid, 'client_id': 'native-attachment', 'draft_revision': saved['revision']}
+            sent = await call('POST', room + '/collaborations', payload)
+            receipt = await call('GET', room + '/receipts?kind=collaborations&client_id=native-attachment')
+            assert receipt['owner_id'] == owner and receipt['room_id'] == rid
+            assert receipt['receipt']['task_id'] == sent['task_id']
+            assert (await call('GET', room + '/receipts?kind=collaborations&client_id=native-other'))['receipt'] is None
+            after = (await call('GET', room))['draft']
+            assert after['revision'] == saved['revision'] + 1
+            assert not after['content']['history_chat_id'] and not after['content']['text']
+            assert (await host.request('POST', room + '/collaborations', {**payload, 'client_id': 'native-new'}))['status'] == 409
+            assert len((await call('GET', room))['collaborations']) == 1
+    asyncio.run(run())
