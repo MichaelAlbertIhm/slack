@@ -12,6 +12,7 @@ import {TabRoom} from './tab-room';
 import {LayoutLayers} from './LayoutLayers';
 import type {ApiKind} from './api';
 import {LocalSettings,ModelChooser} from './LocalSettings';
+import {ChatSettings} from './ChatSettings';
 import {CodexSettings} from './CodexSettings';
 import {HistoryPanel} from './HistoryPanel';
 import {ModerationPanel} from './ModerationPanel';
@@ -129,6 +130,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
   const [,render]=useState(0);const [error,setError]=useState('');
   const connectDraft=useRef<Workspace['draft']>(undefined);
   const [models,setModels]=useState<'choose'|ApiKind|''>('');
+  const [chat,setChat]=useState<'claude'|'orca'|''>('');
   const [codexOpen,setCodexOpen]=useState(false);const [menu,setMenu]=useState(false);const [rail,setRail]=useState(false);const [newRoom,setNewRoom]=useState(false);const [startImport,setStartImport]=useState(false);
   const [selectedTask,setSelectedTask]=useState<Pick<Task,'id'>|null>(null);const [agentSelection,setSelectedAgent]=useState<ProfileOrigin|null>(null);
   const [team,setTeam]=useState(false);
@@ -288,7 +290,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
   const rooms=model.state?.rooms??[];
   const tags=React.useMemo(()=>tagsFor(rooms),[rooms]);
   const title=room?fullName({...room.room,tag:tags.get(room.room.id)}):'';
-  const blocking=!!(searchRoom||approvalId||flowId||newRoom||team||rail||models||codexOpen||tasksOpen||selectedTask||attentionOpen||historyOpen||agentSelection);
+  const blocking=!!(searchRoom||approvalId||flowId||newRoom||team||rail||models||chat||codexOpen||tasksOpen||selectedTask||attentionOpen||historyOpen||agentSelection);
   const previousMobile=useRef(mobile);
   React.useLayoutEffect(()=>{
     const folded=previousMobile.current===false&&mobile;
@@ -305,7 +307,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
     {!standalone&&<RoomList trail={trail} rooms={rooms.map(r=>r.id===room?.room.id?{...r,participants:agents}:r)}
       tags={tags} enabled={!blocking&&(!mobile||menu)} active={model.selected} busy={model.busy} onOpen={selectRoom}/>}
     <div className="nav-footer"><Group justify="space-between" wrap="nowrap"><Text size="sm" truncate>{accountName}</Text>{mobile&&<LayoutLayers/>}</Group>
-      <Group gap={4}>{(!room||agents.length>0||room.tasks.length>0||room.messages.length>0||!canPlace)&&<Button variant="subtle" color="gray" onClick={()=>{setMenu(false);setModels('choose');}}>모델 연결</Button>}<Button variant="subtle" color="gray" onClick={onLogout}>로그아웃</Button></Group>
+      <Group gap={4}>{(!room||agents.length>0||room.tasks.length>0||room.messages.length>0||!canPlace)&&<Button variant="subtle" color="gray" onClick={()=>{setMenu(false);setModels('choose');}}>계정·대화 연결</Button>}<Button variant="subtle" color="gray" onClick={onLogout}>로그아웃</Button></Group>
     </div></>;
   return <><AppShell className="dorka ship live" header={{height:'max(36px, 1.5rem)'}} navbar={{width:'var(--shell-sidebar)',breakpoint:'sm',collapsed:{mobile:true,desktop:standalone}}} aside={{width:'var(--shell-rail)',breakpoint:1280,collapsed:{mobile:true,desktop:!room}}} padding={0} transitionDuration={0}>
     <AppShell.Header><Group h="100%" px={16} wrap="nowrap">
@@ -339,7 +341,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
           {(start.setup==='connect'?['connect','place']:['place','connect']).map(action=>
             <Button key={action} variant={action===start.setup?'filled':'light'}
               onClick={action==='connect'?()=>setModels('choose'):()=>setTeam(true)}>
-              {action==='connect'?'모델 연결':'작업자 배치'}
+              {action==='connect'?'계정·대화 연결':'작업자 배치'}
             </Button>)}
         </div>}
         {start.action&&<Button onClick={()=>start.agent?assignAgent(start.agent):pickWorker()}>{start.action}</Button>}
@@ -368,11 +370,13 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
   {room&&flowId&&<ModerationPanel key={flowId} id={flowId} room={room} model={model} onClose={()=>setFlowId('')}
     onTask={task=>{setFlowId('');setAttentionOpen(false);setSelectedAgent(null);setSelectedTask(task);}}/>}
   <ModelChooser model={model} opened={models==='choose'} onClose={()=>{setModels('');if(connectDraft.current===draft)picker.current?.focus();connectDraft.current=undefined;}}
-    onCodex={()=>{connectDraft.current=undefined;setModels('');setCodexOpen(true);}} onLocal={kind=>setModels(kind)}/>
+    onChat={service=>{connectDraft.current=undefined;setModels('');setChat(service);}} onCodex={()=>{connectDraft.current=undefined;setModels('');setCodexOpen(true);}} onLocal={kind=>setModels(kind)}/>
   {models&&models!=='choose'&&<LocalSettings key={models} kind={models} demo={demo} model={model} onClose={()=>{setModels('');connectDraft.current=undefined;}} onPlaced={id=>{
     setModels('');const origin=connectDraft.current;connectDraft.current=undefined;
     if(origin&&origin===draft)assignAgent(id);else openProfile(id);
   }}/>}
+  {(['claude','orca'] as const).map(service=><ChatSettings key={service} model={model} service={service} demo={demo}
+    opened={chat===service} onClose={()=>setChat('')} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>)}
   <CodexSettings demo={demo} model={model} opened={codexOpen} onClose={()=>setCodexOpen(false)} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
   <HistoryPanel model={model} opened={historyOpen} startImport={startImport} onNewRoom={first?()=>{setHistoryOpen(false);create();}:undefined} reference={historyReference} onClose={closeHistory} onRequest={()=>requestAnimationFrame(()=>composer.current?.focus())}/>
   <NewRoomDialog model={model} opened={newRoom} onClose={()=>setNewRoom(false)} onExpired={onExpired}/>

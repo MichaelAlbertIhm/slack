@@ -11,6 +11,7 @@ const folder=(path:string)=>path?.replaceAll('\\','/').split('/').filter(Boolean
 export function CodexSettings({model,opened,onClose,onRequest,demo}:Props){
   const [,render]=useState(0);
   const [flow]=useState(()=>new CodexSetup(model,()=>render(v=>v+1)));
+  const [watch,setWatch]=useState(0);
   const [query,setQuery]=useState('');
   const [browsing,setBrowsing]=useState(false);
   const [newThread,setNewThread]=useState(false);
@@ -22,25 +23,43 @@ export function CodexSettings({model,opened,onClose,onRequest,demo}:Props){
   const selection=flow.selectedTarget;
   const pending=flow.deployRequest.pending,creating=flow.createRequest.pending;
   const locked=flow.busy||!!pending||!!creating;
-  const own=model.state?.agents.filter(a=>a.owner_id===model.owner)??[];
+  const own=model.state?.agents.filter(a=>a.owner_id===model.owner&&(a.id===flow.bound?.id||!a.chat_paused&&a.binding?.provider!=='claude_code'))??[];
   const account=connection?.account.email||connection?.account.type||connection?.name;
   const choose=(id:string)=>{
     if(locked)return;
-    flow.chooseConnection(id);
+    setWatch(0);flow.chooseConnection(id);
     setQuery('');setBrowsing(false);setAccountOpen(false);setNewThread(false);
   };
   useEffect(()=>{
     if(!opened||locked)return;
     const current=connection?.id??(connections.length===1?connections[0].id:'');
     choose(current);
+    if(!current)flow.mode='isolated';
   },[opened]);
   const run=(fn:()=>Promise<unknown>)=>void flow.run(fn);
   const change=(action:()=>void)=>{action();flow.notify();};
   const check=()=>run(async()=>{
     setQuery('');setBrowsing(false);setNewThread(false);
-    if(!flow.selected)await flow.create();else await flow.checkAccount();
+    setWatch(0);
+    if(flow.selected)await flow.checkAccount();
+    else if(flow.mode==='isolated'&&!creating){
+      await flow.startLogin();
+      if(!flow.checked&&flow.info&&flow.connection?.status==='login_required')setWatch(Date.now()+90000);
+    }else await flow.create();
     if(flow.checked){setAccountOpen(false);await flow.loadTargets();}
   });
+  useEffect(()=>{
+    if(!opened||!watch||flow.checked||flow.busy||flow.error||!flow.selected)return;
+    const id=window.setTimeout(()=>{
+      if(Date.now()>watch){setWatch(0);return;}
+      run(async()=>{
+        await flow.checkAccount();
+        if(flow.checked){setWatch(0);setAccountOpen(false);await flow.loadTargets();}
+        else flow.info='PC 브라우저 승인 대기 중…';
+      });
+    },demo?600:3500);
+    return ()=>window.clearTimeout(id);
+  },[opened,watch,flow.busy,flow.checked,flow.selected,flow.error]);
   const posted=flow.deployed&&flow.bound?.id===flow.deployed&&flow.participant&&!flow.participant.draining&&flow.deployedRoom===room?.id;
   const actionId=posted?flow.deployed:flow.readyWorker;
   const plan=actionId?flow.plan:null;
@@ -67,8 +86,8 @@ export function CodexSettings({model,opened,onClose,onRequest,demo}:Props){
   const close=()=>{if(!flow.busy)onClose();};
   function primary(){
     if(pending)return <Button loading={flow.busy} onClick={()=>run(()=>flow.deploy())}>배치 다시 확인</Button>;
-    if(!flow.selected)return <Button loading={flow.busy} disabled={!creating&&(!flow.name.trim()||!flow.cwd.trim()||alreadyUsed)}
-      onClick={check}>{creating?'같은 연결 재시도':'연결 확인'}</Button>;
+    if(!flow.selected)return <Button loading={flow.busy} disabled={!creating&&(!flow.name.trim()||alreadyUsed)}
+      onClick={check}>{creating?'같은 연결 재시도':flow.mode==='existing'?'PC 계정 확인':demo?'예시 로그인':'PC 브라우저 로그인'}</Button>;
     if(!flow.checked)return <Button loading={flow.busy} onClick={check}>계정 확인</Button>;
     if(creatingThread)return <Button loading={flow.busy} onClick={()=>run(async()=>{
       await flow.newTarget();setNewThread(false);setBrowsing(false);setQuery('');
@@ -95,22 +114,23 @@ export function CodexSettings({model,opened,onClose,onRequest,demo}:Props){
         </select></label>}
       {!flow.selected?<section className="codex-new">
         <div className="codex-tabs" role="group" aria-label="로그인 방식">
+          <button disabled={locked} aria-pressed={flow.mode==='isolated'} onClick={()=>change(()=>flow.mode='isolated')}>새로 로그인</button>
           <button disabled={locked} aria-pressed={flow.mode==='existing'} onClick={()=>change(()=>flow.mode='existing')}>이 PC의 Codex</button>
-          <button disabled={locked} aria-pressed={flow.mode==='isolated'} onClick={()=>change(()=>flow.mode='isolated')}>별도 계정</button>
         </div>
-        <p>{demo?'체험판은 PC 계정이나 실제 대화에 접근하지 않습니다.':flow.mode==='existing'?'Dorka가 실행 중인 PC의 Codex 계정을 사용합니다.':'연결 후 PC 브라우저에서 Codex에 로그인하세요.'}</p>
-        {alreadyUsed?<button className="codex-option" disabled={locked} onClick={()=>choose(connections.find(c=>c.mode==='existing')!.id)}>저장된 PC 연결 열기</button>:<>
+        <p>{demo?'체험판은 PC 계정이나 실제 대화에 접근하지 않습니다.':flow.mode==='existing'?'PC 소유자 또는 Codex와 이메일이 같은 Google 계정으로 기존 대화를 찾습니다.':'PC 브라우저에서 ChatGPT 계정으로 승인하세요. 기존 PC 대화는 ‘이 PC의 Codex’에서 찾을 수 있습니다.'}</p>
+        {alreadyUsed?<button className="codex-option" disabled={locked} onClick={()=>choose(connections.find(c=>c.mode==='existing')!.id)}>저장된 PC 연결 열기</button>:<details className="codex-location">
+          <summary>연결 이름 · 새 대화 폴더</summary>
           <label className="codex-field"><span>이름</span>
             <input aria-label="연결 이름" value={flow.name} disabled={locked} maxLength={80} onChange={e=>change(()=>flow.name=e.currentTarget.value)}/>
           </label>
           <label className="codex-field"><span>PC 폴더</span>
-            <input aria-label="프로젝트 폴더" className="codex-path" placeholder="C:/Projects/my-project" value={flow.cwd} disabled={locked}
+            <input aria-label="프로젝트 폴더" className="codex-path" placeholder="비워 두면 내 전용 폴더" value={flow.cwd} disabled={locked}
               maxLength={1000} spellCheck={false} autoCapitalize="none" onChange={e=>change(()=>flow.cwd=e.currentTarget.value)}/>
           </label>
           {(project?.path||demo)&&<button className="codex-suggestion" disabled={locked} onClick={()=>change(()=>flow.cwd=project?.path||'C:/fixture')}>
             <IconFolder size={14}/>{project?.path?'이 프로젝트 폴더 사용':'예시 폴더 사용'}<small>{project?.path||'C:/fixture'}</small>
           </button>}
-        </>}
+        </details>}
       </section>:<>
         <button className="codex-row" aria-expanded={accountOpen||!flow.checked} aria-label="연결 계정과 폴더" disabled={locked||!flow.checked} onClick={openAccount}>
           <span>{connection?.mode==='existing'?'이 PC':'별도 계정'}</span><strong>{account||'저장된 연결'}</strong>
@@ -120,7 +140,7 @@ export function CodexSettings({model,opened,onClose,onRequest,demo}:Props){
           {accountOpen&&connection?.account.email&&<p>{connection.account.email}{connection.account.planType?' · '+connection.account.planType:''}</p>}
           <p>연결 폴더 <span className="codex-path">{connection?.cwd||'불러오기 필요'}</span></p>
           {flow.checked?<button disabled={locked} onClick={check}>계정 다시 확인</button>:connection?.mode==='isolated'?
-            <button disabled={locked} onClick={()=>run(()=>flow.login())}>PC 브라우저 로그인</button>:
+            <button disabled={locked||!!watch&&!flow.error} onClick={()=>run(async()=>{await flow.login();setWatch(Date.now()+90000);})}>{watch&&!flow.error?'승인 대기 중':demo?'예시 로그인':'PC 브라우저 로그인'}</button>:
             <p>이 PC의 로그인은 Codex 앱에서 관리합니다.</p>}
         </section>}
         {flow.checked&&<>
@@ -131,7 +151,9 @@ export function CodexSettings({model,opened,onClose,onRequest,demo}:Props){
                 onClick={()=>setNewThread(!newThread)}>{creatingThread?'목록으로':'+ 새 대화'}</button>
             </div>
             {creatingThread?<p>새 대화를 만들 폴더<br/><span className="codex-path">{connection?.cwd}</span></p>:<>
-              <p>{demo?'예시 대화입니다. 실제 모델은 실행되지 않습니다.':'선택한 대화에 다음 요청이 이어집니다. 기록 열람은 대화 메뉴를 이용하세요.'}</p>
+              <p>{demo?'예시 대화입니다. 실제 모델은 실행되지 않습니다.':'선택한 Codex 대화에 다음 요청이 이어집니다.'}</p>
+              {flow.listed&&!flow.targets.length&&connection?.mode==='isolated'&&<button disabled={locked}
+                onClick={()=>{const existing=connections.find(c=>c.mode==='existing');choose(existing?.id??'');change(()=>flow.mode='existing');}}>이 PC의 Codex 대화 찾기</button>}
               <TextInput aria-label="Codex 대화 검색" placeholder="제목·폴더 검색" value={query} disabled={locked} leftSection={<IconSearch size={14}/>}
                 onChange={e=>setQuery(e.currentTarget.value)}/>
               {matches.map(t=><button key={t.id} className="codex-option" data-flag={t.status?.type==='active'||duplicates.has(keyFor(t))} disabled={locked} aria-pressed={flow.target===t.id}

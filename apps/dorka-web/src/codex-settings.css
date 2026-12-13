@@ -43,3 +43,8 @@ html[data-style=ship] .codex-footer .mantine-Button-root {width:auto;flex:none}
 .codex-targets .codex-line>span {display:flex;align-items:center}
 .codex-footer>div>span {flex:1}
 .codex-scroll .codex-row strong {font-weight:400}
+.codex-scroll .chat-create,.codex-scroll .chat-back {display:inline-flex;gap:4px;align-items:center;flex:none}
+.codex-scroll .chat-create {background:#203d51}
+.codex-scroll .chat-option {grid-template-columns:minmax(0,1fr) minmax(0,49%)}
+.codex-scroll .codex-line small {min-width:0;overflow-wrap:anywhere}
+.codex-scroll .codex-line button {flex:none}

@@ -10,7 +10,7 @@ const icons={pending:IconCircle,pass:IconCheck,issue:IconAlertCircle,hold:IconMi
 type Filter=keyof typeof labels;
 const live=location.protocol==='https:'&&location.pathname==='/preview'?new URL('/',location.href).href:'';
 const readInitial=()=>restoreReview(location.hash.replace(/^#open1\//,'#qa1/'));
-const launchLabels:Record<string,string>={rooms:'대화 목록',create:'새 작업실',history:'기록 찾기',people:'에이전트',team:'작업자 배치',models:'모델 연결',tasks:'작업 기록',alerts:'확인 필요',search:'검색'};
+const launchLabels:Record<string,string>={rooms:'대화 목록',create:'새 작업실',history:'기록 찾기',people:'에이전트',team:'작업자 배치',models:'계정·대화 연결',tasks:'작업 기록',alerts:'확인 필요',search:'검색'};
 
 export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>;model:Workspace}){
   const [open,show]=useState(false);

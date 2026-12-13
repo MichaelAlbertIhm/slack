@@ -46,7 +46,7 @@ export class LocalSetup {
   get list(){return (this.workspace.state?.local_connections??[]).filter(c=>(c.api_kind??'openai_compatible')===this.kind);}
   get current(){return this.list.find(c=>c.id===this.selected);}
   get stale(){return !!this.selected&&this.current?.revision!==this.selectedRevision;}
-  get workers(){return this.workspace.state?.agents.filter(a=>a.owner_id===this.workspace.owner)??[];}
+  get workers(){return this.workspace.state?.agents.filter(a=>a.owner_id===this.workspace.owner&&!a.chat_paused&&a.binding?.provider!=='claude_code')??[];}
   get affected(){return this.workers.filter(a=>a.binding.provider==='local_api'&&a.binding.connection_id===this.selected);}
   get check(){
     const c=this.current;

@@ -267,7 +267,8 @@ def test_protocol_is_authenticated_and_does_not_claim_unimplemented_adapters(wor
     anonymous.close()
     contract=world[1][0].get('/api/protocol').json()
     assert contract['version']=='dorka.collaboration.v1'
-    assert set(contract['providers'])=={'codex','claude','gemini','local_api'}
+    assert set(contract['providers'])=={'codex','claude','claude_code','gemini','local_api'}
+    assert '--resume' in contract['providers']['claude_code']['session']
     assert 'not_implemented' in contract['providers']['claude']['status']
     assert 'not_implemented' in contract['providers']['gemini']['status']
     assert 'moderator_id' in contract['commands']['start']['properties']

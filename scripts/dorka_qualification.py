@@ -6,7 +6,7 @@ import re
 PRESERVE = (
     'users', 'rooms', 'members', 'agents', 'messages', 'tasks', 'private_drafts', 'task_files',
     'agent_skill_configs', 'local_api_connections', 'local_api_checks', 'connections',
-    'external_targets', 'provider_approvals', 'collaborations', 'collaboration_history', 'collaboration_corrections',
+    'chat_pauses', 'claude_accounts', 'claude_targets', 'claude_file_rooms', 'external_targets', 'provider_approvals', 'collaborations', 'collaboration_history', 'collaboration_corrections',
     'kpi_metrics', 'kpi_creations', 'kpi_evaluations', 'credit_assessments', 'credit_publications',
     'peer_feedback', 'feedback_disputes', 'dispute_receipts',
     'history_jobs', 'history_projects', 'history_chats',
@@ -67,6 +67,10 @@ def snapshot(c):
                 "SELECT 1 FROM tasks WHERE id=? AND state IN ('queued','running','stop_requested')",
                 (row['task_id'],)).fetchone():
                 continue
+            if name=='claude_targets' and row['state']=='busy' and c.execute(
+                "SELECT 1 FROM tasks WHERE id=? AND state IN ('queued','running','stop_requested')",
+                (row['current_task_id'],)).fetchone():
+                row.update(state='blocked',current_task_id=None)
             ignored=()
             if name in RECOVERY:
                 state,active,final,changes=RECOVERY[name]

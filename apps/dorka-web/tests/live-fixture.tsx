@@ -28,6 +28,12 @@ const commonSkills=['웹 검색·출처 검증','파일 읽기·근거 추출','
 }));
 let skillsLost=location.search.includes('skills-lost'),skillsConflict=location.search.includes('skills-conflict');
 const agent={skill_config:{disabled:[],custom:[],deny_tools:[]},id:'fixture-agent',name:'소라',role:'문서 검토',owner_id:me.id,revision:0,character_id:'sora',capability_status:'configured_only',binding:{}};
+let sampleClaude=false;
+const sampleOrca=[
+ {orcaSessionId:'qa-first-937de1',title:'설계 검토',agent:'Claude',workspace:'Dorka',state:'idle'},
+ {orcaSessionId:'qa-other-a38912',title:'설계 검토',agent:'Codex',workspace:'Dorka',state:'done'},
+ {orcaSessionId:'qa-working-88113a',title:'요청 기록 정리',agent:'Codex',workspace:'작업실',state:'running'}
+];
 const agents:any[]=[agent];const connections:any[]=[];
 const rooms=[{id:'a',name:'첫 작업실'},{id:'b',name:'두 번째 작업실'},{id:'c',name:'빈 작업실'}];
 
@@ -218,7 +224,7 @@ if(location.search.includes('skills')&&agents.length>1){
 }
 if(location.search.includes('picker-demo')){
   const a=agents.find(a=>a.id==='work');
-  if(a){connections.push({id:'sample-codex',name:'업무용 Codex',account:{},status:'ready'});a.thread_title='폴드 화면 검수';a.binding={provider:'codex',connection_id:'sample-codex',target_id:'sample-thread'};a.revision=3;}
+  if(a){connections.push({id:'sample-codex',name:'업무용 Codex',mode:'existing',cwd:'C:/fixture',account:{},status:'ready'});a.thread_title='폴드 화면 검수';a.chat_paused=false;a.chat_rooms=1;a.binding={provider:'codex',connection_id:'sample-codex',target_id:'sample-thread'};a.revision=3;}
 }
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);
 const members=(id:string)=>agents.filter(a=>memberships.get(id)?.has(a.id));
@@ -493,6 +499,12 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   if(lostGoal){lostGoal=false;throw new ApiError(0,'접수 결과 유실');}
   return {id};
  }
+ if(method==='POST'&&path.endsWith('/chat-control')){
+   const a=agents.find(v=>v.id===path.split('/')[3]&&v.owner_id===me.id);
+   if(!a||body.revision!==a.revision)throw new ApiError(409,'연결 상태를 다시 확인하세요.');
+   a.chat_paused=body.paused;a.revision++;
+   return {revision:a.revision,paused:a.chat_paused};
+ }
  if(method==='PUT'&&/^\/api\/agents\/[^/]+\/skills$/.test(path)){
   const target=agents.find(a=>a.id===path.split('/')[3]);
   if(!target||target.owner_id!==me.id)throw new ApiError(403,'스킬을 수정할 수 없습니다.');
@@ -506,7 +518,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   return {ok:true};
  }
  if(path==='/api/state'&&(failedRead||location.search.includes('offline-state'))){failedRead=false;throw new ApiError(0,'목록을 불러오지 못했습니다.');}
- if(path==='/api/state')return structuredClone({me,common_skills:commonSkills,rooms:rooms.map(summary),agents,connections,local_connections:localConnections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
+ if(path==='/api/state')return structuredClone({me,claude_code:true,can_connect_orca:true,common_skills:commonSkills,rooms:rooms.map(summary),agents,connections,local_connections:localConnections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
  if(method==='POST'&&path.startsWith('/api/approvals/')){const index=approvals.findIndex(a=>a.id===path.split('/')[3]);if(index<0)throw new ApiError(409,'이미 처리됨');
     if(location.search.includes('uncertain'))throw new ApiError(0,'전송 결과 불명');
     const [a]=approvals.splice(index,1);
@@ -585,7 +597,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  }
  if(method==='POST'&&path==='/api/connections'){
   const id=connections.length?'fixture-connection-'+connections.length:'fixture-connection';
-  connections.push({id,name:body.name,mode:body.mode,cwd:body.cwd,status:'not_checked',account:{}});return {id};
+  connections.push({id,name:body.name,mode:body.mode,cwd:body.cwd||'C:/fixture',status:'not_checked',account:{}});return {id};
  }
  if(path==='/api/connections/sample-codex/models')return {models:[
    {model:'codex-sample',efforts:['low','medium','high'],default_effort:'medium',images:true},
@@ -617,6 +629,26 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
     return {targets,next_cursor:null};
   }
  }
+ if(path==='/api/orca/sessions')return {sessions:sampleOrca};
+ if(path==='/api/claude/refresh'||path==='/api/claude/login'){
+   if(path.endsWith('/login'))sampleClaude=true;
+   if(!sampleClaude)return {status:'login_required',account:{},targets:[]};
+   return {status:'connected',account:{email:'sample@example.test',planType:'예시'},targets:
+     agents.filter(a=>a.binding?.claude_target_id).map(a=>({id:a.binding.claude_target_id,agent_id:a.id,revision:a.revision,title:a.thread_title,model:a.binding.model,state:'ready'}))};
+ }
+ if(path.endsWith('/claude/deploy')||path.endsWith('/orca/deploy')){
+   if(simulatedDeployments.has(body.client_id))return simulatedDeployments.get(body.client_id);
+   const room=path.split('/')[3],claude=path.endsWith('/claude/deploy');
+   const session=sampleOrca.find(t=>t.orcaSessionId===body.orca_session_id);
+   const old=agents.find(a=>claude?body.target_id&&a.binding?.claude_target_id===body.target_id:a.id===body.agent_id);
+   const provider=claude?'claude_code':'orca';
+   const added=old??{...agent,id:crypto.randomUUID(),name:body.name,role:claude?'Claude 대화':'Orca 대화',revision:1,
+     private_chat:true,chat_paused:false,chat_rooms:1,owner_id:me.id,thread_title:claude?body.title:session?.title,capability_status:provider,
+     binding:{provider,connected:true,...(claude?{claude_target_id:crypto.randomUUID(),model:body.model}:{orca_session_id:session?.orcaSessionId,chat_agent:session?.agent})}};
+   if(!old)agents.push(added);
+   const roster=memberships.get(room)??new Set<string>();roster.add(added.id);memberships.set(room,roster);
+   const receipt={id:added.id,room_id:room,target_id:added.binding.claude_target_id};simulatedDeployments.set(body.client_id,receipt);return receipt;
+ }
  if(path.endsWith('/deploy')){
   if(simulatedDeployments.has(body.client_id))return simulatedDeployments.get(body.client_id);
   const [, , ,room, ,cid]=path.split('/');
@@ -625,7 +657,8 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const added=existing??{...agent,id:crypto.randomUUID(),name:body.name,role:body.role};
   if(added.binding?.target_id!==body.target_id){
     added.binding={provider:'codex',connection_id:cid,target_id:body.target_id,connected:true};
-    added.capability_status='codex';added.revision++;
+    added.chat_paused=false;added.chat_rooms=1;added.capability_status='codex';added.revision++;
+    added.thread_title=simulatedThreads.find(t=>t.id===body.target_id)?.title||(body.target_id==='target-'+cid?'기존 Codex 대화':'Codex 대화');
   }
   if(!existing)agents.push(added);
   const roster=memberships.get(room)??new Set<string>();roster.add(added.id);memberships.set(room,roster);

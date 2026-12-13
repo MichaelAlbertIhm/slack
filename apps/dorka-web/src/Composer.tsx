@@ -50,7 +50,9 @@ export function Composer({showResult,demo,roomTitle,model,draft,crew,mobile,inpu
   const stale=task&&pinned&&(worker?.revision!==pinned.agent_revision||pinned.agent_id!==worker?.id||
     worker?.binding?.connection_id!==pinned.connection_id||(pinned.target_id?worker?.binding.target_id!==pinned.target_id:
       !api||api.revision!==pinned.connection_revision||!api.models.includes(pinned.model)));
-  const engine=task&&selected?(pinned?.model||api&&worker?.binding.model||selected.provider):'';
+  const engine=task&&selected?(pinned?.model||api&&worker?.binding.model||
+    (worker?.binding.provider==='claude_code'&&worker.binding.model?worker.binding.model:selected.provider)):'';
+  const routeLabel=[engine,task&&worker?.thread_title].filter(Boolean).join(' · ');
   const target=task?'담당자':'언급할 에이전트';
   const missing=task&&!c.recipient;
   const broken=task&&allRoles.find(role=>{
@@ -61,8 +63,10 @@ export function Composer({showResult,demo,roomTitle,model,draft,crew,mobile,inpu
   const reason=broken==='moderator'?unavailable?.moderatorLimit:unavailable?.unavailable;
   const external=model.externalRoutes(c);
   const hasFiles=!!(task&&c.files?.length);
-  const fileIssue=hasFiles&&!missing&&(worker?.owner_id!==model.owner||!['local_api','codex'].includes(worker?.capability_status??''))?
-    '내 Codex 또는 내 API에 연결한 담당자를 선택하세요.':'';
+  const fileIssue=!hasFiles||missing?'':worker?.owner_id!==model.owner||!['local_api','codex','claude_code'].includes(worker?.capability_status??'')?
+    '첨부를 받을 수 있는 내 작업자를 선택하세요.':
+    worker?.capability_status==='claude_code'&&c.files?.some(f=>!['text','pdf'].includes(f.kind))?
+      'Claude Code는 글과 PDF만 받습니다. 이미지를 빼거나 담당자를 바꾸세요.':'';
   const issue=fileIssue||(stale?'모델 연결이 변경됐습니다. 담당자를 다시 선택하세요.':
     broken?roles[broken]+' · '+(reason||'참여 종료'):assignmentError(c,crew.map(a=>a.id)));
   const request=model.submissions.get(draft.room)?.request;
@@ -165,7 +169,7 @@ export function Composer({showResult,demo,roomTitle,model,draft,crew,mobile,inpu
   const changedReceiver=review?.content.mode&&review.content.files?.length&&review.content.files_for&&
     review.content.files_for!==review.content.recipient?review.content.files_for:'';
   const parked=[c.inactive_recipient&&name(c.inactive_recipient),c.run_model?.model,c.files?.length&&'파일 '+c.files.length+'개'].filter(Boolean).join(' · ');
-  const reviewModel=review?.content.run_model?.model||(reviewWorker?.binding?.provider==='local_api'?reviewWorker.binding.model:'');
+  const reviewModel=review?.content.run_model?.model||(reviewWorker&&['local_api','claude_code'].includes(reviewWorker.binding?.provider??'')?reviewWorker.binding.model:'');
   const details=(value:DraftContent)=> <div className="compose-summary">
     <strong>{value.mode?'작업 요청 · '+name(value.recipient):'대화 · 모두에게 공개'+(value.recipient?' · '+name(value.recipient)+' 언급':'')}</strong>
     {value.mode&&!!value.files?.length&&<small>첨부 · {fileSummary(value.files)}</small>}
@@ -209,7 +213,7 @@ export function Composer({showResult,demo,roomTitle,model,draft,crew,mobile,inpu
           <button aria-label="작업 요청" aria-pressed={task} onClick={()=>change({mode:true})}>작업</button>
         </div>
         {!hideTarget&&<button ref={picker} className="compose-target" disabled={noWorker} data-required={missing&&!!c.text.trim()} onClick={pick}
-          aria-label={c.recipient||!task?target+' 변경 · '+label:label} title={noWorker?'관리자만 작업자를 배치할 수 있습니다.':label+(engine?' · '+engine:'')} aria-description={engine||undefined} aria-haspopup="dialog">
+          aria-label={c.recipient||!task?target+' 변경 · '+label:label} title={noWorker?'관리자만 작업자를 배치할 수 있습니다.':label+(routeLabel?' · '+routeLabel:'')} aria-description={routeLabel||undefined} aria-haspopup="dialog">
           {selected&&<span className="task-portrait"><img src={characterImage(selected.character)} alt=""/></span>}
           {selected?<CrewName agent={selected}/>:<span>{missing&&!noWorker?<>{crew.length?'담당자':'작업자'}<span className="compose-verb">{crew.length?' 선택':' 배치'}</span></>:label}</span>}{engine&&<span className="compose-engine" data-pinned={!!pinned}>{engine.length>12?<><span>{engine.slice(0,-5)}</span><span>{engine.slice(-5)}</span></>:engine}</span>}{!noWorker&&<IconChevronDown size={14}/>}
         </button>}
@@ -244,7 +248,8 @@ export function Composer({showResult,demo,roomTitle,model,draft,crew,mobile,inpu
           {review.content.files.map(f=><button key={f.id} ref={files.register(f.id)} className="compose-role" onClick={()=>files.inspect(f)} aria-label={f.name+' 전달 내용 확인'}>
             <FileLabel value={f.name}/><span>{f.kind==='pdf'?'추출한 본문':f.kind==='text'?'텍스트':'이미지'}</span><IconChevronRight size={14}/>
           </button>)}
-          <small>파일은 담당자에게만 전달합니다. 본문과 답변은 방 전체에 공개되며 연결된 서비스에 남을 수 있습니다.</small>
+          {reviewWorker?.capability_status==='claude_code'?<small>파일의 글이 이 Claude 대화에 남습니다. 이후 이 대화는 이 방에서만 쓸 수 있습니다. 답변은 방 전체에 보입니다.</small>:
+            <small>파일은 담당자에게만 전달합니다. 본문과 답변은 방 전체에 공개되며 연결된 서비스에 남을 수 있습니다.</small>}
           {review.content.files.some(f=>f.kind.startsWith('image/'))&&<small>이미지 입력을 지원하는 모델이 필요합니다.</small>}
         </section>}
         <div tabIndex={0} aria-label="공개할 본문">{review.content.text}</div>

@@ -5,7 +5,7 @@ import {fullName} from './identity';
 import {useState} from 'react';
 import {Badge,Button,Drawer} from '@mantine/core';
 import {IconChevronRight} from '@tabler/icons-react';
-import type {Room,Task} from './api';
+import type {Agent,Room,Task} from './api';
 import {characterImage} from './characters';
 import {agentActivity,crewStates,type CrewCardData,type AssignmentPlan} from './crew';
 import {taskCard} from './cards';
@@ -16,6 +16,35 @@ type Props={
   model:Workspace;demo:boolean;room:Room;agent:CrewCardData;plan:AssignmentPlan;
   onClose:()=>void;onAssign:()=>void;onReview:(id:string)=>void;onFlow:(id:string)=>void;onTask:(t:Task)=>void;
 };
+
+function ChatControl({model,profile}:{model:Workspace;profile:Agent}){
+  const [busy,lock]=useState(false);
+  const [error,warn]=useState('');
+  const [confirm,ask]=useState<number|null>(null);
+  if(profile.owner_id!==model.owner||profile.chat_paused===undefined)return null;
+  const paused=profile.chat_paused;
+  const label=paused?'새 요청 재개':'새 요청 중지';
+  const account=model.state?.connections.find(c=>c.id===profile.binding.connection_id);
+  const change=async()=>{
+    if(busy)return;
+    if(confirm!==profile.revision){ask(profile.revision);warn('');return;}
+    lock(true);warn('');
+    try{
+      await model.api.request('POST','/api/agents/'+profile.id+'/chat-control',{revision:profile.revision,paused:!paused});
+      await model.refreshAfterWrite();
+    }catch(e){warn(e instanceof Error?e.message:'작업자 상태를 다시 확인하세요.');}
+    finally{lock(false);ask(null);}
+  };
+  return <details className="profile-history chat-control" onToggle={e=>{if(!e.currentTarget.open)ask(null);}}>
+    <summary>대화 연결{paused&&<span>새 요청 중지됨</span>}</summary>
+    {account&&<p><bdi>{[account.name,account.account.email].filter(Boolean).join(' · ')}</bdi></p>}
+    <p>참여 중인 모든 방{profile.chat_rooms?' '+profile.chat_rooms+'개':''}에 적용합니다. 대기 중이거나 시작한 작업은 계속됩니다.</p>
+    {confirm===profile.revision&&<p role="status">로그인과 대화 기록을 유지합니다.</p>}
+    {error&&<p role="alert">{error}</p>}
+    <button disabled={busy} onClick={()=>void change()}>{confirm===profile.revision?'모든 방에서 '+label:label}</button>
+    {confirm===profile.revision&&<button disabled={busy} onClick={()=>ask(null)}>취소</button>}
+  </details>;
+}
 
 export function AgentProfile({model,demo,room,agent,plan,onClose,onAssign,onReview,onFlow,onTask}:Props){
   const [shown,setShown]=useState(6);
@@ -32,10 +61,12 @@ export function AgentProfile({model,demo,room,agent,plan,onClose,onAssign,onRevi
     <div className="profile-scroll">
       <header className="profile-person">
         <span className="task-portrait"><img alt="" src={characterImage(agent.character)}/></span>
-        <div><h2>{fullName(agent)}</h2><p>{agent.role} · {agent.provider}{agent.tag&&agent.ownerLabel?' · '+agent.ownerLabel:''}</p></div>
+        <div><h2>{fullName(agent)}</h2><p>{[...new Set([agent.role,agent.provider])].filter(Boolean).join(' · ')}{agent.tag&&agent.ownerLabel?' · '+agent.ownerLabel:''}</p></div>
         <Badge variant="light" color={state.color}>{state.label}</Badge>
       </header>
-      {profile.binding?.provider==='local_api'&&profile.binding.model&&<p className="profile-note">모델 · {profile.binding.model}</p>}
+      {profile.thread_title&&<p className="profile-note">대화 · <bdi>{profile.thread_title}</bdi></p>}
+      {['local_api','claude_code'].includes(profile.binding?.provider??'')&&profile.binding.model&&<p className="profile-note">모델 · {profile.binding.model}</p>}
+      <ChatControl model={model} profile={profile}/>
       {documentOnly&&<p className="profile-note">문서 검사 전용 · LLM 연결 없음</p>}
       {!!common?.length&&editable(profile,model.owner)&&<button className="skill-link" onClick={()=>setSkills('edit')}>
         스킬 <small>{skills==='saved'&&<span role="status">{demo?'체험판에 반영':'저장됨'} · </span>}{countSkills(common,profile.skill_config)}</small><IconChevronRight size={15}/>

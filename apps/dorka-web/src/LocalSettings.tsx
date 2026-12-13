@@ -1,16 +1,20 @@
 import {useEffect,useRef,useState} from 'react';
 import {Button,Drawer,Modal,TextInput} from '@mantine/core';
-import {IconBrandOpenai,IconCheck,IconChevronRight,IconDatabase,IconSearch} from '@tabler/icons-react';
+import {IconBrandOpenai,IconMessages,IconCheck,IconChevronRight,IconDatabase,IconSearch} from '@tabler/icons-react';
 import type {ApiKind} from './api';
 import {host,LocalSetup,providers,uniqueModels} from './local-model';
 import {providerName} from './crew';
 import type {Workspace} from './workspace';
 import './local-settings.css';
 
-export function ModelChooser({model,opened,onClose,onCodex,onLocal}:{model:Workspace;opened:boolean;onClose:()=>void;onCodex:()=>void;onLocal:(kind:ApiKind)=>void}){
-  return <Modal size={360} centered opened={opened} title="모델 연결" onClose={onClose} closeButtonProps={{'aria-label':'모델 연결 닫기'}}>
+export function ModelChooser({model,opened,onClose,onCodex,onChat,onLocal}:{model:Workspace;opened:boolean;onClose:()=>void;onCodex:()=>void;onChat:(service:'claude'|'orca')=>void;onLocal:(kind:ApiKind)=>void}){
+  const count=model.state?.connections.length??0;
+  return <Modal size={360} centered opened={opened} title="계정·대화 연결" onClose={onClose} closeButtonProps={{'aria-label':'계정·대화 연결 닫기'}}>
     <div className="model-chooser">
-      <button onClick={onCodex} aria-label="Codex 연결" aria-description="계정과 대화 선택"><IconBrandOpenai size={17}/>Codex<small>계정 · 대화</small><IconChevronRight size={14}/></button>
+      <button onClick={onCodex} aria-label="Codex 연결" aria-description="계정과 대화 선택"><IconBrandOpenai size={17}/>Codex<small>{count?'저장된 연결 '+count+'개':'로그인 · 대화 선택'}</small><IconChevronRight size={14}/></button>
+      {model.state?.claude_code&&<button onClick={()=>onChat('claude')} aria-label="Claude Code 연결"><span className="provider-mark" data-provider="anthropic">C</span>Claude Code<small>로그인 · 내 대화</small><IconChevronRight size={14}/></button>}
+      {model.state?.can_connect_orca&&<button onClick={()=>onChat('orca')} aria-label="Orca 대화 선택"><IconMessages size={17}/>Orca<small>이 PC의 대화</small><IconChevronRight size={14}/></button>}
+      <details><summary>고급 · API 설정</summary>
       {(['openai_compatible','anthropic','gemini'] as const).map(kind=>{
         const saved=model.state?.local_connections?.filter(c=>(c.api_kind??'openai_compatible')===kind).length;
         const name=providers[kind].name;
@@ -18,6 +22,7 @@ export function ModelChooser({model,opened,onClose,onCodex,onLocal}:{model:Works
           {kind==='openai_compatible'?<IconDatabase size={17}/>:<span className="provider-mark" data-provider={kind}>{kind==='anthropic'?'C':'G'}</span>}
           {name}<small id={'provider-'+kind}>{kind==='openai_compatible'?'OpenAI 호환':'API 키 · 외부'}{saved?' · '+saved+'개':''}</small><IconChevronRight size={14}/></button>;
       })}
+      </details>
     </div>
   </Modal>;
 }

@@ -9,7 +9,7 @@ const identity=(account:Connection['account'])=>JSON.stringify([account?.type??'
 export type Target={id:string;title:string;cwd:string;external_id:string;connection_id:string;status?:{type?:string}};
 export class CodexSetup {
   model:Workspace;notify:()=>void;busy=false;error='';info='';selected='';
-  name='Codex';cwd='';mode='existing';targets:Target[]=[];cursor:string|null=null;target='';
+  name='Codex';cwd='';mode='isolated';targets:Target[]=[];cursor:string|null=null;target='';
   worker='new';workerName='Codex 작업자';workerRole='구현 담당';deployed='';deployedRoom='';
   private verifiedAccount:string|null=null;
   private workerRevision?:number;
@@ -70,11 +70,18 @@ export class CodexSetup {
     this.selected=receipt.id;this.resetTargets();
     await this.checkAccount();
   }
+  async startLogin(){
+    if(this.selected||this.mode!=='isolated'||this.createRequest.pending)throw new Error('새 로그인만 시작할 수 있습니다.');
+    await this.create();
+    if(!this.checked&&this.connection?.status==='login_required')await this.login();
+  }
   async checkAccount(){
     if(!this.selected)throw new Error('연결을 선택하세요.');
     const id=this.selected;
     this.resetTargets();this.info='';this.notify();
-    const status=await this.model.api.request<Pick<Connection,'status'|'account'>>('POST',`/api/connections/${id}/refresh`);
+    let status:Pick<Connection,'status'|'account'>;
+    try{status=await this.model.api.request<typeof status>('POST',`/api/connections/${id}/refresh`);}
+    catch(e){await this.model.refreshAfterWrite();throw e;}
     await this.model.refreshAfterWrite();
     if(id!==this.selected)return;
     if(status.status==='connected'&&this.connection?.status==='connected'&&identity(this.connection.account)===identity(status.account)){

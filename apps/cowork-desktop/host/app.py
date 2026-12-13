@@ -24,6 +24,9 @@ from pydantic import BaseModel, Field, ConfigDict
 from PIL import Image
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chat_control
+import orca_accounts
+from claude_accounts import ClaudeAccounts
 from orca_bridge import OrcaBridge, OrcaError, task_prompt
 from connections import Connections, ProviderError
 from task_control import execution_key, queue_positions, task_view, install as install_task_control
@@ -109,7 +112,7 @@ class Binding(Input):
 class ConnectionInput(Input):
     name: str = Field(min_length=1, max_length=80)
     mode: Literal['existing', 'isolated']
-    cwd: str = Field(min_length=1, max_length=1000)
+    cwd: str = Field(default='', max_length=1000)
     client_id: str = Field(default='', pattern=r'^(?:[a-zA-Z0-9-]{8,80})?$')
 
 class ConnectionDeploy(Input):
@@ -241,6 +244,7 @@ class Store:
         a = c.execute('SELECT * FROM agents WHERE id=?', (agent,)).fetchone()
         if not a or (a['owner_id'] != user and not a['shared']):
             fail(403, '소유자가 공유를 허용한 에이전트만 초대할 수 있습니다.')
+        self.claude.check_room(c, agent, room)
         m = c.execute("SELECT * FROM members WHERE room_id=? AND kind='agent' AND participant_id=?", (room, agent)).fetchone()
         if m and m['active']:
             return
@@ -275,7 +279,7 @@ class Store:
                 self.files.expire(c)
                 self.next_file_cleanup = time.monotonic()+300
             for t in c.execute("SELECT * FROM tasks WHERE state='stop_requested'").fetchall():
-                if json.loads(t['result']).get('engine') == 'codex' and t['id'] in self.orca_jobs:
+                if json.loads(t['result']).get('engine') in ('codex','claude_code') and t['id'] in self.orca_jobs:
                     continue
                 self.settle(c, t, 'stopped')
             if self.collaboration:
@@ -311,11 +315,12 @@ class Store:
                         self.orca_jobs[t['id']] = thread
                         thread.start()
                 continue
-            if json.loads(t['result']).get('engine') == 'codex':
+            if json.loads(t['result']).get('engine') in ('codex','claude_code'):
+                provider = self.claude if json.loads(t['result']).get('engine') == 'claude_code' else self.connections
                 with self.orca_guard:
                     old = self.orca_jobs.get(t['id'])
                     if not old or not old.is_alive():
-                        thread = threading.Thread(target=self.connections.run, args=(t['id'],), daemon=True)
+                        thread = threading.Thread(target=provider.run, args=(t['id'],), daemon=True)
                         self.orca_jobs[t['id']] = thread
                         thread.start()
                 continue
@@ -365,8 +370,13 @@ class Store:
                 elif phase != 'waiting':
                     raise OrcaError('전송 상태가 불확실하여 자동 재전송하지 않습니다.')
             prompt = task_prompt(t)
-            session = json.loads(json.loads(t['snapshot'])['binding'])['orca_session_id']
+            binding = json.loads(json.loads(t['snapshot'])['binding'])
+            session = binding['orca_session_id']
             if not phase:
+                orca_accounts.check_session(self.orca, session, binding.get('chat_agent') or '')
+                with self.db() as c:
+                    if c.execute('SELECT state FROM tasks WHERE id=?', (tid,)).fetchone()['state'] != 'running':
+                        return
                 result['request_id'] = self.orca.send(session, prompt)
                 result['phase'] = 'waiting'
                 state = None
@@ -458,6 +468,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 thread.join(timeout=10)
             store.recover()
             store.connections.close()
+            store.claude.close()
             for job in list(store.orca_jobs.values()):
                 job.join(timeout=9)
         finally:
@@ -559,12 +570,29 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
     def new_connection_target(cid: str, user=Depends(actor)):
         return store.connections.new_target(cid, user['id'])
 
+    def allow_rebind(c, aid, binding):
+        if chat_control.paused(c, aid):
+            fail(409, '새 요청이 중지된 작업자입니다. 먼저 대화 연결을 확인하세요.')
+        if binding.get('provider') == 'claude_code':
+            fail(409, 'Claude Code 대화는 연결을 유지합니다. 다른 작업자를 선택하거나 새로 만드세요.')
+
     @app.post('/api/rooms/{rid}/connections/{cid}/deploy')
     def deploy_connection(rid: str, cid: str, body: ConnectionDeploy, user=Depends(actor)):
-        # Persist profile, binding, membership and receipt in one transaction.
+        payload=encode({'room_id':rid,'connection_id':cid,**body.model_dump(exclude={'client_id'})})
+        # A lost receipt must remain retrievable without contacting the provider.
+        with store.db() as c:
+            store.room(c,rid,user['id'],True)
+            prior=store.connections.operation(c,user['id'],'deploy',body.client_id,payload)
+            if prior is not None:
+                return prior
+            target=store.connections.target(c,body.target_id,user['id'])
+            if target['connection_id']!=cid:
+                fail(422,'연결과 대화가 일치하지 않습니다.')
+        if store.connections.refresh(cid,user['id'],require_identity=True)['status']!='connected':
+            fail(409,'먼저 Codex 계정을 확인하세요.')
+        # Recheck after the account probe before writing the worker and its receipt.
         with store.db(True) as c:
             store.room(c,rid,user['id'],True)
-            payload=encode({'room_id':rid,'connection_id':cid,**body.model_dump(exclude={'client_id'})})
             prior=store.connections.operation(c,user['id'],'deploy',body.client_id,payload)
             if prior is not None:
                 return prior
@@ -595,6 +623,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                           (aid,user['id'],body.name,body.role,'fox',False,AgentSpec().model_dump_json(),'{}','sora'))
                 store.audit(c,rid,user['id'],'agent.created',aid)
             if not unchanged:
+                if body.agent_id:
+                    allow_rebind(c, aid, current)
                 binding={'provider':'codex','connection_id':cid,'target_id':body.target_id,'connected':True}
                 c.execute('UPDATE agents SET binding=?,revision=revision+1 WHERE id=?',(encode(binding),aid))
             store.add_agent(c,rid,aid,user['id'])
@@ -616,6 +646,10 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             store.room(c, task['room_id'], user['id'])
             return {'events': [dict(r) | {'payload': json.loads(r['payload'])} for r in c.execute(
                 'SELECT * FROM provider_events WHERE task_id=? ORDER BY id DESC LIMIT 100', (tid,))]}
+
+    chat_control.install(app, store, actor, require_orca_owner)
+    orca_accounts.install(app, store, actor, require_orca_owner)
+    store.claude = ClaudeAccounts(app, store, actor, data)
 
     @app.get('/api/orca/sessions')
     def orca_sessions(user=Depends(actor)):
@@ -667,7 +701,21 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             # The skill settings and revision must describe the same read transaction.
             a['skill_config'] = store.skills.parse_config(settings)
         a['binding'] = json.loads(a['binding'])
+        if a['binding'].get('provider') in ('codex','claude_code','orca'):
+            a['chat_paused'] = chat_control.paused(c, a['id'])
+            if a['owner_id'] == user:
+                a['chat_rooms'] = c.execute("""SELECT count(*) FROM members WHERE
+                    kind='agent' AND participant_id=? AND active=1""", (a['id'],)).fetchone()[0]
         a['capability_status'] = 'orca' if a['binding'].get('provider') == 'orca' and a['binding'].get('orca_session_id') else 'configured_only'
+        if a['capability_status'] == 'orca' and a['binding'].get('owner_only'):
+            a['private_chat'] = True
+            if a['owner_id'] == user:
+                a['thread_title'] = a['binding'].get('chat_title', '')
+        if a['binding'].get('provider') == 'claude_code':
+            a['capability_status'] = 'claude_code'
+            a['private_chat'] = True
+            if a['owner_id'] == user:
+                a['thread_title'] = store.claude.title(c, a['id'], user)
         if a['binding'].get('provider') == 'local_api' and a['binding'].get('connection_id'):
             a['capability_status'] = 'local_api'
             if a['binding'].get('api_kind') in ('anthropic','gemini'):
@@ -727,7 +775,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 LEFT JOIN agent_skill_configs s ON s.agent_id=a.id AND a.owner_id=?
                 WHERE a.shared=1 OR a.owner_id=? ORDER BY a.name''',(user['id'],user['id']))]
             humans = [dict(r) for r in c.execute('SELECT id,name FROM users ORDER BY name')]
-        return {'me': user, 'rooms': rooms, 'agents': agents, 'humans': humans, 'can_connect_orca': user['username'] == orca_owner, 'common_skills': __import__('agent_skills').COMMON,
+        return {'me': user, 'rooms': rooms, 'agents': agents, 'humans': humans, 'can_connect_orca': bool(orca_owner and user['username'] == orca_owner), 'claude_code': True, 'common_skills': __import__('agent_skills').COMMON,
                 **store.connections.list(user['id']), 'local_connections': store.local_api.list(user['id']),
                 'history': store.history.summary(user['id'])}
 
@@ -790,6 +838,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 store.local_api.model(config, choice.model)
                 current = json.loads(agent['binding'])
                 if any(current.get(k) != v for k, v in value.items()):
+                    allow_rebind(c, aid, current)
                     if c.execute("SELECT 1 FROM tasks WHERE agent_id=? AND state IN ('queued','running','stop_requested')", (aid,)).fetchone():
                         fail(409, '진행 중인 작업이 끝난 뒤 연결을 변경하세요.')
                     c.execute('UPDATE agents SET binding=?,revision=revision+1 WHERE id=?', (encode(value), aid))
@@ -817,6 +866,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
 
     @app.put('/api/agents/{aid}/binding')
     def binding(aid: str, body: Binding, user=Depends(actor)):
+        if body.provider == 'claude_code':
+            fail(409, 'Claude Code 계정에서 대화를 선택해 연결하세요.')
         connected = body.provider == 'orca'
         if connected:
             require_orca_owner(user)
@@ -832,6 +883,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 fail(403, '소유자만 LLM 연결 설정을 변경할 수 있습니다.')
             if a['revision'] != body.revision:
                 fail(409, '프로필을 다시 열어 주세요.')
+            allow_rebind(c, aid, json.loads(a['binding']))
             if c.execute("SELECT 1 FROM tasks WHERE agent_id=? AND state IN ('queued','running','stop_requested')", (aid,)).fetchone():
                 fail(409, '진행 중인 작업이 끝난 뒤 연결을 변경해 주세요.')
             if connected:
@@ -1116,6 +1168,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         a = dict(a)
         a['skill_config'] = store.skills.config(c,a['id'])
         execution = json.loads(a['binding'])
+        if chat_control.paused(c, a['id']):
+            fail(409, '소유자가 이 작업자의 새 요청을 중지했습니다.')
         store.skills.validate(a['skill_config'],execution)
         is_orca = execution.get('provider') == 'orca' and execution.get('orca_session_id')
         is_api = execution.get('provider') == 'local_api'
@@ -1142,6 +1196,9 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             if run_model and run_model.connection_revision != connection['revision']:
                 fail(409, 'API 설정이 변경됐습니다. 모델을 다시 선택하세요.')
         is_codex = execution.get('provider') == 'codex' and execution.get('target_id')
+        is_claude = execution.get('provider') == 'claude_code'
+        if is_claude:
+            store.claude.admit(c, a, user, rid=rid)
         if execution.get('provider') in ('claude','gemini'):
             fail(409, '이 제공자의 직접 연결 어댑터는 아직 구현되지 않았습니다. 로컬 검사로 대신 실행하지 않습니다.')
         if is_codex:
@@ -1157,6 +1214,10 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             if user['id'] != a['owner_id']:
                 fail(403, '직접 연결한 에이전트 작업은 현재 연결 소유자만 요청할 수 있습니다.')
         if is_orca:
+            if execution.get('owner_only') and user['id'] != a['owner_id']:
+                fail(403, 'Orca 대화 소유자만 요청할 수 있습니다.')
+            if execution.get('chat_title'):
+                a['input_route'] = {'account':'이 PC의 Orca', 'service':'orca','thread':execution['chat_title'][:160]}
             owner = c.execute('SELECT username FROM users WHERE id=?', (a['owner_id'],)).fetchone()
             if not orca_owner or owner['username'] != orca_owner:
                 fail(403, '현재 서버에서 이 Orca 연결을 사용할 수 없습니다.')
@@ -1168,6 +1229,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             c.execute('UPDATE tasks SET total=1,result=? WHERE id=?', (encode({'engine': 'local_api'}), tid))
         if is_orca:
             c.execute('UPDATE tasks SET total=1,result=? WHERE id=?', (encode({'engine': 'orca'}), tid))
+        if is_claude:
+            c.execute('UPDATE tasks SET total=1,result=? WHERE id=?', (encode({'engine': 'claude_code'}), tid))
         if is_codex:
             c.execute('UPDATE tasks SET total=1,result=? WHERE id=?', (encode({'engine': 'codex'}), tid))
         store.audit(c, rid, user['id'], 'task.requested', tid)

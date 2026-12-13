@@ -33,3 +33,7 @@ html[data-style=ship] .profile-sheet .profile-body {flex:1;display:flex;flex-dir
 .profile-open .task-meta,.profile-open .card-summary {display:none}
 .profile-body :is(button,summary):focus-visible {outline:2px solid #90ebd9;outline-offset:-2px}
 .profile-history p {font-size:var(--text-sub);line-height:18px;color:#c0d4e7;overflow-wrap:anywhere;margin:4px 0;white-space:pre-wrap}
+.profile-history.chat-control button {color:#96dfce;padding-left:0}
+.profile-history.chat-control button+button {color:#b0c5d6}
+.profile-history.chat-control [role=alert] {color:#ffbe95}
+.profile-body .profile-note {overflow-wrap:anywhere}

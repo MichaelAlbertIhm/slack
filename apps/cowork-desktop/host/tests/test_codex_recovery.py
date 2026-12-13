@@ -59,7 +59,7 @@ def test_recovers_only_exact_public_turn_without_start_or_resume(world, tmp_path
     assert 'PRIVATE_REASONING' not in json.dumps(row)
     assert 'hidden tool output' not in json.dumps(row)
     assert row['result']['execution_checks'][0]['exitCode'] == 0
-    assert rpc.methods[len(before):] == ['thread/read']
+    assert rpc.methods[len(before):] == ['account/read', 'thread/read']
     assert world[1][1].post(path).json()['resent'] is False
 
 

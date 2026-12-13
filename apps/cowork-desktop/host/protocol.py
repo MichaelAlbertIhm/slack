@@ -22,6 +22,18 @@ PROVIDERS = {
         'permissions':'server approval requests + Dorka owner + read-only sandbox',
         'reference':'https://learn.chatgpt.com/docs/app-server',
     },
+    'claude_code': {
+        'surface':'Installed Claude Code CLI in a dedicated Dorka account directory',
+        'transport':'local subprocess with prompt on stdin and JSON result',
+        'status':'implemented_isolated_fixture_only',
+        'session':['auth login --claudeai','auth status --json','--session-id','--resume'],
+        'submit':'one text turn, bound session and model, no automatic resend',
+        'public_output':['result text for matching session only'],
+        'cancel':'stop local receiver; remote completion unknown',
+        'usage':'result usage when reported',
+        'permissions':'owner only; safe mode, tools disabled, no file attachments',
+        'reference':'https://code.claude.com/docs/en/cli-reference',
+    },
     'claude': {
         'surface':'Claude Code Agent SDK streaming session',
         'transport':'SDK-managed process/session; do not treat it as Codex JSON-RPC',

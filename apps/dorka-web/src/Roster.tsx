@@ -40,8 +40,9 @@ export function RolePicker({crew,role,c,pick,place,routes}:Props){
     return {worker,api};
   };
   const filtered=searchRoster(crew.map(a=>{
-    const {api}=route(a.id);
-    return {...a,provider:api?[a.provider,api.name,...api.models].join(' '):a.provider,service:a.provider};
+    const {api,worker}=route(a.id);
+    return {...a,provider:api?[a.provider,api.name,...api.models].join(' '):
+      [a.provider,worker?.thread_title,worker?.binding.model].filter(Boolean).join(' '),service:a.provider};
   }),query);
   const selected=crew.find(a=>a.id===choosing);
   const {api,worker}=route(choosing);
@@ -111,12 +112,12 @@ export function RolePicker({crew,role,c,pick,place,routes}:Props){
         const {worker,api}=route(a.id);
         const codex=routes?.codex&&worker?.binding?.provider==='codex'&&worker.binding.connection_id&&worker.binding.target_id;
         const model=api?worker?.binding.model:codex?'Codex':'';
-        const info=[fullName(a),a.role,a.service,a.ownerLabel,api?.name,model].filter(Boolean).join(' · ');
+        const info=[...new Set([fullName(a),a.role,a.service,a.ownerLabel,api?.name,model||worker?.binding.model,worker?.thread_title].filter(Boolean))].join(' · ');
         const row=<button key={a.id} className="worker-option" data-agent={a.id} aria-pressed={selected}
           title={info} aria-label={info+' · '+(reason||crewStates[a.state].label)}
           disabled={!!reason} onClick={()=>pick(a.id)}>
           <span className="task-portrait"><img alt="" src={characterImage(a.character)}/></span>
-          <span className="worker-option-name"><CrewName agent={a}/><small>{a.tag?a.ownerLabel:api?api.name:codex?a.role:a.role+' · '+a.service}</small></span>
+          <span className="worker-option-name"><CrewName agent={a}/><small>{a.tag?a.ownerLabel:worker?.thread_title?(codex?'':a.service+' · ')+worker.thread_title:api?api.name:codex?a.role:a.role+' · '+a.service}</small></span>
           {selected&&!reason?<IconCheck size={17}/>:<span data-status={reason?'taken':a.state}>{reason||crewStates[a.state].label}</span>}
         </button>;
         if(!model)return row;
@@ -131,6 +132,6 @@ export function RolePicker({crew,role,c,pick,place,routes}:Props){
         {place&&role==='recipient'&&<button onClick={()=>place(search)}>작업자 배치</button>}
       </div>}
     </div>
-    {routes?.connect&&<button className="compose-role route-connect" onClick={routes.connect}>＋ 모델 연결</button>}
+    {routes?.connect&&<button className="compose-role route-connect" onClick={routes.connect}>＋ 계정·대화 연결</button>}
   </div>;
 }

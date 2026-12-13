@@ -22,7 +22,8 @@ class Moderation:
     def install(self,c,cid,aid,rid,user):
         a = self.collaboration.recipient(c,rid,aid,user['id'])
         binding = json.loads(a['binding'])
-        if not ((binding.get('provider')=='orca' and binding.get('orca_session_id')) or
+        if not ((binding.get('provider')=='claude_code' and binding.get('claude_target_id')) or
+                (binding.get('provider')=='orca' and binding.get('orca_session_id')) or
                 (binding.get('provider')=='codex' and binding.get('target_id')) or (binding.get('provider')=='local_api' and binding.get('connection_id') and binding.get('model'))):
             raise HTTPException(422,'모더레이터는 실제 연결된 에이전트가 필요합니다.')
         c.execute('INSERT INTO moderation_monitors VALUES(?,?,?,?,0)',(cid,aid,a['revision'],a['binding']))

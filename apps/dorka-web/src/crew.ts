@@ -12,15 +12,16 @@ export function providerName(agent:Agent){
  if(agent.binding?.api_kind==='anthropic')return 'Claude API';
  if(agent.binding?.api_kind==='gemini')return 'Gemini API';
  const provider=agent.binding?.provider||agent.capability_status;
- return ({codex:'Codex',orca:'Orca',local_api:'로컬 API',configured_only:'문서 검사',claude:'Claude',gemini:'Gemini'} as Record<string,string>)[provider]||provider||'문서 검사';
+ return ({codex:'Codex',claude_code:'Claude Code',orca:'Orca',local_api:'로컬 API',configured_only:'문서 검사',claude:'Claude',gemini:'Gemini'} as Record<string,string>)[provider]||provider||'문서 검사';
 }
 
 export function requestLimit(m:Room['members'][number],owner:string){
  const a=m.profile;
+ if(a.chat_paused)return '새 요청 중지';
  if(m.draining)return '작업 수신 중지';
  if(a.owner_id&&owner&&a.owner_id!==owner){
   if(!a.shared)return '공유 중지';
-  if(a.owner_only||a.capability_status==='codex')return '연결 소유자 전용';
+  if(a.private_chat||a.owner_only||a.capability_status==='codex')return '연결 소유자 전용';
  }
  if(['claude','gemini'].includes(a.binding?.provider??''))return '직접 연결 미지원';
  return '';
@@ -29,7 +30,7 @@ export function requestLimit(m:Room['members'][number],owner:string){
 export function moderatorLimit(member:Room['members'][number],owner:string){
  const limit=requestLimit(member,owner);
  if(limit)return limit;
- return ['codex','local_api','orca'].includes(member.profile.capability_status)?'':'모델 연결 필요';
+ return ['codex','local_api','orca','claude_code'].includes(member.profile.capability_status)?'':'모델 연결 필요';
 }
 
 export function agentActivity(room:Room,id:string,issues=attentionItems(room)){

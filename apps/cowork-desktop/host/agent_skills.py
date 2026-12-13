@@ -69,7 +69,7 @@ class Skills:
     def validate(config,binding):
         # The existing Codex connector always uses a read-only sandbox. Other
         # per-tool blocks have no verified enforcement channel in these adapters.
-        supported={'file_write'} if binding.get('provider')=='codex' else ({'web_search','file_read','file_write','shell','browser','network','external_mcp'} if binding.get('provider')=='local_api' else set())
+        supported={'file_write'} if binding.get('provider')=='codex' else ({'web_search','file_read','file_write','shell','browser','network','external_mcp'} if binding.get('provider') in ('local_api','claude_code') else set())
         unsupported=set(config.get('deny_tools',[]))-supported
         if unsupported:
             raise HTTPException(409,'현재 연결에서 강제할 수 없는 도구 차단입니다: '+', '.join(sorted(unsupported))+'. 실행하지 않았습니다.')

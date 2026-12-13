@@ -4,7 +4,9 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import secrets
+import tempfile
 import threading
 import time
 from urllib.parse import urlsplit
@@ -18,6 +20,31 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False)
 
 
+def account_identity(reply):
+    """Use the legacy key format, but never mistake a credential type for a person."""
+    if not isinstance(reply, dict) or 'account' not in reply:
+        raise ProviderError('Codex 계정 상태를 확인하지 못했습니다.')
+    account = reply['account']
+    if account is None:
+        return '', {}
+    if not isinstance(account, dict) or account.get('type') != 'chatgpt':
+        raise ProviderError('ChatGPT 계정으로 로그인하세요. API 키 연결은 사용할 수 없습니다.')
+    email, uid = account.get('email'), reply.get('userId')
+    if email is not None and (not isinstance(email, str) or len(email) > 320 or not email.isprintable()
+                              or not re.fullmatch(r'[^@\s]+@[^@\s]+', email)):
+        raise ProviderError('ChatGPT 계정 이메일을 확인할 수 없습니다.')
+    identifier = uid or email
+    if not isinstance(identifier, str) or not identifier.strip() or not identifier.isprintable():
+        raise ProviderError('ChatGPT 계정을 식별할 수 없습니다. 다시 로그인하세요.')
+    safe = {'type': 'chatgpt'}
+    if email:
+        safe['email'] = email
+    plan = account.get('planType')
+    if isinstance(plan, str) and len(plan) <= 80 and plan.isprintable():
+        safe['planType'] = plan
+    return hashlib.sha256(identifier.encode()).hexdigest(), safe
+
+
 class Connections:
     def __init__(self, store, data, factory=CodexRPC):
         self.store, self.data, self.factory = store, Path(data), factory
@@ -26,6 +53,7 @@ class Connections:
         # the same runtime that created it can use this in-memory fast path.
         self.fresh_targets = {}
         self.lock = threading.RLock()
+        self.pc_registration = threading.Lock()
         self.approvals = {}
         with store.db(True) as c:
             c.executescript('''
@@ -66,19 +94,68 @@ class Connections:
             approvals = [dict(r) for r in c.execute("SELECT * FROM provider_approvals WHERE owner_id=? AND status='pending' AND expires>?", (owner, time.time()))]
         for row in rows:
             row['account'] = json.loads(row['account'])
+            if row['status'] == 'connected' and row['account'].get('type') != 'chatgpt':
+                row.update(status='login_required', account={})
         for row in approvals:
             row['details'] = json.loads(row['details'])
         return {'connections': rows, 'approvals': approvals}
 
-    def create(self, owner, name, mode, cwd, client_id=''):
-        cwd = Path(cwd).expanduser().resolve()
-        if not cwd.is_dir():
-            raise ProviderError('사용할 프로젝트 폴더를 확인하세요.')
+    def _pc_identity(self, owner, home):
+        """Probe once before first registration, without exposing the PC profile."""
+        designated = os.environ.get('DORKA_PC_OWNER', '').strip()
+        email = ''
+        with self.store.db() as c:
+            if designated:
+                row = c.execute('SELECT id FROM users WHERE id=? OR username=? ORDER BY (id=?) DESC LIMIT 1',
+                                (designated, designated, designated)).fetchone()
+                if not row or row['id'] != owner:
+                    raise ProviderError('이 PC의 Codex 연결은 지정된 소유자만 등록할 수 있습니다.')
+            else:
+                if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='external_identities'").fetchone():
+                    identity = c.execute("""SELECT email FROM external_identities
+                        WHERE provider='google' AND user_id=?""", (owner,)).fetchone()
+                    email = identity['email'].strip().casefold() if identity else ''
+                if not email:
+                    raise ProviderError('PC 소유자를 확인할 수 없습니다. 별도 계정을 연결하세요.')
+        # Never start an account probe inside a caller-selected project.
+        try:
+            with tempfile.TemporaryDirectory(prefix='dorka-codex-check-') as folder:
+                probe = self.factory(home, folder)
+                try:
+                    key, account = account_identity(probe.request('account/read', {'refreshToken': False}))
+                finally:
+                    probe.close()
+        except Exception:
+            raise ProviderError('PC의 ChatGPT 로그인을 확인할 수 없습니다. 별도 계정을 연결하세요.') from None
+        if not key or (not designated and email != account.get('email', '').casefold()):
+            raise ProviderError('PC 계정 소유자를 확인할 수 없습니다. 별도 계정을 연결하세요.')
+        return key
+
+    def create(self, owner, name, mode, cwd='', client_id=''):
+        if not re.fullmatch(r'[a-zA-Z0-9_-]{1,128}', owner):
+            raise ProviderError('Dorka 사용자 정보를 확인하세요.')
+        default = not cwd.strip()
+        cwd = (self.data.resolve() / 'working' / owner / 'codex') if default else Path(cwd).expanduser().resolve()
+        payload = encode({'name': name, 'mode': mode, 'cwd': str(cwd)})
+        with self.store.db() as c:
+            prior = self.operation(c, owner, 'create', client_id, payload)
+            if prior is not None:
+                return prior
         connection_id = secrets.token_hex(16)
         home = (Path.home() / '.codex') if mode == 'existing' else self.data / 'providers' / owner / connection_id
         home = str(home.resolve())
+        if mode == 'existing':
+            with self.pc_registration:
+                with self.store.db() as c:
+                    registered = c.execute('SELECT owner_id FROM connections WHERE home=?', (home,)).fetchone()
+                if registered and registered['owner_id'] != owner:
+                    raise ProviderError('이 컴퓨터의 Codex 연결은 다른 Dorka 사용자가 소유하고 있습니다.')
+                key = '' if registered else self._pc_identity(owner, home)
+                return self._register(owner, name, mode, cwd, default, home, connection_id, client_id, payload, key)
+        return self._register(owner, name, mode, cwd, default, home, connection_id, client_id, payload, '')
+
+    def _register(self, owner, name, mode, cwd, default, home, connection_id, client_id, payload, key):
         with self.store.db(True) as c:
-            payload = encode({'name':name, 'mode':mode, 'cwd':str(cwd)})
             prior = self.operation(c,owner,'create',client_id,payload)
             if prior is not None:
                 return prior
@@ -90,11 +167,17 @@ class Connections:
                 receipt = {'id': old['id']}
                 self.record_operation(c,owner,'create',client_id,payload,receipt)
                 return receipt
+            if default:
+                for directory in (cwd.parent.parent, cwd.parent, cwd):
+                    if directory.resolve() != directory:
+                        raise ProviderError('Codex 기본 작업 폴더의 연결 경로를 확인하세요.')
+                    directory.mkdir(mode=0o700, exist_ok=True)
+            if not cwd.is_dir():
+                raise ProviderError('사용할 프로젝트 폴더를 확인하세요.')
             Path(home).mkdir(parents=True, exist_ok=True)
-            c.execute('INSERT INTO connections(id,owner_id,provider,name,mode,home,cwd,status,created) VALUES(?,?,?,?,?,?,?,?,?)',
-                      (connection_id, owner, 'codex', name, mode, home, str(cwd), 'not_checked', time.time()))
+            c.execute('INSERT INTO connections(id,owner_id,provider,name,mode,home,cwd,status,created,account_key) VALUES(?,?,?,?,?,?,?,?,?,?)',
+                      (connection_id, owner, 'codex', name, mode, home, str(cwd), 'not_checked', time.time(), key))
             self.record_operation(c,owner,'create',client_id,payload,{'id':connection_id})
-        # Persist before contacting the runtime so a failed probe is still manageable.
         return {'id': connection_id}
 
     def operation(self, c, owner, operation, client_id, payload):
@@ -115,35 +198,58 @@ class Connections:
 
     def refresh(self, connection_id, owner, *, require_identity=False):
         row = self.row(connection_id, owner)
-        rpc = self.runtime(row)
-        result = rpc.request('account/read', {'refreshToken': False})
-        account = result.get('account')
-        if require_identity and not (result.get('userId') or (account or {}).get('email')):
-            raise ProviderError('Codex 계정 확인이 필요합니다. 연결 상태를 확인하세요.')
-        key = hashlib.sha256(encode([result.get('userId'), account]).encode()).hexdigest() if account else ''
-        # Plan changes are not account changes.
-        if account:
-            key = hashlib.sha256(str(result.get('userId') or account.get('email') or account.get('type')).encode()).hexdigest()
-        if row['account_key'] and key and key != row['account_key']:
-            raise ProviderError('Codex 로그인 계정이 바뀌었습니다. 기존 연결의 작업을 중지하고 계정을 확인하세요.')
-        safe = {k: account[k] for k in ('type', 'email', 'planType') if k in account} if account else {}
-        status = 'connected' if account else 'login_required'
+        return self._checked(row, require_identity=require_identity)[1]
+
+    def _checked(self, row, rpc=None, *, require_identity=True):
+        """Use only the RPC that passed the identity check."""
+        try:
+            if rpc is None:
+                rpc = self.runtime(row)
+            reply = rpc.request('account/read', {'refreshToken': False})
+            key, safe = account_identity(reply)
+        except Exception:
+            with self.store.db(True) as c:
+                c.execute("""UPDATE connections SET status='login_required',account='{}'
+                    WHERE id=? AND owner_id=? AND enabled=1""", (row['id'], row['owner_id']))
+            raise ProviderError('Codex의 ChatGPT 계정을 확인할 수 없습니다. 로그인 상태를 확인하세요.') from None
         with self.store.db(True) as c:
-            c.execute('UPDATE connections SET status=?,account=?,account_key=CASE WHEN account_key=\'\' THEN ? ELSE account_key END WHERE id=?',
-                      (status, encode(safe), key, connection_id))
-        return {'status': status, 'account': safe}
+            # A concurrent check may have pinned the identity while RPC was in flight.
+            current = c.execute('SELECT account_key FROM connections WHERE id=? AND owner_id=? AND enabled=1',
+                                (row['id'], row['owner_id'])).fetchone()
+            if not current:
+                raise ProviderError('해제된 Codex 연결입니다.')
+            changed = bool(current['account_key'] and key and key != current['account_key'])
+            status = 'connected' if key and not changed else 'login_required'
+            if changed:
+                safe = {}
+            c.execute('UPDATE connections SET status=?,account=?,account_key=? WHERE id=?',
+                      (status, encode(safe), current['account_key'] or key, row['id']))
+        if changed:
+            raise ProviderError('Codex 로그인 계정이 바뀌었습니다. 처음 연결한 계정으로 로그인하세요.')
+        if require_identity and not key:
+            raise ProviderError('먼저 Codex 계정에 로그인하세요.')
+        return rpc, {'status': status, 'account': safe}
 
     def login(self, connection_id, owner):
         row = self.row(connection_id, owner)
         if row['mode'] == 'existing':
             raise ProviderError('기존 Codex 로그인은 Codex 앱에서 관리합니다. 별도 계정은 새 계정 연결을 선택하세요.')
-        response = self.runtime(row).request('account/login/start', {'type': 'chatgpt'})
-        url = response.get('authUrl', '')
-        parts = urlsplit(url)
-        if parts.scheme != 'https' or parts.hostname not in ('auth.openai.com', 'auth0.openai.com', 'chatgpt.com'):
-            raise ProviderError('Codex 로그인 주소를 확인하지 못했습니다.')
-        if not webbrowser.open(url):
-            raise ProviderError('시스템 브라우저를 열 수 없습니다.')
+        try:
+            response = self.runtime(row).request('account/login/start', {'type': 'chatgpt'})
+            url = response['authUrl']
+            parts = urlsplit(url)
+            if (response.get('type') != 'chatgpt' or parts.scheme != 'https'
+                    or parts.netloc.lower() not in ('auth.openai.com', 'auth0.openai.com', 'chatgpt.com')
+                    or '\\' in url or not url.isprintable() or any(ch.isspace() for ch in url)):
+                raise ValueError()
+        except Exception:
+            raise ProviderError('Codex 로그인 주소를 확인하지 못했습니다.') from None
+        try:
+            opened = webbrowser.open(url)
+        except Exception:
+            opened = False
+        if not opened:
+            raise ProviderError('PC에서 로그인 브라우저를 열 수 없습니다.')
         return {'message': '브라우저에서 Codex 로그인 후 연결 확인을 눌러 주세요.'}
 
     @staticmethod
@@ -181,9 +287,8 @@ class Connections:
         return list(items.values())
 
     def models(self, connection_id, owner):
-        if self.refresh(connection_id,owner,require_identity=True)['status']!='connected':
-            raise ProviderError('Codex 로그인이 필요합니다.')
-        return self.catalog(self.runtime(self.row(connection_id,owner)))
+        rpc, _ = self._checked(self.row(connection_id, owner))
+        return self.catalog(rpc)
 
     @staticmethod
     def validate_choice(catalog, model, effort, images):
@@ -195,10 +300,10 @@ class Connections:
 
     def targets(self, connection_id, owner, cursor=None):
         row = self.row(connection_id, owner)
-        if self.refresh(connection_id, owner)['status'] != 'connected':
-            raise ProviderError('먼저 Codex 계정에 로그인하세요.')
-        response = self.runtime(row).request('thread/list', {'limit': 50, 'cursor': cursor,
+        rpc, _ = self._checked(row)
+        response = rpc.request('thread/list', {'limit': 50, 'cursor': cursor,
             'currentAccountOnly': True, 'sortKey': 'updated_at', 'useStateDbOnly': True})
+        self._checked(row, rpc)
         targets = []
         with self.store.db(True) as c:
             for item in response.get('data', []):
@@ -212,9 +317,7 @@ class Connections:
 
     def new_target(self, connection_id, owner):
         row = self.row(connection_id, owner)
-        if self.refresh(connection_id, owner)['status'] != 'connected':
-            raise ProviderError('먼저 Codex 계정에 로그인하세요.')
-        rpc = self.runtime(row)
+        rpc, _ = self._checked(row)
         result = rpc.request('thread/start', {'cwd': row['cwd'], 'sandbox': 'read-only',
             'approvalPolicy': 'on-request', 'ephemeral': False})
         item = result['thread']
@@ -228,7 +331,8 @@ class Connections:
 
     def target(self, c, target_id, owner):
         row = c.execute('''SELECT t.*,n.owner_id,n.provider,n.name connection_name FROM external_targets t JOIN connections n
-            ON n.id=t.connection_id WHERE t.id=? AND n.owner_id=? AND n.enabled=1''', (target_id, owner)).fetchone()
+            ON n.id=t.connection_id WHERE t.id=? AND n.owner_id=? AND n.enabled=1 AND n.status='connected' ''',
+            (target_id, owner)).fetchone()
         if not row:
             raise ProviderError('내 계정에 연결된 대화를 선택하세요.')
         return dict(row)
@@ -291,9 +395,7 @@ class Connections:
             row = self.row(target['connection_id'], t['owner_id'])
             snapshot=json.loads(t['snapshot'])
             choice=snapshot.get('codex_override')
-            if self.refresh(row['id'], t['owner_id'],require_identity=bool(choice or snapshot.get('file_ids')))['status'] != 'connected':
-                raise ProviderError('Codex 로그인이 필요합니다.')
-            rpc = self.runtime(row)
+            rpc, _ = self._checked(row)
             thread_id = target['external_id']
             stream = rpc.subscribe(thread_id)
             subscribed = True
@@ -317,6 +419,8 @@ class Connections:
             if choice:
                 catalog=self.catalog(rpc)
                 overrides={k:v for k,v in choice.items() if k in ('model','effort') and v}
+            if choice or not fresh:
+                self._checked(row, rpc)
             with self.store.db(True) as c:
                 current = c.execute('SELECT state FROM tasks WHERE id=?', (tid,)).fetchone()
                 if current['state'] != 'running':
@@ -465,7 +569,7 @@ class Connections:
             if target['external_id'] != result['thread_id'] or target['connection_id'] != binding['connection_id']:
                 raise ProviderError('저장된 실행 대화와 현재 연결이 일치하지 않습니다.')
             row = self.row(target['connection_id'], task['owner_id'])
-            rpc = self.runtime(row)
+            rpc, _ = self._checked(row)
             thread = rpc.request('thread/read', {'threadId': result['thread_id'], 'includeTurns': True})['thread']
             if thread.get('id') != result['thread_id']:
                 raise ProviderError('다른 대화의 응답이므로 복구하지 않았습니다.')

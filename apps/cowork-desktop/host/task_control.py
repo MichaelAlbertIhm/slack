@@ -51,6 +51,8 @@ def execution_key(task):
     binding = json.loads(binding) if isinstance(binding, str) else binding
     if binding.get('provider') == 'orca' and binding.get('orca_session_id'):
         return ('orca', binding['orca_session_id'])
+    if binding.get('provider') == 'claude_code' and binding.get('claude_target_id'):
+        return ('claude_code', binding['claude_target_id'])
     if binding.get('provider') == 'codex' and binding.get('target_id'):
         # Targets are unique per connection/external thread in external_targets.
         return ('codex', binding['target_id'])
@@ -87,11 +89,11 @@ def task_view(task, user_id, room_owner, positions=None):
     snapshot = json.loads(d.pop('snapshot'))
     d['agent_name'] = snapshot['name']
     d['owner_name'] = snapshot['owner_name']
+    binding = snapshot.get('binding') or {}
+    if isinstance(binding, str):
+        binding = json.loads(binding)
     if user_id == d['requester_id'] == d['owner_id']:
-        binding = snapshot.get('binding') or {}
-        if isinstance(binding,str):
-            binding = json.loads(binding)
-        if binding.get('provider') == 'local_api':
+        if binding.get('provider') in ('local_api','claude_code'):
             d['requested_model'] = binding.get('model','')
         if selected := snapshot.get('codex_override'):
             d['requested_model'] = selected['model']
@@ -101,7 +103,7 @@ def task_view(task, user_id, room_owner, positions=None):
     d['result'] = json.loads(d['result'])
     d['can_stop'] = user_id in (d['requester_id'], d['owner_id'], room_owner)
     d['can_recover'] = bool(d['can_stop'] and recoverable(task,d['result']))
-    if d['result'].get('engine') == 'codex':
+    if d['result'].get('engine') == 'codex' or binding.get('owner_only'):
         d['can_recover'] = d['can_recover'] and user_id == d['owner_id']
     d['can_inspect_changes'] = bool(snapshot.get('execution', {}).get('cwd') and user_id == d['owner_id'])
     d['queue_position'] = (positions or {}).get(d['id'])
@@ -243,6 +245,8 @@ def install(app, store, actor, orca_owner):
                 raise HTTPException(403, '요청자·소유자·방 관리자만 결과 수신을 재개할 수 있습니다.')
             result = json.loads(task['result'])
             codex = result.get('engine') == 'codex'
+            if json.loads(json.loads(task['snapshot'])['binding']).get('owner_only') and user['id'] != task['owner_id']:
+                raise HTTPException(403, '대화 소유자만 결과를 복구할 수 있습니다.')
             if codex:
                 if user['id'] != task['owner_id']:
                     raise HTTPException(403, 'Codex 연결 소유자만 결과를 복구할 수 있습니다.')

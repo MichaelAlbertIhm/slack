@@ -135,7 +135,7 @@ class Assessment:
     def task(self,c,rid,aid,obj,title,prompt,user):
         a = self.store.collaboration.recipient(c,rid,aid,user['id'])
         b = json.loads(a['binding'])
-        if not ((b.get('provider')=='orca' and b.get('orca_session_id')) or (b.get('provider')=='codex' and b.get('target_id')) or (b.get('provider')=='local_api' and b.get('connection_id') and b.get('model'))):
+        if not ((b.get('provider')=='claude_code' and b.get('claude_target_id')) or (b.get('provider')=='orca' and b.get('orca_session_id')) or (b.get('provider')=='codex' and b.get('target_id')) or (b.get('provider')=='local_api' and b.get('connection_id') and b.get('model'))):
             raise HTTPException(422,'평가자와 오디터는 실제 연결된 에이전트를 선택하세요.')
         return self.store.collaboration.enqueue(c,rid,self.store.collaboration.task_input(agent_id=aid,object_id=obj,
             title=title,text=prompt,client_id='assessment-'+uuid4().hex),user)
