@@ -1,0 +1,42 @@
+.live-feed {display:flex;flex-direction:column;position:relative;min-width:0;overflow:hidden}
+.live-feed .feed-scroll {flex:1;min-height:0;min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#36526c transparent;overscroll-behavior:contain;overflow-anchor:none}
+.feed-scroll:focus-visible,.feed-scroll [data-entry]:focus {outline:2px solid #76d8c9;outline-offset:-2px}
+.feed-scroll [data-entry] {min-width:0}
+.feed-message {display:flex;justify-content:flex-start}
+.feed-message[data-mine=true] {justify-content:flex-end}
+.feed-bubble {max-width:min(89%,660px);min-width:0;overflow-wrap:anywhere;padding:10px 14px 12px;background:#172a3e;border:1px solid #30465c;border-radius:4px 14px 14px 14px;color:#e9f4fd}
+.feed-message[data-mine=true] .feed-bubble {border-radius:14px 4px 14px 14px;background:#19383f;border-color:#365b60}
+.feed-meta {display:flex;align-items:center;gap:8px;line-height:20px;min-width:0;font-size:13px;color:#bdd0df}
+.feed-meta strong,.feed-meta span:not(.task-portrait) {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.feed-meta strong {font-weight:600;color:#bcdcff}
+.feed-message[data-mine=true] .feed-meta strong,.feed-answer .feed-meta strong {color:#92ead7}
+.feed-meta time {font-size:12px;line-height:20px;flex:none;color:#b1c6d7}
+.feed-bubble .feed-meta {margin-bottom:3px}
+.feed-bubble time {margin-left:auto}
+.feed-text {white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font-size:15px;line-height:1.66;color:#edf6ff;user-select:text}
+.feed-text[data-limited=true] {display:-webkit-box;-webkit-line-clamp:10;-webkit-box-orient:vertical;overflow:hidden}
+.live-feed button:is(.feed-expand,.feed-progress,.feed-earlier,.feed-jump,.feed-origin),.live-feed .feed-meta button {
+  display:flex;gap:6px;align-items:center;justify-content:center;background:transparent;cursor:pointer;color:#9be9da;
+  border:0;margin:0;font:inherit;font-size:13px;font-weight:500;padding:0 8px;min-height:44px;border-radius:8px
+}
+.live-feed button:focus-visible {outline:2px solid #90ebd9;outline-offset:-2px}
+.live-feed .feed-earlier {justify-self:center}
+.live-feed .feed-linked {display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid #3a5a63;margin:10px 0 -8px}
+.live-feed .feed-progress {padding-inline:0;justify-content:flex-start;min-width:0}
+.feed-progress>span:first-child {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cde5ed}
+.feed-progress .card-state {margin-left:auto;color:var(--tone,#bcd7e6)}
+.feed-progress svg,.feed-meta svg,.feed-origin svg {flex:none}
+.live-feed .feed-meta button {margin-left:auto;flex:none;padding:0 4px}
+.feed-answer {min-width:0;padding:6px 14px 14px;border-radius:4px 14px 14px 14px;border:1px solid #314960;border-left:3px solid #58b8ad;background:#132639eb}
+.feed-answer .feed-meta {font-size:14px}
+.feed-answer h3 {overflow-wrap:anywhere;line-height:24px;font-size:15px;margin:0 0 8px}
+.live-feed .feed-answer .feed-origin {justify-content:start;width:100%;padding:0 10px;background:#0c1d2f;color:#b7cedf;margin:0 0 10px}
+.feed-origin span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live-feed button.feed-jump {flex:none;align-self:center;min-width:144px;padding:0 16px;min-height:44px;border-radius:22px;color:#c3f5eb;background:#173a47;border:1px solid #396071;font-size:14px}
+.live-feed button.feed-jump:hover {background:#2c6877}
+.live-feed .feed-meta button:hover,.live-feed .feed-expand:hover,.live-feed .feed-origin:hover,.live-feed .feed-progress:hover,.live-feed .feed-earlier:hover {background:#254459}
+@media(max-width:767px){
+  .feed-bubble {padding:8px 12px 10px}
+  .feed-answer {padding-inline:12px}
+  .feed-linked {margin-bottom:-6px}
+}

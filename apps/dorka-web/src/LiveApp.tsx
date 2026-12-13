@@ -15,7 +15,8 @@ import shipDeck from './assets/ship-deck-v1.png';
 import {CrewCards} from './CrewCards';
 import {roomCrew,crewStates} from './crew';
 import {Participants} from './Participants';
-import {ChatCard,WorkCard} from './WorkCards';
+import {ChatCard} from './WorkCards';
+import {Timeline} from './ConversationFeed';
 import {characterImage} from './characters';
 import './live.css';
 
@@ -81,7 +82,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const [codexOpen,setCodexOpen]=useState(false);const [menu,setMenu]=useState(false);const [rail,setRail]=useState(false);const [newRoom,setNewRoom]=useState(false);const [roomName,setRoomName]=useState('');
   const [selectedTask,setSelectedTask]=useState<Task|null>(null);const [agentSelection,setSelectedAgent]=useState<{room:string;id:string}|null>(null);const [options,setOptions]=useState(false);
   const [team,setTeam]=useState(false);const [agentChoice,setAgentChoice]=useState<string|null>(null);const [agentName,setAgentName]=useState('');const [agentRole,setAgentRole]=useState('구현 담당');
-  const composer=useRef<HTMLTextAreaElement>(null);const timeline=useRef<HTMLDivElement>(null);const saveTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);const composing=useRef(false);
+  const composer=useRef<HTMLTextAreaElement>(null);const saveTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);const composing=useRef(false);
   const fail=(e:unknown)=>{setError(errorText(e));if(e instanceof ApiError&&(e.status===401||e.code==='account_changed'))onExpired();};
   const run=async(fn:()=>Promise<unknown>)=>{try{await fn();setError('');}catch(e){fail(e);}finally{render(v=>v+1);}};
   useEffect(()=>{let disposed=false;let timer:ReturnType<typeof setTimeout>;model.notify=()=>{if(!disposed)render(v=>v+1);};
@@ -167,7 +168,8 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     </Group></AppShell.Header>
     {!mobile&&<AppShell.Navbar>{navigation}</AppShell.Navbar>}
     <AppShell.Aside className="agent-rail"><ScrollArea h="100%">{agentRail}</ScrollArea></AppShell.Aside>
-    <AppShell.Main><section className="conversation" aria-label="대화">{room&&(agents.length>0||room.tasks.length>0||room.messages.length>0)&&<Participants onAll={()=>setRail(true)} agents={crew} onSelect={openProfile} onManage={()=>setTeam(true)}/>}<ScrollArea className="timeline" viewportRef={timeline}><div className="chat-column">
+    <AppShell.Main><section className="conversation" aria-label="대화">{room&&(agents.length>0||room.tasks.length>0||room.messages.length>0)&&<Participants onAll={()=>setRail(true)} agents={crew} onSelect={openProfile} onManage={()=>setTeam(true)}/>}<Timeline room={room} model={model} earlier={()=>void run(()=>model.loadEarlier())}
+      onOpen={setSelectedTask} onApproval={openReview} onProblem={setFlowId}>
       {error&&<Alert color="red" title="확인이 필요합니다">{error}</Alert>}
       {!room&&<div className="empty-state"><Title order={3}>함께 일할 작업실을 만드세요</Title><Text size="sm" c="dimmed">대화와 요청 초안이 계정별로 보관됩니다.</Text><Button mt={16} onClick={()=>setNewRoom(true)}>작업실 만들기</Button></div>}
       {room&&!room.messages.length&&!room.tasks.length&&<div className="room-start">
@@ -179,9 +181,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
          :recipientMissing?<Button onClick={pickWorker}>담당자 선택</Button>
          :<Text size="sm" c="dimmed">{draft?.content.mode?'아래에 맡길 일을 적어 주세요.':'아래에 첫 메시지를 적어 주세요.'}</Text>}
       </div>}
-      {room?.messages.map(m=><article className="message user" key={m.id}><div className="message-content"><Text size="xs" c="dimmed" mb={8}>{m.sender_name} → {m.target_name}</Text><div className="message-text">{m.body}</div></div></article>)}
-      {room?.tasks.map(t=><WorkCard key={t.id} task={t} room={room} onOpen={()=>setSelectedTask(t)} onApproval={openReview} onProblem={setFlowId}/>)}
-    </div></ScrollArea>
+    </Timeline>
     {draft?.loaded&&<div className="composer-zone"><div className="chat-column">
       {(draft.error||draft.conflict)&&<Alert color="orange" title="초안을 저장하지 못했습니다"><Text size="sm">{draft.error}</Text>{draft.conflict?<Button variant="default" onClick={()=>void run(()=>draft.inspectConflict())}>저장된 초안과 비교</Button>:<Button variant="default" onClick={()=>void run(()=>draft.flush())}>저장 재시도</Button>}</Alert>}
       {draft.remote&&<Alert color="orange" title="다른 화면의 초안"><pre className="live-json">{draft.remote.content.text}</pre><Group><Button onClick={()=>{draft.useRemote();if(composer.current)requestAnimationFrame(()=>restoreSelection(composer.current!,draft.content));}}>저장된 내용 사용</Button><Button variant="default" onClick={()=>void run(()=>draft.keepLocal())}>내 내용으로 저장</Button></Group></Alert>}

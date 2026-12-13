@@ -37,7 +37,6 @@
 .nav-caption span {font:12px var(--font-mono); color:#a8bece}
 .live.ship .nav-footer,.mobile-chats .nav-footer {padding:16px; border-top:1px solid #2b4155; box-shadow:none}
 .live.ship .nav-footer .mantine-Button-root,.mobile-chats .nav-footer .mantine-Button-root {font-size:13px; padding-inline:8px}
-.live.ship .timeline .mantine-ScrollArea-viewport>div,
 .live.ship .nav-scroll .mantine-ScrollArea-viewport>div,
 .mobile-chats .nav-scroll .mantine-ScrollArea-viewport>div {display:block!important}
 .live.ship .timeline .chat-column {row-gap:12px; padding-block:16px 24px}

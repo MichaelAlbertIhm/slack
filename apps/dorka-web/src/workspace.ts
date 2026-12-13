@@ -1,5 +1,6 @@
 import {ApiError} from './api.ts';
-import type {Transport,State,Room} from './api.ts';
+import type {Transport,State,Room,Message} from './api.ts';
+import {earlierRange,mergeMessages,readRange} from './messages.ts';
 import {DraftSession,Submission} from './draft.ts';
 import type {DraftContent} from './draft.ts';
 
@@ -54,30 +55,107 @@ export class Workspace {
     this.notify();
     return {pending,accepted};
   }
-  private async readState(){
-    const state=await this.api.request<State>('GET','/api/state');
-    if(state.me.id!==this.owner)throw new ApiError(409,'로그인 계정이 바뀌었습니다.','account_changed');
-    this.state=state;
-    const selected=this.selected;const nav=this.navigation;
-    if(selected){
-      const room=await this.api.request<Room>('GET',`/api/rooms/${selected}`);
-      if(this.selected===selected&&this.navigation===nav)this.room=room;
+  private windows=new Map<string,Message[]>();
+  private loadingEarlier=new Set<string>();
+  get olderPending(){return this.loadingEarlier.has(this.selected);}
+  get hasEarlier(){return (this.room?.messages[0]?.seq??0)>1;}
+  private forget(id:string){
+    this.windows.delete(id);
+    this.drafts.delete(id);
+    this.submissions.delete(id);
+    if(this.selected===id){
+      this.navigation++;this.selected='';this.room=null;this.notify();
     }
-    this.notify();
+  }
+  private handleReadError(error:unknown,id:string,nav:number):never{
+    if(error instanceof ApiError){
+      if(error.status===401||error.code==='account_changed'){
+        this.windows.clear();this.drafts.clear();this.submissions.clear();this.approvalAttempts.clear();this.state=null;
+        this.forget(this.selected);
+      }else if(nav===this.navigation&&(error.status===403||error.status===404))this.forget(id);
+    }
+    throw error;
+  }
+  private async snapshot(id:string,nav:number){
+    const previous=this.windows.get(id);
+    const room=await this.api.request<Room>('GET','/api/rooms/'+encodeURIComponent(id)+(previous?'?include_messages=false':''));
+    if(room.room.id!==id)throw new Error('작업실이 일치하지 않습니다.');
+    if(room.latest_message_seq==null||nav!==this.navigation)return room;
+    const latest=room.latest_message_seq;
+    const after=previous?.at(-1)?.seq??0;
+    if(previous&&after>latest){
+      this.windows.delete(id);
+      throw new Error('메시지 순서가 바뀌었습니다. 대화를 다시 열어 주세요.');
+    }
+    if(previous&&latest>after){
+      room.messages=await readRange(this.api,id,after,latest,()=>nav===this.navigation);
+    }
+    return room;
+  }
+  private accept(room:Room){
+    const id=room.room.id;
+    if(room.latest_message_seq!=null){
+      room.messages=mergeMessages(id,this.windows.get(id)??[],room.messages);
+      if((room.messages.at(-1)?.seq??0)!==room.latest_message_seq)throw new Error('최신 메시지를 모두 읽지 못했습니다.');
+      this.windows.set(id,room.messages);
+    }
+    this.room=room;
+  }
+  async loadEarlier(){
+    const id=this.selected,nav=this.navigation;
+    const range=earlierRange(this.room?.messages[0]?.seq??0);
+    if(!range||!id||this.olderPending)return;
+    const active=()=>this.selected===id&&nav===this.navigation;
+    this.loadingEarlier.add(id);this.notify();
+    try{
+      const older=await readRange(this.api,id,range.after,range.through,active);
+      if(!active()||!this.room)return;
+      const messages=mergeMessages(id,this.room.messages,older);
+      this.windows.set(id,messages);
+      this.room={...this.room,messages};
+    }catch(e){
+      if(active())this.handleReadError(e,id,nav);
+    }finally{
+      this.loadingEarlier.delete(id);this.notify();
+    }
+  }
+  private async readState(){
+    const selected=this.selected,nav=this.navigation;
+    try{
+      const state=await this.api.request<State>('GET','/api/state');
+      if(state.me.id!==this.owner)throw new ApiError(409,'로그인 계정이 바뀌었습니다.','account_changed');
+      if(nav!==this.navigation)return;
+      this.state=state;
+      if(state.rooms){
+        const memberships=new Set(state.rooms.map(r=>r.id));
+        for(const id of this.windows.keys())if(!memberships.has(id))this.forget(id);
+        if(selected&&!memberships.has(selected)){this.forget(selected);return;}
+      }
+      if(selected){
+        const room=await this.snapshot(selected,nav);
+        if(this.selected===selected&&nav===this.navigation)this.accept(room);
+      }
+      this.notify();
+    }catch(e){
+      const sessionError=e instanceof ApiError&&(e.status===401||e.code==='account_changed');
+      if(sessionError||(this.selected===selected&&nav===this.navigation))this.handleReadError(e,selected,nav);
+    }
   }
   async selectRoom(id:string,beforeSwitch?:(content:Readonly<DraftContent>)=>void){
     if(this.busy)return false;
     this.busy=true;this.notify();
+    let nav=this.navigation;
     try{
       if(this.draft?.dirty&&!await this.draft.flush())return false;
-      const nav=++this.navigation;
+      nav=++this.navigation;
       let draft=this.drafts.get(id);
       if(!draft){draft=new DraftSession(this.api,this.owner,id,()=>this.notify());this.drafts.set(id,draft);}
-      const [room]=await Promise.all([this.api.request<Room>('GET',`/api/rooms/${id}`),draft.loaded?Promise.resolve():draft.load()]);
+      const [room]=await Promise.all([this.snapshot(id,nav),draft.loaded?Promise.resolve():draft.load()]);
       if(nav!==this.navigation)return false;
       beforeSwitch?.(draft.content);
-      this.selected=id;this.room=room;this.error='';return true;
-    }finally{this.busy=false;this.notify();}
+      this.accept(room);this.selected=id;this.error='';return true;
+    }catch(e){return this.handleReadError(e,id,nav);}
+    finally{this.busy=false;this.notify();}
   }
   async createRoom(name:string){
     if(this.busy)return false;
@@ -126,7 +204,7 @@ export class Workspace {
       if(!submission.request.pending)this.submissions.delete(room);
       this.notify();
     }
-    await this.refresh();
+    await this.refreshAfterWrite();
   }
 }
 

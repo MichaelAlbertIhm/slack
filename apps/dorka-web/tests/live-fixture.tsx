@@ -52,6 +52,29 @@ if(location.search.includes('archive')&&tasks.length){
     elapsed_seconds:i*7,requester_name:'운영자',created:1765000000-i*6300,
     result:{text:i===1?'검토 결과입니다.\n\n'+('안전 영역과 화면 너비를 점검했습니다.\n'.repeat(60))+'검토 끝.':'기록 '+i+' 정리 완료'}});
 }
+const appendMessage=(id:string,body:string,props:Record<string,unknown>={})=>{
+ const m={room_id:id,id:crypto.randomUUID(),seq:messages.filter(row=>row.room_id===id).length+1,
+   sender_name:me.name,sender_id:me.id,target_name:'모두',target_kind:'all',body,created:Date.now()/1000,...props};
+ messages.push(m);return m;
+};
+if(location.search.includes('timeline')){
+ const when=Date.now()/1000-40000;
+ for(let seq=1;seq<=301;seq++){
+  const peer=seq%3===0;
+  appendMessage('a',seq===299?'목록에서 선택한 대화를 다시 열 때 위치도 복원해 주세요.':
+    seq===300?'모바일에서 먼저 확인할게요.':seq===301?'방금 새 버전을 확인했어요.':'메시지 '+seq+' · 시안과 작업 내용을 확인했습니다.',{
+      id:'m'+seq,created:when+seq*80,...(peer?{sender_name:'유진',sender_id:'peer'}:{}),
+      ...(seq===299?{target_name:'아리',target_kind:'agent',target_id:'work'}:{})});
+ }
+ tasks.forEach((t,i)=>{t.created=when+2000-i*60;});
+ tasks.push({id:'task-reply',agent_id:'work',room_id:'a',state:'completed',created:when+299*80,ended:when+300*80+12,
+   title:'목록에서 선택한 대화를 다시 열 때 위치도 복원해 주세요.',result:{text:'대화별로 마지막에 읽은 위치를 저장했습니다.\n\n다른 작업실에 다녀와도 읽던 메시지에서 이어집니다.'}});
+ flows.push({id:'flow-reply',room_id:'a',state:'completed',message_id:'m299',worker_task_id:'task-reply'});
+}
+if(location.search.includes('lengthy')&&tasks.length){
+  tasks.push({room_id:'a',id:'long-answer',agent_id:'work',state:'completed',created:Date.now()/1000,
+    title:'최종 점검 보고서',result:{text:Array.from({length:52},(_,i)=>'검토 항목 '+(i+1)+' · 대화 위치를 확인했습니다.').join('\n')}});
+}
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);
 const members=(id:string)=>agents.filter(a=>memberships.get(id)?.has(a.id));
 const roomTasks=(id:string)=>tasks.filter(t=>t.room_id===id);
@@ -60,7 +83,7 @@ function summary(room:typeof rooms[number]){
  return {...room,activity:{
   running:list.filter(t=>t.state==='running').length,
   queued:list.filter(t=>t.state==='queued').length,
-  attention:list.filter(t=>t.state==='failed'||approvals.some(a=>a.task_id===t.id)||flows.some(f=>f.worker_task_id===t.id)).length,
+  attention:list.filter(t=>t.state==='failed'||approvals.some(a=>a.task_id===t.id)||flows.some(f=>f.worker_task_id===t.id&&['held','blocked'].includes(f.state))).length,
   latest_title:list[0]?.title??''
  },participants:members(room.id).map(({id,name,role,character_id})=>({id,name,role,character_id}))};
 }
@@ -100,7 +123,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const query=params.get('q')??'',state=params.get('state')??'',room_id=path.split('/')[3];
   const hits=roomTasks(room_id).filter(t=>{
    const pending=approvals.some(a=>a.task_id===t.id);
-   const held=flows.some(f=>f.worker_task_id===t.id||f.review_task_id===t.id);
+   const held=flows.some(f=>['held','blocked'].includes(f.state)&&(f.worker_task_id===t.id||f.review_task_id===t.id));
    const attention=pending||held||['failed','interrupted','detached'].includes(t.state);
    return (!state||state===t.state||(state==='approval'&&pending)||(state==='active'&&!pending&&!held&&t.state==='running')||
      (state==='held'&&held&&!pending)||(state==='attention'&&attention))&&
@@ -166,7 +189,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(method==='POST'&&path.endsWith('/refresh')){connections[0].status='connected';connections[0].account={email:'fixture@example.test'};return {status:'connected',account:connections[0].account};}
  if(path.endsWith('/targets'))return method==='GET'?{targets:[{id:'fixture-target',connection_id:'fixture-connection',external_id:'test-thread',title:'기존 Codex 대화',cwd:'C:/fixture'}],next_cursor:null}:{id:'fixture-target',external_id:'test-thread'};
  if(path.endsWith('/deploy')){const added={...agent,id:'fixture-connected',name:body.name,role:body.role,capability_status:'codex',binding:{provider:'codex',connection_id:'fixture-connection',target_id:body.target_id}};if(!agents.some(a=>a.id===added.id))agents.push(added);memberships.get('a')?.add(added.id);return {id:added.id,room_id:'a'};}
- const id=path.split('/')[3];
+ const id=path.split('?')[0].split('/')[3];
  if(method==='POST'&&path==='/api/rooms'){
   const created={id:crypto.randomUUID(),name:body.name.trim()};
   rooms.unshift(created);
@@ -186,9 +209,34 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   if(body.revision!==current.revision)throw new ApiError(409,'다른 화면에서 변경됨');
   drafts.set(id,{content:structuredClone(body.content),revision:current.revision+1,updated:1});return {revision:current.revision+1};
  }
- if(method==='POST'&&path.endsWith('/messages')){messages.push({room_id:id,id:body.client_id,sender_name:me.name,target_name:members(id).find(a=>a.id===body.target_id)?.name??'모두',body:body.body});return {id:body.client_id};}
- if(method==='POST'&&path.endsWith('/collaborations')){tasks.unshift({room_id:id,id:body.client_id,title:body.text,agent_id:body.agent_id,state:'completed',can_stop:false,result:{text:'요청을 접수했습니다. 체험판에서는 모델을 호출하지 않습니다.'}});return {id:body.client_id};}
- if(method==='GET'&&path.startsWith('/api/rooms/'))return {room:rooms.find(r=>r.id===id),members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a})),messages:messages.filter(m=>m.room_id===id),tasks:structuredClone(roomTasks(id)),approvals:id==='a'?structuredClone(approvals):[],collaborations:id==='a'?flows:[],server_time:Date.now()/1000,objects:[]};
+ if(method==='POST'&&(path.endsWith('/messages')||path.endsWith('/collaborations'))){
+  const collab=path.endsWith('/collaborations');
+  const target=members(id).find(a=>a.id===(collab?body.agent_id:body.target_id));
+  const m=appendMessage(id,collab?body.text:body.body,{id:body.client_id,target_kind:target?'agent':'all',target_id:target?.id??'',target_name:target?.name??'모두'});
+  if(collab){
+   const taskId='fixture-'+body.client_id;
+   tasks.unshift({room_id:id,id:taskId,title:body.text.split('\n')[0].slice(0,100),agent_id:body.agent_id,state:'completed',
+     created:m.created,ended:m.created+.01,can_stop:false,result:{text:'요청을 접수했습니다. 체험판에서는 모델을 호출하지 않습니다.'}});
+   flows.push({room_id:id,id:'flow-'+body.client_id,worker_task_id:taskId,message_id:m.id,state:'completed'});
+  }
+  return {id:m.id};
+ }
+ if(method==='GET'&&path.startsWith('/api/rooms/')){
+  const params=new URLSearchParams(path.split('?')[1]);
+  const rows=messages.filter(m=>m.room_id===id);
+  if(path.includes('/messages?')){
+   const after=Number(params.get('after')||0),limit=Number(params.get('limit')||100);
+   const page=rows.filter(m=>m.seq>after).slice(0,limit);
+   if(location.search.includes('incoming')&&after===101&&rows.length===301){
+     for(let i=302;i<=506;i++)appendMessage(id,'새 메시지 '+i,{id:'m'+i,sender_name:'유진',sender_id:'peer'});
+   }
+   const next=page.at(-1)?.seq??after;
+   return structuredClone({messages:page,next_seq:next,latest_seq:rows.length,has_more:next<rows.length});
+  }
+  return structuredClone({room:rooms.find(r=>r.id===id),members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a})),
+    messages:params.get('include_messages')==='false'?[]:rows.slice(-100),latest_message_seq:rows.length,tasks:roomTasks(id),
+    approvals:id==='a'?approvals:[],collaborations:flows.filter(f=>(f.room_id??'a')===id),server_time:Date.now()/1000,objects:[]});
+ }
  throw new ApiError(400,`테스트에서 지원하지 않는 요청: ${path}`);
 }});
 createRoot(document.getElementById('root')!).render(<>{!preview&&<div style={{position:'fixed',bottom:0,right:0,zIndex:10000,fontSize:10,background:'#542522',color:'white'}}>UI 검증 대역 · 실제 인증/실행 아님</div>}<LiveApp makeTransport={makeTransport} demo={preview}/></>);
