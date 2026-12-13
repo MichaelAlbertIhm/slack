@@ -61,3 +61,15 @@ html[data-style=ship] .manual-sheet .manual-body {display:flex;flex-direction:co
  html[data-style=ship] .manual-sheet .manual-body {display:block;overflow:auto}
  .manual-list {overflow:visible}
 }
+.manual-title span {word-break:keep-all}
+.manual-body {container-type:inline-size}
+@container(max-width:18rem){
+ .manual-footer[data-notice=false] {display:none}
+ .manual-tabs button {gap:2px}
+ .manual-filters {justify-content:flex-start}
+ .manual-filters button,.manual-tools button {padding-inline:4px}
+ .manual-tools {flex-wrap:wrap}
+ .manual-rate {flex-wrap:wrap}
+ .manual-list {scroll-padding-block:2px}
+ .manual-steps {word-break:normal}
+}

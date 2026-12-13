@@ -9,11 +9,12 @@ const labels={all:'전체',pending:'미확인',pass:'통과',issue:'문제',hold
 const icons={pending:IconCircle,pass:IconCheck,issue:IconAlertCircle,hold:IconMinus};
 type Filter=keyof typeof labels;
 const live=location.protocol==='https:'&&location.pathname==='/preview'?new URL('/',location.href).href:'';
+const readInitial=()=>restoreReview(location.hash.replace(/^#open1\//,'#qa1/'));
 const launchLabels:Record<string,string>={rooms:'대화 목록',create:'새 작업실',history:'기록 찾기',people:'에이전트',team:'작업자 배치',models:'모델 연결',tasks:'작업 기록',alerts:'확인 필요',search:'검색'};
 
 export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>;model:Workspace}){
   const [open,show]=useState(false);
-  const [state,change]=useState(()=>restoreReview(location.hash));
+  const [state,change]=useState(readInitial);
   const [filter,apply]=useState<Filter>('all');
   const [collapsed,collapse]=useState(false),[compact,fold]=useState(false);
   const [reset,confirmReset]=useState(false);
@@ -28,7 +29,13 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
   const count=(key:Filter,list=active)=>list.filter(c=>key==='all'||status(c.id)===key).length;
   const matches=active.filter(c=>filter==='all'||status(c.id)===filter);
   const groups=Array.from(new Set(matches.map(c=>c.group)));
-  const pending=model.submissions.size>0||!!model.creating||model.approvalAttempts.size>0||[...model.placements.values()].some(p=>p.pending);
+  const [heldRoom]=model.submissions.keys();
+  const pending=heldRoom?(model.state?.rooms.find(r=>r.id===heldRoom)?.name||'해당 작업실')+'에서 접수 결과를 확인하세요.':
+    model.creating?'대화 목록에서 생성 결과를 확인하세요.':
+    model.approvalAttempts.size?'확인 필요에서 승인 결과를 확인하세요.':
+    [...model.placements.values()].some(p=>p.pending)?'작업자 배치에서 접수 상태를 확인하세요.':'';
+  const [restart,restartPrompt]=useState(false);
+  const requested=useRef(location.hash.startsWith('#open1/'));
   const query=new URLSearchParams(location.search);
   const scene=Array.from(query.keys()).filter(k=>k!=='grid').join('&');
   const current=item.scene===scene;
@@ -46,6 +53,19 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
     window.addEventListener('hashchange',read);
     return ()=>window.removeEventListener('hashchange',read);
   },[state]);
+  // A one-use navigation flag only opens a sample screen. No auth, draft edit or send.
+  useEffect(()=>{
+    if(!requested.current||!model.room||!actions.compose||!current||item.real)return;
+    // The workspace clears panels on initial room selection. Open after that commit.
+    const room=model.selected;
+    const frame=requestAnimationFrame(()=>{
+      if(model.selected!==room||model.room?.room.id!==room)return;
+      requested.current=false;
+      save(state);
+      if(item.target!=='compose')actions[item.target]?.();
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[model.room,current,item,actions]);
   const reveal=()=>{
     const el=focus.current;
     if(el?.parentElement){
@@ -60,7 +80,7 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
     return ()=>cancelAnimationFrame(frame);
   },[open,item.id,filter,compact,collapsed]);
   const choose=(id:string)=>{
-    save({...state,current:id});collapse(false);fold(false);confirmReset(false);expose(false);
+    save({...state,current:id});collapse(false);fold(false);restartPrompt(false);confirmReset(false);expose(false);
   };
   const pickFilter=(value:Filter)=>{
     apply(value);const first=active.find(c=>value==='all'||status(c.id)===value);
@@ -74,19 +94,23 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
     const another=v==='pass'&&!removing&&filter==='all'?nextOpen(next):undefined;
     if(another)next.current=another;
     if(filter!=='all'&&filter!==(next.results[item.id]||'pending')){
-      const first=matches.find(c=>c.id!==item.id);
-      if(first)next.current=first.id;else apply('all');
+      const following=nextOpen(next,filter);
+      if(following)next.current=following;else apply('all');
     }
     undo(state);say(item.title+' · '+(removing?'표시 해제':labels[v]));
     save(next);collapse(false);fold(false);
     requestAnimationFrame(()=>focus.current?.focus({preventScroll:true}));
   };
-  const close=()=>{show(false);confirmReset(false);expose(false);};
+  const close=()=>{show(false);restartPrompt(false);confirmReset(false);expose(false);};
+  const replaceScene=()=>{
+    if(pending||item.real)return;
+    const url=new URL(location.href);url.search=item.scene;
+    url.hash=progress.replace(/^#qa1\//,'#open1/');
+    location.replace(url.href);
+  };
   const launch=()=>{
     if(!current){
-      if(pending)return;
-      const url=new URL(location.href);url.search=item.scene;url.hash=progress;
-      location.assign(url.href);
+      replaceScene();
       return;
     }
     jump.current=actions[item.target];close();
@@ -144,8 +168,8 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
                 {selected&&!compact&&<div className="manual-steps">
                   <p>{item.steps}</p><p className="manual-expected"><IconCheck size={14}/>{item.expect}</p>
                   {!item.real&&<>
-                    {!current&&<small>{pending?'먼저 접수 결과를 확인하세요.':'예시 전환 시 체험 데이터만 초기화됩니다. 체크 결과는 유지됩니다.'}</small>}
-                    <button className="manual-start" onClick={launch} disabled={!current&&pending}>
+                    {!current&&<small>{pending||'예시 전환 시 체험 데이터만 초기화됩니다. 체크 결과는 유지됩니다.'}</small>}
+                    <button className="manual-start" onClick={launch} disabled={!current&&!!pending}>
                       {current?(actions[item.target]&&launchLabels[item.target]||'직접 해보기'):'예시 전환'}<IconArrowRight size={14}/>
                     </button>
                   </>}
@@ -163,12 +187,18 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
         {!groups.length&&<p className="manual-empty">{labels[filter]} 항목이 없습니다.</p>}
         {done===active.length&&<p className="manual-empty">모두 통과했습니다.</p>}
         <div className="manual-tools">
-          <button onClick={()=>{expose(!link);confirmReset(false);}}>이어보기 주소</button>
-          <button onClick={()=>{confirmReset(!reset);expose(false);}} disabled={!active.some(c=>state.results[c.id])}>결과 초기화</button>
+          <button onClick={()=>{expose(!link);confirmReset(false);restartPrompt(false);}}>이어보기 주소</button>
+          {!item.real&&current&&<button onClick={()=>{restartPrompt(!restart);expose(false);confirmReset(false);}}>예시 다시 시작</button>}
+          <button onClick={()=>{confirmReset(!reset);restartPrompt(false);expose(false);}} disabled={!active.some(c=>state.results[c.id])}>결과 초기화</button>
         </div>
         {link&&<div className="manual-info">
           주소를 복사하거나 북마크하세요. 주소 끝에 항목 번호와 표시한 결과만 저장됩니다.
           <textarea aria-label="이어보기 주소" rows={3} readOnly value={checkpoint.href} onClick={e=>e.currentTarget.select()} onFocus={e=>e.currentTarget.select()}/>
+        </div>}
+        {restart&&!item.real&&current&&<div className="manual-info">
+          {pending||'현재 예시를 처음부터 다시 할까요? 체크 결과만 유지됩니다.'}
+          <div className="manual-rate"><button onClick={()=>restartPrompt(false)}>취소</button><button disabled={!!pending}
+            onClick={()=>{save(state);location.reload();}}>예시 다시 불러오기</button></div>
         </div>}
         {reset&&<div className="manual-info">
           {item.real?'실계정':'체험판'}의 체크 표시만 지울까요?
@@ -179,7 +209,7 @@ export function ManualChecklist({actions,model}:{actions:Record<string,()=>void>
           }}>표시 지우기</button></div>
         </div>}
       </div>
-      <div className="manual-footer">
+      <div className="manual-footer" data-notice={!!notice}>
         <span role="status">{notice||'직접 확인한 뒤 결과를 표시하세요.'}</span>
         {last&&<button onClick={()=>{save(last);undo(undefined);apply('all');collapse(false);fold(false);say('표시를 되돌렸습니다.');}}><IconRotateClockwise size={14}/>되돌리기</button>}
       </div>

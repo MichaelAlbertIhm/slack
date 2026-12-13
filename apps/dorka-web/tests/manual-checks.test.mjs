@@ -34,3 +34,9 @@ test('next review skips marked cases, wraps and stays in its own scope',()=>{
  assert.equal(nextOpen(state),'chat');
  state.current='google';assert.equal(nextOpen(state),'import');
 });
+test('resolving an issue in the middle follows the filter before wrapping',()=>{
+ const state=restoreReview('#qa1/once/chat.1/once.0/roles.1/diff.2');
+ assert.equal(nextOpen(state,'issue'),'roles');
+ state.current='peer';assert.equal(nextOpen(state,'issue'),'chat');
+ assert.equal(nextOpen(state,'hold'),'diff');
+});
