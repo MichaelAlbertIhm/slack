@@ -97,3 +97,9 @@ test('duplicate roles and departed recipients never reach the send endpoint',asy
  w.draft.edit({mode:false,recipient:'gone'});await assert.rejects(w.submit(),/참여가 끝난/);
  assert.ok(!f.calls.some(c=>c.method==='POST'));
 });
+test('a draining member may be mentioned but may not receive a task or review',async()=>{
+ const f=fixture(),w=new Workspace(f.api,'alice');await w.selectRoom('a');
+ w.room.members[1].draining=1;w.draft.edit({text:'work',recipient:'agent',reviewer:'review'});
+ await assert.rejects(w.submit(),/수신 중지/);assert.ok(!f.calls.some(c=>c.method==='POST'));
+ w.draft.edit({mode:false,recipient:'review'});await w.submit();assert.equal(f.calls.filter(c=>c.method==='POST').length,1);
+});

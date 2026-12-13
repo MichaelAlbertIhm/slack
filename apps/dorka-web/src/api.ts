@@ -35,7 +35,7 @@ export class Api implements Transport {
 
 export type Identity = {id:string;name:string;email?:string};
 export type Auth = {authenticated:boolean;me:Identity|null;google:{configured:boolean;phase:string;message:string}};
-export type Agent = {id:string;name:string;role:string;owner_id:string;revision:number;character_id:string;capability_status:string;binding:{provider?:string;connection_id?:string;target_id?:string}};
+export type Agent = {id:string;name:string;role:string;owner_id:string;shared?:boolean|number;revision:number;character_id:string;capability_status:string;binding:{provider?:string;connection_id?:string;target_id?:string}};
 export type Participant = Pick<Agent,'id'|'name'|'role'|'character_id'>;
 export type RoomActivity = {running:number;queued:number;attention:number;latest_title:string};
 export type RoomSummary = {id:string;name:string;participants?:Participant[];activity?:RoomActivity};
@@ -46,7 +46,7 @@ export type Message = {id:string;room_id:string;sender_id:string;created:number;
 export type Task = {id:string;room_id?:string;title:string;state:string;agent_id:string;agent_name?:string;requester_name?:string;created?:number;ended?:number|null;updated?:number;elapsed_seconds?:number;active_seconds?:number;error?:string;can_stop:boolean;can_recover?:boolean;can_inspect_changes?:boolean;queue_position?:number|null;result:Record<string,unknown>|null};
 export type Approval = {id:string;expires?:number;task_id:string;kind:string;details:Record<string,unknown>};
 export type Collaboration = {id:string;message_id?:string;state:string;reason?:string;note?:string;worker_task_id:string;review_task_id?:string;moderation?:Record<string,unknown>};
-export type Room = {room:RoomSummary;latest_message_seq?:number;server_time?:number;members:{kind:string;participant_id:string;profile:Agent}[];messages:Message[];tasks:Task[];approvals:Approval[];collaborations:Collaboration[];objects:{id:string;kind:string;name:string}[]};
+export type Room = {room:RoomSummary;latest_message_seq?:number;server_time?:number;members:{kind:string;participant_id:string;draining?:boolean|number;profile:Agent}[];messages:Message[];tasks:Task[];approvals:Approval[];collaborations:Collaboration[];objects:{id:string;kind:string;name:string}[]};
 export type HistoryChat = {id:string;title:string;provider:string;room_id:string;context:string;imported?:number;reference?:string;body:{limited?:boolean;omitted_messages?:number;messages:{role:string;text:string}[]};total:number;offset:number};
 export type Candidate = {id:string;title:string;provider:string;project_path:string;modified?:number};
 export type Job = {id:string;kind:string;status:string;progress:number;result?:{candidates?:Candidate[];total?:number;offset?:number;message?:string}};

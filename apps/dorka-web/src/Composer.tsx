@@ -38,7 +38,8 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
   const selected=crew.find(a=>a.id===c.recipient);
   const target=task?'담당자':'언급할 에이전트';
   const missing=task&&!c.recipient;
-  const issue=assignmentError(c,crew.map(a=>a.id));
+  const unavailable=task&&crew.find(a=>a.unavailable&&[c.recipient,c.reviewer,c.moderator].includes(a.id));
+  const issue=assignmentError(c,crew.map(a=>a.id))||(unavailable?unavailable.name+' · '+unavailable.unavailable:'');
   const pending=model.submissions.get(draft.room)?.request.pending?.body;
   const unsent=pending&&!busy;
   const ready=!busy&&!pending&&!issue&&!draft.conflict&&!!c.text.trim();
@@ -131,10 +132,10 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
         </button>}
         {crew.map(a=>{
           const taken=task&&allRoles.find(r=>role!==r&&c[r]===a.id);
-          return <button key={a.id} aria-pressed={c[role]===a.id} disabled={!!taken} className="worker-option" onClick={()=>assign(role,a.id)}>
+          return <button key={a.id} aria-pressed={c[role]===a.id} disabled={!!taken||!!(task&&a.unavailable)} className="worker-option" onClick={()=>assign(role,a.id)}>
             <span className="task-portrait"><img alt="" src={characterImage(a.character)}/></span>
             <span className="worker-option-name"><strong>{a.name}</strong><small>{a.role} · {a.provider}</small></span>
-            {c[role]===a.id?<IconCheck size={19}/>:<span data-status={taken?'taken':a.state}>{taken?roles[taken]+' 배정됨':crewStates[a.state].label}</span>}
+            {c[role]===a.id?<IconCheck size={19}/>:<span data-status={taken?'taken':a.state}>{task&&a.unavailable|| (taken?roles[taken]+' 배정됨':crewStates[a.state].label)}</span>}
           </button>;
         })}
         {!crew.length&&<Button onClick={()=>{close();showTeam();}}>작업자 배치</Button>}

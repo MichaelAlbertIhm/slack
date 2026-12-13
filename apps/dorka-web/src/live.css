@@ -101,5 +101,5 @@ html[data-style=ship] .mobile-chats .nav-footer .mantine-Button-root {width:auto
 .worker-option-name strong {font-weight:500; font-size:14px}
 .worker-option-name small,.worker-option [data-status] {color:#b6c8da; font-size:12px}
 .worker-option [data-status=working] {color:#7be2c9}
-.worker-option [data-status=waiting] {color:#ffd193}
+.worker-option [data-status=stopping],.worker-option [data-status=waiting] {color:#ffd193}
 .worker-option [data-status=attention] {color:#ffaeb4}

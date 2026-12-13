@@ -1,0 +1,34 @@
+html[data-style=ship] .profile-sheet {display:flex;flex-direction:column;min-height:0;background:#101e2d;overflow:hidden}
+html[data-style=ship] .profile-sheet .mantine-Drawer-header {flex:none;min-height:52px;padding:4px 10px 4px 16px;border-bottom:1px solid #293e52}
+html[data-style=ship] .profile-sheet .mantine-Drawer-title {font-size:15px;font-weight:500}
+html[data-style=ship] .profile-sheet .profile-body {flex:1;display:flex;flex-direction:column;min-height:0;padding:0;font-size:13px}
+.profile-scroll {overflow:auto;overscroll-behavior:contain;padding:12px 14px;min-height:0;flex:1}
+.profile-person {display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+.profile-person .task-portrait {height:36px;width:36px}
+.profile-person div {min-width:0;flex:1}
+.profile-person h2,.profile-open h3 {font-size:14px;line-height:20px;font-weight:500;margin:0;color:#edf5fe}
+.profile-person p,.profile-note {font-size:12px;color:#b6c9da;margin:2px 0 0}
+.profile-person .mantine-Badge-root {flex:none;font-size:12px;font-weight:400;height:21px;padding-inline:7px}
+.profile-note {margin-top:10px}
+.profile-open {display:grid;gap:5px;grid-template-columns:minmax(0,1fr);margin:18px 0 8px}
+.profile-open h3 {font-size:13px;color:#b6c9da}
+.profile-open h3 span {font-family:var(--font-mono);font-size:12px}
+.profile-body .profile-history {margin-top:12px;border-top:1px solid #2b4054}
+.profile-history summary {line-height:44px;color:#c5d6e8;cursor:pointer}
+.profile-history summary span {font-size:12px;color:#ffb7ae;margin-left:8px}
+.profile-history button,.profile-hold {background:transparent;color:#dcebf8;border:0;display:flex;gap:6px;align-items:center;width:100%;text-align:left;min-height:44px;padding:4px;font-size:13px;cursor:pointer}
+.profile-history button:hover,.profile-hold:hover {background:#1c3246}
+.profile-history button span,.profile-hold span {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-history button small {font-size:12px;color:var(--tone,#bbcedd)}
+.profile-body .profile-more {justify-content:center;color:#92e5d8}
+.profile-hold {color:#ffce8c}
+.profile-footer {flex:none;display:grid;gap:8px;grid-template-columns:minmax(0,1fr);padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #2b4156;color:#ffdbac;background:#142535;overflow-wrap:anywhere;max-height:48dvh;overflow:auto}
+.profile-footer button {min-height:44px}
+.profile-change {display:grid;gap:3px}
+.profile-change strong {font-weight:500}
+.profile-change span,.profile-empty {color:#bdcddd}
+.profile-empty {margin:20px 0 0}
+.profile-open .task-meta .task-portrait,.profile-open .task-owner {display:none}
+.profile-open .task-meta .card-summary {border:0;margin:0;padding:0}
+.profile-open .work-detail {min-height:54px;padding-block:6px}
+.profile-body :is(button,summary):focus-visible {outline:2px solid #90ebd9;outline-offset:-2px}

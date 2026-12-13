@@ -15,6 +15,6 @@ export function CrewCards({agents,onSelect,onAttention,onAction,onAdd}:{onAdd?:(
    <span className={`crew-task ${a.attention||onAction?'has-attention':''}`}>{a.task}</span>
    <span className="crew-meter" role="img" aria-label={`${crewStates[a.state].label} 활동 표시 · 진행률 아님${a.tokens===null?'':` · 최근 작업 ${a.tokens} 토큰`}`} title={a.tokens===null?'활동 표시 · 사용량 미보고':`최근 작업 ${a.tokens.toLocaleString()} 토큰 · 활동 표시`}><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></span>
   </button>
-  {a.attention>0?<button className="crew-attention crew-review" onClick={()=>onAttention(a.id)} title={a.attentionLabel} aria-label={`${a.name} ${a.attentionLabel}`}>{a.attentionAction}</button>:onAction&&<button className="crew-attention crew-action" onClick={()=>onAction(a.id)} aria-label={`${a.name} ${a.state==='idle'?'작업 맡기기':'작업 보기'}`}>{a.state==='idle'?'맡기기':'보기'}</button>}
+  {(a.reviewTaskId||(!onAction&&a.attention))?<button className="crew-attention crew-review" onClick={()=>onAttention(a.id)} title={a.task+' · '+a.attentionLabel} aria-label={`${a.name} ${a.attentionLabel}`}>{a.attentionAction}</button>:onAction&&!(a.state==='idle'&&a.unavailable)&&<button className="crew-attention crew-action" onClick={()=>onAction(a.id)} aria-label={`${a.name} ${a.state==='idle'?'작업 맡기기':'작업 보기'}`}>{a.state==='idle'?'맡기기':'보기'}</button>}
  </section>)}</section>)}</div></>;
 }

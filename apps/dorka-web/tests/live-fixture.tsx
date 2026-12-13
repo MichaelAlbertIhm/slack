@@ -54,6 +54,15 @@ if(location.search.includes('archive')&&tasks.length){
     elapsed_seconds:i*7,requester_name:'운영자',created:1765000000-i*6300,
     result:{text:i===1?'검토 결과입니다.\n\n'+('안전 영역과 화면 너비를 점검했습니다.\n'.repeat(60))+'검토 끝.':'기록 '+i+' 정리 완료'}});
 }
+if(location.search.includes('stopping')&&tasks.length){tasks[0].state='stop_requested';tasks[0].can_stop=false;}
+if(location.search.includes('profile-mix')&&tasks.length){
+  tasks.push({room_id:'a',id:'held',agent_id:'work',title:'디자인 가이드 적용',state:'failed'},
+    {room_id:'a',id:'older',agent_id:'work',title:'지난 검증',state:'failed'});
+  flows.push({id:'held-1',worker_task_id:'held',state:'held',reason:'승인 범위 확인 필요'});
+}
+if(location.search.includes('private-agent')&&tasks.length){
+  Object.assign(agents[1],{owner_id:'another',shared:1,binding:{connected:false}});
+}
 const appendMessage=(id:string,body:string,props:Record<string,unknown>={})=>{
  const m={room_id:id,id:crypto.randomUUID(),seq:messages.filter(row=>row.room_id===id).length+1,
    sender_name:me.name,sender_id:me.id,target_name:'모두',target_kind:'all',body,created:Date.now()/1000,...props};
@@ -242,7 +251,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
    const next=page.at(-1)?.seq??after;
    return structuredClone({messages:page,next_seq:next,latest_seq:rows.length,has_more:next<rows.length});
   }
-  return structuredClone({room:rooms.find(r=>r.id===id),members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a})),
+  return structuredClone({room:rooms.find(r=>r.id===id),members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a,draining:location.search.includes('draining')&&a.id===agent.id})),
     messages:params.get('include_messages')==='false'?[]:rows.slice(-100),latest_message_seq:rows.length,tasks:roomTasks(id),
     approvals:id==='a'?approvals:[],collaborations:flows.filter(f=>(f.room_id??'a')===id),server_time:Date.now()/1000,objects:[]});
  }

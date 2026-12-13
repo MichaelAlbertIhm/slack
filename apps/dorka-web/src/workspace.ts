@@ -1,5 +1,6 @@
 import {ApiError} from './api.ts';
 import type {Transport,State,Room,Message} from './api.ts';
+import {requestLimit} from './crew.ts';
 import {earlierRange,mergeMessages,readRange} from './messages.ts';
 import {assignmentError,DraftSession,Submission} from './draft.ts';
 import type {DraftContent} from './draft.ts';
@@ -192,6 +193,11 @@ export class Workspace {
         throw new Error('저장 중 대화나 초안이 바뀌어 보내지 않았습니다. 다시 확인하세요.');
       const issue=assignmentError(c,this.room.members.filter(m=>m.kind==='agent').map(m=>m.profile.id));
       if(issue)throw new Error(issue);
+      if(c.mode)for(const member of this.room.members){
+        if(member.kind!=='agent'||![c.recipient,c.reviewer,c.moderator].includes(member.profile.id))continue;
+        const limit=requestLimit(member,this.owner);
+        if(limit)throw new Error(member.profile.name+' · '+limit);
+      }
       const body=c.mode?{text:c.text,agent_id:c.recipient,reviewer_id:c.reviewer,moderator_id:c.moderator,
         source_message_id:c.source_message,source_task_id:c.source_task,history_chat_id:c.history_chat_id}:
         {body:c.text,target_kind:c.recipient?'agent':'all',target_id:c.recipient};

@@ -18,7 +18,7 @@
 .crew-group>header{display:flex;align-items:center;justify-content:space-between;gap:8px;height:16px}
 .crew-group>header>span{font:12px var(--font-mono);color:var(--mantine-color-dimmed)}
 .crew-card{--crew-tone:#7592aa;display:flex;align-items:center;border:1px solid #2b4053;border-radius:6px;min-height:56px;box-sizing:border-box;background:#152638;overflow:hidden}
-.crew-state-working{--crew-tone:#52c7b3}.crew-state-waiting{--crew-tone:#e6b065}.crew-state-attention{--crew-tone:#e58484}.crew-state-queued{--crew-tone:#78aee6}
+.crew-state-working{--crew-tone:#52c7b3}.crew-state-stopping,.crew-state-waiting{--crew-tone:#e6b065}.crew-state-attention{--crew-tone:#e58484}.crew-state-queued{--crew-tone:#78aee6}
 .crew-open{display:grid;flex:1;grid-template-columns:24px minmax(0,1fr);grid-template-rows:19px 18px 2px;gap:2px 6px;min-width:0;min-height:54px;align-content:center;padding:4px 6px;border:0;background:transparent;color:var(--mantine-color-text);font:inherit;text-align:left;cursor:pointer}
 .crew-open:hover{background:var(--mantine-color-default-hover)}
 .crew-open:focus-visible,.crew-attention:focus-visible{outline:2px solid var(--crew-tone);outline-offset:-2px}
@@ -32,7 +32,7 @@
 .crew-meter>i{height:100%;flex:1;background:var(--crew-tone);opacity:.15;border-radius:1px}
 .crew-state-working .crew-meter>i{animation:crew-activity 1.6s ease-in-out infinite;opacity:.7}
 .crew-state-working .crew-meter>i:nth-child(3n+2){animation-delay:.3s}.crew-state-working .crew-meter>i:nth-child(3n){animation-delay:.6s}
-.crew-state-waiting .crew-meter>i{opacity:.6}.crew-state-attention .crew-meter>i{opacity:.75}
+.crew-state-stopping .crew-meter>i,.crew-state-waiting .crew-meter>i{opacity:.6}.crew-state-attention .crew-meter>i{opacity:.75}
 .crew-state-queued .crew-meter>i{opacity:.35}.crew-state-queued .crew-meter>i:nth-child(even){opacity:.12}
 .crew-card .crew-attention{flex:none;min-height:44px;min-width:44px;padding:0 4px;display:flex;align-items:center;justify-content:center;border:0;border-radius:5px;background:transparent;font:inherit;font-size:12px;cursor:pointer;margin-right:3px}
 .crew-card.crew-state-attention .crew-review{background:transparent;color:#ffaeb4}
