@@ -87,8 +87,6 @@ html[data-style=ship] .archive-drawer .task-archive {display:flex;flex:1;flex-di
 .archive-title.archive-match {display:flex;align-items:center;gap:5px;min-width:0}
 .archive-match small {flex:none;font-size:var(--text-sub);color:#a2c3df}
 .task-archive mark {background:#19484a;color:#a1ffe9;border-radius:2px}
-.task-archive .archive-match .find-copy {overflow:hidden}
-.task-archive .archive-match .find-copy mark {white-space:nowrap}
 .archive-meta strong {display:flex;align-items:baseline;min-width:0;gap:3px}
 .archive-meta strong small {flex:none;color:#a6bcd0;font-size:var(--text-sub)}
 .archive-summary .archive-meta strong .roster-name {display:inline;white-space:normal;overflow-wrap:anywhere}

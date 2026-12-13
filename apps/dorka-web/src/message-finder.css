@@ -25,9 +25,11 @@ html[data-style=ship] .finder-body .find-form .mantine-Button-root {width:auto;m
  min-height:var(--list-row);text-align:left;align-items:center;width:100%;gap:8px;padding:0 8px 0 2px;
  color:#d9e9f7;border-bottom:1px solid #263c4f}
 .finder-sheet button.find-hit:hover {background:#1c3649}
-.find-copy {display:flex;align-items:center;line-height:1.55;min-width:0}
-.find-copy span:first-child {direction:rtl;text-align:left;max-width:36%;flex:none}
-.find-copy mark {flex:none;max-width:62%}
+/* Fill the available column before sizing the hit. Clip distant context
+   first, from the start of the prefix and the end of the suffix. */
+.find-copy {display:flex;flex:1 1 0;align-items:center;line-height:1.55;min-width:0;overflow:hidden}
+.find-copy span:first-child {direction:rtl;text-align:left}
+.find-copy mark {flex:none;max-width:100%}
 .find-scroll mark {background:#1a494b;color:#9affea;border-radius:2px}
 .find-scroll article {border-bottom:1px solid #263c4f;padding:6px 8px 9px}
 .find-scroll article header {margin-bottom:3px}

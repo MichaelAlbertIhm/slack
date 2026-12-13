@@ -1,3 +1,4 @@
+import {MatchExcerpt} from './TaskHighlight';
 import {Button,Drawer,TextInput} from '@mantine/core';
 import {IconArrowLeft,IconSearch} from '@tabler/icons-react';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
@@ -66,7 +67,6 @@ export function MessageFinder({room,name,owner,api,close,onExpired}:Props){
   const blank=!model.input.trim();
   const heading=context?<button ref={back} className="find-back" onClick={()=>model.back()}>
     <IconArrowLeft size={16}/>검색 결과</button>:'메시지 검색';
-  const inline=(s:string)=>s.replace(/\s+/g,'\u00a0');
   return <Drawer opened closeOnEscape={!context} returnFocus={false} onClose={close} position="right" size={520} title={heading}
     classNames={{content:'finder-sheet',body:'finder-body'}} closeButtonProps={{'aria-label':'메시지 검색 닫기'}}
     onKeyDownCapture={e=>{if(context&&e.key==='Escape'&&!e.nativeEvent.isComposing){e.stopPropagation();model.back();}}}>
@@ -88,7 +88,7 @@ export function MessageFinder({room,name,owner,api,close,onExpired}:Props){
       </article>):results?.results.map(hit=><button className="find-hit" key={hit.id} data-hit={hit.id}
         aria-disabled={busy} aria-label={[hit.sender_id===owner?'나':hit.sender_name,hit.prefix+hit.match+hit.suffix,new Date(hit.created*1000).toLocaleString('ko-KR')].join(' · ')} onClick={()=>open(hit)}>
         <strong>{hit.sender_id===owner?'나':hit.sender_name}</strong>
-        <span className="find-copy"><span><bdi>{inline(hit.prefix)}</bdi></span><mark>{inline(hit.match)}</mark><span>{inline(hit.suffix)}</span></span>
+        <MatchExcerpt hit={hit}/>
         <SentAt value={hit.created}/>
       </button>)}
       {!context&&!busy&&!model.error&&!results?.results.length&&<p className="find-empty" role="status">
