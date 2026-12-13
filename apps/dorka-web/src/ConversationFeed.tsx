@@ -34,10 +34,14 @@ function AnswerTitle({text}:{text:string}){
   return <><span className="answer-subject">{main}</span>{version&&<span className="answer-version">{version}</span>}</>;
 }
 
-function AnswerBody({text,title,preserve}:{text:string;title:string;preserve:(expanding:boolean)=>void}){
+function AnswerBody({text,title,frame}:{text:string;title:string;frame:(target:HTMLElement)=>void}){
   const [open,setOpen]=useState(false);
   const [tall,setTall]=useState(false);
   const body=useRef<HTMLDivElement>(null);
+  const toggle=useRef<HTMLButtonElement>(null);
+  const tail=useRef<HTMLButtonElement>(null);
+  const changing=useRef(false);
+  const [showTail,setShowTail]=useState(false);
   const id=useId();
   const long=foldAnswer(text)||tall;
   useLayoutEffect(()=>{
@@ -52,15 +56,44 @@ function AnswerBody({text,title,preserve}:{text:string;title:string;preserve:(ex
     observer.observe(el);
     return ()=>observer.disconnect();
   },[long,text]);
+  useLayoutEffect(()=>{
+    const el=body.current,button=toggle.current;
+    if(!el||!button)return;
+    const area=el.closest('.feed-scroll');
+    if(!area)return;
+    const focusVisible=()=>{
+      const header=button.getBoundingClientRect(),bounds=area.getBoundingClientRect();
+      const offscreen=header.top<bounds.top-1||header.bottom>bounds.bottom+1;
+      (open&&offscreen?el:button).focus({preventScroll:true});
+    };
+    if(changing.current){
+      changing.current=false;
+      frame(open?el:button);
+      focusVisible();
+    }
+    if(!open)return;
+    const measure=()=>{
+      const visible=el.clientHeight>area.clientHeight;
+      if(!visible&&tail.current&&document.activeElement===tail.current)focusVisible();
+      setShowTail(visible);
+    };
+    measure();
+    const observer=new ResizeObserver(measure);
+    observer.observe(el);observer.observe(area);
+    return ()=>observer.disconnect();
+  },[open]);
+  const change=()=>{changing.current=true;setOpen(!open);};
   const preview=long&&!open?answerPreview(text).replace(/\s+/g,' '):'';
   return <div className="answer-copy">
-    {long&&<button className="feed-expand" aria-expanded={open} aria-controls={id}
+    {long&&<button ref={toggle} className="feed-expand" aria-expanded={open} aria-controls={id}
       aria-label={open?'접기':'전체 읽기'} aria-description={open?title:preview}
-      onClick={()=>{preserve(!open);setOpen(!open);}}>
+      onClick={change}>
       {!open&&<span dir="auto" className="feed-text" data-limited="true">{preview}</span>}
       <span className="answer-toggle">{open?'접기':'전체 읽기'}</span>
     </button>}
-    <div ref={body} id={id} hidden={long&&!open}>{(!long||open)&&<ReadableText text={text}/>}</div>
+    <div ref={body} id={id} hidden={long&&!open} tabIndex={open?-1:undefined} role={open?'group':undefined} aria-label={open?title:undefined}>{(!long||open)&&<ReadableText text={text}/>}</div>
+    {open&&showTail&&<button ref={tail} type="button" className="answer-collapse" aria-controls={id}
+      aria-description={title} onClick={change}>답변 접기</button>}
   </div>;
 }
 
@@ -147,6 +180,18 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
     if(!area||!anchor)return;
     const offset=anchor.getBoundingClientRect().top-area.getBoundingClientRect().top;
     memory.current.set(id,{...position(),key,offset:expanding?Math.max(0,Math.min(offset,area.clientHeight*.18)):offset,bottom:false,mark:undefined});
+  };
+  // The collapsed preview can be far below the card header when the
+  // original request stays open. Measure after layout, then save that view.
+  const frameAnswer=(key:string,target:HTMLElement)=>{
+    const area=root.current,card=locate(key);
+    if(!area||!card||current.current!==id)return;
+    const y=card.getBoundingClientRect().top;
+    const top=area.getBoundingClientRect().top;
+    const gap=target.getBoundingClientRect().top-y;
+    const offset=gap>area.clientHeight*.35?area.clientHeight*.12-gap:Math.max(0,Math.min(y-top,area.clientHeight*.18));
+    area.scrollTop+=y-top-offset;
+    remember();
   };
   const first=room?.messages[0]?'m-'+room.messages[0].id:'';
   const jump=(key:string,button:HTMLButtonElement)=>{
@@ -259,7 +304,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
                 showRequest(null);
               }}>요청 접고 답변 보기</button>}
             </div>}
-            <AnswerBody preserve={expanding=>pin(entry.key,expanding)} text={entry.text} title={task.title}/>
+            <AnswerBody frame={target=>frameAnswer(entry.key,target)} text={entry.text} title={task.title}/>
           </article>;
         })}
       </div>

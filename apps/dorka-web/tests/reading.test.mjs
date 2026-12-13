@@ -24,7 +24,7 @@ function layout(t){
    get scrollTop(){return this.position;},
    getBoundingClientRect:()=>({top:60}),
    addEventListener:(_,fn)=>scroll=fn,removeEventListener:()=>scroll=null,
-   querySelectorAll:()=>[block]};
+   querySelector:()=>null,querySelectorAll:()=>[block]};
  const top=()=>60-area.scrollTop;
  const block={firstChild:new Text(),getBoundingClientRect:()=>({top:top(),bottom:top()+area.scrollHeight})};
  block.firstChild.length=1000;
@@ -71,4 +71,18 @@ test('only a deliberate end position follows the last line while resizing',t=>{
  env.columns(20);env.area.scrollHeight=1000;env.resize();
  assert.equal(env.area.scrollTop,800);
  dispose();
+});
+test('an expanded request and answer retain independent character positions',t=>{
+ const env=layout(t),[block]=env.area.querySelectorAll();
+ env.area.querySelector=()=>block;
+ const mark=markText(env.area,60);
+ assert.deepEqual(mark,{block:-1,character:260,offset:0});
+ env.columns(40);
+ assert.equal(textShift(env.area,60,mark),-140);
+ env.area.querySelector=()=>null;
+ assert.equal(textShift(env.area,60,mark),undefined);
+ const answer=markText(env.area,60);
+ assert.equal(answer.block,0);
+ env.area.querySelector=()=>block;
+ assert.equal(textShift(env.area,60,answer),0);
 });

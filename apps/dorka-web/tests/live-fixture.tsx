@@ -118,7 +118,7 @@ if(location.search.includes('timeline')){
    tasks.push({id:'old-worker',agent_id:'work',room_id:'a',state:'completed',created:when+160,ended:when+301*80+10,
      title:'모바일 작업실 확인',result:{text:'접기 전과 같은 문장과 초안이 남았습니다.'}},
      {id:'old-review',agent_id:'review',agent_name:'노아',room_id:'a',state:'completed',created:when+301*80+11,ended:when+301*80+20,
-     title:'검토 · 모바일 작업실 확인',result:{text:'두 화면에서 동일한 초안을 확인했습니다.'}});
+     title:'검토 · 모바일 작업실 확인',result:{text:location.search.includes('answer-full')?Array.from({length:40},(_,i)=>(i+1)+'. 담당자와 초안이 일치하고 펼친 대화에서 답변을 이어 읽었습니다.').join('\n'):'두 화면에서 동일한 초안을 확인했습니다.'}});
    flows.push({id:'old-flow',room_id:'a',state:'completed',message_id:'m2',request_text:original,worker_task_id:'old-worker',review_task_id:'old-review'});
  }
  for(let seq=1;seq<=301;seq++){

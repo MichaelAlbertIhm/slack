@@ -1,6 +1,9 @@
 // Save a rendered text offset rather than text or a DOM node. Repeated lines
 // are unambiguous and room history cannot retain detached conversation trees.
 export type TextMark={block:number;character:number;offset:number};
+// The optional request sits above the answer. Give it its own address so
+// opening or closing it cannot renumber the answer paragraphs.
+const originalSelector='.feed-original .feed-text';
 const selector='.result-content :is(p,h4,code,tr),.archive-result,.feed-text[data-limited=false]';
 
 export function firstVisible(count:number,above:(i:number)=>boolean){
@@ -24,9 +27,11 @@ function characterTop(text:Text){
 
 export function markText(item:HTMLElement,top:number):TextMark|undefined{
   if(item.getBoundingClientRect().top>top)return;
-  const nodes=item.querySelectorAll<HTMLElement>(selector);
-  const block=firstVisible(nodes.length,i=>nodes[i].getBoundingClientRect().bottom<=top);
-  const node=nodes[block];
+  const request=item.querySelector<HTMLElement>(originalSelector);
+  const original=request&&request.getBoundingClientRect().bottom>top;
+  const nodes=original?[]:item.querySelectorAll<HTMLElement>(selector);
+  const block=original?-1:firstVisible(nodes.length,i=>nodes[i].getBoundingClientRect().bottom<=top);
+  const node=original?request:nodes[block];
   if(!node)return;
   const y=node.getBoundingClientRect().top;
   if(y-top>32)return;
@@ -41,7 +46,7 @@ export function markText(item:HTMLElement,top:number):TextMark|undefined{
 
 export function textShift(item:HTMLElement,top:number,mark?:TextMark){
   if(!mark)return;
-  const node=item.querySelectorAll<HTMLElement>(selector)[mark.block];
+  const node=mark.block===-1?item.querySelector<HTMLElement>(originalSelector):item.querySelectorAll<HTMLElement>(selector)[mark.block];
   if(!node)return;
   if(mark.character===-1)return node.getBoundingClientRect().top-top-mark.offset;
   const text=node.firstChild;
