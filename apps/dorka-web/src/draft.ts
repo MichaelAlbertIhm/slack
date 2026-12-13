@@ -3,7 +3,7 @@ import type { Transport } from './api.ts';
 
 export type DraftContent = {text:string;mode:boolean;recipient:string;reviewer:string;moderator:string;
   source_message:string;source_task:string;history_chat_id:string;history_version?:string;selection_start:number;selection_end:number;reversed:boolean;scroll:number};
-export type DraftRecord = {content:DraftContent;revision:number;updated:number|null};
+export type DraftRecord = {consume_on_send?:boolean;content:DraftContent;revision:number;updated:number|null};
 export const emptyDraft = ():DraftContent=>({text:'',mode:true,recipient:'',reviewer:'',moderator:'',
   source_message:'',source_task:'',history_chat_id:'',selection_start:0,selection_end:0,reversed:false,scroll:0});
 
@@ -22,6 +22,26 @@ export class DraftSession {
   error=''; conflict=false; remote:DraftRecord|null=null; generation=0;
   // The desktop draft format stores only the active addressee. Keep the
   // other mode's choice private to this room and signed-in session.
+  atomicSend=false;
+  private sending:Promise<void>|null=null;
+  // Serialize saves only until a send settles. Never block the editor itself.
+  holdSaves(){
+    if(this.sending)throw new Error('이전 전송을 확인하고 있습니다.');
+    let release!:()=>void;
+    this.sending=new Promise<void>(resolve=>{release=resolve;});
+    return ()=>{this.sending=null;release();};
+  }
+  consumed(revision:number,sent:DraftContent){
+    // The host accepts a revision once. Never skip over a newer tab's save.
+    if(this.revision!==revision||this.conflict)return;
+    this.revision=revision+1;
+    const fields=['text','mode','recipient','reviewer','moderator','source_message','source_task','history_chat_id','history_version'] as const;
+    if(fields.some(key=>sent[key]!==this.content[key]))return;
+    this.edit({text:'',selection_start:0,selection_end:0,reversed:false,scroll:0,
+      ...(sent.mode?{source_message:'',source_task:'',history_chat_id:''}:{})});
+    this.dirty=false;
+    this.error='';
+  }
   private inactiveRecipient='';
   private inFlight:Promise<boolean>|null=null;
   constructor(api:Transport,owner:string,room:string,notify=()=>{}) {
@@ -30,6 +50,7 @@ export class DraftSession {
   get path(){return `/api/rooms/${this.room}/draft`;}
   async load() {
     const record=await this.api.request<DraftRecord>('GET',this.path);
+    this.atomicSend=record.consume_on_send===true;
     this.inactiveRecipient='';
     this.content={...emptyDraft(),...record.content};this.revision=record.revision;this.loaded=true;this.notify();
   }
@@ -46,6 +67,7 @@ export class DraftSession {
     this.generation++;this.dirty=true;this.notify();
   }
   flush():Promise<boolean> {
+    if(this.sending&&this.dirty)return this.sending.then(()=>this.flush());
     if(this.inFlight)return this.inFlight;
     if(!this.loaded||this.conflict)return Promise.resolve(false);
     this.inFlight=this.saveLoop().finally(()=>{this.inFlight=null;});

@@ -50,6 +50,24 @@ no separate snapshot. Never infer a historical excerpt from today's transcript.
 This contract covers structured attachments. Text pasted into the public request
 body is visible to room members.
 
+## Draft delivery and receipts
+
+When the private draft GET advertises `consume_on_send`, a composer can include
+the saved positive `draft_revision` on the initial message or collaboration.
+The host checks the authenticated user, room, revision, mode, normalized text
+and applicable recipients and references in the write transaction. A stale
+request returns 409 with `code=draft_changed`. A successful send clears the
+sent text and cursor, removes task references only on task sends, and advances
+the revision by one. Failed validation rolls back the change. An accepted
+`client_id` is resolved before these checks and never consumes another draft.
+
+For a lost response use `GET /api/rooms/{rid}/receipts` with the original
+`client_id` and `kind=messages` or `kind=collaborations`. The read returns
+only the current sender's linked receipt identifiers. An empty result is
+inconclusive. A retry must preserve the original command, revision and ID.
+The client serializes automatic saves until this read or submission finishes.
+Edits still awaiting a save are local to the live tab.
+
 ## Identity and delivery
 
 Every dispatch retains the Dorka requester, connection owner, target snapshot,

@@ -49,7 +49,7 @@ export class Workspace {
     return this.placements.get(this.selected)!;
   }
   creating:{name:string;client_id:string;id?:string}|null=null;
-  submissions=new Map<string,{request:Submission;generation:number}>();
+  submissions=new Map<string,{request:Submission;generation:number;sent:DraftContent;revision?:number}>();
   private navigation=0;
   private refreshRequest:Promise<void>|null=null;
   private sending=new Set<string>();
@@ -311,11 +311,13 @@ export class Workspace {
         source_message_id:c.source_message,source_task_id:c.source_task,history_chat_id:c.history_chat_id,
         ...(c.history_chat_id?{history_version:c.history_version}:{})}:
         {body:c.text,target_kind:c.recipient?'agent':'all',target_id:c.recipient};
+      const revision=draft.atomicSend&&draft.revision>0?draft.revision:undefined;
       const request=new Submission();
-      request.begin('POST',`/api/rooms/${room}/${c.mode?'collaborations':'messages'}`,body,crypto.randomUUID());
-      submission={request,generation};this.submissions.set(room,submission);
+      request.begin('POST',`/api/rooms/${room}/${c.mode?'collaborations':'messages'}`,revision?{...body,draft_revision:revision}:body,crypto.randomUUID());
+      submission={request,generation,sent:c,revision};this.submissions.set(room,submission);
     }
     const task=submission.request.pending!.path.endsWith('/collaborations');
+    const release=submission.revision?draft.holdSaves():undefined;
     try{
       const request=submission.request;
       const check=async()=>{
@@ -332,18 +334,26 @@ export class Workspace {
       }else{
         try{await request.send(this.api);}
         catch(error){
+          if(error instanceof ApiError&&error.code==='draft_changed'){
+            draft.conflict=true;
+            draft.error=error.message;
+          }
           if(!request.pending||this.submissions.get(room)!==submission||!await check())throw error;
         }
       }
       // A late receipt may clear only the exact draft that was sent, never later edits.
-      if(this.drafts.get(room)===draft&&draft.generation===submission.generation){
+      if(this.drafts.get(room)===draft&&submission.revision){
+        draft.consumed(submission.revision,submission.sent);
+      }else if(this.drafts.get(room)===draft&&draft.generation===submission.generation){
         draft.edit({text:'',selection_start:0,selection_end:0,reversed:false,scroll:0,...(task?{source_message:'',source_task:'',history_chat_id:''}:{})});
         await draft.flush();
       }
     }finally{
+      release?.();
       if(!submission.request.pending&&this.submissions.get(room)===submission)this.submissions.delete(room);
       this.notify();
     }
+    if(release&&this.drafts.get(room)===draft&&draft.dirty)await draft.flush();
     await this.refreshAfterWrite();
   }
 }

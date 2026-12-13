@@ -139,7 +139,9 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
     <p>{value.text||'내용 없음'}</p>
   </div>;
   return <div className="composer-zone"><div className="chat-column">
-    {request?.checking&&<div className="compose-warning" role="status">접수 확인 중…</div>}
+    {(request?.checking||pending&&busy&&draft.dirty)&&<div className="compose-warning" role="status">
+      {request?.checking?'접수 확인 중':'전송 중'}{draft.dirty?' · 추가 입력 저장 대기':''}
+    </div>}
     {unsent&&!request?.checking&&<button className="compose-warning" onClick={()=>{setNotice('');setPanel('retry');}}>접수 미확인 · 요청 보기<IconChevronRight size={16}/></button>}
     {draft.error&&<button className="compose-warning" disabled={busy} title={draft.error} onClick={()=>void run(async()=>{
       if(draft.conflict){await draft.inspectConflict();setPanel('compare');}

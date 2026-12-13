@@ -149,6 +149,7 @@ class TaskInput(Input):
     client_id: str = Field(min_length=8, max_length=80)
 
 class MessageInput(Input):
+    draft_revision: int | None = Field(default=None, ge=1, strict=True)
     body: str = Field(min_length=1, max_length=6000)
     target_kind: Literal['all', 'human', 'agent'] = 'all'
     target_id: str = Field(default='', max_length=80)
@@ -1164,6 +1165,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 if any(old[k] != v for k, v in {'room_id': rid, 'body': body.body, 'target_kind': body.target_kind, 'target_id': body.target_id}.items()):
                     fail(409, '같은 메시지 ID에 다른 내용을 보낼 수 없습니다.')
                 return {'id': old['id'], 'seq': old['seq']}
+            store.drafts.consume(c,rid,user['id'],body,task=False)
             if body.target_kind != 'all' and not c.execute('SELECT 1 FROM members WHERE room_id=? AND kind=? AND participant_id=? AND active=1', (rid, body.target_kind, body.target_id)).fetchone():
                 fail(422, '현재 방의 수신자를 선택하세요.')
             seq = c.execute('SELECT COALESCE(MAX(seq),0)+1 FROM messages WHERE room_id=?', (rid,)).fetchone()[0]

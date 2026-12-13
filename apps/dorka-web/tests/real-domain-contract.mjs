@@ -54,7 +54,12 @@ try{
  w.api={request:async(m,url,b)=>{
   const result=await client.request(m,url,b);
   if(m==='POST'&&url.endsWith('/collaborations')){
-   sent.push(structuredClone(b));if(sent.length===1)throw new ApiError(0,'receipt lost');
+   sent.push(structuredClone(b));
+   // A new client opening before the sender receives anything sees a consumed draft.
+   const now=await client.request('GET','/api/rooms/'+first+'/draft');
+   assert.equal(now.revision,b.draft_revision+1);assert.equal(now.content.text,'');
+   assert.equal(now.content.recipient,agent);
+   if(sent.length===1)throw new ApiError(0,'receipt lost');
   }
   return result;
  }};

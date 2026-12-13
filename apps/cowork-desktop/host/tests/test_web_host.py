@@ -90,3 +90,21 @@ def test_managed_health_and_production_assets(tmp_path):
         for path in ('/','/dorka.js','/dorka-web-design.css'):
             assert probe.get(path,headers={'host':'dorka.example:9449'}).status_code==200
         assert probe.get('/release.json',headers={'host':'dorka.example:9449'}).status_code==404
+
+def test_quit_after_acceptance_without_client_cleanup(tmp_path):
+    def app():
+        return create_web_app(tmp_path,tmp_path,worker=False,google_factory=lambda _:VerifiedGoogle('atomic'))
+    with TestClient(app(),base_url=ORIGIN,headers=HEADERS) as tab:
+        owner=login(tab)['id']
+        rid=tab.post('/api/rooms',json={'name':'재접속'}).json()['id']
+        room='/api/rooms/'+rid
+        stored=tab.put(room+'/draft',json={'owner_id':owner,'revision':0,'content':{'text':'다시 열기','mode':False}}).json()
+        send={'client_id':'restart-after-receipt','body':'다시 열기','draft_revision':stored['revision']}
+        assert tab.post(room+'/messages',json=send).status_code==200
+    with TestClient(app(),base_url=ORIGIN,headers=HEADERS) as again:
+        assert login(again)['id']==owner
+        draft=again.get(room+'/draft').json()
+        assert draft['revision']==2 and draft['content']['text']==''
+        assert again.post(room+'/messages',json=send).status_code==200
+        assert again.get(room+'/draft').json()==draft
+        assert len(again.get(room).json()['messages'])==1

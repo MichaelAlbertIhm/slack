@@ -290,3 +290,46 @@ test('manual receipt check never resubmits or clears a draft on a mismatched or 
  record=valid;await w.submit(posted,true);
  assert.equal(w.draft.content.text,'');assert.equal(w.submissions.size,0);assert.equal(posts,1);
 });
+test('atomic delivery serializes saves and preserves edits but ignores cursor-only changes',async()=>{
+ for(const edit of [false,true]){
+  const f=fixture();let accept;const puts=[];
+  const api={request:async(m,p,b)=>{
+   if(p.endsWith('/draft')&&m==='GET')return {...await f.api.request(m,p,b),consume_on_send:true};
+   if(m==='PUT')puts.push(b.revision);
+   if(m==='POST'){
+    assert.equal(b.draft_revision,1);
+    f.records.set('a',{content:{...emptyDraft(),recipient:'agent'},revision:2});
+    return new Promise(r=>accept=r);
+   }
+   return f.api.request(m,p,b);
+  }};
+  const w=new Workspace(api,'alice');await w.selectRoom('a');
+  w.draft.edit({text:'first',recipient:'agent'});
+  const send=w.submit();while(!accept)await new Promise(r=>setImmediate(r));
+  w.draft.edit(edit?{text:'second'}:{selection_start:1,selection_end:1});
+  const save=w.draft.flush();await Promise.resolve();assert.deepEqual(puts,[0]);
+  accept({id:'accepted'});await Promise.all([save,send]);
+  assert.deepEqual(puts,edit?[0,2]:[0]);
+  assert.equal(w.draft.content.text,edit?'second':'');
+  assert.equal(w.draft.revision,edit?3:2);
+  assert.equal(f.records.get('a').content.text,w.draft.content.text);
+  assert.ok(!w.draft.dirty&&!w.draft.conflict);
+ }
+});
+test('a stale send cannot overwrite a draft from another tab',async()=>{
+ const f=fixture();
+ const api={request:async(m,p,b)=>{
+   if(m==='GET'&&p.endsWith('/draft'))return {...await f.api.request(m,p,b),consume_on_send:true};
+   if(m==='POST'){
+    f.records.set('a',{content:{...emptyDraft(),text:'different tab'},revision:2});
+    throw new ApiError(409,'충돌','draft_changed');
+   }
+   return f.api.request(m,p,b);
+ }};
+ const w=new Workspace(api,'alice');await w.selectRoom('a');
+ w.draft.edit({text:'first',recipient:'agent'});
+ await assert.rejects(w.submit(),/충돌/);
+ assert.equal(w.draft.content.text,'first');assert.ok(w.draft.conflict);
+ assert.equal(w.submissions.size,0);assert.equal(await w.draft.flush(),false);
+ await w.draft.inspectConflict();assert.equal(w.draft.remote.content.text,'different tab');
+});

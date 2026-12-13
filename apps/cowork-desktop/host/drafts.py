@@ -3,6 +3,7 @@ import json
 import time
 
 from fastapi import Depends, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -42,6 +43,10 @@ class Save(BaseModel):
     content: Content
 
 
+class DraftChanged(Exception):
+    pass
+
+
 class Drafts:
     def __init__(self, app, store, actor):
         self.store = store
@@ -52,11 +57,16 @@ class Drafts:
                 content TEXT NOT NULL, revision INTEGER NOT NULL, updated REAL NOT NULL,
                 PRIMARY KEY(user_id,room_id))''')
 
+        @app.exception_handler(DraftChanged)
+        async def changed(request, exc):
+            return JSONResponse({'detail':'다른 화면에서 초안이 바뀌어 보내지 않았습니다.',
+                                 'code':'draft_changed'}, status_code=409)
+
         @app.get('/api/rooms/{rid}/draft')
         def read(rid: str, user=Depends(actor)):
             with store.db() as c:
                 store.room(c, rid, user['id'])
-                return self.read(c, rid, user['id'])
+                return {**self.read(c, rid, user['id']), 'consume_on_send': True}
 
         @app.put('/api/rooms/{rid}/draft')
         def save(rid: str, body: Save, user=Depends(actor)):
@@ -87,3 +97,31 @@ class Drafts:
                         (user_id, rid)).fetchone()
         return ({'content': json.loads(row['content']), 'revision': row['revision'], 'updated': row['updated']}
                 if row else {'content': Content().model_dump(exclude={'history_version'}), 'revision': 0, 'updated': None})
+
+    def consume(self, c, rid, owner, body, *, task):
+        """Run inside the original send transaction, after the replay check."""
+        if body.draft_revision is None:
+            return
+        current = self.read(c, rid, owner)
+        draft = Content.model_validate(current['content'])
+        if current['revision'] != body.draft_revision or draft.mode != task:
+            raise DraftChanged()
+        if task:
+            expected = (draft.text.strip(),draft.recipient,draft.reviewer,draft.moderator,
+                        draft.source_message,draft.source_task,draft.history_chat_id,draft.history_version)
+            actual = (body.text,body.agent_id,body.reviewer_id,body.moderator_id,
+                      body.source_message_id,body.source_task_id,body.history_chat_id,body.history_version)
+        else:
+            expected = (draft.text.strip(),'agent' if draft.recipient else 'all',draft.recipient)
+            actual = (body.body,body.target_kind,body.target_id)
+        if expected != actual:
+            raise DraftChanged()
+        cleared = dict(current['content'],text='',selection_start=0,selection_end=0,reversed=False,scroll=0)
+        if task:
+            cleared.update(source_message='',source_task='',history_chat_id='')
+            cleared.pop('history_version',None)
+        changed = c.execute("""UPDATE private_drafts SET content=?,revision=revision+1,updated=?
+            WHERE user_id=? AND room_id=? AND revision=?""",
+            (json.dumps(cleared,ensure_ascii=False),time.time(),owner,rid,body.draft_revision))
+        if changed.rowcount != 1:
+            raise DraftChanged()

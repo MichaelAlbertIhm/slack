@@ -13,6 +13,7 @@ class HistoryChanged(Exception):
 
 
 class CollaborationInput(BaseModel):
+    draft_revision: int | None = Field(default=None, ge=1, strict=True)
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     text: str = Field(min_length=1, max_length=6000)
     agent_id: str
@@ -66,7 +67,7 @@ class Collaboration:
         def create(rid,body,user,original=''):
             with store.db(True) as c:
                 room = store.room(c, rid, user['id'])
-                payload = body.model_dump_json(exclude={'history_version'} if not body.history_version else set())
+                payload = body.model_dump_json(exclude={'history_version'} if not body.history_version else set(), exclude_none=True)
                 old = c.execute('SELECT * FROM collaborations WHERE requester_id=? AND client_id=?',
                                 (user['id'],body.client_id)).fetchone()
                 if old:
@@ -76,6 +77,8 @@ class Collaboration:
                             or json.loads(old['payload']) != json.loads(payload)):
                         raise HTTPException(409,'같은 요청 ID에 다른 내용을 보낼 수 없습니다.')
                     return {'id':old['id'],'task_id':old['worker_task_id']}
+                if not original:
+                    store.drafts.consume(c,rid,user['id'],body,task=True)
                 if original:
                     source = c.execute('SELECT * FROM collaborations WHERE room_id=? AND id=?',(rid,original)).fetchone()
                     if not source:
