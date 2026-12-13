@@ -1,3 +1,4 @@
+import {usePanelBack} from './useOverlayGuard';
 import {useEffect,useRef,useState} from 'react';
 import {Drawer} from '@mantine/core';
 import {IconArrowLeft,IconChevronRight,IconRefresh} from '@tabler/icons-react';
@@ -79,6 +80,7 @@ export function FeedbackPanel({task,live,model,onClose,onRequest}:Props){
   },[mode]);
   const close=()=>{
     if(desk.busy||append)return;
+    if(reset){ask(false);return;}
     if(mode==='list'||desk.locked){
       if(!desk.dirty)model.peers.delete(task.id);
       onClose();return;
@@ -104,9 +106,10 @@ export function FeedbackPanel({task,live,model,onClose,onRequest}:Props){
   };
   const canWrite=!!(page?.request||page?.result);
   const issue=desk.issue();
-  return <Drawer opened onClose={close} withCloseButton={false} position="right" size={492}
+  const heading=usePanelBack(true,mode,close);
+  return <Drawer opened returnFocus={false} closeOnEscape={false} onClose={close} withCloseButton={false} position="right" size={492}
     classNames={{content:'profile-sheet score-sheet peer-sheet',body:'profile-body'}}
-    title={<div className="score-title">
+    title={<div ref={heading} className="score-title">
       <button aria-label={mode==='list'?'작업 상세로':desk.locked?'피드백 닫기':'피드백 이전 단계'} onClick={close}><IconArrowLeft size={17}/></button>
       <span>{{list:'동료 피드백',give:'피드백 작성',dispute:'이의 의견',quote:'근거 인용'}[mode]}</span>
       <small>{task.title}</small>

@@ -12,7 +12,7 @@ import {Highlight,SearchTitle} from './TaskHighlight';
 import {TaskArchive,taskOriginal,matchFor} from './tasks';
 import {archiveLabel,taskCard} from './cards';
 import {characterImage} from './characters';
-import {useOverlayGuard} from './useOverlayGuard';
+import {useOverlayGuard,usePanelBack} from './useOverlayGuard';
 import './tasks.css';
 import {CommandChecks,GitReview} from './TaskReview';
 import {ResultReader} from './ResultReader';
@@ -51,6 +51,8 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   const [atBottom,setAtBottom]=useState(false);
   const [scores,showScores]=useState(false);
   const [feedback,discuss]=useState('');
+  const [confirmation,setConfirmation]=useState('');
+  const restoreChild=useRef<HTMLButtonElement|null>(null);
   const suspended=useOverlayGuard(reviewing||scores||!!feedback);
   const area=useRef<HTMLDivElement|null>(null);
   const [scrollArea,setScrollArea]=useState<HTMLDivElement|null>(null);
@@ -68,7 +70,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   };
   useEffect(()=>{
     if(!opened||!room)return;
-    discuss('');showScores(false);setQuery('');setFilter(initialFilter);setBrowsing(!initial);setAtBottom(false);
+    setConfirmation('');discuss('');showScores(false);setQuery('');setFilter(initialFilter);setBrowsing(!initial);setAtBottom(false);
     position.current=0;prior.current='';restoreFocus.current=false;
     void run(()=>initial?archive.select(initial.id):archive.load('',initialFilter));
     return ()=>{++ticket.current;};
@@ -90,8 +92,24 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
     const priorRow=Array.from(area.current.querySelectorAll<HTMLButtonElement>('button[data-task]'))
       .find(b=>b.dataset.task===prior.current);
     (priorRow??area.current).focus({preventScroll:true});
+    priorRow?.scrollIntoView({block:'nearest'});
   },[opened,browsing,busy]);
+  useLayoutEffect(()=>{
+    if(!opened){restoreChild.current=null;return;}
+    if(suspended||!restoreChild.current)return;
+    const target=restoreChild.current;
+    restoreChild.current=null;
+    const frame=requestAnimationFrame(()=>{
+      if(target.isConnected&&!target.disabled&&target.offsetWidth){
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'nearest'});
+      }else area.current?.focus({preventScroll:true});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[opened,suspended]);
   const task=archive.selected;
+  const confirm=!!task&&task.can_stop&&confirmation===task.state;
+  useLayoutEffect(()=>{if(!confirm)setConfirmation('');},[confirm,task?.id]);
   const original=task&&taskOriginal(task,room);
   const match=task?archive.hits.get(task.id):undefined;
   const hit=task&&matchFor(task,match);
@@ -146,8 +164,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   });
   const back=()=>void run(async()=>{
     const own=ticket.current;
-    if(!page)await archive.load();
-    else if(page.state)await archive.load(page.query,page.state,page.before);
+    if(page?.state)await archive.load(page.query,page.state,page.before);
     if(own===ticket.current){restoreFocus.current=true;setBrowsing(true);}
   });
   const refresh=()=>void run(async()=>{await archive.refresh();await onUpdated();});
@@ -157,18 +174,30 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
     setReview(null);
     requestAnimationFrame(()=>area.current?.querySelector<HTMLButtonElement>('.open-git')?.focus({preventScroll:true}));
   };
-  const title=git?<div className="archive-heading">
+  const cancelStop=()=>{
+    setConfirmation('');
+    requestAnimationFrame(()=>area.current?.querySelector<HTMLButtonElement>('.archive-stop')?.focus({preventScroll:true}));
+  };
+  const previous=()=>{
+    if(git){leaveReview();return;}
+    if(confirm){cancelStop();return;}
+    if(!browsing&&busy)return;
+    if(!browsing&&page){back();return;}
+    onClose();
+  };
+  const heading=usePanelBack(opened&&!suspended,git?'git':browsing?'list':confirm?'confirm':'details',previous);
+  const title=git?<div ref={heading} className="archive-heading">
     <button aria-label={archive.diff?'변경 목록으로':'작업 상세로'} onClick={leaveReview}><IconArrowLeft size={20}/></button>
     <span>{archive.diff?'파일 비교 · 읽기 전용':'Git 변경 파일'}</span>
-  </div>:<div className="archive-heading">
-    {!browsing&&<button aria-label="작업 목록으로" disabled={busy} onClick={back}><IconArrowLeft size={20}/></button>}
+  </div>:<div ref={heading} className="archive-heading">
+    {!browsing&&<button aria-label={confirm?'확인 취소':page?'작업 목록으로':'대화로 돌아가기'} disabled={busy} onClick={previous}><IconArrowLeft size={20}/></button>}
     <span>{browsing?'작업 기록':'작업 상세'}</span>
-    {browsing&&live?.scoreboard&&<button className="score-trigger" onClick={()=>showScores(true)}>팀 성과</button>}
+    {browsing&&live?.scoreboard&&<button className="score-trigger" onClick={e=>{restoreChild.current=e.currentTarget;showScores(true);}}>팀 성과</button>}
     {busy&&<Loader size={16} aria-label="불러오는 중"/>}
     {!browsing&&!busy&&<button aria-label="상태 새로고침" onClick={refresh}><IconRefresh size={18}/></button>}
   </div>;
-  return <><Drawer opened={opened} onClose={onClose} closeOnEscape={!suspended&&!git}
-    onKeyDownCapture={e=>{if(git&&!suspended&&e.key==='Escape'&&!e.nativeEvent.isComposing){e.stopPropagation();leaveReview();}}} trapFocus={!suspended} closeOnClickOutside={!suspended} title={title} position="right" size={640}
+  return <><Drawer opened={opened} onClose={onClose} closeOnEscape={false}
+    trapFocus={!suspended} closeOnClickOutside={!suspended} title={title} position="right" size={640}
     closeButtonProps={{'aria-label':'작업 기록 닫기'}} classNames={{content:'archive-drawer',body:'task-archive'}}>
     {git&&<div className="git-container"><GitReview archive={archive}/></div>}
     {error&&!git&&<Alert color="red" role="alert" withCloseButton onClose={()=>setError('')}>{error}</Alert>}
@@ -211,12 +240,12 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
           <summary>{original.role==='reviewer'?'최초 요청':'원 요청'} <span>#{original.seq}</span></summary>
           <div className="feed-text" dir="auto"><Highlight text={original.text} hit={requestHit}/></div>
         </details>}
-        <button className="peer-entry" onClick={()=>discuss(task.id)}>동료 피드백
+        <button className="peer-entry" onClick={e=>{restoreChild.current=e.currentTarget;discuss(task.id);}}>동료 피드백
           <span>{model.peers.get(task.id)?.dirty?'작성 중':task.peer_count?`${task.peer_count}건`:''}</span><IconChevronRight size={14}/>
         </button>
-        {task.corrects_flow_id&&<button className="flow-record" onClick={()=>onProblem(task.corrects_flow_id!)}>수정 전 협업 기록<IconChevronRight size={14}/></button>}
-        {closedFlow&&<button className="flow-record" onClick={()=>onProblem(closedFlow)}>후속 인계 종료 · 협업 기록<IconChevronRight size={14}/></button>}
-        <TaskBody hit={hit?.source==='result'?hit:undefined} inspect={()=>{setError('');setReview(archive);}} model={model} onRequest={onRequest} key={task.id} task={task} summary={view.summary} archive={archive} busy={busy} run={run} onUpdated={onUpdated}/>
+        {task.corrects_flow_id&&<button className="flow-record" onClick={e=>{restoreChild.current=e.currentTarget;onProblem(task.corrects_flow_id!);}}>수정 전 협업 기록<IconChevronRight size={14}/></button>}
+        {closedFlow&&<button className="flow-record" onClick={e=>{restoreChild.current=e.currentTarget;onProblem(closedFlow);}}>후속 인계 종료 · 협업 기록<IconChevronRight size={14}/></button>}
+        <TaskBody confirmation={confirmation} setConfirmation={setConfirmation} cancelStop={cancelStop} hit={hit?.source==='result'?hit:undefined} inspect={()=>{setError('');setReview(archive);}} model={model} onRequest={onRequest} key={task.id} task={task} summary={view.summary} archive={archive} busy={busy} run={run} onUpdated={onUpdated}/>
       </>}
     </div>
     {browsing&&page&&(page.has_more||archive.cursors.length>1)&&<footer className="archive-pages">
@@ -225,7 +254,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
       <button disabled={busy||!page.has_more} onClick={()=>void run(async()=>{await archive.next();resetPosition();})}>다음<IconChevronRight size={16}/></button>
     </footer>}
     {!git&&!browsing&&view&&(view.approvalId||view.flowId)?<footer className="archive-review">
-      <Button disabled={busy} onClick={()=>view.approvalId?onApproval(view.approvalId):onProblem(view.flowId)}>{view.action}</Button>
+      <Button disabled={busy} onClick={e=>{restoreChild.current=e.currentTarget;view.approvalId?onApproval(view.approvalId):onProblem(view.flowId);}}>{view.action}</Button>
     </footer>:!git&&!browsing&&typeof task?.result?.text==='string'&&overflow&&
       <footer className="archive-pages archive-jump"><button onClick={()=>{
         const el=area.current;if(el)el.scrollTop=atBottom?0:el.scrollHeight;
@@ -237,13 +266,13 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   </>;
 }
 
-function TaskBody({hit,inspect,model,onRequest,task,summary,archive,busy,run,onUpdated}:{
+function TaskBody({confirmation,setConfirmation,cancelStop,hit,inspect,model,onRequest,task,summary,archive,busy,run,onUpdated}:{
+  confirmation:string;setConfirmation:(value:string)=>void;cancelStop:()=>void;
   hit?:TaskHit;inspect:()=>void;model:Workspace;onRequest:()=>void;task:Task;summary:string;archive:TaskArchive;busy:boolean;run:Run;onUpdated:()=>Promise<unknown>
 }){
   const result=task.result;
   const text=typeof result?.text==='string'?result.text:'';
   const reason=typeof result?.reason==='string'?result.reason:task.error;
-  const [confirmation,setConfirmation]=useState('');
   const confirm=confirmation===task.state;
   const canStop=task.can_stop&&['queued','running'].includes(task.state);
   const stopLabel=task.state==='queued'?'대기 취소':'실행 중지 요청';
@@ -260,7 +289,7 @@ function TaskBody({hit,inspect,model,onRequest,task,summary,archive,busy,run,onU
     </div>}
     {canStop&&(confirm?<div className="archive-confirm">
       <strong>{task.state==='queued'?'대기 중인 작업을 취소할까요?':'진행 중인 작업에 중지를 요청할까요?'}</strong>
-      <Group gap={8}><Button variant="default" disabled={busy} onClick={()=>setConfirmation('')}>돌아가기</Button>
+      <Group gap={8}><Button variant="default" autoFocus disabled={busy} onClick={cancelStop}>돌아가기</Button>
         <Button color="red" disabled={busy||archive.busy} onClick={()=>void run(async()=>{
           setConfirmation('');await archive.act('stop',confirmation);await onUpdated();
         })}>{stopLabel}</Button></Group>

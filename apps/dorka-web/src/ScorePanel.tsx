@@ -1,3 +1,4 @@
+import {usePanelBack} from './useOverlayGuard';
 import {CrewName} from './Roster';
 import {CreditPanel,CreditList,type Phase} from './CreditPanel';
 import {useRef,useState,useLayoutEffect} from 'react';
@@ -9,10 +10,9 @@ import type {Room} from './api';
 import type {Workspace} from './workspace';
 import './scores.css';
 
-function GoalForm({entry,finish,model}:{entry:GoalEntry;finish:(id:string)=>void;model:Workspace}){
+function GoalForm({entry,finish,model,clear,setClear}:{entry:GoalEntry;finish:(id:string)=>void;model:Workspace;clear:boolean;setClear:(value:boolean)=>void}){
   const [,set]=useState(0);const render=()=>set(n=>n+1);
   const scroll=useRef<HTMLDivElement>(null);
-  const [clear,setClear]=useState(false);
   const reveal=()=>{
     const el=document.activeElement;
     if(el&&scroll.current?.contains(el))el.scrollIntoView({block:'nearest'});
@@ -86,6 +86,9 @@ export function ScorePanel({model,live,board,onClose}:Props){
   const [phase,step]=useState<Phase>('summary');
   const flow=board.flows.find(f=>f.id===current);
   const [adding,form]=useState(false);
+  const [reset,askReset]=useState(false);
+  const [sending,send]=useState(false);
+  const goalButton=useRef<HTMLButtonElement>(null);
   const [active,expand]=useState('');
   const [created,mark]=useState('');
   const roster=team(live,board);
@@ -93,6 +96,8 @@ export function ScorePanel({model,live,board,onClose}:Props){
   const toggle=(key:string)=>expand(current=>current===key?'':key);
   const position=useRef(0);
   const close=()=>{
+    if(sending||(current&&model.credits.get(current)?.busy)||(adding&&entry.busy))return;
+    if(reset){askReset(false);return;}
     if(current){
       if(phase!=='summary'){step(phase==='confirm'?'form':'summary');return;}
       choose('');requestAnimationFrame(()=>{if(pane.current){
@@ -100,23 +105,28 @@ export function ScorePanel({model,live,board,onClose}:Props){
         Array.from(pane.current.querySelectorAll<HTMLButtonElement>('[data-credit]')).find(b=>b.dataset.credit===current)?.focus({preventScroll:true});
       }});return;
     }
-    if(adding){form(false);return;}onClose();};
+    if(adding){
+      form(false);requestAnimationFrame(()=>goalButton.current?.focus({preventScroll:true}));return;
+    }
+    onClose();
+  };
   const finish=(id:string)=>{
-    form(false);mark(id);expand('goal:'+id);
+    askReset(false);form(false);mark(id);expand('goal:'+id);
     requestAnimationFrame(()=>{
       const button=Array.from(pane.current?.querySelectorAll<HTMLElement>('[data-goal]')??[])
         .find(e=>e.dataset.goal===id)?.querySelector('button');
       button?.focus({preventScroll:true});button?.scrollIntoView({block:'nearest'});
     });
   };
-  return <Drawer opened position="right" size={580} onClose={close} title={<div className="score-title">
+  const heading=usePanelBack(true,adding?'goal':current?current+phase:'board',close);
+  return <Drawer opened position="right" size={580} closeOnEscape={false} returnFocus={false} onClose={close} title={<div ref={heading} className="score-title">
     <button aria-label={current&&phase!=='summary'?'이전 단계':adding||current?'팀 성과로':'작업 기록으로'} onClick={close}><IconArrowLeft size={17}/></button>
     <span>{current?phase==='summary'?'완료 협업':phase==='form'?'기여도 평가':'평가 확인':adding?'목표 추가':'팀 성과'}</span><small>{live.room.name}</small>
   </div>} withCloseButton={!adding&&!current} closeButtonProps={{'aria-label':'성과 닫기'}}
     classNames={{content:'profile-sheet score-sheet',body:'profile-body'}}>
-    {current?flow?<CreditPanel key={current} {...{model,live,board,flow,phase,step}}/>:<div className="score-scroll">최근 목록에서 벗어난 협업입니다.</div>:adding&&owner?<GoalForm entry={entry} model={model} finish={finish}/>:<div className="score-scroll" ref={pane}>
+    {current?flow?<CreditPanel key={current} {...{model,live,board,flow,phase,step,reset,askReset,sending,send}}/>:<div className="score-scroll">최근 목록에서 벗어난 협업입니다.</div>:adding&&owner?<GoalForm clear={reset} setClear={askReset} entry={entry} model={model} finish={finish}/>:<div className="score-scroll" ref={pane}>
       <section>
-        <h3>팀 목표 <span>{board.metrics.length}</span>{owner&&<button onClick={()=>form(true)}>
+        <h3>팀 목표 <span>{board.metrics.length}</span>{owner&&<button ref={goalButton} onClick={()=>form(true)}>
           <IconPlus size={14}/>{entry.locked?'등록 확인':entry.dirty?'이어서 작성':'목표 추가'}</button>}</h3>
         {created&&<p role="status">목표를 등록했습니다.</p>}
         {!board.metrics.length&&<p>{owner?'협업 요청에 넣을 평가 기준과 목표값을 설정하세요.':'작업실 관리자가 등록한 목표가 없습니다.'}</p>}

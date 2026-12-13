@@ -53,12 +53,11 @@ function Artifact({item,model,name,role}:{
     <p>{error?'결과를 읽지 못했습니다. 닫았다가 열어 주세요.':result||'결과 확인 중'}</p>
   </details>;
 }
-type Props=Shared&{flow:ScoreFlow;phase:Phase;step:(v:Phase)=>void};
-export function CreditPanel({model,live,board,flow,phase,step}:Props){
+type Props=Shared&{flow:ScoreFlow;phase:Phase;step:(v:Phase)=>void;
+  reset:boolean;askReset:(v:boolean)=>void;sending:boolean;send:(v:boolean)=>void};
+export function CreditPanel({model,live,board,flow,phase,step,reset,askReset,sending,send}:Props){
   const [,set]=useState(0);const render=()=>set(n=>n+1);
   const [error,fail]=useState(''),[decision,setDecision]=useState('');
-  const [sending,send]=useState(false);
-  const [reset,askReset]=useState(false);
   const body=useRef<HTMLDivElement>(null);
   const owner=live.room.owner_id===model.owner;
   const roster=team(live,board);
@@ -118,7 +117,7 @@ export function CreditPanel({model,live,board,flow,phase,step}:Props){
           <p>{phase==='publish'?'기여점과 측정 근거가 작업실에 게시됩니다.':'이 제안을 반려하고 새 평가를 허용합니다.'}</p>
         </>:<p>평가 상태가 바뀌었습니다. 기록을 다시 확인하세요.</p>}
       </div>
-      <footer className="score-footer">{error&&<p role="alert">{error}</p>}<div><button onClick={()=>step('summary')}>기록 보기</button>
+      <footer className="score-footer">{error&&<p role="alert">{error}</p>}<div><button disabled={sending} onClick={()=>step('summary')}>기록 보기</button>
         {active&&<button className="score-submit" disabled={sending||!!changed&&phase==='publish'} onClick={decide}>{phase==='publish'?'기여점 게시':'제안 반려'}</button>}</div></footer>
     </>;
   }

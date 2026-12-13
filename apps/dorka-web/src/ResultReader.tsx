@@ -1,3 +1,4 @@
+import {isBackKey} from './enter';
 import {memo,useCallback,useEffect,useRef,useState} from 'react';
 import {Highlight} from './TaskHighlight';
 import type {Task,TaskHit} from './api';
@@ -44,7 +45,7 @@ function ManualCopy({value,close}:{value:Selection;close:()=>void}){
     if(value.label!=='부분 선택')el.select();
     el.scrollIntoView({block:'nearest'});
   },[value]);
-  return <section className="result-manual">
+  return <section className="result-manual" onKeyDown={e=>{if(isBackKey(e.nativeEvent)){e.preventDefault();close();}}}>
     <div><span role="status">{value.message}</span><button onClick={close}>닫기</button></div>
     <textarea ref={area} aria-label={value.label} readOnly spellCheck={false} value={value.text}/>
   </section>;

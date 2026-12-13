@@ -15,3 +15,7 @@ export function sendShortcut(e:KeyboardEvent<HTMLTextAreaElement>,composing:bool
   e.preventDefault();
   if(!e.repeat)send();
 }
+
+export function isBackKey(e:globalThis.KeyboardEvent){
+  return e.key==='Escape'&&!e.defaultPrevented&&!e.isComposing&&e.keyCode!==229&&!e.repeat;
+}
