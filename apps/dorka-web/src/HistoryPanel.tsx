@@ -1,7 +1,8 @@
+import {tagsFor,fullName} from './identity';
 import {detailReading,type DetailPosition} from './reading';
 import {usePanelBack} from './useOverlayGuard';
 import {onInputEnter} from './enter';
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Button,Drawer,Loader,TextInput} from '@mantine/core';
 import {IconArrowLeft,IconArrowRight,IconChevronRight,IconDownload,IconFolder,IconMessages,IconSearch,IconX} from '@tabler/icons-react';
 import {HistoryBrowser} from './history';
@@ -85,6 +86,8 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
     const timer=setTimeout(()=>void run(()=>history.poll()),800);
     return()=>clearTimeout(timer);
   });
+  const rooms=model.state?.rooms;
+  const roomTags=useMemo(()=>tagsFor(rooms??[]),[rooms]);
   const project=history.projects.find(p=>p.id===history.projectId);
   const chat=history.chat;
   const target=model.state?.rooms.find(r=>r.id===chat?.room_id);
@@ -168,19 +171,19 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
       </button>
     </div>}
     {view==='chats'&&project&&<div className="history-controls">
-      <div className="history-project-title"><IconFolder size={18}/><strong title={project.name}>{project.name}</strong></div>
+      <div className="history-project-title"><IconFolder size={18}/><strong title={project.name}>{project.name}</strong><Tag value={roomTags.get(project.room_id)}/></div>
       <SearchForm label="이 프로젝트의 대화 제목" value={threadQuery} setValue={setThreadQuery} search={search} busy={busy}/>
     </div>}
     {view!=='import'&&<div className="history-scroll" ref={scroll} aria-busy={busy}>
       {view==='projects'&&<>
         {matches.length>0&&<>
           <SectionTitle title="대화" count={history.matchTotal}/>
-          <ChatList chats={matches} disabled={busy} read={read}/>
+          <ChatList roomTags={roomTags} chats={matches} disabled={busy} read={read}/>
           {matches.length<history.matchTotal&&<More disabled={busy} onClick={()=>more('.history-chat',()=>history.moreMatches())}>검색 결과 더 보기</More>}
         </>}
         {history.projects.length>0&&<><SectionTitle title="프로젝트" count={history.projectTotal}/>
           <nav aria-label="가져온 프로젝트" className="history-projects">{history.projects.map(p=>
-            <ProjectCard key={p.id} project={p} room={model.state?.rooms.find(r=>r.id===p.room_id)} active={false} disabled={locked}
+            <ProjectCard key={p.id} project={p} tag={roomTags.get(p.room_id)} room={model.state?.rooms.find(r=>r.id===p.room_id)} active={false} disabled={locked}
               onBrowse={()=>browse(p.id)} onOpen={()=>void run(async()=>{if(await model.selectRoom(p.room_id))onClose();})}/>
           )}</nav>
           {history.projects.length<history.projectTotal&&<More disabled={busy} onClick={()=>more('.project-browse',()=>history.projectsPage(history.projectQuery,true))}>프로젝트 더 보기</More>}
@@ -194,7 +197,7 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
         {!busy&&!history.chats.length&&<EmptyResult searched={!!history.chatQuery} clear={()=>search('')}/>}
       </>}
       {view==='reader'&&chat&&<>
-        <header className="history-reader-title"><span>{provider(chat.provider)} · {chat.total}개</span><h3>{chat.title||'제목 없는 대화'}</h3></header>
+        <header className="history-reader-title"><span>{provider(chat.provider)} · {chat.total}개</span><h3>{chat.title||'제목 없는 대화'}</h3><Tag value={chat.tag}/></header>
         {(chat.body.limited||!!chat.body.omitted_messages)&&<p className="history-partial">가져오기 한도로 일부만 저장된 대화입니다.</p>}
         {excerpt&&chat.reference?<div className="history-attachment">
           <strong>새 요청에 첨부할 내용</strong>
@@ -206,7 +209,7 @@ export function HistoryPanel({model,opened,onClose,onRequest,reference,startImpo
       </>}
     </div>}
     {view==='reader'&&chat&&<footer className="history-footer history-handoff">
-      <div className="history-destination"><IconArrowRight size={14} aria-hidden/><strong title={target?.name}>{target?.name||'연결된 작업실'}</strong>
+      <div className="history-destination"><IconArrowRight size={14} aria-hidden/><strong title={target?.name}>{target?.name||'연결된 작업실'}</strong><Tag value={roomTags.get(chat.room_id)}/>
         {chat.reference&&<button type="button" onClick={toggleExcerpt}>{excerpt?'기록 보기':'첨부 미리보기'}</button>}
       </div>
       <Button className="history-primary" disabled={locked} onClick={confirm}>{reference?'초안으로':'새 요청에 첨부'}</Button>
@@ -231,11 +234,16 @@ function SearchForm({label,value,setValue,search,busy}:{label:string;value:strin
     <button className="apply-search" type="button" onClick={()=>search(value)} disabled={busy} aria-label="검색"><IconSearch size={20}/></button>
   </div>;
 }
-function ChatList({chats,disabled,read}:{chats:(ChatSummary|ChatMatch)[];disabled:boolean;read:(id:string)=>void}){
+function Tag({value}:{value?:string}){
+  return value?<em className="library-tag">#{value}</em>:null;
+}
+function ChatList({chats,disabled,read,roomTags}:{roomTags?:Map<string,string>;chats:(ChatSummary|ChatMatch)[];disabled:boolean;read:(id:string)=>void}){
   return <div className="history-chat-list">{chats.map(c=>
-    <button className="history-chat" data-library-key={'chat:'+c.id} key={c.id} title={c.title} disabled={disabled} onClick={()=>read(c.id)}>
+    <button className="history-chat" data-library-key={'chat:'+c.id} key={c.id} title={fullName({name:c.title,tag:c.tag})} disabled={disabled} onClick={()=>read(c.id)}>
       <IconMessages size={14}/>
-      <span className="history-chat-copy"><strong>{c.title||'제목 없는 대화'}</strong><small>{provider(c.provider)}{'project_name' in c?' · '+c.project_name:''}</small></span>
+      <span className="history-chat-copy"><strong>{c.title||'제목 없는 대화'}</strong><Tag value={c.tag}/><small>{provider(c.provider)}{'project_name' in c&&<span> · {c.project_name}</span>}</small>
+        {'project_room_id' in c&&roomTags?.has(c.project_room_id??'')&&<span className="match-project" aria-label={'작업실 #'+roomTags.get(c.project_room_id!)}>
+          <IconFolder size={12} aria-hidden/><Tag value={roomTags.get(c.project_room_id!)}/></span>}</span>
       <IconChevronRight size={14}/>
     </button>)}</div>;
 }
@@ -259,16 +267,16 @@ function Transcript({messages}:{messages:{role:string;text:string}[]}){
 }
 
 export function useHistoryTitle(model:Workspace,id:string){
-  const [title,setTitle]=useState('이전 대화');
+  const [result,setResult]=useState<{id:string;title:string}>();
   useEffect(()=>{
     if(!id)return;
     let live=true;
     void model.api.request<ChatSummary>('GET','/api/history/chats/'+encodeURIComponent(id)+'?summary_only=true')
-      .then(chat=>{if(live&&chat.id===id)setTitle(chat.title||'제목 없는 대화');})
-      .catch(()=>{if(live)setTitle('이전 대화 확인 필요');});
+      .then(chat=>{if(live&&chat.id===id)setResult({id,title:(chat.tag?'#'+chat.tag+' ':'')+(chat.title||'제목 없는 대화')});})
+      .catch(()=>{if(live)setResult({id,title:'이전 대화 확인 필요'});});
     return ()=>{live=false;};
   },[id,model]);
-  return title;
+  return result?.id===id?result.title:'이전 대화';
 }
 
 export function HistoryReference({model,id,active,open,remove}:{model:Workspace;id:string;active:boolean;open:()=>void;remove:()=>void}){

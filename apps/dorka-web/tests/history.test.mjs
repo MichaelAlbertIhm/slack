@@ -43,6 +43,7 @@ test('search across titles and project-specific pages keep separate cursors',asy
  await h.moreMatches();
  assert.deepEqual(h.matches.map(x=>x.id),['0','1']);
  assert.equal(urls[1].searchParams.get('q'),'대화 & 설정');
+ for(const url of urls)assert.equal(url.searchParams.get('room_links'),'true');
  await h.project('p',false,'검토');await h.project('p',true);
  assert.equal(urls[3].searchParams.get('q'),'검토');
  assert.deepEqual(h.chats.map(x=>x.id),['0','1']);

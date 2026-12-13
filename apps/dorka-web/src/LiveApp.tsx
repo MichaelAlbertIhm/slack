@@ -256,7 +256,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
       <Text className="header-brand" fw={500}><IconRocket size={18}/>Dorka</Text>
       {room?<button type="button" ref={finderTrigger} className="header-title" aria-label={title+' 메시지 검색'} aria-haspopup="dialog"
         title={title+' 메시지 검색'} onClick={()=>setSearchRoom(room.room.id)}>
-        <span>{title}</span><IconSearch size={14} aria-hidden/>
+        <span>{room.room.name}</span>{tags.has(room.room.id)&&<em className="library-tag">#{tags.get(room.room.id)}</em>}<IconSearch size={14} aria-hidden/>
       </button>:<Text className="header-title" truncate>{mobile?'Dorka':''}</Text>}
       {demo&&<PreviewGuide model={model}/>}
       {accountDrawer&&!room&&(!model.chooseRoom||standalone)&&<Button variant="subtle" onClick={()=>setMenu(true)}>{standalone?'내 계정':'대화 목록'}</Button>}

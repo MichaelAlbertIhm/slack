@@ -19,14 +19,15 @@ export function ChatCard({room,tag,resume,active,disabled,onOpen}:{room:RoomSumm
  </button>;
 }
 
-export function ProjectCard({project,room,active,disabled,onBrowse,onOpen}:{project:Project;room?:RoomSummary;active:boolean;disabled:boolean;onBrowse:()=>void;onOpen:()=>void}){
- return <article className={`project-card ${active?'active':''}`} aria-label={project.name}>
+export function ProjectCard({project,room,tag,active,disabled,onBrowse,onOpen}:{project:Project;tag?:string;room?:RoomSummary;active:boolean;disabled:boolean;onBrowse:()=>void;onOpen:()=>void}){
+ const label=fullName({name:project.name,tag});
+ return <article className={`project-card ${active?'active':''}`} aria-label={label}>
   <button className="project-browse" data-library-key={'project:'+project.id} disabled={disabled} onClick={onBrowse} aria-pressed={active}
-    title={project.name} aria-label={`${project.name} 대화 보기`} aria-description={`읽기 전용 대화 ${project.chat_count}개`}>
-   <IconFolder size={15} aria-hidden/><strong>{project.name}</strong><small>대화 {project.chat_count}</small>
+    title={label} aria-label={`${label} 대화 보기`} aria-description={`읽기 전용 대화 ${project.chat_count}개`}>
+   <IconFolder size={15} aria-hidden/><strong>{project.name}</strong>{tag&&<em className="library-tag">#{tag}</em>}<small>대화 {project.chat_count}</small>
    {!room&&<IconChevronRight size={14} aria-hidden/>}
   </button>
-  {room&&<button className="card-action" disabled={disabled} onClick={onOpen} aria-label={room.name+' 작업실 열기'} title={room.name}>작업실 열기<IconChevronRight size={13}/></button>}
+  {room&&<button className="card-action" disabled={disabled} onClick={onOpen} aria-label={label+' 작업실 열기'} title={label}>작업실 열기<IconChevronRight size={13}/></button>}
  </article>;
 }
 

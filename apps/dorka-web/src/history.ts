@@ -1,8 +1,8 @@
 import type {Workspace} from './workspace.ts';
 import type {HistoryChat,Candidate,Project} from './api.ts';
 
-export type ChatSummary={id:string;title:string;provider:string};
-export type ChatMatch=ChatSummary & {project_id:string;project_name:string};
+export type ChatSummary={id:string;tag?:string;title:string;provider:string};
+export type ChatMatch=ChatSummary & {project_id:string;project_room_id?:string;project_name:string};
 type LibraryPage={projects:Project[];total:number;matches?:ChatMatch[];match_total?:number};
 export type HistoryJob={id:string;scan_id?:string|null;kind:string;status:string;progress:number;result:{candidate_id?:string;omitted_messages?:number;message?:string;candidates?:Candidate[];limited?:boolean;messages?:{role:string;text:string}[];preview_omitted?:number;imported?:{id:string;candidate_id?:string}[];failures?:{id:string;message:string}[]}};
 
@@ -35,7 +35,7 @@ export class HistoryBrowser {
     const generation=++this.libraryRead;
     const offset=more?this.projects.length:0;
     const params=new URLSearchParams({q:query,offset:String(offset)});
-    if(query&&!more)params.set('search_chats','true');
+    if(query&&!more){params.set('search_chats','true');params.set('room_links','true');}
     const data=await this.workspace.api.request<LibraryPage>('GET','/api/history/projects?'+params);
     if(generation!==this.libraryRead)return;
     if(!more){
@@ -48,7 +48,7 @@ export class HistoryBrowser {
   async moreMatches(){
     if(!this.projectQuery||this.matches.length>=this.matchTotal)return;
     const generation=++this.libraryRead;
-    const params=new URLSearchParams({q:this.projectQuery,search_chats:'true',chat_offset:String(this.matches.length)});
+    const params=new URLSearchParams({q:this.projectQuery,search_chats:'true',room_links:'true',chat_offset:String(this.matches.length)});
     const data=await this.workspace.api.request<LibraryPage>('GET','/api/history/projects?'+params);
     if(generation!==this.libraryRead)return;
     this.matches.push(...(data.matches??[]));this.matchTotal=data.match_total??this.matches.length;

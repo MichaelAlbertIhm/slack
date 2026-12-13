@@ -1,3 +1,4 @@
+import {tagsFor} from '../src/identity';
 // Browser-only test entry. It is not imported or served by the production build.
 import React from 'react';
 import {createRoot} from 'react-dom/client';
@@ -290,10 +291,12 @@ if(location.search.includes('many')){
 }
 const twins=location.search.includes('twins');
 if(twins&&historyProjects[0]){
+ rooms[0].name=rooms[1].name=historyProjects[0].name;
  historyProjects.push({...historyProjects[0],id:'mirror-project',room_id:'a',path:'C:/other/fixture',chat_count:1});
- library.push({...library[0],id:'mirror-chat',project_id:'mirror-project'});
+ library.push({...library[0],id:'mirror-2cb1',project_id:'mirror-project'});
  if(library.length>54)library[53]={...library[53],title:library[51].title,provider:library[51].provider};
 }
+const chatTags=tagsFor(library.map(c=>({id:c.id,name:c.title})));
 const historyMessages=[{role:'user',text:'작업실 설계를 확인해주세요.'},{role:'assistant',text:'정리된 레이아웃과 상태 표시를 우선 검토했습니다.'}];
 if(location.search.includes('many'))for(let i=3;i<=83;i++)historyMessages.push({role:i%2?'user':'assistant',text:'모바일 테스트 메시지 '+i});
 if(location.search.includes('excerpt-limit')){
@@ -487,7 +490,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
    const q=params.get('q')?.toLowerCase()??'',offset=Number(params.get('chat_offset')||0);
    const projects=historyProjects.filter(p=>(p.name+' '+(p.path||historyCandidate.project_path)).toLowerCase().includes(q));
    const hits=historyProjects.length&&params.has('search_chats')&&q?library.filter(chat=>chat.title.toLowerCase().includes(q)):[];
-   return {projects,total:projects.length,offset:0,matches:hits.slice(offset,offset+25),match_total:hits.length};
+   return {projects,total:projects.length,offset:0,matches:hits.slice(offset,offset+25).map(c=>({...c,tag:chatTags.get(c.id),project_room_id:historyProjects.find(p=>p.id===c.project_id)?.room_id})),match_total:hits.length};
   }
   if(path==='/api/history/scan'){
     if(location.search.includes('no-matches'))candidates.length=0;
@@ -520,18 +523,18 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   if(path.startsWith('/api/history/projects/')){
     const project=path.split('?')[0].split('/').pop();
     const chats=library.filter(c=>c.project_id===project&&c.title.toLowerCase().includes(params.get('q')?.toLowerCase()??''));
-    return {chats:chats.slice(offset,offset+50).map(({id,title,provider})=>({id,title,provider})),total:chats.length,offset};
+    return {chats:chats.slice(offset,offset+50).map(({id,title,provider})=>({id,title,provider,tag:chatTags.get(id)})),total:chats.length,offset};
   }
   if(path.startsWith('/api/history/chats/')){
     const chat=library.find(c=>c.id===path.split('?')[0].split('/').pop());
     if(!chat)throw new ApiError(404,'기록 없음');
-    if(params.has('summary_only'))return {id:chat.id,title:chat.title,provider:chat.provider};
+    if(params.has('summary_only'))return {id:chat.id,tag:chatTags.get(chat.id),title:chat.title,provider:chat.provider};
     if(twins&&chat.id==='fixture-chat-52')await new Promise(resolve=>setTimeout(resolve,4100));
     if(twins&&chat.id==='fixture-chat-52'&&location.search.includes('late-error'))throw new ApiError(404,'늦은 읽기 오류');
     const lines=twins?historyMessages.map((m,i)=>({...m,text:i===0?'검증 스레드 '+chat.id:i===43?'긴 대화에서 위치 확인 '.repeat(77):m.text})):historyMessages;
     const selected=lines.length>6?[lines[0],...lines.slice(-5)]:lines;
     const reference='[읽기 전용 과거 대화 · 실행 재개 아님 · '+chat.provider+' · '+chat.title+']\n'+Array.from(selected.map(m=>'['+m.role+'] '+m.text).join('\n\n')).slice(0,4000).join('');
-    return {...chat,reference,room_id:historyProjects.find(p=>p.id===chat.project_id)?.room_id??'b',body:{messages:lines.slice(offset,offset+40)},total:lines.length,offset};
+    return {...chat,tag:chatTags.get(chat.id),reference,room_id:historyProjects.find(p=>p.id===chat.project_id)?.room_id??'b',body:{messages:lines.slice(offset,offset+40)},total:lines.length,offset};
   }
  }
  if(path.startsWith('/api/local-api')){

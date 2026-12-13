@@ -297,3 +297,32 @@ def test_cancel_import_preserves_only_committed_chats(world,tmp_path,monkeypatch
     assert client.get('/api/state').json()['history']['projects'][0]['chat_count']==1
     result=wait(client,r.json()['id'])
     assert result['status']=='cancelled' and len(result['result']['imported'])==1
+
+def test_same_titles_keep_distinct_tags_across_page_boundaries_and_references(world,tmp_path):
+    sources(world,tmp_path)
+    client,other=world[1][1:3]
+    cid=job(client,'/api/history/scan',{'provider':'codex'})['result']['candidates'][0]['id']
+    item=job(client,'/api/history/import',{'candidate_ids':[cid]})['result']['imported'][0]
+    with world[0].state.store.db(True) as db:
+        for i in range(52):
+            db.execute('''INSERT INTO history_chats
+                SELECT ?,owner,project_id,?,provider,source_session,?,body,1000,source_path
+                FROM history_chats WHERE id=?''',
+                (f'{i:028x}abcd',f'alias-{i}','회고 A' if i%2 else '회고 a',item['id']))
+    url='/api/history/projects'
+    params={'q':'회고','search_chats':True,'room_links':True}
+    hits=[hit for offset in (0,25,50)
+          for hit in client.get(url,params={**params,'chat_offset':offset}).json()['matches']]
+    assert len(hits)==len({h['tag'] for h in hits})==52
+    assert all(h['project_room_id']==item['room_id'] and len(h['tag'])==6 for h in hits)
+    assert all(not {'body','reference','source_path','path'} & h.keys() for h in hits)
+    assert other.get(url,params=params).json()['matches']==[]
+    page=[chat for offset in (0,50) for chat in client.get(
+        url+'/'+item['project_id'],params={'q':'회고','offset':offset}).json()['chats']]
+    assert [(h['id'],h['tag']) for h in hits]==[(h['id'],h['tag']) for h in page]
+    for i in (24,25,49,50):
+        path='/api/history/chats/'+hits[i]['id']
+        summary=client.get(path,params={'summary_only':True}).json()
+        assert set(summary)=={'id','title','provider','tag'}
+        assert summary['tag']==hits[i]['tag']==client.get(path).json()['tag']
+        assert other.get(path).status_code==404

@@ -96,3 +96,17 @@ html[data-style=ship] .history-sheet .history-primary {min-height:var(--control)
   .history-sheet .history-scroll {padding-top:6px}
 }
 .history-heading:focus-visible,.history-transcript article:focus-visible {outline:1px solid #8de4d1;outline-offset:2px}
+.library-tag {flex:none;font:400 var(--text-sub)/18px var(--font-mono);color:#96dcd4;white-space:nowrap}
+.history-chat-copy:has(.library-tag) {gap:5px}
+.history-chat-copy:has(.library-tag) small {max-width:32%}
+.history-chat-copy .match-project {display:inline-flex;gap:2px;align-items:center;flex:none}
+.history-chat-copy:has(.match-project) small {max-width:26%}
+@media(max-width:410px){
+  .history-chat-copy:has(.match-project) small span {display:none}
+}
+.history-handoff .history-destination .library-tag {margin-right:auto}
+.history-reader-title h3 {min-width:0}
+@media(max-width:355px){
+  .history-chat-list .history-chat:has(.library-tag)>svg:first-child {display:none}
+  .history-handoff .history-destination:has(.library-tag) {gap:3px}
+}

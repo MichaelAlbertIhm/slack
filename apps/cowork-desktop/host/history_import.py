@@ -238,6 +238,7 @@ class History:
             CREATE TABLE IF NOT EXISTS onboarding(owner TEXT PRIMARY KEY, version INTEGER NOT NULL, completed REAL);
             CREATE INDEX IF NOT EXISTS history_job_owner ON history_jobs(owner,created);
             CREATE INDEX IF NOT EXISTS history_chat_project ON history_chats(owner,project_id);
+            CREATE INDEX IF NOT EXISTS history_chat_title ON history_chats(owner,lower(trim(title)),id);
             ''')
             c.execute("UPDATE history_jobs SET status='interrupted',result=? WHERE status='running'",
                       (dump({'message': '앱이 종료되어 중단되었습니다. 완료된 가져오기는 보존됩니다.'}),))
@@ -285,7 +286,8 @@ class History:
 
         @app.get('/api/history/projects')
         def projects(q: str=Query('',max_length=200),offset: int=Query(0,ge=0),
-                     search_chats: bool=False, chat_offset: int=Query(0,ge=0),user=Depends(actor)):
+                     search_chats: bool=False, chat_offset: int=Query(0,ge=0),
+                     room_links: bool=False,user=Depends(actor)):
             with store.db() as c:
                 clause='p.owner=? AND (?=\'\' OR instr(lower(r.name || char(10) || p.path),lower(?))>0)'
                 args=(user['id'],q,q)
@@ -301,10 +303,11 @@ class History:
                         WHERE h.owner=? AND instr(lower(h.title),lower(?))>0'''
                     params = (user['id'],q)
                     result['match_total'] = c.execute('SELECT count(*)'+scope,params).fetchone()[0]
+                    link = ',p.room_id project_room_id' if room_links else ''
                     matches = c.execute('''SELECT h.id,h.title,h.provider,h.project_id,
-                        r.name project_name''' + scope + ' ORDER BY h.imported DESC,h.id LIMIT 25 OFFSET ?',
+                        r.name project_name''' + link + scope + ' ORDER BY h.imported DESC,h.id LIMIT 25 OFFSET ?',
                         (*params,chat_offset)).fetchall()
-                    result['matches'] = [dict(hit) for hit in matches]
+                    result['matches'] = self.with_tags(c, user['id'], matches)
             return result
 
         @app.get('/api/history/projects/{pid}')
@@ -316,7 +319,8 @@ class History:
                 chats = c.execute('SELECT id,title,provider,imported'+scope+' ORDER BY imported DESC,id LIMIT 50 OFFSET ?',
                                   (*params,offset)).fetchall()
                 total = c.execute('SELECT count(*)'+scope,params).fetchone()[0]
-            return {**dict(row), 'chats': [dict(r) for r in chats], 'total': total, 'offset': offset}
+                tagged = self.with_tags(c, user['id'], chats)
+            return {**dict(row), 'chats': tagged, 'total': total, 'offset': offset}
 
         @app.get('/api/history/chats/{cid}')
         def chat(cid: str, offset: int = Query(0, ge=0), summary_only: bool = False, user=Depends(actor)):
@@ -326,8 +330,8 @@ class History:
                                         (cid,user['id'])).fetchone()
                     if not summary:
                         raise HTTPException(404, '내 계정의 가져오기 항목을 찾을 수 없습니다.')
-                    return dict(summary)
-                row = self.owned(c, 'history_chats', cid, user['id'])
+                    return self.with_tags(c, user['id'], [summary])[0]
+                row = self.with_tags(c, user['id'], [self.owned(c, 'history_chats', cid, user['id'])])[0]
                 project = self.owned(c, 'history_projects', row['project_id'], user['id'])
             body = json.loads(row['body'])
             messages = body.pop('messages')
@@ -342,6 +346,29 @@ class History:
             with store.db(True) as c:
                 c.execute('INSERT OR REPLACE INTO onboarding VALUES(?,1,?)', (user['id'], time.time()))
             return {'message': '작업실을 시작합니다.'}
+
+    @staticmethod
+    def with_tags(c, owner, rows):
+        """Compare the page's titles with the owner's entire library, without loading bodies."""
+        if not rows:
+            return []
+        titles = {row['title'] for row in rows}
+        placeholders = ','.join('lower(trim(?))' for _ in titles)
+        groups = {}
+        for name, cid in c.execute(
+            'SELECT lower(trim(title)), id FROM history_chats '
+            f'WHERE owner=? AND lower(trim(title)) IN ({placeholders})', (owner, *titles)
+        ):
+            groups.setdefault(name, []).append(cid)
+        tags = {}
+        for ids in groups.values():
+            if len(ids) < 2:
+                continue
+            width = 4
+            while len({cid[-width:] for cid in ids}) < len(ids):
+                width += 1
+            tags.update((cid, cid[-width:]) for cid in ids)
+        return [{**dict(row), **({'tag': tags[row['id']]} if row['id'] in tags else {})} for row in rows]
 
     @staticmethod
     def excerpt(messages):
