@@ -110,3 +110,9 @@
 .feed-meta strong:has(.roster-name em) {max-width:clamp(84px,30%,160px)}
 .feed-answer .feed-meta:has(.roster-name em) .task-portrait {display:none}
 .feed-meta .feed-to:has(em) .roster-name {flex-shrink:1}
+.feed-meta .feed-progress[data-tone=orange] .card-state {color:var(--tone)}
+@media(max-width:375px) {
+ .feed-meta:has(.feed-progress) .feed-to:has(em) .feed-suffix,
+ .feed-meta:has(.feed-progress) .feed-to:has(em)+.feed-request {display:none}
+ .feed-message[data-mine=true] .feed-bubble:has(.feed-progress):has(.feed-to em) {max-width:100%}
+}

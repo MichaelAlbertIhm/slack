@@ -4,7 +4,7 @@ import {IconChevronRight,IconFolder,IconCircleCheck,IconAlertCircle,IconClock,Ic
 import type {RoomSummary,Project,Task,Room} from './api';
 import {ParticipantStack} from './Participants';
 import {characterImage} from './characters';
-import {chatCard,taskCard,taskHint} from './cards';
+import {approvalContext,chatCard,taskCard,taskHint} from './cards';
 import './work-cards.css';
 
 export function ChatCard({room,tag,resume,active,disabled,onOpen}:{room:RoomSummary;tag?:string;resume?:boolean;active:boolean;disabled:boolean;onOpen:()=>void}){
@@ -34,6 +34,9 @@ export function ProjectCard({project,room,tag,active,disabled,onBrowse,onOpen}:{
 export function WorkCard({task,room,onOpen,onApproval,onProblem}:{task:Task;room:Room;onOpen:()=>void;onApproval:(id:string)=>void;onProblem:(id:string)=>void}){
  const view=taskCard(task,room);
  const hint=taskHint(task,view);
+ const kind=approvalContext(view);
+ const [subject,operation]=kind.split(' ');
+ const queued=task.state==='queued'&&!!task.queue_position&&!view.approvalId&&!view.flowId;
  const agent=room.members.find(m=>m.kind==='agent'&&m.participant_id===task.agent_id)?.profile;
  const person={name:task.agent_name||agent?.name||'에이전트',tag:roomTags(room).get(task.agent_id)};
  const name=fullName(person);
@@ -49,12 +52,12 @@ export function WorkCard({task,room,onOpen,onApproval,onProblem}:{task:Task;room
     {person.tag?<CrewName agent={person}/>:<span className="task-owner" title={name}>{name}</span>}
    </span>
    <strong className="task-title">{task.title||'제목 없는 작업'}</strong>
-   {hint&&<span className="card-summary">{hint}</span>}
-   {!review&&<span className="task-state"><Status size={13} aria-hidden/>{view.label}</span>}
+   {hint&&!kind&&<span className="card-summary">{hint}</span>}
+   {!review&&<span className="task-state"><Status size={13} aria-hidden/>{view.label}{queued&&<span className="queue-rank">{task.queue_position}번</span>}</span>}
   </button>
-  {review&&<button className="card-action" aria-label={reviewLabel} aria-description={name+' · '+task.title+' · '+view.label}
+  {review&&<button className="card-action" aria-label={kind?kind+' '+reviewLabel:reviewLabel} aria-description={name+' · '+task.title+' · '+view.summary}
     onClick={()=>view.approvalId?onApproval(view.approvalId):onProblem(view.flowId)}>
-    <Status size={13} aria-hidden/>{reviewLabel}<IconChevronRight size={12} aria-hidden/>
+    <Status size={13} aria-hidden/>{kind&&<span className="decision-type">{subject}<span> {operation}</span></span>}{reviewLabel}<IconChevronRight size={12} aria-hidden/>
   </button>}
  </article>;
 }

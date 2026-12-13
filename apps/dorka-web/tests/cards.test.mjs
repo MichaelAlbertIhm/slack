@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {taskCard,chatCard,taskHint,archiveLabel} from '../src/cards.ts';
+import {approvalContext,taskCard,chatCard,taskHint,archiveLabel} from '../src/cards.ts';
 const task={id:'t',title:'구현',state:'running',agent_id:'a',result:null};
 const room={approvals:[],collaborations:[]};
 test('approval action belongs to this task and takes priority over running',()=>{
@@ -57,4 +57,13 @@ test('only a public completed answer offers result navigation and never masks re
  assert.equal(label({state:'failed'}),'실행 실패');
  assert.equal(label({},{...room,collaborations:[{worker_task_id:'t',state:'reviewing'}]}),'검토 중');
  assert.equal(label({},{...room,approvals:[{task_id:'t',kind:'item/commandExecution/requestApproval',id:'request'}]}),'승인 대기');
+});
+test('only a single recognized permission has a compact action context',()=>{
+ const context=(...kinds)=>approvalContext(taskCard({id:'t',state:'running'},
+   {collaborations:[],approvals:kinds.map((kind,i)=>({task_id:'t',id:'q'+i,kind}))}));
+ assert.equal(context('명령 실행 승인'),'명령 실행');
+ assert.equal(context('item/fileChange/requestApproval'),'파일 변경');
+ assert.equal(context('unknown-provider'),'');
+ assert.equal(context('명령 실행 승인','item/fileChange/requestApproval'),'');
+ assert.equal(context('명령 실행 승인','명령 실행 승인'),'');
 });

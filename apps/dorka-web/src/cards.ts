@@ -52,3 +52,11 @@ export function archiveLabel(task:Task,view:ReturnType<typeof taskCard>){
  if(task.state==='queued'&&task.queue_position)return view.label+' · '+task.queue_position+'번';
  return view.label;
 }
+// Only recognized singular requests get a compact action label. Unknown provider
+// strings and mixed requests belong in the full review screen.
+export function approvalContext(view:ReturnType<typeof taskCard>){
+ if(!view.approvalId||view.action!=='요청 검토')return '';
+ if(view.summary==='명령 실행 승인 필요')return '명령 실행';
+ if(view.summary==='파일 변경 승인 필요')return '파일 변경';
+ return '';
+}

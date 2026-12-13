@@ -51,3 +51,16 @@
 @container (max-width:415px) {
   .work-detail .task-meta:has(em) .task-portrait {display:none}
 }
+.work-card .decision-type {font-weight:400;color:#ead0ab}
+.work-card .queue-rank {font-family:var(--font-ui);font-variant-numeric:tabular-nums}
+@container (min-width:530px) {
+  .work-card .queue-rank {display:none}
+}
+@container (max-width:355px) {
+  .work-card .decision-type span {display:none}
+  .work-card .card-action:has(.decision-type) svg {display:none}
+}
+.live.ship:has(.attention-trigger) .mantine-AppShell-navbar .chat-card.active .card-state[data-tone=orange] {display:none}
+@container (min-width:356px) and (max-width:415px) {
+  .work-card:has(.task-meta em) .card-action:has(.decision-type) svg {display:none}
+}

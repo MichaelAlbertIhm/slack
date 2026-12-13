@@ -10,7 +10,7 @@ import type {Room,Task} from './api';
 import type {Workspace} from './workspace';
 import {publicAnswer,timelineEntries,visibleAnchor} from './timeline';
 import type {ReadingPosition} from './timeline';
-import {taskCard} from './cards';
+import {taskCard,approvalContext} from './cards';
 import {characterImage} from './characters';
 import {WorkCard} from './WorkCards';
 import './timeline.css';
@@ -219,6 +219,9 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
     const agent=agentFor(task,live);
     const view=taskCard(task,live);
     const done=!!publicAnswer(task);
+    const kind=approvalContext(view);
+    const action=kind?kind+' 검토':view.approvalId&&view.action!=='요청 검토'?view.action:
+      done&&!view.approvalId&&!view.flowId?'답변 보기':view.label;
     const activate=(button:HTMLButtonElement)=>{
       if(view.approvalId)onApproval(view.approvalId);
       else if(view.flowId)onProblem(view.flowId);
@@ -227,7 +230,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
     };
     return <button className="feed-progress" key={task.id} onClick={e=>activate(e.currentTarget)} data-tone={view.color}>
       {!compact&&<span><CrewName agent={{name:task.agent_name||agent?.name||'에이전트',tag:tags.get(task.agent_id)}}/></span>}
-      <span className="card-state">{done&&!view.approvalId&&!view.flowId?'답변 보기':view.label}</span><IconChevronRight size={14}/>
+      <span className="card-state" title={view.approvalId?view.summary:undefined}>{action}</span><IconChevronRight size={14}/>
     </button>;
   };
   return <div className="timeline live-feed">
@@ -256,7 +259,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
               <div className="feed-bubble" data-inline={!m.body.includes('\n')&&m.body.length<=64&&!links.length}>
                 <div className="feed-meta">
                   <strong>{me?'나':m.sender_name}</strong>
-                  {m.target_kind!=='all'&&recipient&&<span className="feed-to" dir="auto" title={recipient}>→ {m.target_id&&tags.has(m.target_id)?<CrewName agent={{name:m.target_name!,tag:tags.get(m.target_id)}}/>:recipient}{entry.linked.length?'에게':''}</span>}
+                  {m.target_kind!=='all'&&recipient&&<span className="feed-to" dir="auto" title={recipient}>→ {m.target_id&&tags.has(m.target_id)?<CrewName agent={{name:m.target_name!,tag:tags.get(m.target_id)}}/>:recipient}{entry.linked.length?<span className="feed-suffix">에게</span>:null}</span>}
                   {!!entry.linked.length&&<span className="feed-request">요청</span>}
                   {compact&&linked(links[0],room,true)}
                   <Time value={entry.time}/>

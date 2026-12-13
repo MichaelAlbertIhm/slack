@@ -53,6 +53,11 @@ if(preview||location.search.includes('crew')){
  }
  approvals.push({id:'fixture-approval',task_id:'task-wait',kind:'명령 실행 승인',details:{command:'npm test',cwd:'Dorka / web',reason:'체험용 예시입니다. 승인해도 명령을 실행하지 않습니다.'}});
 }
+if(location.search.includes('card-decision')){
+ const queued=tasks.find(t=>t.state==='queued');if(queued)queued.queue_position=3;
+ if(location.search.includes('file-only')&&approvals[0])
+   Object.assign(approvals[0],{kind:'item/fileChange/requestApproval',details:{grantRoot:'Dorka / web / components',reason:'모바일 레이아웃 수정'}});
+}
 if(location.search.includes('moderation')){
  const mismatch=location.search.includes('mod-error'),noRights=location.search.includes('member-view'),active=location.search.includes('pending-stop');
  const text='작업실에서 접은 화면의 카드 높이만 줄여 주세요. 색과 버튼 순서는 유지하세요.';
@@ -239,6 +244,14 @@ if(location.search.includes('credit')||location.search.includes('peer')){
     tasks.push({id,room_id:'a',agent_id,agent_name,title,state:'completed',result:{text:'검증 10건 중 9건 통과',engine:'codex',usage:{totalTokens}}});
  }
  flows.unshift({id:'building-flow',room_id:'a',state:'completed',agent_id:'work',worker_task_id:'building',review_task_id:'reviewing',reviewer_id:'wait',request_text:'프로젝트 열기 수정과 검증',checks:[]});
+}
+if(location.search.includes('linked-decision')){
+ for(const t of tasks.filter(t=>approvals.some(a=>a.task_id===t.id))){
+  const msg=appendMessage('a',t.title,{target_kind:'agent',target_id:t.agent_id,target_name:t.agent_name});
+  const existing=flows.find(f=>f.worker_task_id===t.id);
+  if(existing)existing.message_id=msg.id;
+  else flows.push({id:'linked-'+t.id,room_id:'a',state:'working',message_id:msg.id,worker_task_id:t.id});
+ }
 }
 if(location.search.includes('identity')){
  const same='모바일 인터페이스 디자인 한별';
