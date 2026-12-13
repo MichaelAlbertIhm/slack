@@ -93,6 +93,9 @@ def task_view(task, user_id, room_owner, positions=None):
             binding = json.loads(binding)
         if binding.get('provider') == 'local_api':
             d['requested_model'] = binding.get('model','')
+        if selected := snapshot.get('codex_override'):
+            d['requested_model'] = selected['model']
+            d['requested_effort'] = selected['effort']
         if snapshot.get('file_ids'):
             d['input_file_count'] = len(snapshot['file_ids'])
     d['result'] = json.loads(d['result'])

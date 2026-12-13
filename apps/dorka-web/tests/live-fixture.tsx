@@ -215,6 +215,10 @@ if(location.search.includes('skills')&&agents.length>1){
   agents[1].skill_config={disabled:['browser'],deny_tools:['file_write'],custom:Array.from({length:location.search.includes('skills-many')?20:1},(_,i)=>({
     id:'custom_'+i,name:i?'품질 확인 지침 '+(i+1):'원문 보존',instructions:i?'출력 결과를 확인하세요.':'근거와 원문을 함께 보존하세요.',enabled:true}))};
 }
+if(location.search.includes('picker-demo')){
+  const a=agents.find(a=>a.id==='work');
+  if(a){a.binding={provider:'codex',connection_id:'sample-codex',target_id:'sample-thread'};a.revision=3;}
+}
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);
 const members=(id:string)=>agents.filter(a=>memberships.get(id)?.has(a.id));
 const refreshSample=location.search.includes('room-refresh');
@@ -582,6 +586,10 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const id=connections.length?'fixture-connection-'+connections.length:'fixture-connection';
   connections.push({id,name:body.name,mode:body.mode,cwd:body.cwd,status:'not_checked',account:{}});return {id};
  }
+ if(path==='/api/connections/sample-codex/models')return {models:[
+   {model:'codex-sample',efforts:['low','medium','high'],default_effort:'medium',images:true},
+   {model:'codex-text-sample',efforts:['low','high'],default_effort:'low',images:false}
+ ]};
  if(path.startsWith('/api/connections/')){
   const [,, ,cid,op]=path.split('?')[0].split('/');
   const conn=connections.find(c=>c.id===cid);
@@ -681,7 +689,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  }
  if(path.endsWith('/draft')){
   const current=drafts.get(id)??{content:emptyDraft(),revision:0,updated:null};
-  if(method==='GET')return structuredClone({...current,request_options:true,task_files:true,consume_on_send:location.search.includes('slow-send')});
+  if(method==='GET')return structuredClone({...current,request_options:true,task_files:true,codex_models:true,consume_on_send:location.search.includes('slow-send')});
   if(simulateConflict){
    simulateConflict=false;
    drafts.set(id,{content:{...emptyDraft(),recipient:agent.id,history_chat_id:library[0].id,text:'한글🙂 초안',selection_start:3,selection_end:10,reversed:true},revision:current.revision+1,updated:1});
@@ -725,6 +733,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   if(collab){
    const taskId='fixture-'+body.client_id;
    tasks.unshift({room_id:id,id:taskId,title:body.text.split('\n')[0].slice(0,100),agent_id:body.agent_id,state:'completed',
+     requested_model:body.run_model?.model||target?.binding?.model,requested_effort:body.run_model?.effort,input_file_count:body.file_ids?.length,
      created:m.created,ended:m.created+.01,can_stop:false,result:{text:'요청을 접수했습니다. 체험판에서는 모델을 호출하지 않습니다.'}});
    flows.push({room_id:id,client_id:body.client_id,id:'flow-'+body.client_id,worker_task_id:taskId,message_id:m.id,state:'completed'});
   }

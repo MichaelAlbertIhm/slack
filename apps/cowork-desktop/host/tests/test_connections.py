@@ -23,6 +23,7 @@ class FreshRPC:
             assert self.turns > 0, 'A fresh thread has no persisted rollout'
             return {'thread': {'id': 'fresh-thread', 'status': {'type': 'idle'}}}
         if method == 'turn/start':
+            self.last_start=params
             self.turns += 1
             turn = f'turn-{self.turns}'
             self.stream.put({'method': 'item/completed', 'params': {'turnId': turn,
@@ -63,6 +64,7 @@ def test_new_thread_first_turn_then_persisted_resume(world, tmp_path):
             thread.join(5)
             assert not thread.is_alive()
         assert row['result']['text'] == 'Verified fixture response'
+        assert not {'model','effort'}.intersection(rpc.last_start)
         if n == 0:
             assert 'thread/read' not in rpc.methods and 'thread/resume' not in rpc.methods
         else:
@@ -95,3 +97,58 @@ def test_approval_requires_current_owner_live_task_and_only_answers_once(world):
     assert sink.sent==[{'id':42,'result':{'decision':'decline'}}]
     assert owner.post(path,json={'decision':'approve'}).status_code==409
     assert len(sink.sent)==1
+
+def test_owned_codex_catalog_and_explicit_thread_change(world,tmp_path):
+    class Catalog(FreshRPC):
+        available=True
+        def request(self,method,params):
+            if method=='model/list':
+                if not self.available: raise AssertionError('Do not query again on replay')
+                assert params['includeHidden'] is False
+                if 'cursor' not in params:
+                    return {'data':[{'model':'hidden','hidden':True}],'nextCursor':'last'}
+                return {'data':[{'model':'codex-case','inputModalities':['text'],
+                    'defaultReasoningEffort':'medium',
+                    'supportedReasoningEfforts':[{'reasoningEffort':'medium'},{'reasoningEffort':'high'}]}]}
+            if method=='turn/start': self.sent=params
+            return super().request(method,params)
+    app,clients,users,aid,rid,*_=world
+    store=app.state.store
+    store.connections.factory=Catalog
+    owner=clients[1]
+    cid=owner.post('/api/connections',json={'name':'Fixture','mode':'isolated','cwd':str(tmp_path)}).json()['id']
+    base=f'/api/connections/{cid}'
+    target=owner.post(base+'/targets').json()['id']
+    binding=dict(provider='codex',connection_id=cid,target_id=target,revision=1)
+    assert owner.put(f'/api/agents/{aid}/binding',json=binding).status_code==200
+    assert clients[0].get(base+'/models').status_code==409
+    assert owner.get(base+'/models').json()['models']==[{'model':'codex-case','images':False,
+        'default_effort':'medium','efforts':['medium','high']}]
+    room=f'/api/rooms/{rid}'
+    option=dict(agent_id=aid,agent_revision=2,connection_id=cid,target_id=target,model='codex-case',effort='high')
+    draft=dict(mode=True,text='plan',recipient=aid,run_model=option)
+    assert owner.put(room+'/draft',json=dict(owner_id=users[1],revision=0,content=draft)).status_code==200
+    job=dict(text='plan',agent_id=aid,client_id='explicit-change',draft_revision=1,run_model=option)
+    assert owner.post(room+'/collaborations',json=job).status_code==422
+    job['confirm_thread_change']=True
+    for invalid in [{'model':'hidden'},{'effort':'xhigh'}]:
+        res=owner.post(room+'/collaborations',json={**job,'run_model':{**option,**invalid}})
+        assert res.status_code==409 and '추론' in res.json()['detail']
+    saved=owner.get(room+'/draft').json()['content']
+    assert all(saved[k]==v for k,v in draft.items())
+    result=owner.post(room+'/collaborations',json=job)
+    assert result.status_code==200,result.text
+    tid=result.json()['task_id']
+    store.tick()
+    for _ in range(200):
+        row=task_row(world,tid)
+        if row['state']!='running': break
+        time.sleep(.01)
+    assert row['state']=='completed',row['result']
+    rpc=store.connections.runtimes[cid]
+    assert rpc.sent['model']=='codex-case' and rpc.sent['effort']=='high'
+    assert owner.get('/api/tasks/'+tid).json()['requested_model']=='codex-case'
+    assert not owner.get(room+'/draft').json()['content'].get('run_model')
+    rpc.available=False
+    assert owner.post(room+'/collaborations',json=job).json()==result.json()
+    assert rpc.turns==1

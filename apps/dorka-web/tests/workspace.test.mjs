@@ -478,3 +478,17 @@ test('a changed worker does not trap an unacknowledged request in a client retry
  assert.deepEqual(attempts[0],attempts[1]);assert.equal(w.submissions.size,0);
  assert.deepEqual(w.draft.content.files,files);
 });
+test('a Codex thread change is confirmed once for the exact draft and never added to normal requests',async()=>{
+ const f=fixture(),w=new Workspace(f.api,'alice');await w.selectRoom('a');
+ const run_model={agent_id:'agent',agent_revision:5,connection_id:'c',target_id:'t',model:'test',effort:'high'};
+ w.draft.edit({mode:true,recipient:'agent',run_model,text:'go'});
+ await assert.rejects(w.submit(),/공개 범위/);
+ const old=w.reviewPublic();w.draft.edit({text:'go now'});
+ await assert.rejects(w.submit(undefined,false,old),/공개 범위/);
+ const reviewed=w.reviewPublic();await w.submit(undefined,false,reviewed);
+ assert.equal(w.draft.content.run_model,undefined);
+ w.draft.edit({text:'next'});await w.submit();
+ const [one,two]=f.calls.filter(c=>c.method==='POST');
+ assert.equal(one.body.confirm_thread_change,true);assert.deepEqual(one.body.run_model,run_model);
+ assert.ok(!('run_model' in two.body)&&!('confirm_thread_change' in two.body));
+});

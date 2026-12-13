@@ -546,6 +546,10 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
     def disconnect_connection(cid: str, user=Depends(actor)):
         return store.connections.disconnect(cid, user['id'])
 
+    @app.get('/api/connections/{cid}/models')
+    def codex_models(cid: str, user=Depends(actor)):
+        return {'models':store.connections.models(cid,user['id'])}
+
     @app.get('/api/connections/{cid}/targets')
     def connection_targets(cid: str, cursor: str | None = Query(default=None, max_length=1000), user=Depends(actor)):
         return store.connections.targets(cid, user['id'], cursor)
@@ -1105,11 +1109,18 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         if run_model:
             if a['owner_id'] != user['id']:
                 fail(403, '자신의 연결에서만 모델을 변경할 수 있습니다.')
-            if (not is_api or run_model.agent_id != a['id'] or run_model.agent_revision != a['revision']
+            if (run_model.agent_id != a['id'] or run_model.agent_revision != a['revision']
                     or run_model.connection_id != execution.get('connection_id')):
                 fail(409, '담당자 연결이 변경됐습니다. 모델을 다시 선택하세요.')
-            execution['model'] = run_model.model
-            a['binding'] = encode(execution)
+            if isinstance(run_model,CodexModel):
+                if execution.get('provider')!='codex' or run_model.target_id!=execution.get('target_id'):
+                    fail(409,'Codex 대화가 바뀌었습니다. 모델을 다시 선택하세요.')
+                a['codex_override']={'model':run_model.model,'effort':run_model.effort}
+            elif is_api:
+                execution['model'] = run_model.model
+                a['binding'] = encode(execution)
+            else:
+                fail(409,'선택한 모델을 이 담당자에게 사용할 수 없습니다.')
         if is_api:
             connection = store.local_api.binding(c, execution, a['owner_id'])
             if run_model and run_model.connection_revision != connection['revision']:
@@ -1119,6 +1130,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             fail(409, '이 제공자의 직접 연결 어댑터는 아직 구현되지 않았습니다. 로컬 검사로 대신 실행하지 않습니다.')
         if is_codex:
             target = store.connections.target(c, execution['target_id'], a['owner_id'])
+            if run_model:
+                store.connections.check_target(c,target,a['id'],run_model.connection_id)
             if target.get('cwd'):
                 a['execution'] = {'provider': 'codex', 'cwd': target['cwd'],
                                   'connection_id': target['connection_id'], 'external_id': target['external_id']}
@@ -1190,7 +1203,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
 
     from task_files import TaskFiles
     store.files = TaskFiles(app, store, actor)
-    from drafts import Drafts
+    from drafts import CodexModel, Drafts
     store.drafts = Drafts(app, store, actor)
     from local_api import LocalAPI
     store.local_api = LocalAPI(app, store, actor)

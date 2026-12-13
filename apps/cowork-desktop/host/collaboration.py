@@ -3,7 +3,7 @@ import json
 import time
 from uuid import uuid4
 
-from drafts import RunModel
+from drafts import CodexModel, RunModel
 
 from fastapi import Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -17,7 +17,8 @@ class HistoryChanged(Exception):
 class CollaborationInput(BaseModel):
     file_ids: list[str] | None = Field(default=None,min_length=1,max_length=4)
     file_agent_revision: int | None = Field(default=None,ge=1,strict=True)
-    run_model: RunModel | None = None
+    confirm_thread_change: bool | None = Field(default=None,strict=True)
+    run_model: RunModel | CodexModel | None = None
     draft_revision: int | None = Field(default=None, ge=1, strict=True)
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     text: str = Field(min_length=1, max_length=6000)
@@ -70,6 +71,23 @@ class Collaboration:
             return create(rid,body,user,cid)
 
         def create(rid,body,user,original=''):
+            codex = isinstance(body.run_model,CodexModel)
+            if codex != bool(body.confirm_thread_change):
+                raise HTTPException(422,'이후 Codex 대화에도 적용되는 모델 변경을 확인하세요.')
+            if codex and not original:
+                # Never wait for an RPC while holding SQLite's writer lock. An
+                # accepted idempotent replay must also work while offline.
+                with store.db() as c:
+                    store.room(c,rid,user['id'])
+                    replay=c.execute('SELECT 1 FROM collaborations WHERE requester_id=? AND client_id=?',
+                                     (user['id'],body.client_id)).fetchone()
+                    if not replay:
+                        for_image=any(store.files.pending(c,rid,user['id'],fid)['kind'].startswith('image/')
+                                      for fid in body.file_ids or [])
+                if not replay:
+                    selected=body.run_model
+                    catalog=store.connections.models(selected.connection_id,user['id'])
+                    store.connections.validate_choice(catalog,selected.model,selected.effort,for_image)
             with store.db(True) as c:
                 room = store.room(c, rid, user['id'])
                 payload = body.model_dump_json(exclude={'history_version'} if not body.history_version else set(), exclude_none=True)

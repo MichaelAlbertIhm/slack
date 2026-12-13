@@ -113,11 +113,13 @@ class Connections:
             c.execute('INSERT INTO connection_operations VALUES(?,?,?,?,?)',
                       (owner,operation,client_id,payload,encode(receipt)))
 
-    def refresh(self, connection_id, owner):
+    def refresh(self, connection_id, owner, *, require_identity=False):
         row = self.row(connection_id, owner)
         rpc = self.runtime(row)
         result = rpc.request('account/read', {'refreshToken': False})
         account = result.get('account')
+        if require_identity and not (result.get('userId') or (account or {}).get('email')):
+            raise ProviderError('Codex 계정 확인이 필요합니다. 연결 상태를 확인하세요.')
         key = hashlib.sha256(encode([result.get('userId'), account]).encode()).hexdigest() if account else ''
         # Plan changes are not account changes.
         if account:
@@ -143,6 +145,53 @@ class Connections:
         if not webbrowser.open(url):
             raise ProviderError('시스템 브라우저를 열 수 없습니다.')
         return {'message': '브라우저에서 Codex 로그인 후 연결 확인을 눌러 주세요.'}
+
+    @staticmethod
+    def check_target(c, target, agent_id, cid):
+        if target['connection_id']!=cid:
+            raise ProviderError('선택한 Codex 대화와 연결이 일치하지 않습니다.')
+        for row in c.execute("""SELECT a.id FROM agents a JOIN external_targets t
+            ON t.id=json_extract(a.binding,'$.target_id')
+            WHERE a.id!=? AND json_extract(a.binding,'$.provider')='codex' AND t.external_id=? LIMIT 1""",
+            (agent_id,target['external_id'])):
+            raise ProviderError('다른 담당자도 이 Codex 대화를 사용 중입니다. 별도 대화를 선택하세요.')
+
+    @staticmethod
+    def catalog(rpc):
+        items={}
+        params={'limit':100,'includeHidden':False}
+        for _ in range(4):
+            reply=rpc.request('model/list',params)
+            for entry in reply.get('data',[]):
+                model=entry.get('model')
+                if (entry.get('hidden') or not isinstance(model,str) or not 0<len(model)<=200
+                        or not model.isprintable() or model in items):
+                    continue
+                efforts=[e.get('reasoningEffort') for e in entry.get('supportedReasoningEfforts',[])]
+                efforts=list(dict.fromkeys(x for x in efforts if x in ('none','minimal','low','medium','high','xhigh')))
+                items[model]={'model':model,'efforts':efforts,
+                    'default_effort':entry.get('defaultReasoningEffort') if entry.get('defaultReasoningEffort') in efforts else '',
+                    'images':'image' in entry.get('inputModalities',[])}
+            cursor=reply.get('nextCursor')
+            if not cursor or params.get('cursor')==cursor:
+                break
+            params={**params,'cursor':cursor}
+        if not items:
+            raise ProviderError('사용 가능한 Codex 모델을 찾지 못했습니다.')
+        return list(items.values())
+
+    def models(self, connection_id, owner):
+        if self.refresh(connection_id,owner,require_identity=True)['status']!='connected':
+            raise ProviderError('Codex 로그인이 필요합니다.')
+        return self.catalog(self.runtime(self.row(connection_id,owner)))
+
+    @staticmethod
+    def validate_choice(catalog, model, effort, images):
+        selected=next((row for row in catalog if row['model']==model),None)
+        if not selected or (effort and effort not in selected['efforts']):
+            raise ProviderError('사용 가능한 Codex 모델과 추론 강도를 다시 선택하세요.')
+        if images and not selected['images']:
+            raise ProviderError('선택한 Codex 모델은 이미지 입력을 지원하지 않습니다.')
 
     def targets(self, connection_id, owner, cursor=None):
         row = self.row(connection_id, owner)
@@ -240,7 +289,9 @@ class Connections:
                 result['phase'] = 'preparing'
                 c.execute('UPDATE tasks SET result=? WHERE id=?', (encode(result), tid))
             row = self.row(target['connection_id'], t['owner_id'])
-            if self.refresh(row['id'], t['owner_id'])['status'] != 'connected':
+            snapshot=json.loads(t['snapshot'])
+            choice=snapshot.get('codex_override')
+            if self.refresh(row['id'], t['owner_id'],require_identity=bool(choice or snapshot.get('file_ids')))['status'] != 'connected':
                 raise ProviderError('Codex 로그인이 필요합니다.')
             rpc = self.runtime(row)
             thread_id = target['external_id']
@@ -262,17 +313,24 @@ class Connections:
                     break
                 if restored.get('method') == 'thread/tokenUsage/updated':
                     usage_baseline = restored.get('params',{}).get('tokenUsage',{}).get('total')
+            overrides={}
+            if choice:
+                catalog=self.catalog(rpc)
+                overrides={k:v for k,v in choice.items() if k in ('model','effort') and v}
             with self.store.db(True) as c:
                 current = c.execute('SELECT state FROM tasks WHERE id=?', (tid,)).fetchone()
                 if current['state'] != 'running':
                     return
                 prompt,images = self.store.files.inputs(c,t,task_prompt(t))
+                if choice:
+                    self.check_target(c,target,t['agent_id'],binding['connection_id'])
+                    self.validate_choice(catalog,choice['model'],choice['effort'],images)
                 result['phase'] = 'sending'
                 c.execute('UPDATE tasks SET result=? WHERE id=?', (encode(result), tid))
             self.event(tid, 'dispatch.sending', {'thread_id': thread_id})
             with self.lock:
                 self.fresh_targets.pop(target['id'], None)
-            reply = rpc.request('turn/start', {'threadId': thread_id, 'clientUserMessageId': tid,
+            reply = rpc.request('turn/start', {**overrides,'threadId': thread_id, 'clientUserMessageId': tid,
                 'input': [{'type':'text','text':prompt,'text_elements':[]},
                           *({'type':'image','url':url} for url in images)]})
             turn_id = reply['turn']['id']
@@ -384,6 +442,8 @@ class Connections:
                     result['reason'] = str(exc)[:2000] if isinstance(exc, ProviderError) else 'Codex 연결 처리 중 오류가 발생했습니다.'
                     if json.loads(current['snapshot']).get('file_ids'):
                         result['reason'] = '첨부 요청에 실패했습니다. 연결과 모델 지원 여부를 확인하세요.'
+                    if json.loads(current['snapshot']).get('codex_override') and result.get('phase')=='sending':
+                        result['reason']='Codex 요청 접수와 모델 변경 여부를 확인할 수 없습니다. 원래 대화에서 확인하세요. 자동으로 다시 보내지 않습니다.'
                     state = 'detached' if current['state'] == 'stop_requested' else 'failed'
                     self.store.settle(c, current, state, result)
         finally:

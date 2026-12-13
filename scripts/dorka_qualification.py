@@ -27,6 +27,7 @@ ROUTES = [
     ('POST','/api/rooms/{rid}/files'), ('GET','/api/rooms/{rid}/files/{fid}'), ('DELETE','/api/rooms/{rid}/files/{fid}'),
     ('GET','/api/rooms/{rid}/receipts'), ('GET','/api/rooms/{rid}/draft'), ('PUT','/api/rooms/{rid}/draft'),
     ('POST','/api/rooms/{rid}/placements'), ('PUT','/api/agents/{aid}/skills'),
+    ('GET','/api/connections/{cid}/models'),
     ('GET','/api/local-api'), ('POST','/api/local-api'), ('PUT','/api/local-api/{cid}'),
     ('POST','/api/local-api/{cid}/models'), ('POST','/api/local-api/{cid}/test'),
     ('GET','/api/collaborations/{cid}'), ('POST','/api/collaborations/{cid}/stop'),

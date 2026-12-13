@@ -18,9 +18,20 @@ class RunModel(BaseModel):
     model: str = Field(min_length=1, max_length=200)
 
 
+class CodexModel(BaseModel):
+    """Unlike local API overrides, these options change subsequent turns."""
+    model_config = ConfigDict(extra='forbid')
+    agent_id: str = Field(min_length=1,max_length=64)
+    agent_revision: int = Field(ge=1,strict=True)
+    connection_id: str = Field(min_length=1,max_length=64)
+    target_id: str = Field(min_length=1,max_length=64)
+    model: str = Field(min_length=1,max_length=200)
+    effort: str = Field(default='',max_length=20)
+
+
 class Content(BaseModel):
     files: list[FileRef] | None = Field(default=None,max_length=4)
-    run_model: RunModel | None = None
+    run_model: RunModel | CodexModel | None = None
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=False)
     text: str = Field(default='', max_length=32000)
     mode: bool = False
@@ -79,7 +90,7 @@ class Drafts:
         def read(rid: str, user=Depends(actor)):
             with store.db() as c:
                 store.room(c, rid, user['id'])
-                return {**self.read(c, rid, user['id']), 'consume_on_send': True, 'request_options': True, 'task_files': True}
+                return {**self.read(c, rid, user['id']), 'consume_on_send': True, 'request_options': True, 'task_files': True, 'codex_models': True}
 
         @app.put('/api/rooms/{rid}/draft')
         def save(rid: str, body: Save, user=Depends(actor)):

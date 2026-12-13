@@ -2,10 +2,11 @@ import { ApiError } from './api.ts';
 import type { Transport } from './api.ts';
 
 export type FileRef = {id:string;name:string;kind:string;size:number};
-export type RunModel = {agent_id:string;agent_revision:number;connection_id:string;connection_revision:number;model:string};
+export type RunModel = {agent_id:string;agent_revision:number;connection_id:string;model:string}&(
+  {connection_revision:number;target_id?:never;effort?:never}|{target_id:string;effort:string;connection_revision?:never});
 export type DraftContent = {files?:FileRef[];run_model?:RunModel;text:string;mode:boolean;recipient:string;reviewer:string;moderator:string;
   source_message:string;source_task:string;history_chat_id:string;history_version?:string;selection_start:number;selection_end:number;reversed:boolean;scroll:number};
-export type DraftRecord = {task_files?:boolean;request_options?:boolean;consume_on_send?:boolean;content:DraftContent;revision:number;updated:number|null};
+export type DraftRecord = {codex_models?:boolean;task_files?:boolean;request_options?:boolean;consume_on_send?:boolean;content:DraftContent;revision:number;updated:number|null};
 export const emptyDraft = ():DraftContent=>({text:'',mode:true,recipient:'',reviewer:'',moderator:'',
   source_message:'',source_task:'',history_chat_id:'',selection_start:0,selection_end:0,reversed:false,scroll:0});
 
@@ -34,6 +35,7 @@ export class DraftSession {
   atomicSend=false;
   requestOptions=false;
   taskFiles=false;
+  codexModels=false;
   private sending:Promise<void>|null=null;
   // Serialize saves only until a send settles. Never block the editor itself.
   holdSaves(){
@@ -89,6 +91,7 @@ export class DraftSession {
     this.atomicSend=record.consume_on_send===true;
     this.requestOptions=record.request_options===true;
     this.taskFiles=record.task_files===true;
+    this.codexModels=record.codex_models===true;
     this.inactiveRecipient='';
     this.content={...emptyDraft(),...record.content};this.revision=record.revision;this.loaded=true;this.notify();
   }

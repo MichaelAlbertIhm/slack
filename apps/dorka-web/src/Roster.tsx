@@ -3,7 +3,8 @@ import {IconCheck,IconSearch,IconX} from '@tabler/icons-react';
 import {crewStates,type CrewCardData} from './crew';
 import {characterImage} from './characters';
 import {fullName,searchRoster} from './identity';
-import type {Agent,LocalConnection} from './api';
+import {CodexOptions} from './CodexOptions';
+import type {Agent,LocalConnection,Transport} from './api';
 import type {DraftContent,RunModel} from './draft';
 import './roster.css';
 
@@ -27,7 +28,7 @@ export function RosterSearch({value,label,onChange}:{value:string;label:string;o
   </div>;
 }
 
-type Routes={workers:Agent[];connections:LocalConnection[];connect?:()=>void};
+type Routes={codex?:Transport;workers:Agent[];connections:LocalConnection[];connect?:()=>void};
 type Props={routes?:Routes;crew:CrewCardData[];role:Role;c:DraftContent;pick:(id:string,option?:RunModel)=>void;place?:(query:string)=>void};
 export function RolePicker({crew,role,c,pick,place,routes}:Props){
   const [query,setQuery]=useState('');
@@ -46,6 +47,11 @@ export function RolePicker({crew,role,c,pick,place,routes}:Props){
   const {api,worker}=route(choosing);
   const rows=useRef<HTMLDivElement>(null);
   const search=query.trim();
+  if(selected&&worker?.binding?.provider==='codex'&&worker.binding.target_id&&routes?.codex){
+    return <CodexOptions key={worker.id+':'+worker.revision} api={routes.codex} person={fullName(selected)} worker={worker}
+      content={c} blocked={!!selected.unavailable||[c.reviewer,c.moderator].includes(worker.id)}
+      back={()=>choose('')} pick={pick}/>;
+  }
   if(selected&&api&&worker){
     const options=api.models.filter(m=>m.toLowerCase().includes(filter.trim().toLowerCase()));
     const current=(c.run_model?.agent_id===worker.id&&c.run_model.model)||worker.binding.model;
@@ -78,18 +84,19 @@ export function RolePicker({crew,role,c,pick,place,routes}:Props){
         const reason=limit||(taken?roles[taken]+' 배정됨':'');
         const selected=c[role]===a.id;
         const {worker,api}=route(a.id);
-        const model=api?worker?.binding.model:'';
+        const codex=routes?.codex&&worker?.binding?.provider==='codex'&&worker.binding.connection_id&&worker.binding.target_id;
+        const model=api?worker?.binding.model:codex?'Codex':'';
         const info=[fullName(a),a.role,a.service,a.ownerLabel,api?.name,model].filter(Boolean).join(' · ');
         const row=<button key={a.id} className="worker-option" data-agent={a.id} aria-pressed={selected}
           title={info} aria-label={info+' · '+(reason||crewStates[a.state].label)}
           disabled={!!reason} onClick={()=>pick(a.id)}>
           <span className="task-portrait"><img alt="" src={characterImage(a.character)}/></span>
-          <span className="worker-option-name"><CrewName agent={a}/><small>{a.tag?a.ownerLabel:api?api.name:a.role+' · '+a.service}</small></span>
+          <span className="worker-option-name"><CrewName agent={a}/><small>{a.tag?a.ownerLabel:api?api.name:codex?a.role:a.role+' · '+a.service}</small></span>
           {selected&&!reason?<IconCheck size={17}/>:<span data-status={reason?'taken':a.state}>{reason||crewStates[a.state].label}</span>}
         </button>;
-        if(!api||!model)return row;
+        if(!model)return row;
         return <div key={a.id} className="route-row">{row}
-          <button className="route-model" aria-label={fullName(a)+' 모델 선택 · 기본 '+model}
+          <button className="route-model" aria-label={fullName(a)+' 모델 선택 · '+(codex?'Codex':'기본 '+model)}
             title={model} disabled={!!reason} onClick={()=>{choose(a.id);filterModels('');}}>
             <bdi>{selected&&c.run_model?.model||model}</bdi>⌄
           </button>

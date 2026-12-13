@@ -58,3 +58,13 @@ html[data-style=ship] .compose-sheet .mantine-Modal-body:has(.role-picker) {disp
 @container(min-width:552px) {
  .composer-zone .composer-box:has(.compose-target .compose-engine) {grid-template-columns:minmax(0,1fr) 348px}
 }
+.codex-options>:not(.role-list) {flex:none}
+.codex-options small {color:#b2cadc;font-size:var(--text-sub)}
+.codex-choice,.codex-choice label {display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:var(--text-sub)}
+.codex-choice bdi {min-width:0;overflow-wrap:anywhere;color:#8bdecf}
+.codex-choice label {margin-left:auto}
+.codex-choice select,.codex-query {border:1px solid #40607c;background:#162c40;color:#d3e4f0;border-radius:5px;min-height:var(--control-hit);padding-inline:6px;font-size:var(--text-sub);max-width:100%}
+.compose-panel .codex-options button.use-codex {justify-content:center;background:#255A5C;color:#bafbef}
+.codex-options button:disabled {opacity:.55}
+.codex-options .role-list {min-height:var(--list-row)}
+html[data-style=ship] .compose-sheet .mantine-Modal-body:has(.codex-options) {overflow-y:auto}

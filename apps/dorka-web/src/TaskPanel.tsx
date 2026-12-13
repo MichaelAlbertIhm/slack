@@ -1,3 +1,4 @@
+import {effortName} from './CodexOptions';
 import {detailReading} from './reading';
 import {FeedbackPanel} from './FeedbackPanel';
 import {ScorePanel} from './ScorePanel';
@@ -232,7 +233,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
         <header className="archive-summary">
           <Meta task={task} live={live} tag={tags?.get(task.agent_id)}/>
           {(task.requested_model||task.input_file_count)&&<div className="task-input-info">
-            {[task.requested_model&&'요청 모델 · '+task.requested_model,task.input_file_count&&'첨부 '+task.input_file_count+'개'].filter(Boolean).join('　')}
+            {[task.requested_model&&'요청 모델 · '+task.requested_model,effortName(task.requested_effort),task.input_file_count&&'첨부 '+task.input_file_count+'개'].filter(Boolean).join('　')}
           </div>}
           <h3><Highlight text={task.title||'제목 없는 작업'} hit={hit?.source==='title'?hit:undefined}/></h3>
           {match&&!hit&&<small role="status">내용이 변경됐습니다. 다시 검색해 주세요.</small>}
