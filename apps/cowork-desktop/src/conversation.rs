@@ -7,6 +7,7 @@ pub(super) struct Conversation {
     pub mode: bool,
     pub mission_open: bool,
     pub recipient: String,
+    pub inactive_recipient: String,
     pub reviewer: String,
     pub moderator: String,
     pub auditor: String,
@@ -44,6 +45,14 @@ fn contains_imported_text(body: &str) -> bool {
 }
 
 impl Conversation {
+    pub(super) fn set_mode(&mut self, task: bool) {
+        if self.mode != task {
+            std::mem::swap(&mut self.recipient, &mut self.inactive_recipient);
+            self.mode = task;
+            self.public_review = None;
+        }
+    }
+
     fn review_share(&mut self, body: &str, snapshot: Value, confirm: bool) -> bool {
         let previous = self.public_review.take();
         if !contains_imported_text(body) {
@@ -185,7 +194,7 @@ impl Desktop {
             }
             40 if self.captured.contains(&40) => {
                 let a = self.chat_members();
-                self.chat.mode = true;
+                self.chat.set_mode(true);
                 self.chat.recipient = text(&a[0], "id");
                 self.chat.reviewer = text(&a[1], "id");
                 self.composer.update(cx, |f, cx| f.set("대화 입력에서 요청합니다.\n두 번째 줄의 한글과 줄바꿈을 보존하세요.\n검토자의 확인까지 이어주세요.".into(), cx));
@@ -1131,7 +1140,7 @@ impl Desktop {
                     "결과로 후속 요청",
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.chat.mode = true;
+                    this.chat.set_mode(true);
                     this.chat.source_task = tid.clone();
                     this.chat.source_message.clear();
                     this.chat.clear_history();
@@ -1343,7 +1352,7 @@ impl Desktop {
                         "이 메시지로 작업 요청",
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.chat.mode = true;
+                        this.chat.set_mode(true);
                         this.chat.source_message = mid.clone();
                         this.chat.source_task.clear();
                         this.chat.clear_history();
@@ -1417,7 +1426,7 @@ impl Desktop {
                         button("chat-mode-message", "일반 대화")
                             .when(!self.chat.mode, |d| d.bg(rgb(theme::current().hover)))
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.chat.mode = false;
+                                this.chat.set_mode(false);
                                 cx.notify();
                             })),
                     )
@@ -1425,7 +1434,7 @@ impl Desktop {
                         button("chat-mode-task", "작업 요청")
                             .when(self.chat.mode, |d| d.bg(rgb(theme::current().hover)))
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.chat.mode = true;
+                                this.chat.set_mode(true);
                                 cx.notify();
                             })),
                     ),

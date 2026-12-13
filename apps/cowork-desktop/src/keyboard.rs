@@ -73,7 +73,7 @@ impl Desktop {
         match self.smoke_stage {
             0 => {
                 self.view = "chat".into();
-                self.chat.mode = false;
+                self.chat.set_mode(false);
                 window.focus(&self.keyboard.menu);
                 self.smoke_stage = 120;
             }

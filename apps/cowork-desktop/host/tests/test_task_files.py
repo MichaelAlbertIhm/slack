@@ -176,3 +176,31 @@ def test_membership_loss_revokes_file_without_destroying_text(world):
         assert not c.execute('SELECT 1 FROM task_files').fetchone()
         saved=app.state.store.drafts.read(c,rid,owner)
         assert saved['revision']==2 and saved['content']['text']=='keep this' and not saved['content'].get('files')
+
+def test_chat_consumes_only_public_text_and_preserves_worker_route(world):
+    _,clients,users,aid,rid,*_=world
+    client=clients[1]
+    room=f'/api/rooms/{rid}'
+    path=room+'/draft'
+    assert client.get(path).json()['mode_recipients']
+    f=send(client,room,'private.md',b'only for the worker').json()
+    route={'agent_id':aid,'agent_revision':1,'connection_id':'a','connection_revision':1,'model':'large'}
+    d={'mode':False,'recipient':'','text':'hello','inactive_recipient':aid,
+       'files_for':aid,'files':[f],'run_model':route}
+    def save(version,content):
+        return client.put(path,json={'owner_id':users[1],'revision':version,'content':content})
+    assert save(0,d).status_code==200
+    post={'client_id':'chat-with-files','draft_revision':1,'body':'hello','target_kind':'all','target_id':''}
+    assert client.post(room+'/messages',json=post).status_code==200
+    saved=client.get(path).json()['content']
+    assert not saved['text'] and not saved['recipient'] and saved['inactive_recipient']==aid
+    assert saved['files']==[f] and saved['files_for']==aid and saved['run_model']==route
+    assert client.get(room+'/files/'+f['id']).json()['content']=='only for the worker'
+    assert 'private.md' not in clients[0].get(room).text
+    old={k:v for k,v in d.items() if k not in ('inactive_recipient','files_for')}
+    assert save(2,{**old,'mode':True}).status_code==409
+    assert save(2,old).status_code==200
+    assert client.get(path).json()['content']['inactive_recipient']==aid
+    assert save(3,{**d,'files':[],'inactive_recipient':'','run_model':None}).status_code==200
+    cleared=client.get(path).json()['content']
+    assert 'files_for' not in cleared and not cleared.get('inactive_recipient')

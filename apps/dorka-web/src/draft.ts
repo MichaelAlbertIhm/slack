@@ -4,9 +4,9 @@ import type { Transport } from './api.ts';
 export type FileRef = {id:string;name:string;kind:string;size:number};
 export type RunModel = {agent_id:string;agent_revision:number;connection_id:string;model:string}&(
   {connection_revision:number;target_id?:never;effort?:never}|{target_id:string;effort:string;connection_revision?:never});
-export type DraftContent = {files?:FileRef[];run_model?:RunModel;text:string;mode:boolean;recipient:string;reviewer:string;moderator:string;
+export type DraftContent = {inactive_recipient?:string;files_for?:string;files?:FileRef[];run_model?:RunModel;text:string;mode:boolean;recipient:string;reviewer:string;moderator:string;
   source_message:string;source_task:string;history_chat_id:string;history_version?:string;selection_start:number;selection_end:number;reversed:boolean;scroll:number};
-export type DraftRecord = {codex_models?:boolean;task_files?:boolean;request_options?:boolean;consume_on_send?:boolean;content:DraftContent;revision:number;updated:number|null};
+export type DraftRecord = {mode_recipients?:boolean;codex_models?:boolean;task_files?:boolean;request_options?:boolean;consume_on_send?:boolean;content:DraftContent;revision:number;updated:number|null};
 export const emptyDraft = ():DraftContent=>({text:'',mode:true,recipient:'',reviewer:'',moderator:'',
   source_message:'',source_task:'',history_chat_id:'',selection_start:0,selection_end:0,reversed:false,scroll:0});
 
@@ -30,8 +30,8 @@ export class DraftSession {
   content = emptyDraft(); revision=0; loaded=false; dirty=false; saving=false;
   saveStatus=0;
   error=''; conflict=false; remote:DraftRecord|null=null; generation=0;
-  // The desktop draft format stores only the active addressee. Keep the
-  // other mode's choice private to this room and signed-in session.
+  private modeRecipients=false;
+  private legacyRecipient='';
   atomicSend=false;
   requestOptions=false;
   taskFiles=false;
@@ -71,7 +71,7 @@ export class DraftSession {
             (key!=='history_chat_id'||sent.history_version===this.content.history_version))patch[key]='';
       }
     }
-    const fields=['files','run_model','text','mode','recipient','reviewer','moderator','source_message','source_task','history_chat_id','history_version'] as const;
+    const fields=['inactive_recipient','files_for','files','run_model','text','mode','recipient','reviewer','moderator','source_message','source_task','history_chat_id','history_version'] as const;
     const unchanged=!reselected&&fields.every(key=>sent[key]===this.content[key]);
     if(unchanged)Object.assign(patch,{text:'',selection_start:0,selection_end:0,reversed:false,scroll:0});
     if(Object.keys(patch).length)this.edit(patch);
@@ -80,7 +80,20 @@ export class DraftSession {
       this.error='';
     }
   }
-  private inactiveRecipient='';
+  private restore(record:DraftRecord) {
+    this.modeRecipients=record.mode_recipients===true;
+    const c={...emptyDraft(),...record.content};
+    // Older chat drafts can only identify a worker if an override was saved.
+    this.legacyRecipient=c.mode?'':c.run_model?.agent_id??'';
+    if(this.modeRecipients)c.inactive_recipient??=this.legacyRecipient;
+    if(c.files?.length&&!c.files_for)c.files_for=c.mode?c.recipient:c.inactive_recipient;
+    this.content=c;
+  }
+  private serialize() {
+    const {inactive_recipient,files_for,...content}=this.content;
+    return {...content,...(this.modeRecipients?{inactive_recipient,files_for}:{}),
+      ...(this.taskFiles?{files:content.files??[]}:{}),...(this.requestOptions?{run_model:content.run_model??null}:{})};
+  }
   private inFlight:Promise<boolean>|null=null;
   constructor(api:Transport,owner:string,room:string,notify=()=>{}) {
     this.api=api;this.owner=owner;this.room=room;this.notify=notify;
@@ -92,17 +105,21 @@ export class DraftSession {
     this.requestOptions=record.request_options===true;
     this.taskFiles=record.task_files===true;
     this.codexModels=record.codex_models===true;
-    this.inactiveRecipient='';
-    this.content={...emptyDraft(),...record.content};this.revision=record.revision;this.loaded=true;this.notify();
+    this.restore(record);this.revision=record.revision;this.loaded=true;this.notify();
   }
   edit(change:Partial<DraftContent>) {
     if(!this.loaded)throw new Error('Draft has not loaded');
     if(change.mode!==undefined&&change.mode!==this.content.mode){
-      change={recipient:this.inactiveRecipient,...change};
-      this.inactiveRecipient=this.content.recipient;
+      if(this.modeRecipients)change={recipient:this.content.inactive_recipient??'',...change,inactive_recipient:this.content.recipient};
+      else {
+        change={recipient:this.legacyRecipient,...change};
+        this.legacyRecipient=this.content.recipient;
+      }
     }
     const previous=this.content;
     this.content={...previous,...change};
+    if(!this.content.files?.length)delete this.content.files_for;
+    else if(this.content.mode&&this.content.recipient&&!this.content.files_for)this.content.files_for=this.content.recipient;
     if(!this.content.history_chat_id||(previous.history_chat_id!==this.content.history_chat_id&&!change.history_version))
       delete this.content.history_version;
     if(this.content.mode&&this.content.run_model?.agent_id!==this.content.recipient)delete this.content.run_model;
@@ -126,7 +143,7 @@ export class DraftSession {
       while(this.dirty) {
         const generation=this.generation;
         const result=await this.api.request<{revision:number}>('PUT',this.path,
-          {owner_id:this.owner,revision:this.revision,content:{...this.content,...(this.taskFiles?{files:this.content.files??[]}:{}),...(this.requestOptions?{run_model:this.content.run_model??null}:{})}});
+          {owner_id:this.owner,revision:this.revision,content:this.serialize()});
         this.revision=result.revision;
         if(generation===this.generation)this.dirty=false;
       }
@@ -143,8 +160,7 @@ export class DraftSession {
   }
   useRemote() {
     if(!this.remote)throw new Error('Read saved draft before resolving');
-    this.inactiveRecipient='';
-    this.content={...emptyDraft(),...this.remote.content};this.revision=this.remote.revision;
+    this.restore(this.remote);this.revision=this.remote.revision;
     this.remote=null;this.dirty=false;this.conflict=false;this.error='';this.generation++;
     this.referenceEdits={run_model:this.generation,history_chat_id:this.generation,source_task:this.generation,source_message:this.generation};
     this.notify();

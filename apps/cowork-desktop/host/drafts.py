@@ -30,6 +30,8 @@ class CodexModel(BaseModel):
 
 
 class Content(BaseModel):
+    inactive_recipient: str | None = Field(default=None, max_length=64)
+    files_for: str | None = Field(default=None, max_length=64)
     files: list[FileRef] | None = Field(default=None,max_length=4)
     run_model: RunModel | CodexModel | None = None
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=False)
@@ -90,7 +92,7 @@ class Drafts:
         def read(rid: str, user=Depends(actor)):
             with store.db() as c:
                 store.room(c, rid, user['id'])
-                return {**self.read(c, rid, user['id']), 'consume_on_send': True, 'request_options': True, 'task_files': True, 'codex_models': True}
+                return {**self.read(c, rid, user['id']), 'consume_on_send': True, 'request_options': True, 'task_files': True, 'codex_models': True, 'mode_recipients': True}
 
         @app.put('/api/rooms/{rid}/draft')
         def save(rid: str, body: Save, user=Depends(actor)):
@@ -106,6 +108,16 @@ class Drafts:
                 if body.content.history_chat_id:
                     store.history.owned(c,'history_chats',body.content.history_chat_id,user['id'])
                 previous = self.read(c, rid, user['id'])
+                prior=previous['content']
+                if prior.get('inactive_recipient') and 'inactive_recipient' not in body.content.model_fields_set:
+                    if prior['mode']!=content['mode']:
+                        raise HTTPException(409,'작업과 언급 대상이 다른 초안입니다. 최신 작성창에서 전환하세요.')
+                    content['inactive_recipient']=prior['inactive_recipient']
+                if not content.get('files'):
+                    content.pop('files_for',None)
+                elif prior.get('files_for') and 'files_for' not in body.content.model_fields_set:
+                    if {f['id'] for f in prior['files']} & {f['id'] for f in content['files']}:
+                        content['files_for']=prior['files_for']
                 if previous['content'].get('files') and 'files' not in body.content.model_fields_set:
                     raise HTTPException(409, '첨부가 있는 초안입니다. 최신 작성창에서 변경하세요.')
                 if previous['content'].get('run_model') and 'run_model' not in body.content.model_fields_set:
@@ -156,6 +168,7 @@ class Drafts:
             cleared.pop('history_version',None)
             cleared.pop('run_model',None)
             cleared.pop('files',None)
+            cleared.pop('files_for',None)
         changed = c.execute("""UPDATE private_drafts SET content=?,revision=revision+1,updated=?
             WHERE user_id=? AND room_id=? AND revision=?""",
             (json.dumps(cleared,ensure_ascii=False),time.time(),owner,rid,body.draft_revision))

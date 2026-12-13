@@ -691,7 +691,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  }
  if(path.endsWith('/draft')){
   const current=drafts.get(id)??{content:emptyDraft(),revision:0,updated:null};
-  if(method==='GET')return structuredClone({...current,request_options:true,task_files:true,codex_models:true,consume_on_send:location.search.includes('slow-send')});
+  if(method==='GET')return structuredClone({...current,mode_recipients:true,request_options:true,task_files:true,codex_models:true,consume_on_send:location.search.includes('slow-send')});
   if(simulateConflict){
    simulateConflict=false;
    drafts.set(id,{content:{...emptyDraft(),recipient:agent.id,history_chat_id:library[0].id,text:'한글🙂 초안',selection_start:3,selection_end:10,reversed:true},revision:current.revision+1,updated:1});
@@ -726,7 +726,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
     const draft=drafts.get(id);
     if(draft?.revision!==body.draft_revision)throw new ApiError(409,'초안 변경','draft_changed');
     drafts.set(id,{...draft,revision:draft.revision+1,content:{...draft.content,text:'',selection_start:0,selection_end:0,
-      reversed:false,scroll:0,...(collab?{files:[],run_model:undefined,source_message:'',source_task:'',history_chat_id:'',history_version:undefined}:{})}});
+      reversed:false,scroll:0,...(collab?{files:[],files_for:undefined,run_model:undefined,source_message:'',source_task:'',history_chat_id:'',history_version:undefined}:{})}});
     await new Promise(resolve=>setTimeout(resolve,3600));
   }
   const target=members(id).find(a=>a.id===(collab?body.agent_id:body.target_id));

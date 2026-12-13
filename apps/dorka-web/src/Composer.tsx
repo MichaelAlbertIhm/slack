@@ -62,7 +62,7 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
   const external=model.externalRoutes(c);
   const hasFiles=!!(task&&c.files?.length);
   const fileIssue=hasFiles&&!missing&&(worker?.owner_id!==model.owner||!['local_api','codex'].includes(worker?.capability_status??''))?
-    '첨부는 직접 연결한 Codex 또는 로컬 API 담당자를 선택하세요.':'';
+    '내 Codex 또는 내 API에 연결한 담당자를 선택하세요.':'';
   const issue=fileIssue||(stale?'모델 연결이 변경됐습니다. 담당자를 다시 선택하세요.':
     broken?roles[broken]+' · '+(reason||'참여 종료'):assignmentError(c,crew.map(a=>a.id)));
   const request=model.submissions.get(draft.room)?.request;
@@ -162,6 +162,9 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
   const reviewWorker=workers.find(a=>a.id===review?.content.recipient);
   const reviewProvider=crew.find(a=>a.id===review?.content.recipient)?.provider;
   const reviewAccount=(reviewWorker?.binding?.provider==='codex'?model.state?.connections:model.state?.local_connections)?.find(a=>a.id===reviewWorker?.binding?.connection_id)?.name;
+  const changedReceiver=review?.content.mode&&review.content.files?.length&&review.content.files_for&&
+    review.content.files_for!==review.content.recipient?review.content.files_for:'';
+  const parked=[c.inactive_recipient&&name(c.inactive_recipient),c.run_model?.model,c.files?.length&&'파일 '+c.files.length+'개'].filter(Boolean).join(' · ');
   const reviewModel=review?.content.run_model?.model||(reviewWorker?.binding?.provider==='local_api'?reviewWorker.binding.model:'');
   const details=(value:DraftContent)=> <div className="compose-summary">
     <strong>{value.mode?'작업 요청 · '+name(value.recipient):'대화 · 모두에게 공개'+(value.recipient?' · '+name(value.recipient)+' 언급':'')}</strong>
@@ -190,7 +193,7 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
       {task&&(c.source_message||c.source_task)&&<div className="history-reference"><Badge color="gray">{c.source_task?'작업 결과 · '+(model.room?.tasks.find(t=>t.id===c.source_task)?.title||'이전 작업'):'기존 메시지 참조'}</Badge>
         <ActionIcon variant="subtle" aria-label="기존 참조 해제" size={28} onClick={()=>change({source_message:'',source_task:''})}><IconX size={18}/></ActionIcon></div>}
       {!task&&<div className="compose-scope"><span>모두에게 공개{c.recipient?' · '+name(c.recipient)+' 언급':''}</span>
-        {(c.history_chat_id||c.source_message||c.source_task||!!c.files?.length)&&<small>작업용 보관</small>}</div>}
+        {(c.history_chat_id||c.source_message||c.source_task||c.run_model||!!c.files?.length)&&<small title={parked}>작업용 보관{parked&&' · '+parked}</small>}</div>}
       <Textarea ref={input} className="composer-input" aria-label="요청 작성" variant="unstyled" placeholder={task?'어떤 작업을 맡길까요?':'메시지를 입력하세요…'}
         autosize minRows={1} maxRows={mobile?4:7} maxLength={6000} value={c.text}
         onPaste={files.paste} onChange={e=>update(e.currentTarget)} onSelect={e=>update(e.currentTarget)}
@@ -233,7 +236,8 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
           <small>연결된 Codex 대화의 이후 요청에도 적용됩니다. 데스크톱에서 이어갈 때도 유지됩니다.</small>
         </section>}
         {review.content.mode&&!!review.content.files?.length&&<section className="file-review">
-          <span>파일 수신 · {name(review.content.recipient)}</span>
+          {changedReceiver?<strong>첨부 {review.content.files.length}개 · 수신자 변경<br/><bdi>{name(changedReceiver)}</bdi> → <bdi>{name(review.content.recipient)}</bdi></strong>:
+            <span>파일 수신 · {name(review.content.recipient)}</span>}
           {!threadChange&&!review.external?.some(r=>r.id===review.content.recipient)&&<bdi>{[reviewAccount||reviewProvider,reviewWorker?.thread_title,reviewModel].filter(Boolean).join(' · ')}</bdi>}
           {review.content.files.map(f=><button key={f.id} ref={files.register(f.id)} className="compose-role" onClick={()=>files.inspect(f)} aria-label={f.name+' 전달 내용 확인'}>
             <FileLabel value={f.name}/><span>{f.kind==='pdf'?'추출한 본문':f.kind==='text'?'텍스트':'이미지'}</span><IconChevronRight size={14}/>
@@ -246,7 +250,7 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
           <Button variant="default" onClick={()=>{if(review.retryId){setPanel('retry');showReview(undefined);}else{refocus.current=true;close();}}}>
             {review.retryId?'돌아가기':threadChange||review.external?.length||review.content.files?.length?'돌아가서 수정':'본문 수정'}
           </Button>
-          <Button color="orange" variant="light" disabled={busy} onClick={()=>attempt(review.retryId,review)}>{threadChange?'설정 변경 후 전송':review.external?.length?'외부 API로 전송':review.content.mode&&review.content.files?.length?'첨부와 함께 전송':'방에 공개 전송'}</Button>
+          <Button color="orange" variant="light" disabled={busy} onClick={()=>attempt(review.retryId,review)}>{threadChange?'설정 변경 후 전송':review.external?.length?'외부 API로 전송':review.content.mode&&review.content.files?.length?changedReceiver?'수신자 변경 후 전송':'첨부와 함께 전송':'방에 공개 전송'}</Button>
         </div>
       </section>}
       {panel==='options'&&<>

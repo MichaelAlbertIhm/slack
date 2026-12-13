@@ -184,7 +184,7 @@ impl Desktop {
             self.open("members", cx);
             return;
         }
-        self.chat.mode = true;
+        self.chat.set_mode(true);
         self.chat.recipient = self.selected_agent.clone();
         self.view = "chat".into();
         self.selected_task.clear();

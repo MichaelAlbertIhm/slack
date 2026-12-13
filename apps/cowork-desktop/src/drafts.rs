@@ -5,6 +5,7 @@ pub(super) struct Sync {
     pub loaded: bool,
     pub revision: u64,
     pub atomic: bool,
+    mode_recipients: bool,
     pub submitting: bool,
     saved: Value,
     observed: Value,
@@ -19,6 +20,7 @@ impl Default for Sync {
             loaded: false,
             revision: 0,
             atomic: false,
+            mode_recipients: false,
             submitting: false,
             saved: Value::Null,
             observed: Value::Null,
@@ -147,10 +149,13 @@ fn content(chat: &conversation::Conversation, mut editor: Value) -> Value {
     }
     // GPUI cannot select or consume web-only inputs. Retain the current
     // server revision's references, never resurrect IDs from an older backup.
-    for field in ["files", "run_model"] {
+    for field in ["files", "run_model", "files_for"] {
         if !chat.sync.saved[field].is_null() {
             editor[field] = chat.sync.saved[field].clone();
         }
+    }
+    if chat.sync.mode_recipients && (!chat.inactive_recipient.is_empty() || !chat.sync.saved["inactive_recipient"].is_null()) {
+        editor["inactive_recipient"] = json!(chat.inactive_recipient);
     }
     editor["mode"] = json!(chat.mode);
     editor
@@ -201,7 +206,7 @@ impl Desktop {
         match self.smoke_stage {
             78 if self.captured.contains(&78) && self.chat.sync.loaded => {
                 let result = self.composer.update(cx, |f, cx| f.smoke_editing(cx));
-                self.chat.mode = true;
+                self.chat.set_mode(true);
                 self.chat.recipient = self
                     .chat_members()
                     .first()
@@ -232,6 +237,7 @@ impl Desktop {
         if saved.is_null() {
             return;
         }
+        self.chat.sync.mode_recipients = saved["mode_recipients"] == true;
         let current = self.current_draft(cx);
         self.chat.sync.atomic = saved["consume_on_send"] == true;
         if self.chat.sync.loaded {
@@ -255,6 +261,11 @@ impl Desktop {
     fn apply_draft(&mut self, content: &Value, cx: &mut Context<Self>) {
         self.chat.mode = content["mode"] == true;
         self.chat.recipient = text(content, "recipient");
+        self.chat.inactive_recipient = if self.chat.mode || !content["inactive_recipient"].is_null() {
+            text(content, "inactive_recipient")
+        } else {
+            text(&content["run_model"], "agent_id")
+        };
         self.chat.reviewer = text(content, "reviewer");
         self.chat.moderator = text(content, "moderator");
         self.chat.source_message = text(content, "source_message");
@@ -429,6 +440,23 @@ mod tests {
         assert!(super::cached_content(&chat, "new").get("files").is_none());
         chat.sync.recovered = None;
         assert!(!chat.sync.needs_web());
+    }
+    #[test]
+    fn switching_modes_never_uses_a_mention_as_the_worker() {
+        let mut chat = super::conversation::Conversation::default();
+        chat.recipient = "mention".into();
+        chat.set_mode(true);
+        assert_eq!(chat.recipient, "");
+        chat.recipient = "worker".into();
+        chat.set_mode(true);
+        assert!(super::cached_content(&chat, "").get("inactive_recipient").is_none());
+        chat.sync.mode_recipients = true;
+        chat.set_mode(false);
+        assert_eq!(chat.recipient, "mention");
+        assert_eq!(super::cached_content(&chat, "")["inactive_recipient"], "worker");
+        chat.set_mode(true);
+        assert_eq!(chat.recipient, "worker");
+        assert_eq!(super::cached_content(&chat, "")["inactive_recipient"], "mention");
     }
     #[test]
     fn mobile_attachment_round_trips_without_inserting_text() {

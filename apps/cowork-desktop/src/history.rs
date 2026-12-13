@@ -208,7 +208,7 @@ impl Desktop {
             }
             75 if self.captured.contains(&75) => {
                 self.view = "chat".into();
-                self.chat.mode = true;
+                self.chat.set_mode(true);
                 self.chat.clear_history();
                 self.disclosure = Disclosure::Composer;
                 self.smoke_stage = 76;
@@ -265,7 +265,7 @@ impl Desktop {
                 self.notice =
                     "기존 초안과 첨부를 먼저 확인하세요. 새 첨부는 적용되지 않았습니다.".into();
             } else {
-                self.chat.mode = true;
+                self.chat.set_mode(true);
                 self.chat.restore_history(&saved);
                 self.chat.history_label = text(&saved, "label");
                 self.view = "chat".into();
