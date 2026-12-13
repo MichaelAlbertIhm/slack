@@ -34,14 +34,24 @@ export function searchRoster<T extends Identity&{role:string;provider:string;tag
   });
 }
 
-export function visibleCount(width:number,compact:boolean,canAdd:boolean,people:{tag?:string;name:string}[]){
-  let space=width-(compact?0:60)-(canAdd?(compact?52:68):0);
-  const widths=people.map(p=>(compact?54:76)+(p.tag?48:0)+(Array.from(p.name).length>3?30:0));
-  if(widths.reduce((sum,v)=>sum+v,0)<=space)return people.length;
-  space-=compact?50:62;
-  let n=0;
-  while(n<widths.length&&space>=widths[n])space-=widths[n++];
-  return Math.min(people.length,Math.max(1,n));
+// All widths are measured in the current UI font, with the portrait and tag.
+// Keep the original order unless the chosen recipient would otherwise disappear.
+export function fitParticipants(space:number,widths:number[],gap:number,overflow:number,priority:number){
+ const ids=widths.map((_,i)=>i);
+ const total=widths.reduce((sum,x)=>sum+x+gap,0)-gap;
+ if(total<=space)return {shown:ids,spare:space-total};
+ let left=space-overflow;
+ const pin=priority>=0&&priority<ids.length?priority:0;
+ if(left<widths[pin])return {shown:[],spare:0};
+ left-=widths[pin];
+ const shown=[pin];
+ for(const i of ids){
+   if(i===pin)continue;
+   const size=widths[i]+gap;
+   if(left<size)break;
+   shown.push(i);left-=size;
+ }
+ return {shown:shown.sort((a,b)=>a-b),spare:left};
 }
 type Owner={agent_id:string;agent_name?:string};
 type RosterSnapshot={members:{kind:string;profile:Identity}[];tasks?:Owner[];scoreboard?:{agents:Identity[]}};

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {roomTags,filterRooms,tagsFor,fullName,roomLabel,visibleCount,searchRoster} from '../src/identity.ts';
+import {roomTags,filterRooms,tagsFor,fullName,roomLabel,fitParticipants,searchRoster} from '../src/identity.ts';
 import {moderatorLimit} from '../src/crew.ts';
 const people=['A0001','B0001','C0002'].map((id,i)=>({id,name:i===2?'해':'한별',role:'개발',provider:'Codex',ownerLabel:i?'협업 계정':'나'}));
 test('duplicate ids and suffix collisions are disambiguated independently of sort or filtering',()=>{
@@ -15,12 +15,17 @@ test('duplicate ids and suffix collisions are disambiguated independently of sor
  assert.equal(roomLabel(room,'B0001','한별'),'한별 #B0001');
  assert.equal(roomLabel(room,'C0002','해'),'해');
 });
-test('participants reserve overflow and placement when the cover has limited width',()=>{
- const members=Array.from({length:60},(_,i)=>({name:'한별',tag:i<2?'000'+i:''}));
- assert.equal(visibleCount(400,true,true,members),3);
- assert.equal(visibleCount(320,true,true,members),2);
- assert.equal(visibleCount(320,true,false,members.slice(0,3)),3);
- assert.equal(visibleCount(112,true,true,[]),0);
+test('fit whole participant identities before the count, reserving the overflow control only if needed',()=>{
+ const fit=(space,w,p=-1)=>fitParticipants(space,w,4,52,p).shown;
+ assert.deepEqual(fit(310,[92,92,112]),[0,1,2]);
+ assert.deepEqual(fit(304,[92,92,112]),[0,1,2]);
+ assert.deepEqual(fit(303,[92,92,112]),[0,1]);
+ assert.deepEqual(fit(237,[92,92,112],2),[2]);
+ assert.deepEqual(fit(260,[92,92,112],2),[0,2]);
+ assert.deepEqual(fit(237,[92,92,240],2),[]);
+ assert.deepEqual(fit(190,[92,92,112],1),[1]);
+ assert.deepEqual(fit(90,[91]),[]);
+ assert.deepEqual(fit(0,[]),[]);
 });
 test('moderator restrictions respect sharing, service ownership and a draining worker',()=>{
  const profile={id:'agent',owner_id:'bob',capability_status:'codex',shared:true};

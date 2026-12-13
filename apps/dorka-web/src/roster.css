@@ -21,8 +21,6 @@ html[data-style=ship] .compose-sheet .mantine-Modal-body:has(.role-picker) {disp
 .role-list button.worker-option:disabled [data-status] {color:#cfbb9a}
 .crew-title .roster-name {color:#e1edfb;font-size:var(--text-main)}
 .live.ship .compose-target .roster-name {min-width:0}
-.chat-participants .participant-chip[data-tagged=true] {min-width:96px}
-.chat-participants[data-compact=true] .participant-chip[data-tagged=true] {min-width:92px}
 .participant-chip .roster-name {flex-shrink:1}
 .agent-rail-content .roster-search {position:sticky;top:0;z-index:1;background:#142739}
 @media(max-width:360px){

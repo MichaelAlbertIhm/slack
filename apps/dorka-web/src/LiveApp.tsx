@@ -264,7 +264,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     </Group></AppShell.Header>
     {!accountDrawer&&<AppShell.Navbar>{navigation}</AppShell.Navbar>}
     {room&&showRail&&<AppShell.Aside className="agent-rail"><ScrollArea h="100%">{agentRail}</ScrollArea></AppShell.Aside>}
-    <AppShell.Main><section className="conversation" aria-label="대화">{room&&(agents.length>0||room.tasks.length>0||room.messages.length>0)&&<Participants onAll={showPeople} agents={crew} onSelect={openProfile} onManage={canPlace?()=>setTeam(true):undefined}/>}<Timeline room={room} model={model} earlier={()=>void run(()=>model.loadEarlier())}
+    <AppShell.Main><section className="conversation" aria-label="대화">{room&&(agents.length>0||room.tasks.length>0||room.messages.length>0)&&<Participants recipient={draft?.content.recipient} onAll={showPeople} agents={crew} onSelect={openProfile} onManage={canPlace?()=>setTeam(true):undefined}/>}<Timeline room={room} model={model} earlier={()=>void run(()=>model.loadEarlier())}
       onOpen={setSelectedTask} onApproval={openReview} onProblem={setFlowId}>
       {room&&(error||loadError)&&<Alert color="red" title="확인이 필요합니다">{error||loadError}</Alert>}
       {!room&&<Welcome model={model} error={loadError||error||model.restoreError} retry={()=>{setLoadError('');setError('');void loadWorkspace(undefined,true);}}
