@@ -93,3 +93,44 @@ test('re-importing the same conversation cannot mix old and new pages',async()=>
  await assert.rejects(h.read('chat',true),/변경/);
  assert.equal(h.chat.body.messages.length,1);
 });
+test('reopening after preview restores scan results without rescanning or retaining stale choices',async()=>{
+ const {w,h}=fixture();const requests=[];
+ w.api.request=async(method,path)=>{
+  requests.push(method+' '+path);
+  return path.includes('/scan-2?')?{id:'scan-2',kind:'scan',status:'completed',result:{limited:true,candidates:[{id:'new'}]}}:
+   {id:'preview',kind:'preview',status:'completed',scan_id:'scan-2',result:{candidate_id:'new'}};
+ };
+ h.choose('old',true);await h.poll('preview');
+ assert.equal(h.selected.size,0);assert.equal(h.candidates[0].id,'new');assert.ok(h.scanLimited);
+ h.choose('new',true);await h.poll('preview');
+ assert.equal(h.selected.size,1);
+ assert.equal(requests.length,3);assert.ok(requests.every(s=>s.startsWith('GET')));
+});
+test('stale polling cannot undo a cancelled scan',async()=>{
+ const {w,h}=fixture();let finish;
+ w.api.request=async()=>new Promise(r=>{finish=r;});
+ const late=h.poll('scan');
+ w.api.request=async()=>({id:'scan',kind:'scan',status:'cancelled',result:{}});
+ await h.poll('scan');finish({id:'scan',kind:'scan',status:'running',result:{}});
+ await late;assert.equal(h.job.status,'cancelled');
+});
+test('a cancelled import clears only confirmed successes',async()=>{
+ const {w,h}=fixture();const request=w.api.request;
+ w.api.request=async(method,path)=>path.includes('/jobs/')?
+  {id:'stopped',kind:'import',status:'cancelled',result:{imported:[{id:'saved',candidate_id:'ok'}]}}:request(method,path);
+ h.choose('ok',true);h.choose('unfinished',true);await h.poll('stopped');
+ assert.deepEqual([...h.selected],['unfinished']);
+});
+test('changed source needs a new scan before a retry and cannot be silently resubmitted',async()=>{
+ const {w,h}=fixture();const request=w.api.request;const mutations=[];
+ w.api.request=async(method,path)=>{
+  if(method==='POST')mutations.push(path);
+  if(path.includes('/jobs/changed'))return {id:'changed',kind:'import',status:'completed',result:{failures:[{id:'source'}]}};
+  if(path.includes('/jobs/fresh'))return {id:'fresh',kind:'scan',status:'completed',result:{candidates:[{id:'source'}]}};
+  return request(method,path);
+ };
+ h.choose('source',true);await h.poll('changed');
+ assert.ok(h.staleSelection);await assert.rejects(h.start('import'),/다시/);assert.equal(mutations.length,0);
+ h.choose('source',false);assert.throws(()=>h.choose('source',true),/다시/);
+ await h.poll('fresh');h.choose('source',true);assert.equal(h.staleSelection,false);
+});

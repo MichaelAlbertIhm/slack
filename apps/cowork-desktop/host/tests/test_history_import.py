@@ -66,10 +66,13 @@ def test_discover_preview_import_repeat_and_reopen(world,tmp_path):
     assert len(client.get(f"/api/history/jobs/{scan['id']}?limit=500").json()['result']['candidates']) == 2
     assert client.get(f"/api/history/jobs/{scan['id']}?limit=501").status_code == 422
     preview=job(client,f"/api/history/candidates/{candidates[0]['id']}/preview")
+    assert preview['scan_id']==scan['id']
     assert preview['result']['can_resume'] is False
     assert 'SECRET' not in json.dumps(preview)
     imported=job(client,'/api/history/import',{'candidate_ids':[r['id'] for r in candidates]})
+    assert imported['scan_id']==scan['id']
     assert imported['status']=='completed' and len(imported['result']['imported'])==2,imported
+    assert [r['candidate_id'] for r in imported['result']['imported']]==[r['id'] for r in candidates]
     initial=client.get('/api/state').json()['history']
     assert len(initial['projects'])==1 and initial['projects'][0]['chat_count']==2
     project=client.get('/api/history/projects/'+initial['projects'][0]['id']).json()

@@ -50,6 +50,9 @@ if(location.search.includes('many')){
 }
 const historyMessages=[{role:'user',text:'작업실 설계를 확인해주세요.'},{role:'assistant',text:'정리된 레이아웃과 상태 표시를 우선 검토했습니다.'}];
 if(location.search.includes('many'))for(let i=3;i<=83;i++)historyMessages.push({role:i%2?'user':'assistant',text:'모바일 테스트 메시지 '+i});
+const candidates=library.map((c,i)=>({id:i?'candidate-'+i:historyCandidate.id,title:c.title,provider:c.provider,
+ project_path:i<10?historyCandidate.project_path:'C:/fixture/research/project-'+Math.floor(i/10),
+ modified:1765000000-i*600}));
 const makeTransport=(owner:string)=>({request:async(method:string,path:string,body?:any):Promise<any>=>{
  if(path==='/api/auth/status')return {authenticated,me:authenticated?me:null,google:{configured:true,phase:'idle',message:''}};
  if(path==='/api/auth/google/start'){authenticated=true;return {};}
@@ -73,9 +76,29 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
    const hits=historyProjects.length&&params.has('search_chats')&&q?library.filter(chat=>chat.title.toLowerCase().includes(q)):[];
    return {projects,total:projects.length,offset:0,matches:hits.slice(offset,offset+25),match_total:hits.length};
   }
-  if(path==='/api/history/scan'){historyJob={id:'fixture-scan',kind:'scan',status:'completed',progress:1,result:{message:'기록 1개 찾음',candidates:[historyCandidate]}};return {id:historyJob.id};}
-  if(path.endsWith('/preview')){historyJob={id:'fixture-preview',kind:'preview',status:'completed',result:{messages:historyMessages,message:'읽기 전용 미리보기'}};return {id:historyJob.id};}
-  if(path==='/api/history/import'){if(!historyProjects.length)historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',room_id:'b',chat_count:1});historyJob={id:'fixture-import',kind:'import',status:'completed',result:{imported:[{id:'fixture-chat'}],message:'대화 1개 가져옴'}};return {id:historyJob.id};}
+  if(path==='/api/history/scan'){
+    const slow=location.search.includes('import-pending');
+    historyJob={id:'fixture-scan',kind:'scan',status:slow?'running':'completed',progress:slow?0:candidates.length,
+      result:slow?{}:{message:'기록 '+candidates.length+'개 찾음',candidates}};
+    return {id:historyJob.id};
+  }
+  if(path.endsWith('/cancel')&&historyJob){historyJob={...historyJob,status:'cancelled'};return {};}
+  if(path.endsWith('/preview')){
+    const candidate=candidates.find(c=>c.id===path.split('/').at(-2));
+    const messages=historyMessages.length>10?[historyMessages[0],...historyMessages.slice(-9)]:historyMessages;
+    historyJob={id:'fixture-preview',kind:'preview',status:'completed',progress:1,result:{messages,candidate_id:candidate?.id,
+      metadata:candidate,preview_omitted:historyMessages.length-messages.length,message:'읽기 전용 미리보기'}};
+    return {id:historyJob.id};
+  }
+  if(path==='/api/history/import'){
+    if(!historyProjects.length)historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',room_id:'b',chat_count:1});
+    const failed=location.search.includes('import-error')?body.candidate_ids.slice(-1):[];
+    const failures=failed.map((id:string)=>({id,message:'기록이 변경되었습니다. 다시 탐색하세요.'}));
+    const imported=body.candidate_ids.filter((id:string)=>!failed.includes(id)).map((id:string)=>({id:library[candidates.findIndex(c=>c.id===id)].id,candidate_id:id}));
+    historyJob={id:'fixture-import-'+Date.now(),kind:'import',status:'completed',progress:imported.length,
+      result:{imported,failures,message:'대화 '+imported.length+'개 가져옴'+(failures.length?' · 확인 필요 '+failures.length+'개':'')}};
+    return {id:historyJob.id};
+  }
   if(path.includes('/jobs/'))return historyJob;
   const params=new URLSearchParams(path.split('?')[1]);
   const offset=Number(params.get('offset')||0);

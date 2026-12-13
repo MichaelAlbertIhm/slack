@@ -257,7 +257,11 @@ class History:
                     result['candidates'] = [dict(id=r['id'], **json.loads(r['metadata'])) for r in rows]
                     result['total'] = c.execute('SELECT count(*) FROM history_candidates WHERE owner=? AND scan_id=?', (user['id'],jid)).fetchone()[0]
                     result['offset'] = offset
-                return {**dict(row), 'result': result}
+                # A preview or import becomes the latest job. Keep the list discoverable
+                # after a reload without re-scanning the user's disk.
+                scan = c.execute('SELECT scan_id FROM history_candidates WHERE owner=? LIMIT 1',
+                                 (user['id'],)).fetchone()
+                return {**dict(row), 'result': result, 'scan_id': scan['scan_id'] if scan else None}
 
         @app.post('/api/history/jobs/{jid}/cancel')
         def cancel(jid: str, user=Depends(actor)):
@@ -528,7 +532,8 @@ class History:
                         row,data = self.read_candidate(cid,owner,jid)
                         if not data['messages']:
                             raise ValueError('empty')
-                        result['imported'].append(self.save_chat(row,data,owner,jid))
+                        saved = self.save_chat(row,data,owner,jid)
+                        result['imported'].append({**saved, 'candidate_id':cid})
                     except (OSError,ValueError,HTTPException):
                         result['failures'].append({'id':cid,'message':'기록이 변경되었거나 읽을 수 없습니다. 다시 탐색하세요.'})
                     with self.store.db(True) as c:

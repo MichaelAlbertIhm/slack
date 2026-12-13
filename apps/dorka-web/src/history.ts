@@ -4,7 +4,7 @@ import type {HistoryChat,Candidate,Project} from './api.ts';
 export type ChatSummary={id:string;title:string;provider:string};
 export type ChatMatch=ChatSummary & {project_id:string;project_name:string};
 type LibraryPage={projects:Project[];total:number;matches?:ChatMatch[];match_total?:number};
-export type HistoryJob={id:string;kind:string;status:string;progress:number;result:{message?:string;candidates?:Candidate[];limited?:boolean;messages?:{role:string;text:string}[];preview_omitted?:number;imported?:{id:string}[];failures?:{id:string;message:string}[]}};
+export type HistoryJob={id:string;scan_id?:string|null;kind:string;status:string;progress:number;result:{candidate_id?:string;omitted_messages?:number;message?:string;candidates?:Candidate[];limited?:boolean;messages?:{role:string;text:string}[];preview_omitted?:number;imported?:{id:string;candidate_id?:string}[];failures?:{id:string;message:string}[]}};
 
 /** Public, owner-scoped history only. Job receipts survive closing the panel. */
 export class HistoryBrowser {
@@ -14,6 +14,11 @@ export class HistoryBrowser {
   matches:ChatMatch[]=[];matchTotal=0;
   chats:ChatSummary[]=[];chatTotal=0;chatQuery='';chat:HistoryChat|null=null;
   candidates:Candidate[]=[];selected=new Set<string>();job:HistoryJob|null=null;
+  scanLimited=false;
+  invalidCandidates=new Set<string>();
+  get staleSelection(){return [...this.selected].some(id=>this.invalidCandidates.has(id));}
+  private scanId='';
+  private jobRead=0;
   private completedImport='';
   private chatRead=0;
   private libraryRead=0;
@@ -68,6 +73,7 @@ export class HistoryBrowser {
     this.chat=old?{...data,body:{...data.body,messages:[...old.body.messages,...data.body.messages]}}:data;
   }
   choose(id:string,checked:boolean){
+    if(checked&&this.invalidCandidates.has(id))throw new Error('원본이 바뀌었거나 읽을 수 없습니다. PC 기록을 다시 찾으세요.');
     if(checked&&this.selected.size>=30)throw new Error('한 번에 대화 30개까지 가져올 수 있습니다.');
     if(checked)this.selected.add(id);else this.selected.delete(id);
   }
@@ -78,11 +84,12 @@ export class HistoryBrowser {
   }
   async start(kind:'scan'|'preview'|'import',id=''){
     if(this.job?.status==='running')throw new Error('진행 중인 작업을 완료하거나 중단하세요.');
+    if(kind==='import'&&this.staleSelection)throw new Error('선택한 대화의 원본을 다시 확인하세요. PC 기록을 다시 찾거나 해당 대화를 선택 해제하세요.');
     const path=kind==='preview'?`/api/history/candidates/${id}/preview`:`/api/history/${kind}`;
     const body=kind==='scan'?{provider:'all'}:kind==='import'?{candidate_ids:[...this.selected]}:undefined;
     try{
       const receipt=await this.workspace.api.request<{id:string}>('POST',path,body);
-      if(kind==='scan'){this.selected.clear();this.candidates=[];}
+      if(kind==='scan'){this.selected.clear();this.candidates=[];this.scanLimited=false;this.scanId='';}
       await this.poll(receipt.id);
     }catch(error){
       // Never automatically repeat an uncertain scan/import. Inspect its durable job first.
@@ -91,11 +98,26 @@ export class HistoryBrowser {
   }
   async poll(id=this.job?.id){
     if(!id)return;
-    const job=await this.workspace.api.request<HistoryJob>('GET',`/api/history/jobs/${id}?limit=500`);
+    const generation=++this.jobRead;
+    const read=(jid:string)=>this.workspace.api.request<HistoryJob>('GET',`/api/history/jobs/${encodeURIComponent(jid)}?limit=500`);
+    const job=await read(id);
+    if(generation!==this.jobRead)return;
+    // Reload the last scan only when its identity changes, never by starting another scan.
+    const scan=job.kind==='scan'?job:job.scan_id&&job.scan_id!==this.scanId?await read(job.scan_id):null;
+    if(generation!==this.jobRead)return;
     this.job=job;
-    if(job.kind==='scan')this.candidates=job.result.candidates??[];
+    if(scan?.kind==='scan'){
+      if(this.scanId!==scan.id){this.selected.clear();this.invalidCandidates.clear();}
+      this.scanId=scan.id;
+      this.scanLimited=!!scan.result.limited;
+      this.candidates=scan.result.candidates??[];
+    }
     if(job.kind==='import'&&job.status!=='running'&&job.id!==this.completedImport){
-      if(job.status==='completed'){
+      for(const failure of job.result.failures??[])this.invalidCandidates.add(failure.id);
+      const receipts=job.result.imported??[];
+      for(const receipt of receipts)if(receipt.candidate_id)this.selected.delete(receipt.candidate_id);
+      if(job.status==='completed'&&(!receipts.length||receipts.some(r=>!r.candidate_id))){
+        // Earlier hosts only identify the failed candidates.
         const failed=new Set(job.result.failures?.map(f=>f.id));
         for(const id of this.selected)if(!failed.has(id))this.selected.delete(id);
       }
