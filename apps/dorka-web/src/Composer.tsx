@@ -48,7 +48,9 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
   const close=()=>setPanel('');
   const title=role?(role==='recipient'?target:roles[role])+' 선택':panel==='retry'?'이전 전송 확인':panel==='compare'?'초안 비교':'역할 배정';
   const name=(id:string)=>crew.find(a=>a.id===id)?.name??(id?'참여 종료':'미지정');
-  const label=c.recipient?name(c.recipient):task?crew.length?'담당자 선택':'작업자 배치':'모두';
+  const canPlace=model.room?.room.owner_id===model.owner;
+  const noWorker=!crew.length&&!canPlace&&!c.recipient;
+  const label=noWorker&&task?'담당자 없음':c.recipient?name(c.recipient):task?crew.length?'담당자 선택':'작업자 배치':'모두';
   const pick=()=>crew.length||c.recipient?setPanel('recipient'):showTeam();
 
   useEffect(()=>{if(input.current)restoreSelection(input.current,draft.content);},[draft,input]);
@@ -105,10 +107,10 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
           <button aria-label="일반 대화" aria-pressed={!task} onClick={()=>change({mode:false})}>대화</button>
           <button aria-label="작업 요청" aria-pressed={task} onClick={()=>change({mode:true})}>작업</button>
         </div>
-        <button ref={picker} className="compose-target" data-required={missing&&!!c.text.trim()} onClick={pick}
-          aria-label={c.recipient||!task?target+' 변경 · '+label:label} title={label} aria-haspopup="dialog">
+        <button ref={picker} className="compose-target" disabled={noWorker} data-required={missing&&!!c.text.trim()} onClick={pick}
+          aria-label={c.recipient||!task?target+' 변경 · '+label:label} title={noWorker?'관리자만 작업자를 배치할 수 있습니다.':label} aria-haspopup="dialog">
           {selected&&<span className="task-portrait"><img src={characterImage(selected.character)} alt=""/></span>}
-          <span>{missing?<>{crew.length?'담당자':'작업자'}<span className="compose-verb">{crew.length?' 선택':' 배치'}</span></>:label}</span><IconChevronDown size={14}/>
+          <span>{missing&&!noWorker?<>{crew.length?'담당자':'작업자'}<span className="compose-verb">{crew.length?' 선택':' 배치'}</span></>:label}</span>{!noWorker&&<IconChevronDown size={14}/>}
         </button>
         {task&&<button className="compose-roles" aria-label="작성 옵션" aria-haspopup="dialog" title="검토자와 모더레이터" onClick={()=>setPanel('options')}>
           <IconAdjustmentsHorizontal size={16}/>{extra>0&&<small>{extra}</small>}
@@ -138,7 +140,7 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
             {c[role]===a.id?<IconCheck size={19}/>:<span data-status={taken?'taken':a.state}>{task&&a.unavailable|| (taken?roles[taken]+' 배정됨':crewStates[a.state].label)}</span>}
           </button>;
         })}
-        {!crew.length&&<Button onClick={()=>{close();showTeam();}}>작업자 배치</Button>}
+        {!crew.length&&canPlace&&<Button onClick={()=>{close();showTeam();}}>작업자 배치</Button>}
       </>}
       {panel==='retry'&&pending&&<Stack gap={12}>
         {details({...c,text:String(pending.text??pending.body),recipient:String(pending.agent_id??pending.target_id??''),

@@ -1,0 +1,40 @@
+html[data-style=ship] .team-sheet {display:flex;flex-direction:column;min-height:0;background:#101e2e;overflow:hidden}
+html[data-style=ship] .team-sheet .mantine-Drawer-header {flex:none;border-bottom:1px solid #283d51}
+html[data-style=ship] .team-sheet .team-body {padding:0;display:flex;flex-direction:column;min-height:0;flex:1}
+.team-room,.team-section,.team-body p,.team-footer>div>span,.team-agent :is(span,small),.team-preview span {font-size:var(--text-sub);color:#b5cadd}
+.team-room {padding:8px 12px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.team-scroll {min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:10px 12px;overflow-wrap:anywhere}
+.team-scroll button,.team-tabs button {
+ display:flex;align-items:center;justify-content:center;gap:3px;min-height:var(--control-hit);min-width:0;padding:2px 4px;cursor:pointer;
+ color:#cce1f3;background:#192c3f;border:1px solid transparent;border-radius:5px;font-size:var(--text-sub)
+}
+.team-body button[aria-pressed=true]{background:#183e45;color:#98e5d6;border-color:#416964}
+.team-body button[aria-pressed]:hover,.team-face:hover {background:#244358}
+.team-tabs,.team-templates,.team-fields,.team-faces,.team-blocks {display:grid;gap:4px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.team-tabs {grid-template-columns:1fr 1fr;padding:0 12px;flex:none}
+.team-tabs button {font-size:var(--text-main)}
+.team-fields {grid-template-columns:48px minmax(0,1fr) minmax(0,1.4fr);align-items:center;margin:10px 0}
+.team-fields .mantine-Input-input {padding-inline:7px}
+.team-fields input::placeholder,.team-scroll textarea::placeholder {color:#b8ccdf}
+.team-faces {grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:8px}
+.team-face .task-portrait,.team-faces .task-portrait {height:22px;width:22px}
+.team-section {margin:14px 0 6px}
+.team-section span {color:#93dacb}
+.team-body details {margin:8px 0;border-bottom:1px solid #2b4257}
+.team-body summary {cursor:pointer;color:#99e4d4;line-height:var(--list-row);font-size:var(--text-sub)}
+.team-body p {line-height:18px;margin:6px 0;word-break:keep-all}
+.team-preview {display:flex;gap:8px;align-items:center;min-height:var(--list-row)}
+.team-body strong {font-weight:500;font-size:var(--text-main);color:#e5f2fc}
+.team-body .team-agent {width:100%;display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,1.2fr) auto minmax(32px,14%);gap:6px;text-align:left;min-height:var(--list-row);background:transparent;border-radius:4px;border-bottom:1px solid #293d50}
+.team-agent :is(strong,span,small),.team-preview :is(strong,span),.team-footer>div>span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.team-agent>:last-child {text-align:right}
+.team-body .team-message {padding:8px 12px}
+.team-footer {flex:none;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #2c4356;background:#142636}
+.team-footer>div {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.team-footer [role=alert] {color:#ffc492;overflow-wrap:anywhere;max-height:20dvh;overflow:auto;margin-bottom:8px}
+html[data-style=ship] .team-sheet .team-footer .mantine-Button-root {width:auto;padding-inline:10px;flex:none}
+@media(max-width:359px){
+ .team-body .team-footer span {white-space:normal;word-break:keep-all}
+ .team-scroll button {padding-inline:2px}
+}
+@media(max-height:400px){.team-room{padding-block:3px}.team-scroll{padding-block:4px}}

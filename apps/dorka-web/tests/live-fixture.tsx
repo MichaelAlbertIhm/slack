@@ -15,6 +15,8 @@ const rooms=[{id:'a',name:'첫 작업실'},{id:'b',name:'두 번째 작업실'},
 
 let simulateConflict=location.search.includes('draft-conflict');
 let loseReceipt=location.search.includes('lost-receipt');
+const placements=new Map<string,{id:string;room_id:string}>();
+let receiptLost=location.search.includes('lost-placement');
 const drafts=new Map<string,any>();const messages:any[]=[];const tasks:any[]=[];
 const approvals:any[]=[];
 const flows:any[]=[];
@@ -206,6 +208,18 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   rooms.unshift(created);
   return created;
  }
+ if(method==='POST'&&path.endsWith('/placements')){
+  if(location.search.includes('guest'))throw new ApiError(403,'관리자만 배치할 수 있습니다.');
+  if(placements.has(body.client_id))return placements.get(body.client_id);
+  const placed=body.profile?{...agent,...body.profile,id:crypto.randomUUID()}:agents.find(a=>a.id===body.agent_id);
+  if(!placed)throw new ApiError(409,'프로필을 다시 선택하세요.');
+  if(body.profile)agents.push(placed);
+  const roster=memberships.get(id)??new Set<string>();
+  roster.add(placed.id);memberships.set(id,roster);
+  const receipt={id:placed.id,room_id:id};placements.set(body.client_id,receipt);
+  if(receiptLost){receiptLost=false;throw new ApiError(0,'배치 결과를 받지 못했습니다.');}
+  return receipt;
+ }
  if(method==='POST'&&path==='/api/agents'){
   const created={...agent,id:crypto.randomUUID(),name:body.name,role:body.role};
   agents.push(created);return {id:created.id};
@@ -251,7 +265,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
    const next=page.at(-1)?.seq??after;
    return structuredClone({messages:page,next_seq:next,latest_seq:rows.length,has_more:next<rows.length});
   }
-  return structuredClone({room:rooms.find(r=>r.id===id),members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a,draining:location.search.includes('draining')&&a.id===agent.id})),
+  return structuredClone({room:{...rooms.find(r=>r.id===id),owner_id:location.search.includes('guest')?'someone':me.id},members:members(id).map(a=>({kind:'agent',participant_id:a.id,profile:a,draining:location.search.includes('draining')&&a.id===agent.id})),
     messages:params.get('include_messages')==='false'?[]:rows.slice(-100),latest_message_seq:rows.length,tasks:roomTasks(id),
     approvals:id==='a'?approvals:[],collaborations:flows.filter(f=>(f.room_id??'a')===id),server_time:Date.now()/1000,objects:[]});
  }

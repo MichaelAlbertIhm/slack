@@ -1,5 +1,6 @@
 import {spawn} from 'node:child_process';import {createInterface} from 'node:readline';import assert from 'node:assert/strict';import path from 'node:path';
 import {Workspace} from '../src/workspace.ts';import {ApiError} from '../src/api.ts';
+import {newProfile,presets} from '../src/placement.ts';
 import {CodexSetup} from '../src/codex-setup.ts';
 import {HistoryBrowser} from '../src/history.ts';
 import {TaskArchive} from '../src/tasks.ts';
@@ -16,9 +17,24 @@ try{
  w.draft.edit({text:'한글🙂\n둘째 줄  ',mode:false,selection_start:3,selection_end:10,reversed:true});await w.draft.flush();
  await w.createRoom('Controller B');await w.selectRoom(first);assert.equal(w.draft.content.text,'한글🙂\n둘째 줄  ');
  await w.submit();assert.equal(w.room.messages.length,1);assert.equal(w.draft.content.text,'');
- const {id:agent}=await client.request('POST','/api/agents',{name:'계약 검증',role:'문서 검사'});
- await client.request('POST',`/api/rooms/${first}/members`,{kind:'agent',participant_id:agent});
- await w.refreshAfterWrite();
+ assert.equal(w.room.room.owner_id,me.id);
+ const placements=[];
+ w.api={request:async(m,url,b)=>{
+  const response=await client.request(m,url,b);
+  if(m==='POST'&&url.endsWith('/placements')){
+   placements.push(structuredClone(b));if(placements.length===1)throw new ApiError(0,'placement lost');
+  }
+  return response;
+ }};
+ const profile=newProfile({...presets[1],name:'계약 검증',face:'pip',blocks:['steps','risk','evidence']});
+ await assert.rejects(w.placement.send({profile}),/placement lost/);
+ const agent=await w.placement.send();assert.ok(agent);assert.equal(placements.length,2);
+ assert.deepEqual(placements[0],placements[1]);
+ assert.equal(w.state.agents.filter(a=>a.name===profile.name).length,1);
+ const assigned=w.room.members.filter(m=>m.kind==='agent'&&m.participant_id===agent);
+ assert.equal(assigned.length,1);assert.equal(assigned[0].profile.character_id,'pip');
+ assert.deepEqual(assigned[0].profile.spec.skills,profile.spec.skills);
+ assert.equal(w.room.tasks.length,0);w.api=client;
  const sent=[];
  w.api={request:async(m,url,b)=>{
   const result=await client.request(m,url,b);
@@ -100,5 +116,5 @@ try{
  await client.request('POST','/api/auth/logout');await auth.request('POST','/api/auth/google/start');
  const saved=new TaskArchive(client,me.id,next.selected);await saved.select(completed);
  assert.equal(saved.selected.result.text,'Approved fixture response');
- console.log('REAL_DOMAIN_CONTROLLER_OK: account, room, draft, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
+ console.log('REAL_DOMAIN_CONTROLLER_OK: account, room, draft, placement replay, connection, deployment, history context, dispatch, approval, result archive and relogin; Google/provider are doubles');
 }finally{child.stdin.end();}

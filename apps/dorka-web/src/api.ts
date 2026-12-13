@@ -35,10 +35,10 @@ export class Api implements Transport {
 
 export type Identity = {id:string;name:string;email?:string};
 export type Auth = {authenticated:boolean;me:Identity|null;google:{configured:boolean;phase:string;message:string}};
-export type Agent = {id:string;name:string;role:string;owner_id:string;shared?:boolean|number;revision:number;character_id:string;capability_status:string;binding:{provider?:string;connection_id?:string;target_id?:string}};
+export type Agent = {id:string;name:string;role:string;owner_id:string;owner_name?:string;spec?:{persona?:string;skills?:string[]};shared?:boolean|number;revision:number;character_id:string;capability_status:string;binding:{provider?:string;connection_id?:string;target_id?:string}};
 export type Participant = Pick<Agent,'id'|'name'|'role'|'character_id'>;
 export type RoomActivity = {running:number;queued:number;attention:number;latest_title:string};
-export type RoomSummary = {id:string;name:string;participants?:Participant[];activity?:RoomActivity};
+export type RoomSummary = {id:string;owner_id?:string;name:string;participants?:Participant[];activity?:RoomActivity};
 export type Project = {id:string;name:string;room_id:string;chat_count:number};
 export type Connection = {id:string;name:string;status:string;mode:string;cwd:string;account:{email?:string;planType?:string}};
 export type State = {me:Identity;rooms:RoomSummary[];agents:Agent[];connections:Connection[];history:{projects:Project[];job:Job|null;onboarding_complete:boolean}};

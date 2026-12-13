@@ -13,7 +13,7 @@ export function ParticipantStack({agents}:{agents:Participant[]}){
  </span>;
 }
 
-export function Participants({agents,onSelect,onManage,onAll}:{agents:CrewCardData[];onSelect:(id:string)=>void;onManage:()=>void;onAll:()=>void}){
+export function Participants({agents,onSelect,onManage,onAll}:{agents:CrewCardData[];onSelect:(id:string)=>void;onManage?:()=>void;onAll:()=>void}){
  const {ref,width}=useElementSize();
  // Budget the visible name together with its portrait. The overflow button
  // uses its own tap target only if showing every participant is impossible.
@@ -27,6 +27,6 @@ export function Participants({agents,onSelect,onManage,onAll}:{agents:CrewCardDa
    <span className="participant-avatar"><span className="participant-face"><img src={characterImage(a.character)} alt=""/></span><i className={`participant-dot ${a.state}`}/></span><span>{a.name}</span>
   </button>)}{!agents.length&&<span className="participant-empty">아직 참여한 에이전트가 없습니다</span>}</div>
   {agents.length>limit&&<button className="participant-more" onClick={onAll} aria-label={`참여 에이전트 ${agents.length}명 모두 보기`}>+{agents.length-limit}</button>}
-  <button className="participant-manage" onClick={onManage} aria-label="이 대화에 작업자 배치">{agents.length?'+ 배치':'작업자 배치'}</button>
+  {onManage&&<button className="participant-manage" onClick={onManage} aria-label="이 대화에 작업자 배치">{agents.length?'+ 배치':'작업자 배치'}</button>}
  </nav>;
 }

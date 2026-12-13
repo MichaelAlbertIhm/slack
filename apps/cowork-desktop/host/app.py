@@ -81,6 +81,12 @@ class AgentInput(Input):
     character_id: Literal['sora', 'patch', 'ari', 'kai', 'echo', 'yuna', 'index',
                           'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip'] | None = None
 
+class AgentPlacement(Input):
+    client_id: str = Field(pattern=r'^[a-zA-Z0-9-]{8,80}$')
+    agent_id: str = Field(default='', max_length=64)
+    revision: int | None = Field(default=None, ge=0)
+    profile: AgentInput | None = None
+
 class Binding(Input):
     provider: str = Field(default='', max_length=100)
     model: str = Field(default='', max_length=100)
@@ -688,16 +694,54 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 **store.connections.list(user['id']), 'local_connections': store.local_api.list(user['id']),
                 'history': store.history.summary(user['id'])}
 
-    @app.post('/api/agents')
-    def create_agent(body: AgentInput, user=Depends(actor)):
+    def insert_agent(c, body, owner, room=None):
         aid = uid()
         avatar = avatar_safe(body.avatar)
         if any(len(s) > 500 for s in body.spec.skills):
             fail(422, '스킬 설명은 각각 500자 이내로 작성하세요.')
+        c.execute('INSERT INTO agents(id,owner_id,name,role,avatar,shared,spec,binding,character_id) VALUES(?,?,?,?,?,?,?,?,?)',
+                  (aid, owner, body.name, body.role, avatar, body.shared, body.spec.model_dump_json(), '{}', body.character_id or 'sora'))
+        store.audit(c, room, owner, 'agent.created', aid)
+        return aid
+
+    @app.post('/api/agents')
+    def create_agent(body: AgentInput, user=Depends(actor)):
         with store.db(True) as c:
-            c.execute('INSERT INTO agents(id,owner_id,name,role,avatar,shared,spec,binding,character_id) VALUES(?,?,?,?,?,?,?,?,?)', (aid, user['id'], body.name, body.role, avatar, body.shared, body.spec.model_dump_json(), '{}', body.character_id or 'sora'))
-            store.audit(c, None, user['id'], 'agent.created', aid)
-        return {'id': aid}
+            return {'id': insert_agent(c, body, user['id'])}
+
+    @app.post('/api/rooms/{rid}/placements')
+    def place_agent(rid: str, body: AgentPlacement, user=Depends(actor)):
+        owner = user['id']
+        with store.db(True) as c:
+            store.room(c, rid, owner, True)
+            # The receipt records intent without retaining a copy of profile text.
+            intent = encode([rid, body.model_dump(exclude={'client_id'})])
+            fingerprint = hashlib.sha256(intent.encode()).hexdigest()
+            try:
+                prior = store.connections.operation(c, owner, 'place_agent', body.client_id, fingerprint)
+            except ProviderError:
+                fail(409, '이 배치 요청으로 이미 다른 작업을 처리했습니다.')
+            if prior is not None:
+                return prior
+            if bool(body.agent_id) == (body.profile is not None):
+                fail(422, '기존 작업자 또는 새 프로필 중 하나를 선택하세요.')
+            if body.profile:
+                if body.profile.shared or body.profile.revision is not None or body.revision is not None:
+                    fail(422, '새 프로필은 비공유 상태로 시작합니다.')
+                aid = insert_agent(c, body.profile, owner, rid)
+            else:
+                aid = body.agent_id
+                current = c.execute('SELECT revision FROM agents WHERE id=? AND (owner_id=? OR shared=1)',
+                                    (aid, owner)).fetchone()
+                if not current:
+                    fail(403, '사용할 수 없는 작업자입니다.')
+                if current['revision'] != body.revision:
+                    fail(409, '프로필이 변경되었습니다. 작업자를 다시 선택하세요.')
+            store.add_agent(c, rid, aid, owner)
+            store.audit(c, rid, owner, 'member.added', aid)
+            receipt = {'id': aid, 'room_id': rid}
+            store.connections.record_operation(c, owner, 'place_agent', body.client_id, fingerprint, receipt)
+            return receipt
 
     @app.put('/api/agents/{aid}')
     def edit_agent(aid: str, body: AgentInput, user=Depends(actor)):

@@ -32,6 +32,11 @@ export function AgentProfile({room,agent,plan,onClose,onAssign,onReview,onFlow,o
         <Badge variant="light" color={state.color}>{state.label}</Badge>
       </header>
       {documentOnly&&<p className="profile-note">문서 검사 전용 · LLM 연결 없음</p>}
+      {(profile.spec?.persona||!!profile.spec?.skills?.length)&&<details className="profile-history">
+        <summary>역할과 작업 지침</summary>
+        {profile.spec.persona&&<p>{profile.spec.persona}</p>}
+        {profile.spec.skills?.map((text,i)=><p key={i}>{text}</p>)}
+      </details>}
       {open.length>0&&<section className="profile-open">
         <h3>현재 작업 <span>{open.length}</span></h3>
         {open.map(t=>{
