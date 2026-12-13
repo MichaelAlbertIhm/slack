@@ -109,7 +109,6 @@ export function LiveApp({makeTransport=transport,demo=false}:{demo?:boolean;make
 function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean;model:Workspace;accountName:string;onLogout:()=>void;onExpired:()=>void}){
   useKeyboardFrame();
   const mobile=useMediaQuery('(max-width: 47.99em)');
-  const narrowRail=useMediaQuery('(min-width:48em) and (max-width:63.99em)');
   const showRail=useMediaQuery('(min-width:80em)');
   const [groupBy,setGroupBy]=useState<'state'|'role'>('state');
   const picker=useRef<HTMLButtonElement>(null);
@@ -251,7 +250,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     <div className="nav-footer"><Group justify="space-between" wrap="nowrap"><Text size="sm" truncate>{accountName}</Text>{mobile&&<LayoutLayers/>}</Group>
       <Group gap={4}>{(!room||agents.length>0||room.tasks.length>0||room.messages.length>0||!canPlace)&&<Button variant="subtle" color="gray" onClick={()=>{setMenu(false);setModels('choose');}}>모델 연결</Button>}<Button variant="subtle" color="gray" onClick={onLogout}>로그아웃</Button></Group>
     </div></>;
-  return <><AppShell className="dorka ship live" header={{height:36}} navbar={{width:narrowRail?204:256,breakpoint:'sm',collapsed:{mobile:true,desktop:standalone}}} aside={{width:256,breakpoint:1280,collapsed:{mobile:true,desktop:!room}}} padding={0} transitionDuration={0}>
+  return <><AppShell className="dorka ship live" header={{height:'max(36px, 1.5rem)'}} navbar={{width:'var(--shell-sidebar)',breakpoint:'sm',collapsed:{mobile:true,desktop:standalone}}} aside={{width:'var(--shell-rail)',breakpoint:1280,collapsed:{mobile:true,desktop:!room}}} padding={0} transitionDuration={0}>
     <AppShell.Header><Group h="100%" px={16} wrap="nowrap">
       <Text className="header-brand" fw={500}><IconRocket size={18}/>Dorka</Text>
       {room?<button type="button" ref={finderTrigger} className="header-title" aria-label={title+' 메시지 검색'} aria-haspopup="dialog"
@@ -261,7 +260,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
       {demo&&<PreviewGuide model={model}/>}
       {accountDrawer&&!room&&(!model.chooseRoom||standalone)&&<Button variant="subtle" onClick={()=>setMenu(true)}>{standalone?'내 계정':'대화 목록'}</Button>}
       {!mobile&&<><LayoutLayers/>{room&&<ActionIcon className="agent-rail-trigger" variant="subtle" aria-label="에이전트 상태" onClick={showPeople}><IconUsers size={18}/></ActionIcon>}</>}
-      {attentionCount>0&&<button className="attention-trigger" onClick={showAttention}><IconBell size={15}/>확인 필요 {attentionCount}</button>}
+      {attentionCount>0&&<button className="attention-trigger" aria-label={'확인 필요 '+attentionCount} onClick={showAttention}><IconBell size={15}/><span>확인 필요</span>{attentionCount}</button>}
     </Group></AppShell.Header>
     {!accountDrawer&&<AppShell.Navbar>{navigation}</AppShell.Navbar>}
     {room&&showRail&&<AppShell.Aside className="agent-rail"><ScrollArea h="100%">{agentRail}</ScrollArea></AppShell.Aside>}

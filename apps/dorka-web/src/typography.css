@@ -36,3 +36,35 @@ html[data-style=ship] :is(button,a,summary):focus-visible {outline:2px solid #83
   .live.ship .header-brand {width:172px}
   .live.ship {--grid-edge:12px}
 }
+/* Keep the shell independent of font scaling. Prefer measured space
+   to viewport breakpoints for the parts that share the message column. */
+.live.ship {--topbar:max(36px,1.5rem);--shell-header:var(--topbar)}
+.live.ship .mantine-AppShell-header,.live.ship .mobile-dock {container-type:inline-size}
+.live.ship .mantine-AppShell-header .header-title {line-height:1.35}
+.live.ship .composer-zone .composer-input textarea {line-height:max(18px,1.375em);line-height:max(18px,round(up,1.375em,1px));min-height:max(22px,1.5em)}
+.live.ship .composer-zone .compose-actions button {line-height:1.35}
+.live.ship .mobile-dock button {line-height:1.3;white-space:nowrap}
+@container (max-width:19rem) {
+ .live.ship .mantine-AppShell-header .attention-trigger span {display:none}
+ .live.ship .mantine-AppShell-header .attention-trigger {min-width:40px;justify-content:center}
+ .live.ship .mantine-AppShell-header>.mantine-Group-root {gap:6px;padding-inline:10px}
+ .live.ship .mobile-dock button svg {display:none}
+}
+@container (min-width:552px) and (max-width:34rem) {
+ .live.ship .composer-zone .composer-box:has(.compose-actions) {display:block}
+ .live.ship .composer-zone .compose-actions {gap:4px}
+ .live.ship .composer-zone .compose-actions .compose-target {max-width:none}
+}
+@container (max-width:18rem) {
+ .live.ship .composer-zone .compose-actions:has(.compose-target) {
+   display:grid;grid-template-columns:auto 1fr auto auto;gap:3px 6px
+ }
+ .live.ship .composer-zone .compose-actions .compose-target {grid-column:1/-1;grid-row:1;justify-content:start}
+ .live.ship .composer-zone .compose-actions .compose-modes button {padding-inline:5px}
+ .live.ship .composer-zone .compose-roles {grid-column:3}
+ .live.ship .composer-zone .compose-actions .mantine-ActionIcon-root {grid-column:4}
+}
+@media(max-width:47.99em) {
+ .live.ship .mobile-dock {grid-template-columns:repeat(3,minmax(min-content,1fr))}
+ .live.ship .composer-zone .composer-input textarea {min-height:max(24px,1.5em)}
+}
