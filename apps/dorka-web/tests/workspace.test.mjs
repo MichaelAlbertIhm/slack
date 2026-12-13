@@ -6,7 +6,7 @@ import {ApiError} from '../src/api.ts';
 function fixture(){
  const records=new Map();const calls=[];
  const state={me:{id:'alice'},rooms:[{id:'a',name:'A'},{id:'b',name:'B'}],agents:[]};
- const room=id=>({room:{id,name:id},members:[],tasks:[],messages:[],approvals:[],collaborations:[],objects:[]});
+ const room=id=>({room:{id,name:id},members:['agent','review','mod'].map(id=>({kind:'agent',profile:{id}})),tasks:[],messages:[],approvals:[],collaborations:[],objects:[]});
  const api={request:async(method,path,body)=>{calls.push({method,path,body:structuredClone(body)});
   if(path==='/api/state')return state;
   const id=path.split('/')[3];
@@ -43,7 +43,8 @@ test('uncertain retry keeps the first collaboration payload and all orchestratio
  const f=fixture();let attempts=0;const sent=[];
  const api={request:async(m,p,b)=>{if(m!=='POST')return f.api.request(m,p,b);sent.push(structuredClone(b));if(!attempts++)throw new ApiError(0,'network');return {id:'ok'};}};
  const w=new Workspace(api,'alice');await w.selectRoom('a');w.draft.edit({mode:true,text:'work',recipient:'agent',reviewer:'review',moderator:'mod',source_task:'source'});
- await assert.rejects(w.submit());w.draft.edit({text:'later'});await w.submit();
+ await assert.rejects(w.submit());w.draft.edit({text:'later'});await assert.rejects(w.submit(),/이전 전송/);await assert.rejects(w.submit('old'),/이전 전송/);
+ assert.equal(sent.length,1);await w.submit(sent[0].client_id);await assert.rejects(w.submit(sent[0].client_id));assert.equal(sent.length,2);
  assert.deepEqual(sent[0],sent[1]);assert.equal(sent[0].moderator_id,'mod');assert.equal(sent[0].source_task_id,'source');assert.equal(w.draft.content.text,'later');
 });
 test('an in-flight room refresh cannot replace a newly selected room',async()=>{
@@ -69,4 +70,30 @@ test('double-clicking room creation does not create a second room',async()=>{
  const f=fixture();let release,calls=0;
  const api={request:async(m,p,b)=>{if(m==='POST'&&p==='/api/rooms'){calls++;return new Promise(r=>release=r);}return f.api.request(m,p,b);}};
  const w=new Workspace(api,'alice');const creating=w.createRoom('one');assert.equal(await w.createRoom('two'),false);release({id:'a'});await creating;assert.equal(calls,1);
+});
+test('a change while saving cannot silently retarget a send',async()=>{
+ for(const change of [{recipient:'mod'},{text:'new text'},{mode:false},{history_chat_id:'other'}]){
+  const f=fixture();let release;
+  const api={request:async(m,p,b)=>{if(m==='PUT'&&!release)await new Promise(r=>release=r);return f.api.request(m,p,b);}};
+  const w=new Workspace(api,'alice');await w.selectRoom('a');w.draft.edit({text:'first',recipient:'agent'});
+  const pending=w.submit();w.draft.edit(change);release();
+  await assert.rejects(pending,/초안이 바뀌어/);assert.ok(!f.calls.some(c=>c.method==='POST'));
+  assert.deepEqual(w.draft.content,f.records.get('a').content);
+ }
+});
+test('room messages retain private task references without forwarding them',async()=>{
+ const f=fixture(),w=new Workspace(f.api,'alice');await w.selectRoom('a');
+ const refs={history_chat_id:'private',source_message:'original',source_task:'link'};
+ w.draft.edit({...refs,text:'ordinary',mode:false,recipient:'agent'});
+ await w.submit();const post=f.calls.find(c=>c.method==='POST');
+ assert.deepEqual(post.body,{body:'ordinary',target_kind:'agent',target_id:'agent',client_id:post.body.client_id});
+ assert.deepEqual(w.draft.content,{...emptyDraft(),...refs,mode:false,recipient:'agent'});
+ w.draft.edit({mode:true,text:'task',recipient:'agent'});await w.submit();
+ assert.deepEqual(w.draft.content,{...emptyDraft(),recipient:'agent'});
+});
+test('duplicate roles and departed recipients never reach the send endpoint',async()=>{
+ const f=fixture(),w=new Workspace(f.api,'alice');await w.selectRoom('a');
+ w.draft.edit({text:'test',recipient:'agent',moderator:'agent'});await assert.rejects(w.submit(),/역할마다/);
+ w.draft.edit({mode:false,recipient:'gone'});await assert.rejects(w.submit(),/참여가 끝난/);
+ assert.ok(!f.calls.some(c=>c.method==='POST'));
 });

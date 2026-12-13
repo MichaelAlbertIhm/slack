@@ -18,7 +18,20 @@ try{
  await w.submit();assert.equal(w.room.messages.length,1);assert.equal(w.draft.content.text,'');
  const {id:agent}=await client.request('POST','/api/agents',{name:'계약 검증',role:'문서 검사'});
  await client.request('POST',`/api/rooms/${first}/members`,{kind:'agent',participant_id:agent});
- w.draft.edit({text:'TODO 확인',mode:true,recipient:agent,selection_start:0,selection_end:0});await w.submit();
+ await w.refreshAfterWrite();
+ const sent=[];
+ w.api={request:async(m,url,b)=>{
+  const result=await client.request(m,url,b);
+  if(m==='POST'&&url.endsWith('/collaborations')){
+   sent.push(structuredClone(b));if(sent.length===1)throw new ApiError(0,'receipt lost');
+  }
+  return result;
+ }};
+ w.draft.edit({text:'TODO 확인',mode:true,recipient:agent,selection_start:0,selection_end:0});
+ await assert.rejects(w.submit(),/receipt lost/);
+ w.draft.edit({text:'newer draft'});await assert.rejects(w.submit(),/이전 전송/);
+ await w.submit(sent[0].client_id);assert.deepEqual(sent[1],sent[0]);assert.equal(sent.length,2);
+ assert.equal(w.draft.content.text,'newer draft');assert.equal(w.room.messages.length,2);w.api=client;
  assert.equal(w.room.tasks.length,1);assert.equal(w.room.tasks[0].state,'queued');assert.equal(w.room.collaborations.length,1);
  const archive=new TaskArchive(client,me.id,first);await archive.load('TODO','queued');
  assert.equal(archive.page.tasks.length,1);await archive.select(archive.page.tasks[0].id);
@@ -72,6 +85,8 @@ try{
  await next.selectRoom(history.chat.room_id);next.draft.edit({text:'새 요청만 작성',recipient:setup.deployed});
  await client.request('POST',`/api/rooms/${next.selected}/members`,{kind:'agent',participant_id:setup.deployed});
  await history.prepare();assert.equal(next.draft.content.text,'새 요청만 작성');assert.equal(next.draft.content.history_chat_id,history.chat.id);
+ assert.equal(next.draft.content.recipient,'');await assert.rejects(next.submit(),/담당자/);
+ next.draft.edit({recipient:setup.deployed});
  await next.submit();assert.equal(next.room.collaborations[0].history_chat_id,history.chat.id);
  assert.equal(next.draft.content.history_chat_id,'');
  const completed=await finishApproved();

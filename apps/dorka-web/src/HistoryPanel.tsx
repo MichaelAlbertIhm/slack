@@ -210,15 +210,21 @@ function Transcript({messages}:{messages:{role:string;text:string}[]}){
   </article>)}</div>;
 }
 
-export function HistoryReference({model,id,active,open,remove}:{model:Workspace;id:string;active:boolean;open:()=>void;remove:()=>void}){
+export function useHistoryTitle(model:Workspace,id:string){
   const [title,setTitle]=useState('이전 대화');
   useEffect(()=>{
+    if(!id)return;
     let live=true;
     void model.api.request<ChatSummary>('GET','/api/history/chats/'+encodeURIComponent(id)+'?summary_only=true')
       .then(chat=>{if(live&&chat.id===id)setTitle(chat.title||'제목 없는 대화');})
       .catch(()=>{if(live)setTitle('이전 대화 확인 필요');});
     return ()=>{live=false;};
   },[id,model]);
+  return title;
+}
+
+export function HistoryReference({model,id,active,open,remove}:{model:Workspace;id:string;active:boolean;open:()=>void;remove:()=>void}){
+  const title=useHistoryTitle(model,id);
   return <div className="history-reference history-chip" data-active={active}>
     <button onClick={open} title={title}><IconMessages size={17}/>
       <span><small>{active?'작업에 첨부':'일반 대화에는 첨부되지 않음'}</small><strong>{title}</strong></span>

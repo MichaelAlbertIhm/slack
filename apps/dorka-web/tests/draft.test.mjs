@@ -44,3 +44,12 @@ test('an uncertain send reuses its id and original payload',async()=>{
   assert.deepEqual(await submission.send(api),{id:'receipt'});assert.deepEqual(calls[0],calls[1]);
   assert.equal(submission.pending,null);
 });
+test('mention and assignee are independent within one room and reset on remote replacement',async()=>{
+  const api={request:async()=>record()};
+  const draft=new DraftSession(api,'alice','room');await draft.load();
+  draft.edit({recipient:'worker'});draft.edit({mode:false});assert.equal(draft.content.recipient,'');
+  draft.edit({recipient:'mentioned'});draft.edit({mode:true});assert.equal(draft.content.recipient,'worker');
+  draft.edit({mode:false});assert.equal(draft.content.recipient,'mentioned');
+  draft.edit({mode:true,recipient:'chosen'});assert.equal(draft.content.recipient,'chosen');
+  await draft.inspectConflict();draft.useRemote();draft.edit({mode:false});assert.equal(draft.content.recipient,'');
+});

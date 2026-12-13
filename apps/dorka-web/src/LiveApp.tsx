@@ -1,18 +1,19 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActionIcon,Alert,AppShell,Badge,Button,Drawer,Group,MantineProvider,Modal,ScrollArea,Select,Stack,Text,Textarea,TextInput,Title,createTheme} from '@mantine/core';
+import {ActionIcon,Alert,AppShell,Badge,Button,Drawer,Group,MantineProvider,Modal,ScrollArea,Select,Stack,Text,TextInput,Title,createTheme} from '@mantine/core';
 import {useMediaQuery} from '@mantine/hooks';
-import {IconArrowUp,IconDeviceDesktop,IconBrandGoogle,IconRocket,IconUsers,IconPlus,IconFolder,IconListCheck,IconMessages,IconBell,IconAdjustmentsHorizontal} from '@tabler/icons-react';
+import {IconDeviceDesktop,IconBrandGoogle,IconRocket,IconUsers,IconPlus,IconFolder,IconListCheck,IconMessages,IconBell} from '@tabler/icons-react';
 import {Api,ApiError} from './api';
 import type {Auth,Task,Transport} from './api';
-import {Workspace,restoreSelection,selectionFromInput} from './workspace';
+import {Workspace} from './workspace';
 import {LayoutLayers} from './LayoutLayers';
 import {CodexSettings} from './CodexSettings';
-import {HistoryPanel,HistoryReference} from './HistoryPanel';
+import {HistoryPanel} from './HistoryPanel';
 import {TaskPanel} from './TaskPanel';
 import {AttentionPanel,ApprovalReview} from './AttentionPanel';
 import {attentionItems,approvalRoute} from './attention';
 import shipDeck from './assets/ship-deck-v1.png';
 import {CrewCards} from './CrewCards';
+import {Composer} from './Composer';
 import {roomCrew,crewStates} from './crew';
 import {Participants} from './Participants';
 import {ChatCard} from './WorkCards';
@@ -70,27 +71,25 @@ export function LiveApp({makeTransport=transport,demo=false}:{demo?:boolean;make
 
 function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean;model:Workspace;accountName:string;onLogout:()=>void;onExpired:()=>void}){
   const mobile=useMediaQuery('(max-width: 47.99em)');
-  const [chooseRecipient,setChooseRecipient]=useState(false);
-  const recipientInput=useRef<HTMLInputElement>(null);
+  const picker=useRef<HTMLButtonElement>(null);
   const [approvalPick,setApprovalPick]=useState('');
   const [attentionOpen,setAttentionOpen]=useState(false);
   const [flowId,setFlowId]=useState('');
   const [tasksOpen,setTasksOpen]=useState(false);
   const [approvalId,setApprovalId]=useState('');const [archiveFilter,setArchiveFilter]=useState('');
   const [historyOpen,setHistoryOpen]=useState(false);const [historyReference,setHistoryReference]=useState('');
-  const [,render]=useState(0);const [error,setError]=useState('');const [sending,setSending]=useState(false);
+  const [,render]=useState(0);const [error,setError]=useState('');
   const [codexOpen,setCodexOpen]=useState(false);const [menu,setMenu]=useState(false);const [rail,setRail]=useState(false);const [newRoom,setNewRoom]=useState(false);const [roomName,setRoomName]=useState('');
-  const [selectedTask,setSelectedTask]=useState<Task|null>(null);const [agentSelection,setSelectedAgent]=useState<{room:string;id:string}|null>(null);const [options,setOptions]=useState(false);
+  const [selectedTask,setSelectedTask]=useState<Task|null>(null);const [agentSelection,setSelectedAgent]=useState<{room:string;id:string}|null>(null);
   const [team,setTeam]=useState(false);const [agentChoice,setAgentChoice]=useState<string|null>(null);const [agentName,setAgentName]=useState('');const [agentRole,setAgentRole]=useState('구현 담당');
-  const composer=useRef<HTMLTextAreaElement>(null);const saveTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);const composing=useRef(false);
+  const composer=useRef<HTMLTextAreaElement>(null);const saveTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const fail=(e:unknown)=>{setError(errorText(e));if(e instanceof ApiError&&(e.status===401||e.code==='account_changed'))onExpired();};
   const run=async(fn:()=>Promise<unknown>)=>{try{await fn();setError('');}catch(e){fail(e);}finally{render(v=>v+1);}};
   useEffect(()=>{let disposed=false;let timer:ReturnType<typeof setTimeout>;model.notify=()=>{if(!disposed)render(v=>v+1);};
     const poll=async()=>{try{await model.refresh();if(!model.selected&&model.state?.rooms[0])await model.selectRoom(model.state.rooms[0].id);}catch(e){if(!disposed)fail(e);}finally{if(!disposed)timer=setTimeout(poll,3000);}};
     void poll();return()=>{disposed=true;clearTimeout(timer);clearTimeout(saveTimer.current);model.notify=()=>{};};
   },[model]);
-  useEffect(()=>{if(composer.current&&model.draft?.loaded)restoreSelection(composer.current,model.draft.content);},[model.selected]);
-  useEffect(()=>{setSelectedAgent(null);setApprovalId('');setFlowId('');setApprovalPick('');setAttentionOpen(false);setSelectedTask(null);setTasksOpen(false);setArchiveFilter('');setChooseRecipient(false);setOptions(false);},[model.selected]);
+  useEffect(()=>{setSelectedAgent(null);setApprovalId('');setFlowId('');setApprovalPick('');setAttentionOpen(false);setSelectedTask(null);setTasksOpen(false);setArchiveFilter('');},[model.selected]);
   useEffect(()=>{const warn=(event:BeforeUnloadEvent)=>{if([...model.drafts.values()].some(d=>d.dirty)||model.submissions.size){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[model]);
   const draft=model.draft;const room=model.room;const agents=room?.members.filter(m=>m.kind==='agent').map(m=>m.profile)??[];
   const crew=room?roomCrew(room):[];
@@ -100,17 +99,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const openProfile=(id:string)=>{if(room){setRail(false);setSelectedAgent({room:room.room.id,id});}};
   const edit=(change:Parameters<NonNullable<typeof draft>['edit']>[0])=>{if(!draft?.loaded)return;draft.edit(change);clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>void run(()=>draft.flush()),500);};
   const recipientMissing=!!draft?.content.mode&&!draft.content.recipient&&!model.submissions.has(model.selected);
-  const pickWorker=()=>{
-    if(!agents.length)setTeam(true);
-    else {recipientInput.current?.focus();setChooseRecipient(true);}
-  };
-  const send=async()=>{
-    if(sending||composing.current||(!draft?.content.text.trim()&&!model.submissions.has(model.selected)))return;
-    if(recipientMissing){
-      if(!agents.length)setTeam(true);
-      else {recipientInput.current?.focus();setChooseRecipient(true);}
-      return;}
-    setSending(true);try{await model.submit();setError('');}catch(e){fail(e);}finally{setSending(false);}};
+  const pickWorker=()=>picker.current?.click();
   const selectRoom=(id:string)=>run(async()=>{if(await model.selectRoom(id)){setMenu(false);setSelectedAgent(null);setSelectedTask(null);}});
   const holds=room?.collaborations.filter(c=>['held','blocked'].includes(c.state))??[];
   const selectedFlow=holds.find(c=>c.id===flowId);
@@ -178,35 +167,12 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
         {draft?.content.history_chat_id&&draft.content.mode&&<Text size="sm" c="dimmed">아래에서 첨부할 내용을 확인하세요.</Text>}
         {!agents.length?<Button leftSection={<IconPlus size={18}/>} onClick={()=>setTeam(true)}>작업자 배치</Button>
          :recipientMissing&&agents.length===1?<Button onClick={()=>agentAction(agents[0].id)}>{agents[0].name}에게 요청 작성</Button>
-         :recipientMissing?<Button onClick={pickWorker}>담당자 선택</Button>
+         :recipientMissing?<Button onClick={pickWorker}>함께 일할 담당자 고르기</Button>
          :<Text size="sm" c="dimmed">{draft?.content.mode?'아래에 맡길 일을 적어 주세요.':'아래에 첫 메시지를 적어 주세요.'}</Text>}
       </div>}
     </Timeline>
-    {draft?.loaded&&<div className="composer-zone"><div className="chat-column">
-      {(draft.error||draft.conflict)&&<Alert color="orange" title="초안을 저장하지 못했습니다"><Text size="sm">{draft.error}</Text>{draft.conflict?<Button variant="default" onClick={()=>void run(()=>draft.inspectConflict())}>저장된 초안과 비교</Button>:<Button variant="default" onClick={()=>void run(()=>draft.flush())}>저장 재시도</Button>}</Alert>}
-      {draft.remote&&<Alert color="orange" title="다른 화면의 초안"><pre className="live-json">{draft.remote.content.text}</pre><Group><Button onClick={()=>{draft.useRemote();if(composer.current)requestAnimationFrame(()=>restoreSelection(composer.current!,draft.content));}}>저장된 내용 사용</Button><Button variant="default" onClick={()=>void run(()=>draft.keepLocal())}>내 내용으로 저장</Button></Group></Alert>}
-      <div className="composer-box">{draft.content.history_chat_id&&<HistoryReference key={draft.content.history_chat_id} id={draft.content.history_chat_id} model={model}
-        active={draft.content.mode} open={()=>{setHistoryReference(draft.content.history_chat_id);setHistoryOpen(true);}} remove={()=>edit({history_chat_id:''})}/>}{(draft.content.source_message||draft.content.source_task)&&<div className="history-reference"><Badge color="gray">기존 메시지·작업 참조</Badge><ActionIcon variant="subtle" aria-label="기존 참조 해제" onClick={()=>edit({source_message:'',source_task:''})}>×</ActionIcon></div>}<Textarea ref={composer} className="composer-input" aria-label="요청 작성" variant="unstyled" placeholder={draft.content.mode?"어떤 작업을 맡길까요?":"메시지를 입력하세요…"} autosize minRows={mobile?1:2} maxRows={mobile?4:7} maxLength={6000} value={draft.content.text}
-        onChange={e=>edit(selectionFromInput(e.currentTarget))} onSelect={e=>{const change=selectionFromInput(e.currentTarget);if(change.selection_start!==draft.content.selection_start||change.selection_end!==draft.content.selection_end||change.reversed!==draft.content.reversed)edit(change);}}
-        onScroll={e=>{if(e.currentTarget.scrollTop!==draft.content.scroll)edit({scroll:e.currentTarget.scrollTop});}}
-        onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}}
-        onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.nativeEvent.isComposing&&!composing.current){e.preventDefault();void send();}}}/>
-        {draft.content.mode&&options&&<Group className="composer-options"><Select label="검토자" clearable data={agents.map(a=>({value:a.id,label:a.name}))} value={draft.content.reviewer||null} onChange={id=>edit({reviewer:id??''})}/><Select label="모더레이터" clearable data={agents.map(a=>({value:a.id,label:a.name}))} value={draft.content.moderator||null} onChange={id=>edit({moderator:id??''})}/></Group>}
-        <Group className="composer-toolbar" justify="space-between" wrap="nowrap"><Group gap={8} wrap="nowrap"><Select className="mode-picker" aria-label="메시지 종류" variant="unstyled" data={[{value:'message',label:'일반 대화'},{value:'task',label:'작업 요청'}]} value={draft.content.mode?'task':'message'} onChange={v=>{setChooseRecipient(false);edit({mode:v==='task'});}} allowDeselect={false}/><Select className="worker-picker" ref={recipientInput} aria-label="담당자"
-            comboboxProps={{position:'top',width:mobile?'min(300px, calc(100vw - 32px))':300,offset:mobile?40:8}}
-            maxDropdownHeight="min(288px, 53dvh)"
-            renderOption={({option})=>{
-              const profile=crew.find(a=>a.id===option.value);
-              return profile?<span className="worker-option">
-                <span className="task-portrait"><img alt="" src={characterImage(profile.character)}/></span>
-                <span className="worker-option-name"><strong>{profile.name}</strong><small>{profile.role} · {profile.provider}</small></span>
-                <span data-status={profile.state}>{crewStates[profile.state].label}</span>
-              </span>:option.label;
-            }}
-            clearButtonProps={{'aria-label':'담당자 선택 해제'}}
-            dropdownOpened={chooseRecipient} onDropdownOpen={()=>setChooseRecipient(true)} onDropdownClose={()=>setChooseRecipient(false)} nothingFoundMessage="참여한 에이전트가 없습니다" placeholder={draft.content.mode?'담당자 선택':'모두'} variant="unstyled" clearable value={draft.content.recipient||null} data={agents.map(a=>({value:a.id,label:a.name}))} onChange={id=>{setChooseRecipient(false);edit({recipient:id??''});}}/>{draft.content.mode&&<ActionIcon variant="subtle" aria-label="작성 옵션" aria-expanded={options} onClick={()=>setOptions(!options)}><IconAdjustmentsHorizontal size={19}/></ActionIcon>}</Group><ActionIcon aria-label={model.submissions.has(model.selected)?'같은 요청 재시도':recipientMissing?(agents.length?'담당자 선택':'작업자 배치'):'요청 보내기'} loading={sending} disabled={!draft.content.text.trim()&&!model.submissions.has(model.selected)} title={recipientMissing?(agents.length?'담당자를 선택하세요':'작업자를 배치하세요'):undefined} onClick={()=>void send()}>{recipientMissing&&draft.content.text.trim()?<IconUsers size={19}/>:<IconArrowUp size={19}/>}</ActionIcon></Group>
-      </div><Text size="xs" className="composer-hint" hidden={mobile&&!model.submissions.has(model.selected)}>{model.submissions.has(model.selected)?'전송 결과 미확인 · 같은 요청으로 재시도합니다':draft.saving?'초안 저장 중':draft.dirty?'초안 저장 대기':'초안 저장됨'}{!mobile&&' · Ctrl+Enter로 전송'}</Text>
-    </div></div>}
+    {draft?.loaded&&<Composer key={draft.room} input={composer} picker={picker} draft={draft} model={model} crew={crew} mobile={!!mobile}
+      edit={edit} onExpired={onExpired} showTeam={()=>setTeam(true)} showHistory={id=>{setHistoryReference(id);setHistoryOpen(true);}}/>}
     {mobile&&<nav className="mobile-dock" aria-label="작업실 메뉴">
       <button onClick={()=>setMenu(true)}><IconMessages size={19}/>대화</button>
       <button disabled={!model.selected} onClick={()=>setTasksOpen(true)}><IconListCheck size={19}/>작업 기록</button>

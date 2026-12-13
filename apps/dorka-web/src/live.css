@@ -17,7 +17,6 @@
 .live-task:hover{background:#1b2d3f}
 .live-json{font-family:var(--font-mono);font-size:12px;line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}
 .live-connection-error{position:fixed;bottom:0;left:0;right:0;padding:8px 16px;background:#542522;color:#fff;z-index:250;font-size:12px}
-.live .composer-options>div{min-width:0}
 /* Live workspace layout, shared by the packaged client and its review fixture. */
 .live.ship .header-brand {color:#edf5fb; font-size:19px}
 .live .header-brand svg {color:#73dfca}
@@ -45,12 +44,6 @@
 .live.ship .composer-box {padding:12px 16px; background:#192e42; border:1px solid #4e6a80; box-shadow:0 8px 32px #02091150}
 .live.ship .composer-box:focus-within {border-color:#73dfca}
 .live.ship .composer-input textarea {min-height:48px; line-height:24px; padding:0}
-.live.ship .composer-toolbar input {font-size:13px; color:#e6f0fa}
-.live.ship .composer-box:focus-within .worker-picker:has(input:placeholder-shown) input {color:#99e9d8}
-.live.ship .composer-box:focus-within .worker-picker input::placeholder {color:#99e9d8}
-.live.ship .composer-toolbar input::placeholder {color:#bbcedd}
-.live.ship .composer-toolbar .mantine-ActionIcon-root:enabled {color:#b9e2ea}
-.live.ship .composer-toolbar .mantine-ActionIcon-root[data-variant=filled]:enabled {background:#72dfc8; color:#0a2a29}
 .live.ship .composer-hint {color:#b3c8da}
 .live.ship .agent-rail-content {gap:8px; padding-inline:12px}
 .live .agent-rail-heading {padding-inline:4px}
@@ -89,13 +82,6 @@ html[data-style=ship] .mobile-chats .nav-footer .mantine-Button-root {width:auto
   .live.ship .composer-zone {padding:8px 0; max-height:52dvh; overflow:auto; flex:none}
   .live.ship .composer-box {padding:8px 10px 6px}
   .live.ship .composer-input textarea {font-size:16px; min-height:32px; padding:4px 2px}
-  .live.ship .composer-toolbar {height:44px; gap:4px; margin:0}
-  .live.ship .composer-toolbar>.mantine-Group-root {min-width:0; gap:4px; flex:1}
-  .live.ship .composer-toolbar .mantine-ActionIcon-root {min-height:44px; min-width:44px; height:44px; width:44px}
-  .live.ship .composer-toolbar input {font-size:13px; height:44px; min-height:44px; padding-right:24px}
-  .live.ship .composer-toolbar .mantine-Input-section {width:24px}
-  .live.ship .mode-picker {width:84px; flex:none}
-  .live.ship .worker-picker {min-width:0; width:auto; flex:1; max-width:192px}
   .live.ship .composer-hint {font-size:12px!important; white-space:normal; padding-top:4px}
   .mobile-dock {display:grid; grid-template-columns:repeat(3,1fr); flex:none; padding:0 8px env(safe-area-inset-bottom); border-top:1px solid #30485c; background:#102032}
   .mobile-dock button {display:flex; justify-content:center; align-items:center; gap:6px; height:52px; padding:0; font-size:13px; font-weight:500; color:#d3e3f2; border:0; background:transparent; cursor:pointer}
@@ -103,8 +89,6 @@ html[data-style=ship] .mobile-chats .nav-footer .mantine-Button-root {width:auto
   .mobile-dock button:disabled {opacity:.5}
   .mobile-dock button:active {background:#29475c}
   .live.ship .chat-participants {padding-inline:12px; background:#112235}
-  .live.ship .composer-options {padding:8px 0; gap:8px}
-  .live.ship .composer-options input {min-height:44px}
   html[data-style=ship] .mantine-Modal-body .mantine-Button-root,html[data-style=ship] .mantine-Drawer-body .mantine-Button-root {min-height:44px; font-size:14px; max-width:100%}
   html[data-style=ship] .mantine-Modal-body .mantine-Button-root {width:auto}
   html[data-style=ship] .mantine-Modal-close,html[data-style=ship] .mantine-Drawer-close {height:44px; width:44px; flex:none}
@@ -132,6 +116,3 @@ html[data-style=ship] .mobile-chats .nav-footer .mantine-Button-root {width:auto
 .worker-option [data-status=working] {color:#7be2c9}
 .worker-option [data-status=waiting] {color:#ffd193}
 .worker-option [data-status=attention] {color:#ffaeb4}
-html[data-style=ship] .mantine-Select-dropdown:has(.worker-option) {background:#182a3d; border-color:#40566c; border-radius:12px; box-shadow:0 12px 40px #050e1b7a}
-html[data-style=ship] .mantine-Select-option:has(.worker-option):is([data-combobox-selected],:hover) {background:#26425a}
-html[data-style=ship] .mantine-Select-option:has(.worker-option) {min-height:52px; padding:4px 10px}

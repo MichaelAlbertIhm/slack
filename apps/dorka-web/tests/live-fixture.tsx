@@ -13,6 +13,8 @@ const agent={id:'fixture-agent',name:'소라',role:'문서 검토',owner_id:me.i
 const agents:any[]=[agent];const connections:any[]=[];
 const rooms=[{id:'a',name:'첫 작업실'},{id:'b',name:'두 번째 작업실'},{id:'c',name:'빈 작업실'}];
 
+let simulateConflict=location.search.includes('draft-conflict');
+let loseReceipt=location.search.includes('lost-receipt');
 const drafts=new Map<string,any>();const messages:any[]=[];const tasks:any[]=[];
 const approvals:any[]=[];
 const flows:any[]=[];
@@ -206,10 +208,16 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(path.endsWith('/draft')){
   const current=drafts.get(id)??{content:emptyDraft(),revision:0,updated:null};
   if(method==='GET')return structuredClone(current);
+  if(simulateConflict){
+   simulateConflict=false;
+   drafts.set(id,{content:{...emptyDraft(),recipient:agent.id,history_chat_id:library[0].id,text:'한글🙂 초안',selection_start:3,selection_end:10,reversed:true},revision:current.revision+1,updated:1});
+   throw new ApiError(409,'다른 화면에서 변경됨');
+  }
   if(body.revision!==current.revision)throw new ApiError(409,'다른 화면에서 변경됨');
   drafts.set(id,{content:structuredClone(body.content),revision:current.revision+1,updated:1});return {revision:current.revision+1};
  }
  if(method==='POST'&&(path.endsWith('/messages')||path.endsWith('/collaborations'))){
+  if(messages.some(m=>m.id===body.client_id&&m.room_id===id))return {id:body.client_id};
   const collab=path.endsWith('/collaborations');
   const target=members(id).find(a=>a.id===(collab?body.agent_id:body.target_id));
   const m=appendMessage(id,collab?body.text:body.body,{id:body.client_id,target_kind:target?'agent':'all',target_id:target?.id??'',target_name:target?.name??'모두'});
@@ -219,6 +227,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
      created:m.created,ended:m.created+.01,can_stop:false,result:{text:'요청을 접수했습니다. 체험판에서는 모델을 호출하지 않습니다.'}});
    flows.push({room_id:id,id:'flow-'+body.client_id,worker_task_id:taskId,message_id:m.id,state:'completed'});
   }
+  if(loseReceipt){loseReceipt=false;throw new ApiError(0,'응답을 받지 못했습니다.');}
   return {id:m.id};
  }
  if(method==='GET'&&path.startsWith('/api/rooms/')){

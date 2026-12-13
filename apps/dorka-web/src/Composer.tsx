@@ -1,0 +1,162 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {ActionIcon,Badge,Button,Modal,Stack,Textarea} from '@mantine/core';
+import {IconAdjustmentsHorizontal,IconArrowUp,IconCheck,IconChevronDown,IconChevronRight,IconX} from '@tabler/icons-react';
+import {ApiError} from './api';
+import {characterImage} from './characters';
+import {crewStates,type CrewCardData} from './crew';
+import {assignmentError,type DraftContent,type DraftSession} from './draft';
+import {HistoryReference,useHistoryTitle} from './HistoryPanel';
+import {restoreSelection,selectionFromInput,type Workspace} from './workspace';
+import './composer.css';
+
+const roles={recipient:'담당자',reviewer:'검토자',moderator:'모더레이터'};
+type Role=keyof typeof roles;
+const allRoles=Object.keys(roles) as Role[];
+type Panel=Role|'options'|'retry'|'compare'|'';
+type Props={
+  model:Workspace; draft:DraftSession; crew:CrewCardData[]; mobile:boolean;
+  input:React.RefObject<HTMLTextAreaElement|null>; picker:React.RefObject<HTMLButtonElement|null>;
+  edit:(patch:Partial<DraftContent>)=>void; showTeam:()=>void; showHistory:(id:string)=>void;
+  onExpired:()=>void;
+};
+
+function ReferenceSummary({model,value}:{model:Workspace;value:DraftContent}){
+  const history=useHistoryTitle(model,value.history_chat_id);
+  const task=model.room?.tasks.find(t=>t.id===value.source_task);
+  const message=model.room?.messages.find(m=>m.id===value.source_message);
+  return <small>{value.mode?'참조':'작업용 보관'} · {value.history_chat_id?history:
+    task?.title||message?.body.slice(0,80)||'원문 확인 필요 · '+(value.source_task||value.source_message).slice(-6)}</small>;
+}
+
+export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,showHistory,onExpired}:Props){
+  const [panel,setPanel]=useState<Panel>('');
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState('');
+  const composing=useRef(false);
+  const c=draft.content;
+  const task=c.mode;
+  const selected=crew.find(a=>a.id===c.recipient);
+  const target=task?'담당자':'언급할 에이전트';
+  const missing=task&&!c.recipient;
+  const issue=assignmentError(c,crew.map(a=>a.id));
+  const pending=model.submissions.get(draft.room)?.request.pending?.body;
+  const unsent=pending&&!busy;
+  const ready=!busy&&!pending&&!issue&&!draft.conflict&&!!c.text.trim();
+  const extra=Number(!!c.reviewer)+Number(!!c.moderator);
+  const role=allRoles.find(r=>r===panel);
+  const close=()=>setPanel('');
+  const title=role?(role==='recipient'?target:roles[role])+' 선택':panel==='retry'?'이전 전송 확인':panel==='compare'?'초안 비교':'역할 배정';
+  const name=(id:string)=>crew.find(a=>a.id===id)?.name??(id?'참여 종료':'미지정');
+  const label=c.recipient?name(c.recipient):task?crew.length?'담당자 선택':'작업자 배치':'모두';
+  const pick=()=>crew.length||c.recipient?setPanel('recipient'):showTeam();
+
+  useEffect(()=>{if(input.current)restoreSelection(input.current,draft.content);},[draft,input]);
+  const run=async(action:()=>Promise<unknown>)=>{
+    if(busy)return;
+    setBusy(true);setNotice('');
+    try{await action();}
+    catch(error){
+      if(error instanceof ApiError&&(error.status===401||error.code==='account_changed'))onExpired();
+      else setNotice(error instanceof Error?error.message:'처리하지 못했습니다.');
+    }finally{setBusy(false);}
+  };
+  const send=()=>{
+    if(!composing.current&&ready)void run(()=>model.submit());
+    else if(missing&&!composing.current)picker.current?.focus();
+  };
+  const assign=(r:Role,id:string)=>{
+    setNotice('');edit({[r]:id});setPanel(r==='recipient'?'':'options');
+  };
+  const change=(patch:Partial<DraftContent>)=>{setNotice('');edit(patch);};
+  const update=(el:HTMLTextAreaElement)=>{
+    const next=selectionFromInput(el);
+    if(next.text!==c.text||next.selection_start!==c.selection_start||next.selection_end!==c.selection_end||next.reversed!==c.reversed)change(next);
+  };
+  const details=(value:DraftContent)=> <div className="compose-summary">
+    <strong>{value.mode?'작업 요청 · '+name(value.recipient):'대화 · 모두에게 공개'+(value.recipient?' · '+name(value.recipient)+' 언급':'')}</strong>
+    {value.mode&&value.reviewer&&<small>검토자 · {name(value.reviewer)}</small>}
+    {value.mode&&value.moderator&&<small>모더레이터 · {name(value.moderator)}</small>}
+    {(value.history_chat_id||value.source_message||value.source_task)&&<ReferenceSummary key={value.history_chat_id} value={value} model={model}/>}
+    <p>{value.text||'내용 없음'}</p>
+  </div>;
+  return <div className="composer-zone"><div className="chat-column">
+    {unsent&&<button className="compose-warning" onClick={()=>setPanel('retry')}>전송 결과 미확인 · 내용 확인<IconChevronRight size={16}/></button>}
+    {draft.error&&<button className="compose-warning" disabled={busy} title={draft.error} onClick={()=>void run(async()=>{
+      if(draft.conflict){await draft.inspectConflict();setPanel('compare');}
+      else await draft.flush();
+    })}>{draft.conflict?'다른 화면에서 변경됨 · 초안 비교':'초안 저장 실패 · 다시 저장'}<IconChevronRight size={16}/></button>}
+    {!unsent&&!draft.error&&(notice||issue&&!missing)&&<div className="compose-warning" role="alert">{notice||issue}</div>}
+    <div className="composer-box">
+      {task&&c.history_chat_id&&<HistoryReference key={c.history_chat_id} id={c.history_chat_id} model={model}
+        active open={()=>showHistory(c.history_chat_id)} remove={()=>change({history_chat_id:''})}/>}
+      {task&&(c.source_message||c.source_task)&&<div className="history-reference"><Badge color="gray">기존 메시지·작업 참조</Badge>
+        <ActionIcon variant="subtle" aria-label="기존 참조 해제" size={44} onClick={()=>change({source_message:'',source_task:''})}><IconX size={18}/></ActionIcon></div>}
+      {!task&&<div className="compose-scope"><span>모두에게 공개{c.recipient?' · '+name(c.recipient)+' 언급':''}</span>
+        {(c.history_chat_id||c.source_message||c.source_task)&&<small>작업용 보관</small>}</div>}
+      <Textarea ref={input} className="composer-input" aria-label="요청 작성" variant="unstyled" placeholder={task?'어떤 작업을 맡길까요?':'메시지를 입력하세요…'}
+        autosize minRows={mobile?1:2} maxRows={mobile?4:7} maxLength={6000} value={c.text}
+        onChange={e=>update(e.currentTarget)} onSelect={e=>update(e.currentTarget)}
+        onScroll={e=>{if(e.currentTarget.scrollTop!==draft.content.scroll)edit({scroll:e.currentTarget.scrollTop});}}
+        onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}}
+        onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.nativeEvent.isComposing&&!composing.current&&e.keyCode!==229){e.preventDefault();send();}}}/>
+      <div className="compose-actions">
+        <div className="compose-modes" role="group" aria-label="메시지 종류">
+          <button aria-label="일반 대화" aria-pressed={!task} onClick={()=>change({mode:false})}>대화</button>
+          <button aria-label="작업 요청" aria-pressed={task} onClick={()=>change({mode:true})}>작업</button>
+        </div>
+        <button ref={picker} className="compose-target" data-required={missing&&!!c.text.trim()} onClick={pick}
+          aria-label={c.recipient||!task?target+' 변경 · '+label:label} title={label} aria-haspopup="dialog">
+          {selected&&<span className="task-portrait"><img src={characterImage(selected.character)} alt=""/></span>}
+          <span>{missing?<>{crew.length?'담당자':'작업자'}<span className="compose-verb">{crew.length?' 선택':' 배치'}</span></>:label}</span><IconChevronDown size={14}/>
+        </button>
+        {task&&<button className="compose-roles" aria-label="작성 옵션" aria-haspopup="dialog" title="검토자와 모더레이터" onClick={()=>setPanel('options')}>
+          <IconAdjustmentsHorizontal size={20}/>{extra>0&&<small>{extra}</small>}
+        </button>}
+        <ActionIcon aria-label={task?'작업 요청 보내기':'메시지 보내기'} title={issue||undefined} loading={busy} disabled={!ready} onClick={send}><IconArrowUp size={20}/></ActionIcon>
+      </div>
+    </div>
+    {!mobile&&<div className="composer-hint">{draft.conflict?'초안 비교 필요':draft.error?'초안 저장 실패':draft.saving?'초안 저장 중':draft.dirty?'초안 저장 대기':'초안 저장됨'} · Ctrl+Enter로 전송</div>}
+  </div>
+  <Modal opened={!!panel} onClose={close} title={title} centered size="sm" closeButtonProps={{'aria-label':'닫기'}}>
+    <div className="compose-panel">
+      {panel==='options'&&<>
+        {allRoles.map(r=><button key={r} className="compose-role" onClick={()=>setPanel(r)}>
+          <strong>{roles[r]}</strong><span>{name(c[r])}</span><IconChevronRight size={18}/>
+        </button>)}
+        <Button onClick={close}>완료</Button>
+      </>}
+      {role&&<>
+        {(c[role]||!task)&&<button className="compose-role" onClick={()=>assign(role,'')}>
+          {task?roles[role]+' 선택 해제':'언급 없이 모두에게'}
+        </button>}
+        {crew.map(a=>{
+          const taken=task&&allRoles.find(r=>role!==r&&c[r]===a.id);
+          return <button key={a.id} aria-pressed={c[role]===a.id} disabled={!!taken} className="worker-option" onClick={()=>assign(role,a.id)}>
+            <span className="task-portrait"><img alt="" src={characterImage(a.character)}/></span>
+            <span className="worker-option-name"><strong>{a.name}</strong><small>{a.role} · {a.provider}</small></span>
+            {c[role]===a.id?<IconCheck size={19}/>:<span data-status={taken?'taken':a.state}>{taken?roles[taken]+' 배정됨':crewStates[a.state].label}</span>}
+          </button>;
+        })}
+        {!crew.length&&<Button onClick={()=>{close();showTeam();}}>작업자 배치</Button>}
+      </>}
+      {panel==='retry'&&pending&&<Stack gap={12}>
+        {details({...c,text:String(pending.text??pending.body),recipient:String(pending.agent_id??pending.target_id??''),
+          mode:!!pending.agent_id,reviewer:String(pending.reviewer_id??''),moderator:String(pending.moderator_id??''),
+          history_chat_id:String(pending.history_chat_id??''),source_message:String(pending.source_message_id??''),source_task:String(pending.source_task_id??'')})}
+        <span>이미 접수됐다면 중복으로 등록되지 않습니다. 이후에 작성한 내용은 남습니다.</span>
+        <Button disabled={busy} onClick={()=>{close();void run(()=>model.submit(String(pending.client_id)));}}>같은 내용으로 재시도</Button>
+      </Stack>}
+      {panel==='compare'&&draft.remote&&<Stack gap={8}>
+        <strong>이 화면</strong>{details(c)}
+        <strong>다른 화면</strong>{details(draft.remote.content)}
+        <span>선택한 초안만 남습니다.</span>
+        <Button onClick={()=>{close();void run(()=>draft.keepLocal());}}>내 내용으로 저장</Button>
+        <Button variant="default" onClick={()=>{
+          draft.useRemote();close();setNotice('');
+          requestAnimationFrame(()=>{if(input.current&&model.draft===draft)restoreSelection(input.current,draft.content);});
+        }}>다른 화면의 내용 사용</Button>
+      </Stack>}
+    </div>
+  </Modal>
+  </div>;
+}

@@ -1,7 +1,7 @@
 import {ApiError} from './api.ts';
 import type {Transport,State,Room,Message} from './api.ts';
 import {earlierRange,mergeMessages,readRange} from './messages.ts';
-import {DraftSession,Submission} from './draft.ts';
+import {assignmentError,DraftSession,Submission} from './draft.ts';
 import type {DraftContent} from './draft.ts';
 
 // One instance and transport per authenticated identity. Never retarget its owner.
@@ -171,37 +171,44 @@ export class Workspace {
     for(const draft of this.drafts.values())if(draft.dirty&&!await draft.flush())return false;
     return true;
   }
-  async submit(){
+  async submit(retryId?:string){
     const selected=this.selected;
     if(this.sending.has(selected))throw new Error('요청을 전송하고 있습니다.');
     this.sending.add(selected);
-    try{return await this.performSubmit();}finally{this.sending.delete(selected);}
+    try{return await this.performSubmit(retryId);}finally{this.sending.delete(selected);}
   }
-  private async performSubmit(){
+  private async performSubmit(retryId?:string){
     const room=this.selected;const draft=this.draft;
     if(!draft?.loaded||!room)throw new Error('대화를 먼저 선택하세요.');
     let submission=this.submissions.get(room);
-    if(!submission){
-      if(!draft.content.text.trim())throw new Error('요청 내용을 입력하세요.');
+    if(submission||retryId!==undefined){
+      if(!retryId||submission?.request.pending?.body.client_id!==retryId)
+        throw new Error('이전 전송 내용을 먼저 확인하세요.');
+    }else{
+      const c=draft.content,generation=draft.generation,nav=this.navigation;
+      if(!c.text.trim())throw new Error('요청 내용을 입력하세요.');
       if(!await draft.flush())throw new Error(draft.error||'초안을 먼저 저장해 주세요.');
-      const c=draft.content;
-      if(c.mode&&!c.recipient)throw new Error('담당자를 선택하세요.');
+      if(this.draft!==draft||this.navigation!==nav||this.room?.room.id!==room||draft.generation!==generation)
+        throw new Error('저장 중 대화나 초안이 바뀌어 보내지 않았습니다. 다시 확인하세요.');
+      const issue=assignmentError(c,this.room.members.filter(m=>m.kind==='agent').map(m=>m.profile.id));
+      if(issue)throw new Error(issue);
       const body=c.mode?{text:c.text,agent_id:c.recipient,reviewer_id:c.reviewer,moderator_id:c.moderator,
         source_message_id:c.source_message,source_task_id:c.source_task,history_chat_id:c.history_chat_id}:
         {body:c.text,target_kind:c.recipient?'agent':'all',target_id:c.recipient};
       const request=new Submission();
       request.begin('POST',`/api/rooms/${room}/${c.mode?'collaborations':'messages'}`,body,crypto.randomUUID());
-      submission={request,generation:draft.generation};this.submissions.set(room,submission);
+      submission={request,generation};this.submissions.set(room,submission);
     }
+    const task=submission.request.pending!.path.endsWith('/collaborations');
     try{
       await submission.request.send(this.api);
       // A late receipt may clear only the exact draft that was sent, never later edits.
-      if(draft.generation===submission.generation){
-        draft.edit({text:'',selection_start:0,selection_end:0,reversed:false,scroll:0,source_message:'',source_task:'',history_chat_id:''});
+      if(this.drafts.get(room)===draft&&draft.generation===submission.generation){
+        draft.edit({text:'',selection_start:0,selection_end:0,reversed:false,scroll:0,...(task?{source_message:'',source_task:'',history_chat_id:''}:{})});
         await draft.flush();
       }
     }finally{
-      if(!submission.request.pending)this.submissions.delete(room);
+      if(!submission.request.pending&&this.submissions.get(room)===submission)this.submissions.delete(room);
       this.notify();
     }
     await this.refreshAfterWrite();
