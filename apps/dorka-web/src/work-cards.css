@@ -58,24 +58,6 @@
 .work-card .card-action {position:absolute; right:16px; top:50%; transform:translateY(-50%); min-height:44px; border-radius:10px}
 .work-card[data-tone=orange] .card-action {background:#ffd193; border-color:#ffd193; color:#35200b; font-weight:600}
 .card-action:hover {filter:brightness(1.16)}
-.history-panel .history-library {grid-template-columns:minmax(244px,2fr) minmax(0,3fr)}
-.project-card {padding:12px; margin-bottom:8px; background:#122335}
-.history-library nav .project-browse {display:grid; padding:0; min-height:48px; width:100%; gap:4px}
-.history-library nav .project-browse .card-heading {width:100%}
-.history-library .project-browse .card-heading strong {white-space:normal; overflow-wrap:anywhere}
-.history-library nav .project-room .card-action {min-height:36px; padding:0 10px; font-size:13px; justify-content:center; background:#253e54; border:1px solid #436077}
-.project-room {display:grid; gap:8px; margin-top:8px}
-.history-chat-copy {display:grid; gap:4px; min-width:0}
-.history-chat-copy strong {font-size:14px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.history-chat-copy small,.history-chat-action {font-size:12px; color:#bdcede}
-.history-chat-action {flex-shrink:0; color:#8ee5d2}
-.history-panel .history-chat {border:1px solid #344c62; margin-bottom:8px; min-height:72px; padding:12px}
-.history-panel .history-chat.active {border-color:#62d6c0; background:#1b3544}
-html[data-style=ship] .mantine-Modal-body .history-panel .mantine-Button-root:not(.history-primary) {width:auto; min-width:0; flex-shrink:0; font-size:13px}
-@media(max-width:660px) {
-  .history-panel .history-library {grid-template-columns:minmax(0,1fr)}
-  .history-panel .history-library nav {max-height:208px; border-right:none; padding-right:0}
-}
 @media(min-width:900px) {
   .work-detail {grid-template-columns:40px minmax(0,max-content) minmax(0,1fr) auto auto; gap:4px 12px; min-height:86px}
   .task-meta {display:contents}
@@ -97,6 +79,5 @@ html[data-style=ship] .mantine-Modal-body .history-panel .mantine-Button-root:no
   .task-link {grid-row:1; padding-left:4px}
   .task-link span {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
   .task-title,.work-detail .card-summary {grid-column:1/-1}
-  .history-library nav .project-room .card-action {min-height:44px}
   .chat-card {padding:10px 12px}
 }

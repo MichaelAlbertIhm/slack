@@ -7,7 +7,7 @@ import type {Auth,Task,Transport} from './api';
 import {Workspace,restoreSelection,selectionFromInput} from './workspace';
 import {LayoutLayers} from './LayoutLayers';
 import {CodexSettings} from './CodexSettings';
-import {HistoryPanel} from './HistoryPanel';
+import {HistoryPanel,HistoryReference} from './HistoryPanel';
 import {TaskPanel} from './TaskPanel';
 import shipDeck from './assets/ship-deck-v1.png';
 import {CrewCards} from './CrewCards';
@@ -176,8 +176,8 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
       {!room&&<div className="empty-state"><Title order={3}>함께 일할 작업실을 만드세요</Title><Text size="sm" c="dimmed">대화와 요청 초안이 계정별로 보관됩니다.</Text><Button mt={16} onClick={()=>setNewRoom(true)}>작업실 만들기</Button></div>}
       {room&&!room.messages.length&&!room.tasks.length&&<div className="room-start">
         {agents.length?<span className="start-crew" aria-hidden>{agents.slice(0,3).map(a=><img key={a.id} src={characterImage(a.character_id)} alt=""/>)}</span>:<IconUsers size={32} aria-hidden/>}
-        <Text fw={600}>{draft?.content.history_chat_id?'이전 대화를 참조합니다':agents.length?'첫 대화를 시작하세요':'함께 일할 에이전트를 선택하세요'}</Text>
-        {draft?.content.history_chat_id&&<Text size="sm" c="dimmed">작업 요청에 이전 기록의 일부가 함께 전달됩니다.</Text>}
+        <Text fw={600}>{draft?.content.history_chat_id&&draft.content.mode?'이전 대화를 참조합니다':agents.length?'첫 대화를 시작하세요':'함께 일할 에이전트를 선택하세요'}</Text>
+        {draft?.content.history_chat_id&&draft.content.mode&&<Text size="sm" c="dimmed">아래에서 첨부할 내용을 확인하세요.</Text>}
         {!agents.length?<Button leftSection={<IconPlus size={18}/>} onClick={()=>setTeam(true)}>작업자 배치</Button>
          :recipientMissing&&agents.length===1?<Button onClick={()=>agentAction(agents[0].id)}>{agents[0].name}에게 요청 작성</Button>
          :recipientMissing?<Button onClick={pickWorker}>담당자 선택</Button>
@@ -189,7 +189,8 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     {draft?.loaded&&<div className="composer-zone"><div className="chat-column">
       {(draft.error||draft.conflict)&&<Alert color="orange" title="초안을 저장하지 못했습니다"><Text size="sm">{draft.error}</Text>{draft.conflict?<Button variant="default" onClick={()=>void run(()=>draft.inspectConflict())}>저장된 초안과 비교</Button>:<Button variant="default" onClick={()=>void run(()=>draft.flush())}>저장 재시도</Button>}</Alert>}
       {draft.remote&&<Alert color="orange" title="다른 화면의 초안"><pre className="live-json">{draft.remote.content.text}</pre><Group><Button onClick={()=>{draft.useRemote();if(composer.current)requestAnimationFrame(()=>restoreSelection(composer.current!,draft.content));}}>저장된 내용 사용</Button><Button variant="default" onClick={()=>void run(()=>draft.keepLocal())}>내 내용으로 저장</Button></Group></Alert>}
-      <div className="composer-box">{draft.content.history_chat_id&&<div className="history-reference"><Button variant="light" size="xs" color="gray" onClick={()=>{setHistoryReference(draft.content.history_chat_id);setHistoryOpen(true);}}>과거 대화 · {draft.content.mode?'작업 요청에 참조':'작업 요청에서만 사용'}</Button><ActionIcon variant="subtle" aria-label="과거 대화 참조 해제" onClick={()=>edit({history_chat_id:''})}>×</ActionIcon></div>}{(draft.content.source_message||draft.content.source_task)&&<div className="history-reference"><Badge color="gray">기존 메시지·작업 참조</Badge><ActionIcon variant="subtle" aria-label="기존 참조 해제" onClick={()=>edit({source_message:'',source_task:''})}>×</ActionIcon></div>}<Textarea ref={composer} className="composer-input" aria-label="요청 작성" variant="unstyled" placeholder={draft.content.mode?"어떤 작업을 맡길까요?":"메시지를 입력하세요…"} autosize minRows={mobile?1:2} maxRows={mobile?4:7} maxLength={6000} value={draft.content.text}
+      <div className="composer-box">{draft.content.history_chat_id&&<HistoryReference key={draft.content.history_chat_id} id={draft.content.history_chat_id} model={model}
+        active={draft.content.mode} open={()=>{setHistoryReference(draft.content.history_chat_id);setHistoryOpen(true);}} remove={()=>edit({history_chat_id:''})}/>}{(draft.content.source_message||draft.content.source_task)&&<div className="history-reference"><Badge color="gray">기존 메시지·작업 참조</Badge><ActionIcon variant="subtle" aria-label="기존 참조 해제" onClick={()=>edit({source_message:'',source_task:''})}>×</ActionIcon></div>}<Textarea ref={composer} className="composer-input" aria-label="요청 작성" variant="unstyled" placeholder={draft.content.mode?"어떤 작업을 맡길까요?":"메시지를 입력하세요…"} autosize minRows={mobile?1:2} maxRows={mobile?4:7} maxLength={6000} value={draft.content.text}
         onChange={e=>edit(selectionFromInput(e.currentTarget))} onSelect={e=>{const change=selectionFromInput(e.currentTarget);if(change.selection_start!==draft.content.selection_start||change.selection_end!==draft.content.selection_end||change.reversed!==draft.content.reversed)edit(change);}}
         onScroll={e=>{if(e.currentTarget.scrollTop!==draft.content.scroll)edit({scroll:e.currentTarget.scrollTop});}}
         onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}}

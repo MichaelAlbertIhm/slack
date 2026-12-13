@@ -86,6 +86,39 @@ def test_discover_preview_import_repeat_and_reopen(world,tmp_path):
         assert 'SECRET' not in ''.join(r[0] for r in c.execute('SELECT body FROM history_chats'))
 
 
+def test_history_title_search_is_owner_scoped_and_paged(world,tmp_path):
+    sources(world,tmp_path)
+    user,other=world[1][1:3]
+    scan=job(user,'/api/history/scan',{'provider':'codex'})
+    cid=scan['result']['candidates'][0]['id']
+    item=job(user,'/api/history/import',{'candidate_ids':[cid]})['result']['imported'][0]
+    with world[0].state.store.db(True) as db:
+        for i in range(53):
+            db.execute('''INSERT INTO history_chats
+                SELECT ?,owner,project_id,?,provider,source_session,?,body,1000,source_path
+                FROM history_chats WHERE id=?''',
+                (f'{i:032x}',f'test-{i}',f'케이스 {i:02} 100%_A',item['id']))
+    url='/api/history/projects'
+    params={'q':'100%_a','search_chats':'true'}
+    first=user.get(url,params=params).json()
+    assert first['match_total']==53 and first['total']==0
+    assert set(first['matches'][0])=={'id','title','provider','project_id','project_name'}
+    assert other.get(url,params=params).json()['match_total']==0
+    assert user.get(url,params={'q':'SECRET','search_chats':'true'}).json()['match_total']==0
+    assert 'matches' not in user.get(url,params={'q':'케이스'}).json()
+    found=[]
+    for offset in [0,25,50]:
+        hits=user.get(url,params={**params,'chat_offset':offset}).json()['matches']
+        found.extend(h['id'] for h in hits)
+    assert len(found)==len(set(found))==53
+    project=url+'/'+item['project_id']
+    assert user.get(project,params={'q':'케이스','offset':50}).json()['total']==53
+    assert len(user.get(project,params={'q':'케이스','offset':50}).json()['chats'])==3
+    assert user.get(project,params={'q':'케이스 09'}).json()['total']==1
+    assert other.get(project,params={'q':'케이스'}).status_code==404
+    assert user.get(project,params={'q':'x'*201}).status_code==422
+
+
 def test_owner_isolation_and_onboarding(world,tmp_path):
     sources(world,tmp_path); owner,other=world[1][1:3]
     scan=job(owner,'/api/history/scan',{'provider':'all'}); cid=scan['result']['candidates'][0]['id']
@@ -114,6 +147,23 @@ def test_changed_source_is_rejected_then_rescan_updates_same_chat(world,tmp_path
     assert second==first
     chat=client.get('/api/history/chats/'+first['id']).json()
     assert chat['body']['messages'][-1]['text']=='추가 요청'
+
+
+def test_attachment_preview_includes_the_tail_and_summary_is_private(world,tmp_path):
+    path=sources(world,tmp_path)[0]
+    owner,other=world[1][1:3]
+    write(path,codex()+[{'type':'event_msg','payload':{'type':'user_message','message':f'Message #{i}'}} for i in range(81)])
+    cid=job(owner,'/api/history/scan',{'provider':'codex'})['result']['candidates'][0]['id']
+    saved=job(owner,'/api/history/import',{'candidate_ids':[cid]})['result']['imported'][0]
+    path='/api/history/chats/'+saved['id']
+    data=owner.get(path).json()
+    assert len(data['body']['messages'])==40 and data['total']==83
+    assert 'Message #80' in data['reference'] and 'Message #75' not in data['reference']
+    assert 'SECRET' not in data['reference']
+    assert data['reference']==owner.get(path+'?offset=40').json()['reference']
+    assert owner.get(path+'?summary_only=true').json()=={k:data[k] for k in ('id','title','provider')}
+    assert other.get(path+'?summary_only=true').status_code==404
+    assert len(world[0].state.store.history.excerpt([{'role':'user','text':'가'*5000}]))==4000
 
 
 def test_bounded_public_text_and_partial_tail(tmp_path):

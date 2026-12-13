@@ -280,34 +280,57 @@ class History:
             return self.start(user['id'], 'import', list(dict.fromkeys(body.candidate_ids)))
 
         @app.get('/api/history/projects')
-        def projects(q: str=Query('',max_length=200),offset: int=Query(0,ge=0),user=Depends(actor)):
+        def projects(q: str=Query('',max_length=200),offset: int=Query(0,ge=0),
+                     search_chats: bool=False, chat_offset: int=Query(0,ge=0),user=Depends(actor)):
             with store.db() as c:
                 clause='p.owner=? AND (?=\'\' OR instr(lower(r.name || char(10) || p.path),lower(?))>0)'
                 args=(user['id'],q,q)
                 total=c.execute('SELECT count(*) FROM history_projects p JOIN rooms r ON r.id=p.room_id WHERE '+clause,args).fetchone()[0]
                 rows=c.execute('''SELECT p.*,r.name,(SELECT count(*) FROM history_chats h WHERE h.project_id=p.id AND h.owner=p.owner) chat_count
                     FROM history_projects p JOIN rooms r ON r.id=p.room_id WHERE '''+clause+' ORDER BY r.created DESC,p.id LIMIT 50 OFFSET ?',(*args,offset)).fetchall()
-            return {'projects':[dict(r) for r in rows],'total':total,'offset':offset}
+                result = {'projects':[dict(r) for r in rows],'total':total,'offset':offset}
+                if search_chats and q:
+                    # Search only imported public titles. A hit never loads the transcript.
+                    scope = ''' FROM history_chats h
+                        JOIN history_projects p ON p.id=h.project_id AND p.owner=h.owner
+                        JOIN rooms r ON r.id=p.room_id
+                        WHERE h.owner=? AND instr(lower(h.title),lower(?))>0'''
+                    params = (user['id'],q)
+                    result['match_total'] = c.execute('SELECT count(*)'+scope,params).fetchone()[0]
+                    matches = c.execute('''SELECT h.id,h.title,h.provider,h.project_id,
+                        r.name project_name''' + scope + ' ORDER BY h.imported DESC,h.id LIMIT 25 OFFSET ?',
+                        (*params,chat_offset)).fetchall()
+                    result['matches'] = [dict(hit) for hit in matches]
+            return result
 
         @app.get('/api/history/projects/{pid}')
-        def project(pid: str, offset: int = Query(0, ge=0), user=Depends(actor)):
+        def project(pid: str, offset: int = Query(0, ge=0), q: str = Query('', max_length=200), user=Depends(actor)):
             with store.db() as c:
                 row = self.owned(c, 'history_projects', pid, user['id'])
-                chats = c.execute('SELECT id,title,provider,imported FROM history_chats WHERE project_id=? AND owner=? ORDER BY imported DESC LIMIT 50 OFFSET ?', (pid,user['id'],offset)).fetchall()
-                total = c.execute('SELECT count(*) FROM history_chats WHERE project_id=? AND owner=?', (pid,user['id'])).fetchone()[0]
+                scope = ' FROM history_chats WHERE project_id=? AND owner=? AND instr(lower(title),lower(?))>0'
+                params = (pid,user['id'],q)
+                chats = c.execute('SELECT id,title,provider,imported'+scope+' ORDER BY imported DESC,id LIMIT 50 OFFSET ?',
+                                  (*params,offset)).fetchall()
+                total = c.execute('SELECT count(*)'+scope,params).fetchone()[0]
             return {**dict(row), 'chats': [dict(r) for r in chats], 'total': total, 'offset': offset}
 
         @app.get('/api/history/chats/{cid}')
-        def chat(cid: str, offset: int = Query(0, ge=0), user=Depends(actor)):
+        def chat(cid: str, offset: int = Query(0, ge=0), summary_only: bool = False, user=Depends(actor)):
             with store.db() as c:
+                if summary_only:
+                    summary = c.execute('SELECT id,title,provider FROM history_chats WHERE id=? AND owner=?',
+                                        (cid,user['id'])).fetchone()
+                    if not summary:
+                        raise HTTPException(404, '내 계정의 가져오기 항목을 찾을 수 없습니다.')
+                    return dict(summary)
                 row = self.owned(c, 'history_chats', cid, user['id'])
                 project = self.owned(c, 'history_projects', row['project_id'], user['id'])
             body = json.loads(row['body'])
             messages = body.pop('messages')
-            excerpt = messages[:1] + messages[-5:] if len(messages)>6 else messages
-            context = '\n\n'.join(f"[{m['role']}] {m['text']}" for m in excerpt)[:4000]
+            context = self.excerpt(messages)
             return {**dict(row), 'body': {**body, 'messages': messages[offset:offset+40]},
                     'total': len(messages), 'offset': offset, 'room_id': project['room_id'],
+                    'reference': self.reference(row, messages),
                     'context': f"[가져온 과거 대화 · 실행 재개 아님 · {row['provider']}]\n{context}\n\n다음 요청: "}
 
         @app.post('/api/history/onboarding/complete')
@@ -315,6 +338,16 @@ class History:
             with store.db(True) as c:
                 c.execute('INSERT OR REPLACE INTO onboarding VALUES(?,1,?)', (user['id'], time.time()))
             return {'message': '작업실을 시작합니다.'}
+
+    @staticmethod
+    def excerpt(messages):
+        selected = messages[:1] + messages[-5:] if len(messages)>6 else messages
+        return '\n\n'.join(f"[{m['role']}] {m['text']}" for m in selected)[:4000]
+
+    @classmethod
+    def reference(cls, source, messages):
+        header = f"[읽기 전용 과거 대화 · 실행 재개 아님 · {source['provider']} · {source['title']}]\n"
+        return header + cls.excerpt(messages)
 
     @staticmethod
     def owned(c, table, identifier, owner):

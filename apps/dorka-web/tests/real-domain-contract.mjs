@@ -66,6 +66,9 @@ try{
  await settle();assert.equal(history.candidates.length,1);history.choose(history.candidates[0].id,true);
  await history.start('import');await settle();await history.projectsPage('sample');assert.equal(history.projects.length,1);
  await history.project(history.projects[0].id);await history.read(history.chats[0].id);
+ assert.ok(history.chat.reference.includes('검토 결과입니다.'));
+ const ref=await client.request('GET','/api/history/chats/'+history.chat.id+'?summary_only=true');
+ assert.deepEqual(Object.keys(ref).sort(),['id','provider','title']);
  await next.selectRoom(history.chat.room_id);next.draft.edit({text:'새 요청만 작성',recipient:setup.deployed});
  await client.request('POST',`/api/rooms/${next.selected}/members`,{kind:'agent',participant_id:setup.deployed});
  await history.prepare();assert.equal(next.draft.content.text,'새 요청만 작성');assert.equal(next.draft.content.history_chat_id,history.chat.id);
@@ -77,6 +80,7 @@ try{
  assert.equal(evidence.providers[0].turns,2);assert.equal(evidence.providers[0].decisions.length,2);
  const context=JSON.stringify(evidence.providers[0].inputs[1]);
  assert.ok(context.includes('검토 결과입니다.'));assert.ok(context.includes('새 요청만 작성'));
+ assert.ok(context.includes(JSON.stringify(history.chat.reference).slice(1,-1)),'Provider input must contain the preview verbatim');
  assert.ok(!context.includes('SECRET'),'Private/system/tool transcript content must not enter the provider request');
  await client.request('POST','/api/auth/logout');await auth.request('POST','/api/auth/google/start');
  const saved=new TaskArchive(client,me.id,next.selected);await saved.select(completed);

@@ -32,3 +32,64 @@ test('uncertain job start recovers the receipt without repeating POST',async()=>
 test('selection is independent of filtered rows and bounded at 30',()=>{
  const {h}=fixture();for(let i=0;i<30;i++)h.choose(String(i),true);assert.throws(()=>h.choose('overflow',true));h.choose('0',false);h.choose('overflow',true);assert.equal(h.selected.size,30);
 });
+test('search across titles and project-specific pages keep separate cursors',async()=>{
+ const {w,h}=fixture(),urls=[];
+ w.api.request=async(_,path)=>{
+  const url=new URL(path,'https://example.test');urls.push(url);
+  if(url.pathname.endsWith('/p'))return {chats:[{id:url.searchParams.get('offset')}],total:2};
+  return {projects:[{id:'p'}],total:1,matches:[{id:url.searchParams.get('chat_offset')??'0'}],match_total:2};
+ };
+ await h.projectsPage('대화 & 설정');
+ await h.moreMatches();
+ assert.deepEqual(h.matches.map(x=>x.id),['0','1']);
+ assert.equal(urls[1].searchParams.get('q'),'대화 & 설정');
+ await h.project('p',false,'검토');await h.project('p',true);
+ assert.equal(urls[3].searchParams.get('q'),'검토');
+ assert.deepEqual(h.chats.map(x=>x.id),['0','1']);
+});
+test('new search or closed view discards stale projects and conversations',async()=>{
+ const {w,h}=fixture();
+ let finish;
+ w.api.request=async(_,path)=>path.includes('earlier')?new Promise(resolve=>{finish=resolve;}):{projects:[{id:'new'}],total:1};
+ const earlier=h.projectsPage('earlier');
+ await h.projectsPage('later');
+ finish({projects:[{id:'ignored'}],total:1});await earlier;
+ assert.equal(h.projects[0].id,'new');
+ assert.equal(h.chat,null);
+ const load=h.project('earlier');h.resetView();
+ finish({chats:[{id:'ignored'}],total:1});await load;
+ assert.equal(h.chats.length,0);
+});
+test('a conflicting draft stays in its original room without a visible switch',async()=>{
+ const {w,h}=fixture();
+ await w.selectRoom('b');w.draft.edit({history_chat_id:'previous'});
+ await w.selectRoom('a');w.draft.edit({text:'이 방에서 계속'});
+ await assert.rejects(h.prepare(),/다른 참조/);
+ assert.equal(w.selected,'a');assert.equal(w.draft.content.text,'이 방에서 계속');
+});
+test('wrong page cannot overwrite an existing read-only transcript',async()=>{
+ const {w,h}=fixture();
+ const first={id:'chat',offset:0,total:2,body:{messages:[{role:'user',text:'첫 글'}]}};
+ w.api.request=async()=>first;
+ await h.read('chat');
+ await assert.rejects(h.read('chat',true),/다시 열어/);
+ assert.equal(h.chat.body.messages.length,1);
+});
+test('a completed import cannot reset an active reader or clear later selections twice',async()=>{
+ const {w,h}=fixture();
+ const requests=w.api.request;
+ w.api.request=async(method,path)=>path.includes('/jobs/')?{id:'finished',kind:'import',status:'completed',result:{failures:[{id:'skip'}]}}:requests(method,path);
+ h.choose('ok',true);h.choose('skip',true);
+ await h.poll('finished');
+ assert.equal(h.chat.id,'chat');assert.deepEqual([...h.selected],['skip']);
+ h.choose('later',true);await h.poll('finished');
+ assert.deepEqual([...h.selected],['skip','later']);
+});
+test('re-importing the same conversation cannot mix old and new pages',async()=>{
+ const {w,h}=fixture();
+ w.api.request=async()=>({id:'chat',imported:10,offset:0,total:2,body:{messages:[{role:'user',text:'이전'}]}});
+ await h.read('chat');
+ w.api.request=async()=>({id:'chat',imported:20,offset:1,total:2,body:{messages:[{role:'user',text:'이후'}]}});
+ await assert.rejects(h.read('chat',true),/변경/);
+ assert.equal(h.chat.body.messages.length,1);
+});

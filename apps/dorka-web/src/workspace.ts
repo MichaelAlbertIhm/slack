@@ -30,7 +30,7 @@ export class Workspace {
     }
     this.notify();
   }
-  async selectRoom(id:string){
+  async selectRoom(id:string,beforeSwitch?:(content:Readonly<DraftContent>)=>void){
     if(this.busy)return false;
     this.busy=true;this.notify();
     try{
@@ -40,6 +40,7 @@ export class Workspace {
       if(!draft){draft=new DraftSession(this.api,this.owner,id,()=>this.notify());this.drafts.set(id,draft);}
       const [room]=await Promise.all([this.api.request<Room>('GET',`/api/rooms/${id}`),draft.loaded?Promise.resolve():draft.load()]);
       if(nav!==this.navigation)return false;
+      beforeSwitch?.(draft.content);
       this.selected=id;this.room=room;this.error='';return true;
     }finally{this.busy=false;this.notify();}
   }

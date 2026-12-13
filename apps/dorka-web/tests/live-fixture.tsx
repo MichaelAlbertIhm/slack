@@ -43,7 +43,13 @@ function summary(room:typeof rooms[number]){
 const historyProjects:any[]=[];let historyJob:any=null;
 if(preview||location.search.includes('cards'))historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',room_id:'b',chat_count:1});
 const historyCandidate={id:'fixture-candidate',title:'프로젝트 설계 검토',provider:'codex',project_path:'C:/fixture/dorka'};
+const library=[{id:'fixture-chat',title:historyCandidate.title,provider:'codex',project_id:'fixture-project',project_name:'Dorka 프로젝트'}];
+if(location.search.includes('many')){
+ for(let i=2;i<=65;i++)library.push({...library[0],id:'fixture-chat-'+i,title:'모바일 작업 '+i,provider:i%2?'codex':'claude'});
+ if(historyProjects[0])historyProjects[0].chat_count=library.length;
+}
 const historyMessages=[{role:'user',text:'작업실 설계를 확인해주세요.'},{role:'assistant',text:'정리된 레이아웃과 상태 표시를 우선 검토했습니다.'}];
+if(location.search.includes('many'))for(let i=3;i<=83;i++)historyMessages.push({role:i%2?'user':'assistant',text:'모바일 테스트 메시지 '+i});
 const makeTransport=(owner:string)=>({request:async(method:string,path:string,body?:any):Promise<any>=>{
  if(path==='/api/auth/status')return {authenticated,me:authenticated?me:null,google:{configured:true,phase:'idle',message:''}};
  if(path==='/api/auth/google/start'){authenticated=true;return {};}
@@ -61,16 +67,30 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  if(method==='POST'&&path.startsWith('/api/approvals/')){const index=approvals.findIndex(a=>a.id===path.split('/')[3]);if(index<0)throw new ApiError(409,'이미 처리됨');const [a]=approvals.splice(index,1);const t=tasks.find(t=>t.id===a.task_id);t.state=body.decision==='approve'?'completed':'stopped';t.result={text:'승인 처리 완료 · 체험판에서는 실제 명령을 실행하지 않습니다.'};return {};}
  if(path.startsWith('/api/history/')){
   if(path.startsWith('/api/history/projects?')){
-   const q=new URLSearchParams(path.split('?')[1]).get('q')?.toLowerCase()??'';
+   const params=new URLSearchParams(path.split('?')[1]);
+   const q=params.get('q')?.toLowerCase()??'',offset=Number(params.get('chat_offset')||0);
    const projects=historyProjects.filter(p=>(p.name+' '+historyCandidate.project_path).toLowerCase().includes(q));
-   return {projects,total:projects.length,offset:0};
+   const hits=historyProjects.length&&params.has('search_chats')&&q?library.filter(chat=>chat.title.toLowerCase().includes(q)):[];
+   return {projects,total:projects.length,offset:0,matches:hits.slice(offset,offset+25),match_total:hits.length};
   }
   if(path==='/api/history/scan'){historyJob={id:'fixture-scan',kind:'scan',status:'completed',progress:1,result:{message:'기록 1개 찾음',candidates:[historyCandidate]}};return {id:historyJob.id};}
   if(path.endsWith('/preview')){historyJob={id:'fixture-preview',kind:'preview',status:'completed',result:{messages:historyMessages,message:'읽기 전용 미리보기'}};return {id:historyJob.id};}
   if(path==='/api/history/import'){if(!historyProjects.length)historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',room_id:'b',chat_count:1});historyJob={id:'fixture-import',kind:'import',status:'completed',result:{imported:[{id:'fixture-chat'}],message:'대화 1개 가져옴'}};return {id:historyJob.id};}
   if(path.includes('/jobs/'))return historyJob;
-  if(path.startsWith('/api/history/projects/'))return {chats:[{id:'fixture-chat',title:historyCandidate.title,provider:'codex'}],total:1,offset:0};
-  if(path.startsWith('/api/history/chats/'))return {id:'fixture-chat',title:historyCandidate.title,provider:'codex',room_id:'b',body:{messages:historyMessages},total:2,offset:0};
+  const params=new URLSearchParams(path.split('?')[1]);
+  const offset=Number(params.get('offset')||0);
+  if(path.startsWith('/api/history/projects/')){
+    const chats=library.filter(c=>c.title.toLowerCase().includes(params.get('q')?.toLowerCase()??''));
+    return {chats:chats.slice(offset,offset+50).map(({id,title,provider})=>({id,title,provider})),total:chats.length,offset};
+  }
+  if(path.startsWith('/api/history/chats/')){
+    const chat=library.find(c=>c.id===path.split('?')[0].split('/').pop());
+    if(!chat)throw new ApiError(404,'기록 없음');
+    if(params.has('summary_only'))return {id:chat.id,title:chat.title,provider:chat.provider};
+    const selected=historyMessages.length>6?[historyMessages[0],...historyMessages.slice(-5)]:historyMessages;
+    const reference='[읽기 전용 과거 대화 · 실행 재개 아님 · '+chat.provider+' · '+chat.title+']\n'+selected.map(m=>'['+m.role+'] '+m.text).join('\n\n').slice(0,4000);
+    return {...chat,reference,room_id:'b',body:{messages:historyMessages.slice(offset,offset+40)},total:historyMessages.length,offset};
+  }
  }
  if(method==='POST'&&path==='/api/connections'){connections.push({id:'fixture-connection',name:body.name,mode:body.mode,cwd:body.cwd,status:'not_checked',account:{}});return {id:'fixture-connection'};}
  if(method==='POST'&&path.endsWith('/refresh')){connections[0].status='connected';connections[0].account={email:'fixture@example.test'};return {status:'connected',account:connections[0].account};}

@@ -25,7 +25,7 @@ export function ProjectCard({project,room,active,disabled,onBrowse,onOpen}:{proj
    <span className="card-summary">가져온 대화 {project.chat_count}개 · 읽기 전용</span>
   </button>
   {room&&<div className="project-room">
-   <span className="card-footer"><ParticipantStack agents={room.participants??[]}/><span>{view?.counts||room.name}</span></span>
+   <span className="card-footer">{!!room.participants?.length&&<ParticipantStack agents={room.participants}/>}<span title={room.name}>{view?.counts||room.name}</span></span>
    <button className="card-action" disabled={disabled} onClick={onOpen}>작업실 열기<IconChevronRight size={14}/></button>
   </div>}
  </article>;

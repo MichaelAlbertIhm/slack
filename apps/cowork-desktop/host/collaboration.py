@@ -121,10 +121,7 @@ class Collaboration:
         if body.history_chat_id:
             source=self.store.history.owned(c,'history_chats',body.history_chat_id,owner)
             data=json.loads(source['body'])
-            messages=data['messages']
-            excerpt=messages[:1]+messages[-5:] if len(messages)>6 else messages
-            content=f"[읽기 전용 과거 대화 · 실행 재개 아님 · {source['provider']} · {source['title']}]\n"
-            content+='\n\n'.join(f"[{m['role']}] {m['text']}" for m in excerpt)[:4000]
+            content=self.store.history.reference(source,data['messages'])
         if body.source_message_id:
             source = c.execute('SELECT * FROM messages WHERE id=? AND room_id=?',(body.source_message_id,rid)).fetchone()
             if not source:

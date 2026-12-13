@@ -2,6 +2,8 @@ import type {Workspace} from './workspace.ts';
 import type {HistoryChat,Candidate,Project} from './api.ts';
 
 export type ChatSummary={id:string;title:string;provider:string};
+export type ChatMatch=ChatSummary & {project_id:string;project_name:string};
+type LibraryPage={projects:Project[];total:number;matches?:ChatMatch[];match_total?:number};
 export type HistoryJob={id:string;kind:string;status:string;progress:number;result:{message?:string;candidates?:Candidate[];limited?:boolean;messages?:{role:string;text:string}[];preview_omitted?:number;imported?:{id:string}[];failures?:{id:string;message:string}[]}};
 
 /** Public, owner-scoped history only. Job receipts survive closing the panel. */
@@ -9,18 +11,51 @@ export class HistoryBrowser {
   workspace:Workspace;
   constructor(workspace:Workspace){this.workspace=workspace;}
   projects:Project[]=[];projectTotal=0;projectQuery='';projectId='';
-  chats:ChatSummary[]=[];chatTotal=0;chat:HistoryChat|null=null;
+  matches:ChatMatch[]=[];matchTotal=0;
+  chats:ChatSummary[]=[];chatTotal=0;chatQuery='';chat:HistoryChat|null=null;
   candidates:Candidate[]=[];selected=new Set<string>();job:HistoryJob|null=null;
+  private completedImport='';
   private chatRead=0;
+  private libraryRead=0;
+  private projectRead=0;
+  resetView(){
+    ++this.libraryRead;
+    ++this.projectRead;
+    ++this.chatRead;
+    this.projects=[];this.projectTotal=0;this.projectQuery='';
+    this.matches=[];this.matchTotal=0;this.projectId='';
+    this.chats=[];this.chatTotal=0;this.chatQuery='';this.chat=null;
+  }
   async projectsPage(query='',more=false){
+    const generation=++this.libraryRead;
     const offset=more?this.projects.length:0;
-    const data=await this.workspace.api.request<{projects:Project[];total:number}>('GET',`/api/history/projects?q=${encodeURIComponent(query)}&offset=${offset}`);
+    const params=new URLSearchParams({q:query,offset:String(offset)});
+    if(query&&!more)params.set('search_chats','true');
+    const data=await this.workspace.api.request<LibraryPage>('GET','/api/history/projects?'+params);
+    if(generation!==this.libraryRead)return;
+    if(!more){
+      this.matches=data.matches??[];this.matchTotal=data.match_total??0;
+      ++this.chatRead;++this.projectRead;
+      this.projectId='';this.chat=null;this.chats=[];this.chatTotal=0;this.chatQuery='';
+    }
     this.projectQuery=query;this.projects=more?[...this.projects,...data.projects]:data.projects;this.projectTotal=data.total;
   }
-  async project(id:string,more=false){
-    const offset=more?this.chats.length:0;
-    const data=await this.workspace.api.request<{chats:ChatSummary[];total:number}>('GET',`/api/history/projects/${id}?offset=${offset}`);
-    this.projectId=id;this.chats=more?[...this.chats,...data.chats]:data.chats;this.chatTotal=data.total;
+  async moreMatches(){
+    if(!this.projectQuery||this.matches.length>=this.matchTotal)return;
+    const generation=++this.libraryRead;
+    const params=new URLSearchParams({q:this.projectQuery,search_chats:'true',chat_offset:String(this.matches.length)});
+    const data=await this.workspace.api.request<LibraryPage>('GET','/api/history/projects?'+params);
+    if(generation!==this.libraryRead)return;
+    this.matches.push(...(data.matches??[]));this.matchTotal=data.match_total??this.matches.length;
+  }
+  async project(id:string,more=false,query=more?this.chatQuery:''){
+    const generation=++this.projectRead;
+    const params=new URLSearchParams({offset:String(more?this.chats.length:0)});
+    if(query)params.set('q',query);
+    const data=await this.workspace.api.request<{chats:ChatSummary[];total:number}>('GET',`/api/history/projects/${id}?${params}`);
+    if(generation!==this.projectRead)return;
+    this.projectId=id;this.chatQuery=query;
+    this.chats=more?[...this.chats,...data.chats]:data.chats;this.chatTotal=data.total;
     if(!more){this.chatRead++;this.chat=null;}
   }
   async read(id:string,more=false){
@@ -28,6 +63,8 @@ export class HistoryBrowser {
     const old=more&&this.chat?.id===id?this.chat:null;
     const data=await this.workspace.api.request<HistoryChat>('GET',`/api/history/chats/${id}?offset=${old?.body.messages.length??0}`);
     if(generation!==this.chatRead)return;
+    if((old&&old.imported!==data.imported)||data.id!==id||data.offset!==(old?.body.messages.length??0))
+      throw new Error('대화가 변경되었습니다. 기록을 다시 열어 주세요.');
     this.chat=old?{...data,body:{...data.body,messages:[...old.body.messages,...data.body.messages]}}:data;
   }
   choose(id:string,checked:boolean){
@@ -57,8 +94,14 @@ export class HistoryBrowser {
     const job=await this.workspace.api.request<HistoryJob>('GET',`/api/history/jobs/${id}?limit=500`);
     this.job=job;
     if(job.kind==='scan')this.candidates=job.result.candidates??[];
-    if(job.kind==='import'&&job.status!=='running'){
-      await this.projectsPage();await this.workspace.refresh();
+    if(job.kind==='import'&&job.status!=='running'&&job.id!==this.completedImport){
+      if(job.status==='completed'){
+        const failed=new Set(job.result.failures?.map(f=>f.id));
+        for(const id of this.selected)if(!failed.has(id))this.selected.delete(id);
+      }
+      // An import may finish while a different transcript is open.
+      await this.workspace.refresh();
+      this.completedImport=job.id;
     }
   }
   async cancel(){
@@ -69,10 +112,12 @@ export class HistoryBrowser {
     const chat=this.chat;if(!chat)throw new Error('참조할 대화를 먼저 선택하세요.');
     const w=this.workspace;
     if(w.submissions.has(chat.room_id))throw new Error('이 작업실에서 결과가 확인되지 않은 요청을 먼저 재시도하세요.');
-    if(!await w.selectRoom(chat.room_id))throw new Error('기존 초안을 저장한 후 다시 시도하세요.');
-    const draft=w.draft!;const c=draft.content;
-    if(c.source_message||c.source_task||(c.history_chat_id&&c.history_chat_id!==chat.id))
-      throw new Error('이 작업실의 초안에 다른 참조가 있습니다. 작성창에서 참조를 해제한 뒤 다시 선택하세요.');
+    const switched=await w.selectRoom(chat.room_id,c=>{
+      if(c.source_message||c.source_task||(c.history_chat_id&&c.history_chat_id!==chat.id))
+        throw new Error('이 작업실의 초안에 다른 참조가 있습니다. 작성창에서 참조를 해제한 뒤 다시 선택하세요.');
+    });
+    if(!switched)throw new Error('기존 초안을 저장한 후 다시 시도하세요.');
+    const draft=w.draft!;
     draft.edit({history_chat_id:chat.id,mode:true});
     if(!await draft.flush())throw new Error(draft.error||'참조를 저장하지 못했습니다.');
   }
