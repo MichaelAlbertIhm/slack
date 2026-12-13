@@ -31,16 +31,28 @@ export class DraftSession {
     this.sending=new Promise<void>(resolve=>{release=resolve;});
     return ()=>{this.sending=null;release();};
   }
-  consumed(revision:number,sent:DraftContent){
-    // The host accepts a revision once. Never skip over a newer tab's save.
-    if(this.revision!==revision||this.conflict)return;
-    this.revision=revision+1;
+  // An explicit reattachment is new intent even if both ID and version match.
+  private referenceEdits={history_chat_id:0,source_task:0,source_message:0};
+  consumed(revision:number|undefined,sent:DraftContent,generation:number){
+    if(this.conflict||(revision!==undefined&&this.revision!==revision))return;
+    if(revision!==undefined)this.revision=revision+1;
+    const patch:Partial<DraftContent>={};
+    let reselected=false;
+    if(sent.mode){
+      for(const key of ['history_chat_id','source_task','source_message'] as const){
+        if(this.referenceEdits[key]>generation){reselected=true;continue;}
+        if(sent[key]&&sent[key]===this.content[key]&&
+            (key!=='history_chat_id'||sent.history_version===this.content.history_version))patch[key]='';
+      }
+    }
     const fields=['text','mode','recipient','reviewer','moderator','source_message','source_task','history_chat_id','history_version'] as const;
-    if(fields.some(key=>sent[key]!==this.content[key]))return;
-    this.edit({text:'',selection_start:0,selection_end:0,reversed:false,scroll:0,
-      ...(sent.mode?{source_message:'',source_task:'',history_chat_id:''}:{})});
-    this.dirty=false;
-    this.error='';
+    const unchanged=!reselected&&fields.every(key=>sent[key]===this.content[key]);
+    if(unchanged)Object.assign(patch,{text:'',selection_start:0,selection_end:0,reversed:false,scroll:0});
+    if(Object.keys(patch).length)this.edit(patch);
+    if(unchanged&&revision!==undefined){
+      this.dirty=false;
+      this.error='';
+    }
   }
   private inactiveRecipient='';
   private inFlight:Promise<boolean>|null=null;
@@ -64,7 +76,11 @@ export class DraftSession {
     this.content={...previous,...change};
     if(!this.content.history_chat_id||(previous.history_chat_id!==this.content.history_chat_id&&!change.history_version))
       delete this.content.history_version;
-    this.generation++;this.dirty=true;this.notify();
+    this.generation++;
+    for(const key of ['history_chat_id','source_task','source_message'] as const){
+      if(key in change||(key==='history_chat_id'&&'history_version' in change))this.referenceEdits[key]=this.generation;
+    }
+    this.dirty=true;this.notify();
   }
   flush():Promise<boolean> {
     if(this.sending&&this.dirty)return this.sending.then(()=>this.flush());
@@ -97,7 +113,9 @@ export class DraftSession {
     if(!this.remote)throw new Error('Read saved draft before resolving');
     this.inactiveRecipient='';
     this.content={...emptyDraft(),...this.remote.content};this.revision=this.remote.revision;
-    this.remote=null;this.dirty=false;this.conflict=false;this.error='';this.generation++;this.notify();
+    this.remote=null;this.dirty=false;this.conflict=false;this.error='';this.generation++;
+    this.referenceEdits={history_chat_id:this.generation,source_task:this.generation,source_message:this.generation};
+    this.notify();
   }
   async keepLocal() {
     if(!this.remote)throw new Error('Read saved draft before resolving');

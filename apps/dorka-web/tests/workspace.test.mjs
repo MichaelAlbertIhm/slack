@@ -333,3 +333,51 @@ test('a stale send cannot overwrite a draft from another tab',async()=>{
  assert.equal(w.submissions.size,0);assert.equal(await w.draft.flush(),false);
  await w.draft.inspectConflict();assert.equal(w.draft.remote.content.text,'different tab');
 });
+test('later typing cannot copy an accepted private attachment into the next request',async()=>{
+ for(const atomic of [true,false])for(const lost of [true,false]){
+  const f=fixture();let accept,client;const posts=[];
+  const api={request:async(m,p,b)=>{
+   if(p.endsWith('/draft')&&m==='GET')return {...await f.api.request(m,p,b),consume_on_send:atomic};
+   if(m==='POST'){
+    posts.push(b);
+    if(posts.length===1){
+     client=b.client_id;
+     await new Promise(r=>accept=r);
+     if(atomic)f.records.set('a',{content:{...emptyDraft(),recipient:'agent'},revision:2});
+     if(lost)throw new ApiError(503,'lost');
+    }
+    return {id:'accepted'};
+   }
+   if(p.includes('/receipts?'))return {owner_id:'alice',room_id:'a',kind:'collaborations',client_id:client,
+    receipt:{id:'flow',task_id:'task',message_id:'message'}};
+   return f.api.request(m,p,b);
+  }};
+  const w=new Workspace(api,'alice');await w.selectRoom('a');
+  w.draft.edit({text:'first',recipient:'agent',history_chat_id:'personal',history_version:'seen'});
+  const submitted=w.submit();while(!accept)await new Promise(r=>setImmediate(r));
+  w.draft.edit({text:'second',selection_start:4,selection_end:5,recipient:'review'});
+  accept();await submitted;
+  const restored=new Workspace(api,'alice');await restored.selectRoom('a');
+  assert.deepEqual(restored.draft.content,{...emptyDraft(),text:'second',selection_start:4,selection_end:5,recipient:'review'});
+  await restored.submit();assert.equal(posts.length,2);
+  assert.equal(posts[1].history_chat_id,'');assert.ok(!('history_version' in posts[1]));
+ }
+});
+test('a deliberate new attachment survives consumption even at the same fingerprint',async()=>{
+ for(const next of [{history_chat_id:'personal',history_version:'seen'},{history_version:'changed'},{source_task:'other',history_chat_id:''}]){
+  const f=fixture();let accept;
+  const api={request:async(m,p,b)=>{
+    if(m==='POST')return new Promise(r=>accept=r);
+    return f.api.request(m,p,b);
+  }};
+  const w=new Workspace(api,'alice');await w.selectRoom('a');
+  const original={text:'first',recipient:'agent',history_chat_id:'personal',history_version:'seen'};
+  w.draft.edit(original);
+  const submitted=w.submit();while(!accept)await new Promise(r=>setImmediate(r));
+  if(next.history_version==='seen')w.draft.edit({history_chat_id:''});
+  w.draft.edit(next);
+  const expected=structuredClone(w.draft.content);
+  accept({id:'ok'});await submitted;
+  assert.deepEqual(f.records.get('a').content,expected);
+ }
+});

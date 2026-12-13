@@ -316,7 +316,6 @@ export class Workspace {
       request.begin('POST',`/api/rooms/${room}/${c.mode?'collaborations':'messages'}`,revision?{...body,draft_revision:revision}:body,crypto.randomUUID());
       submission={request,generation,sent:c,revision};this.submissions.set(room,submission);
     }
-    const task=submission.request.pending!.path.endsWith('/collaborations');
     const release=submission.revision?draft.holdSaves():undefined;
     try{
       const request=submission.request;
@@ -341,19 +340,15 @@ export class Workspace {
           if(!request.pending||this.submissions.get(room)!==submission||!await check())throw error;
         }
       }
-      // A late receipt may clear only the exact draft that was sent, never later edits.
-      if(this.drafts.get(room)===draft&&submission.revision){
-        draft.consumed(submission.revision,submission.sent);
-      }else if(this.drafts.get(room)===draft&&draft.generation===submission.generation){
-        draft.edit({text:'',selection_start:0,selection_end:0,reversed:false,scroll:0,...(task?{source_message:'',source_task:'',history_chat_id:''}:{})});
-        await draft.flush();
-      }
+      // Consume exactly the sent references independently of later typing.
+      if(this.drafts.get(room)===draft)
+        draft.consumed(submission.revision,submission.sent,submission.generation);
     }finally{
       release?.();
       if(!submission.request.pending&&this.submissions.get(room)===submission)this.submissions.delete(room);
       this.notify();
     }
-    if(release&&this.drafts.get(room)===draft&&draft.dirty)await draft.flush();
+    if(this.drafts.get(room)===draft&&draft.dirty)await draft.flush();
     await this.refreshAfterWrite();
   }
 }
