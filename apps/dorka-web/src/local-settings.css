@@ -43,3 +43,10 @@ html[data-style=ship] .local-footer .mantine-Button-root {width:auto;flex:none}
 .local-body .local-editor>label>span{white-space:nowrap}
 .provider-mark {width:17px;line-height:17px;text-align:center;border-radius:4px;background:#53382f;color:#ffccb5;font-weight:500;font-size:var(--text-sub)}
 .provider-mark[data-provider=gemini] {background:#293b5b;color:#acd4ff}
+.model-manual {margin-block:4px}
+.model-manual summary {color:#9fdacf}
+.model-manual textarea {margin-top:5px}
+.model-manual small {display:block}
+.local-rebind>div {display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.local-rebind p {overflow-wrap:anywhere}
+.local-editor input[readonly] {color:#92acbd}

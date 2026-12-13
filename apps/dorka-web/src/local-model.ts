@@ -35,6 +35,7 @@ export class LocalSetup {
   selected='';selectedRevision=0;model='';busy=false;error='';notice='';
   editing:ConfigEdit|null=null;
   worker='new';workerName='';workerRevision?:number;
+  private explicitWorker=false;
   private expected=new Map<string,Probe>();
   constructor(workspace:Workspace,demo=false,notify=()=>{},kind:ApiKind='openai_compatible'){
     this.kind=kind;
@@ -65,6 +66,7 @@ export class LocalSetup {
   get selectedModel(){return this.current?.models.includes(this.model)?this.model:'';}
   get staleEdit(){return !!this.editing?.id&&this.current?.revision!==this.editing.revision;}
   select(id:string){
+    this.explicitWorker=false;this.workerName='';
     this.selected=id;this.editing=null;this.notice='';this.error='';
     const c=this.current;this.selectedRevision=c?.revision??0;
     this.chooseModel(c?.models.length===1?c.models[0]:'');
@@ -72,12 +74,19 @@ export class LocalSetup {
   }
   chooseModel(model:string){
     this.model=model;this.error='';this.notice='';
-    const match=this.affected.find(a=>a.binding.model===model);
-    this.chooseWorker(match);
+    // Once a person has chosen a destination or named a new worker, changing
+    // the model alone must not switch to an existing profile.
+    if(this.explicitWorker){this.notify();return;}
+    this.chooseWorker(this.affected.find(a=>a.binding.model===model),false);
   }
-  chooseWorker(a?:Agent){
+  nameWorker(name:string){
+    this.workerName=name;this.explicitWorker=true;this.error='';this.notify();
+  }
+  chooseWorker(a?:Agent,explicit=true){
+    this.explicitWorker=explicit;
     this.worker=a?.id??'new';this.workerRevision=a?.revision;
-    this.workerName=suggestName(this.cloud?this.provider.name.split(' ')[0]:'로컬 작업자',this.workers);this.error='';this.notify();
+    if(!this.workerName)this.workerName=suggestName(this.cloud?this.provider.name.split(' ')[0]:'로컬 작업자',this.workers);
+    this.error='';this.notify();
   }
   edit(){
     this.editing=newEdit(this.current);
@@ -136,7 +145,11 @@ export class LocalSetup {
     await this.workspace.refreshAfterWrite();
     if(this.current?.revision!==c.revision||!this.check)throw new Error('이전 확인 결과는 적용하지 않았습니다. 설정을 다시 확인하세요.');
   }
-  async place(){
+  get rebindKey(){
+    if(this.worker==='new'||this.bound||!this.workerAgent)return '';
+    return JSON.stringify([this.workspace.selected,this.worker,this.workerRevision,this.selected,this.selectedRevision,this.model]);
+  }
+  async place(confirmation=''){
     const w=this.workspace,c=this.current,pending=this.placing;
     if(!this.canPlace)throw new Error('작업실 관리자만 배치할 수 있습니다.');
     if(pending){
@@ -148,6 +161,7 @@ export class LocalSetup {
     if(this.staleWorker)throw new Error('작업자 설정이 변경되었습니다. 다시 선택하세요.');
     const a=this.workerAgent;
     if(a&&this.bound&&this.member)return a.id;
+    if(this.rebindKey&&confirmation!==this.rebindKey)throw new Error('이 작업자가 참여한 모든 방의 연결 변경을 확인하세요.');
     if(!a&&!this.workerName.trim())throw new Error('작업자 이름을 입력하세요.');
     const local_model={model:this.model,connection_id:c.id,revision:c.revision};
     return w.placement.send(a?{local_model,agent_id:a.id,revision:a.revision}:{local_model,

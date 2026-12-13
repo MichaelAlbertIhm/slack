@@ -71,3 +71,26 @@ test('hosted provider forms isolate endpoints and secrets, preserving compatible
  assert.equal(calls[0].body.base_url,'https://api.anthropic.com/v1');
  assert.equal(api.editing,null);
 });
+test('selecting another model keeps a named new profile instead of rebinding an existing one',()=>{
+ const {setup,workspace}=fixture();
+ const agent={id:'existing',name:'A',owner_id:'owner',revision:3,binding:{provider:'local_api',connection_id:'c',model:'small'}};
+ workspace.state.agents.push(agent);
+ setup.chooseModel('code');
+ setup.nameWorker('나만의 작업자');
+ setup.chooseModel('small');
+ assert.equal(setup.worker,'new');assert.equal(setup.workerName,'나만의 작업자');
+ setup.chooseWorker(agent);setup.chooseModel('code');
+ assert.equal(setup.worker,'existing');assert.ok(setup.rebindKey);
+ setup.chooseWorker();assert.equal(setup.workerName,'나만의 작업자');
+ setup.select('c');setup.chooseModel('small');assert.equal(setup.worker,'existing');
+});
+test('global worker rebinding requires a current, matching review and does not send on cancel',async()=>{
+ const {setup,workspace,calls}=fixture();
+ const a={id:'old',name:'first',owner_id:'owner',revision:1,binding:{provider:'codex',target_id:'one'}};
+ workspace.state.agents.push(a);
+ setup.chooseModel('code');setup.chooseWorker(a);
+ const consent=setup.rebindKey;
+ await assert.rejects(setup.place(),/모든 방/);
+ setup.chooseModel('small');await assert.rejects(setup.place(consent),/모든 방/);
+ assert.equal(calls.length,0);
+});

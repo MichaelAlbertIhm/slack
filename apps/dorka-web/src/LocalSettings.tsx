@@ -33,13 +33,14 @@ export function LocalSettings({kind,model,demo,onClose,onPlaced}:Props){
   const [dirty,setDirty]=useState(false);
   const secret=useRef<HTMLInputElement>(null);
   const [pickAfter,setPickAfter]=useState('');
+  const [rebind,confirmRebind]=useState('');
   const [picking,setPicking]=useState(false);
   const edit=(modelsOnly=false)=>{
-    setPicking(modelsOnly);
+    confirmRebind('');setPicking(modelsOnly);
     flow.edit();setText(flow.editing!.models.join('\n'));setQuery('');setDiscard(false);setDirty(false);
   };
   const choose=(id:string)=>{
-    flow.select(id);setPickAfter('');setPicking(false);setDiscard(false);setDirty(false);
+    confirmRebind('');flow.select(id);setPickAfter('');setPicking(false);setDiscard(false);setDirty(false);
     if(!id)edit();
   };
   useEffect(()=>{
@@ -78,7 +79,7 @@ export function LocalSettings({kind,model,demo,onClose,onPlaced}:Props){
     if(requestModels){await flow.probe('models');setPickAfter(flow.check?.id??'');}
   });
   const place=()=>run(async()=>{
-    const id=await flow.place();
+    const id=await flow.place(rebind);
     if(id)onPlaced(id);
   });
   const toggle=(id:string)=>{
@@ -101,8 +102,8 @@ export function LocalSettings({kind,model,demo,onClose,onPlaced}:Props){
       {!!flow.list.length&&list}
       <div className="local-pane">
         <div className="local-scroll" aria-busy={flow.busy}>
-          {demo&&<p className="local-demo">샘플 연결 · 키 입력과 실제 호출 없음</p>}
-          {flow.cloud&&<p className="local-warn">{demo?'실제 연결 시 ':''}응답 테스트·작업 요청은 외부 API 요금이 발생할 수 있습니다.</p>}
+          {demo&&<p className="local-demo">예시 데이터만 사용 · 실제 호출 및 과금 없음</p>}
+          {!demo&&flow.cloud&&<p className="local-warn">응답 테스트·작업 요청은 외부 API 요금이 발생할 수 있습니다.</p>}
           {!!flow.list.length&&!f&&<select className="local-picker" aria-label="저장된 연결" disabled={locked}
             value={flow.selected} onChange={e=>choose(e.currentTarget.value)}>
             {flow.list.map(x=><option key={x.id} value={x.id}>{x.name} · {host(x.base_url)} · {demo?'샘플':x.has_key?'키 저장':'키 없음'}</option>)}
@@ -115,9 +116,9 @@ export function LocalSettings({kind,model,demo,onClose,onPlaced}:Props){
               {!!flow.list.length&&<button disabled={locked} onClick={()=>{if(dirty)setDiscard(true);else choose(f.id||flow.list[0].id);}}>취소</button>}
             </div>
             {!picking&&<><label><span>이름</span><input value={f.name} maxLength={80} disabled={locked} onChange={e=>update(()=>f.name=e.currentTarget.value)}/></label>
-            {!flow.cloud&&<><label><span>기본 URL</span><input type="url" value={f.base_url} disabled={locked} autoCapitalize="none" autoComplete="off" spellCheck={false}
+            {!flow.cloud&&<><label><span>기본 URL</span><input type="url" readOnly={demo} value={f.base_url} disabled={locked} autoCapitalize="none" autoComplete="off" spellCheck={false}
               placeholder="http://localhost:11434/v1" maxLength={1000} onChange={e=>update(()=>f.base_url=e.currentTarget.value)}/></label>
-            <p>localhost는 Dorka를 실행하는 PC입니다.</p></>}
+            {!demo&&<p>localhost는 Dorka를 실행하는 PC입니다.</p>}</>}
             {!demo&&<>
               <label><span>API 키</span><input type="password" autoComplete="new-password" disabled={locked||f.clear} ref={secret}
                 placeholder={f.hasKey?'비워 두면 기존 키 유지':flow.cloud?'필수 · 기기에 암호화 저장':'선택 사항'} maxLength={4096} spellCheck={false} onChange={()=>update(()=>{})}/></label>
@@ -125,9 +126,12 @@ export function LocalSettings({kind,model,demo,onClose,onPlaced}:Props){
                 onChange={e=>update(()=>{f.clear=e.currentTarget.checked;if(secret.current)secret.current.value='';})}/>저장된 키 삭제</label>}
             </>}
             </>}
-            <div className="local-line"><strong>모델 ID · {manual.length}</strong><small>한 줄에 하나씩</small></div>
+            <details className="model-manual" key={picking?'pick':'edit'}>
+              <summary>{manual.length?'선택한 모델 '+manual.length+'개 · ID 편집':'모델 ID 직접 입력'}</summary>
+              <small>한 줄에 하나씩 입력하세요. 검색 결과에 없는 모델도 포함됩니다.</small>
             <textarea aria-label="모델 ID" rows={3} placeholder={f.id?'모델 ID 직접 입력':'비워 두면 저장 후 모델을 조회합니다.'}
               value={text} disabled={locked} spellCheck={false} autoCapitalize="none" onChange={e=>update(()=>setText(e.currentTarget.value))}/>
+            </details>
             {found.length>0&&<>
               <div className="local-line"><strong>조회한 모델 {found.length}</strong><small>선택 후 저장</small></div>
               {found.length>5&&<TextInput aria-label="모델 검색" placeholder="모델 검색" leftSection={<IconSearch size={14}/>}
@@ -146,7 +150,7 @@ export function LocalSettings({kind,model,demo,onClose,onPlaced}:Props){
             {found.length>0&&<button className="local-discovery" disabled={locked} onClick={()=>edit(true)}>
               조회한 모델 {found.length}개에서 선택<IconChevronRight size={14}/></button>}
             {c.models.length?<select aria-label="사용할 모델" value={flow.selectedModel} disabled={locked}
-              onChange={e=>flow.chooseModel(e.currentTarget.value)}>
+              onChange={e=>{confirmRebind('');flow.chooseModel(e.currentTarget.value);}}>
               <option disabled value="">모델 선택</option>
               {c.models.map(m=><option key={m} value={m}>{m}</option>)}
             </select>:!found.length&&!flow.running&&<p>모델을 조회하거나 연결 편집에서 ID를 등록하세요.</p>}
@@ -158,13 +162,13 @@ export function LocalSettings({kind,model,demo,onClose,onPlaced}:Props){
               {flow.canPlace&&<>
                 <div className="local-line"><strong>작업자</strong><small>{model.room?.room.name}</small></div>
                 <select aria-label={flow.cloud?provider+' 작업자':'로컬 모델 작업자'} value={flow.staleWorker?'':flow.worker} disabled={locked}
-                  onChange={e=>flow.chooseWorker(flow.workers.find(a=>a.id===e.currentTarget.value))}>
+                  onChange={e=>{confirmRebind('');flow.chooseWorker(flow.workers.find(a=>a.id===e.currentTarget.value));}}>
                   {flow.staleWorker&&<option value="" disabled>작업자 다시 선택</option>}
                   <option value="new">+ 새 작업자</option>
                   {flow.workers.map(a=><option key={a.id} value={a.id}>{a.name} · {a.role} · {providerName(a)}</option>)}
                 </select>
                 {flow.worker==='new'&&<TextInput aria-label={flow.cloud?provider+' 작업자 이름':'로컬 작업자 이름'} maxLength={40} disabled={locked}
-                  value={flow.workerName} onChange={e=>update(()=>flow.workerName=e.currentTarget.value)}/>}
+                  value={flow.workerName} onChange={e=>flow.nameWorker(e.currentTarget.value)}/>}
                 {mutating&&<p className="local-warn">이 작업자가 참여한 모든 방에 적용됩니다.</p>}
                 {!flow.cloud&&!!flow.workerAgent?.shared&&<p className="local-warn">공유 작업자는 다른 참여자도 요청할 수 있습니다.</p>}
               </>}
@@ -177,7 +181,12 @@ export function LocalSettings({kind,model,demo,onClose,onPlaced}:Props){
           {flow.error?<p role="alert">{flow.error}</p>:flow.staleEdit?<p role="alert">다른 화면에서 변경됐습니다. 편집을 취소하고 다시 여세요.</p>:
             f&&missing.length?<p role="alert">{missing.map(a=>a.name).join(', ')} 사용 모델은 제외할 수 없습니다.</p>:
             flow.notice&&<p role="status">{flow.notice}</p>}
-          {discard?<div><button onClick={()=>setDiscard(false)}>계속 편집</button>
+          {rebind&&rebind===flow.rebindKey&&!retry&&!flow.stale&&!flow.staleWorker?<section className="local-rebind">
+            <p className="local-warn" role="status"><bdi>{flow.workerAgent?.name}</bdi> · 참여한 모든 작업실에 적용</p>
+            <p><bdi>{flow.workerAgent?.binding.model||providerName(flow.workerAgent!)}</bdi> → <bdi>{c?.name} · {flow.model}</bdi></p>
+            <div><Button variant="default" disabled={locked} onClick={()=>confirmRebind('')}>취소</Button>
+              <Button color="orange" variant="light" loading={flow.busy} disabled={locked} onClick={place}>전체 연결 변경</Button></div>
+          </section>:discard?<div><button onClick={()=>setDiscard(false)}>계속 편집</button>
             <Button variant="light" color="orange" onClick={()=>{if(flow.list.length)choose(f?.id||flow.list[0].id);else {if(secret.current)secret.current.value='';onClose();}}}>수정 취소</Button></div>:
             retry?<div><span>같은 배치 요청</span><Button loading={flow.busy} onClick={place}>결과 확인</Button></div>:
             f?<div><span>{host(f.base_url)||'OpenAI 호환 API'}</span><Button loading={flow.busy}
@@ -185,8 +194,9 @@ export function LocalSettings({kind,model,demo,onClose,onPlaced}:Props){
               onClick={save}>{!f.id&&!manual.length?'저장 후 모델 조회':'설정 저장'}</Button></div>:
             flow.stale?<div><span>연결 변경됨</span><Button onClick={()=>choose(c?.id??flow.list[0]?.id??'')}>다시 열기</Button></div>:
             flow.selectedModel&&flow.canPlace?<div><span>{flow.model}</span><Button loading={flow.busy}
-              disabled={flow.staleWorker||!!flow.placing||!flow.workerName.trim()} onClick={place}>
-              {flow.bound&&flow.member?'프로필 열기':mutating?'연결 변경 및 배치':'이 방에 배치'}</Button></div>:
+              disabled={flow.staleWorker||!!flow.placing||flow.worker==='new'&&!flow.workerName.trim()}
+              onClick={()=>flow.rebindKey?confirmRebind(flow.rebindKey):place()}>
+              {flow.bound&&flow.member?'프로필 열기':mutating?'연결 변경 검토':'이 방에 배치'}</Button></div>:
               <div><span>{!flow.canPlace?'배치는 작업실 관리자만 가능':'저장한 모델을 선택하세요'}</span>
                 <Button variant="light" onClick={close}>닫기</Button></div>}
         </footer>
