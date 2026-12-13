@@ -1,3 +1,4 @@
+import {markText,type TextMark} from './reading.ts';
 import type {Message,Room,Task} from './api.ts';
 
 export type FeedEntry=
@@ -43,7 +44,7 @@ export function timelineEntries(room:Room):FeedEntry[]{
   });
 }
 
-export type ReadingPosition={key:string;offset:number;bottom:boolean;scroll:number;tail:string};
+export type ReadingPosition={key:string;offset:number;bottom:boolean;scroll:number;tail:string;mark?:TextMark};
 export function visibleAnchor(area:HTMLElement,items:NodeListOf<HTMLElement>):ReadingPosition{
   const top=area.getBoundingClientRect().top;
   let low=0,high=items.length;
@@ -52,7 +53,8 @@ export function visibleAnchor(area:HTMLElement,items:NodeListOf<HTMLElement>):Re
     if(items[i].getBoundingClientRect().bottom<=top)low=i+1;else high=i;
   }
   const item=items[low];
-  return {key:item?.dataset.entry??'',offset:item?item.getBoundingClientRect().top-top:0,
-    scroll:area.scrollTop,bottom:area.scrollHeight-area.clientHeight-area.scrollTop<36,
+  const bottom=area.scrollHeight-area.clientHeight-area.scrollTop<2;
+  return {mark:item&&!bottom?markText(item,top):undefined,key:item?.dataset.entry??'',offset:item?item.getBoundingClientRect().top-top:0,
+    scroll:area.scrollTop,bottom,
     tail:items[items.length-1]?.dataset.entry??''};
 }

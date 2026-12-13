@@ -1,3 +1,4 @@
+import {textShift} from './reading';
 import {tagsFor,fullName} from './identity';
 import {answerPreview,collapsedText} from './results';
 import {ReadableText} from './ResultReader';
@@ -46,6 +47,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
   const root=useRef<HTMLDivElement>(null);
   const content=useRef<HTMLDivElement>(null);
   const memory=useRef(new Map<string,ReadingPosition>());
+  const applied=useRef(-1);
   const measured=useRef('');
   const dimensions=(el:HTMLElement)=>[el.clientWidth,el.clientHeight,el.scrollHeight].join('/');
   const previous=useRef<ReadingPosition|null>(null);
@@ -59,11 +61,14 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
   const items=()=>root.current!.querySelectorAll<HTMLElement>('[data-entry]');
   const position=()=>visibleAnchor(root.current!,items());
   const locate=(key:string)=>Array.from(items()).find(item=>item.dataset.entry===key);
-  const remember=()=>{
+  const remember=(persisted?:ReadingPosition)=>{
     if(!root.current||current.current!==id||!id)return;
     measured.current=dimensions(root.current);
-    const pos=position();
+    applied.current=root.current.scrollTop;
+    const pos=persisted??position();
     memory.current.set(id,pos);
+    // The jump control takes up a row. Removing it on a temporary clamp
+    // changes the available height and can prevent restoring the last lines.
     if(pos.bottom)unseen.current.delete(id);
     setJumpLabel(previous.current?'읽던 곳으로':pos.bottom?'':unseen.current.has(id)?'새 메시지':'최신으로');
   };
@@ -73,7 +78,17 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
     if(!saved||saved.bottom)area.scrollTop=area.scrollHeight;
     else{
       const anchor=locate(saved.key);
-      area.scrollTop=anchor?area.scrollTop+anchor.getBoundingClientRect().top-area.getBoundingClientRect().top-saved.offset:saved.scroll;
+      if(anchor){
+        const top=area.getBoundingClientRect().top;
+        const shift=textShift(anchor,top,saved.mark);
+        area.scrollTop+=shift??(anchor.getBoundingClientRect().top-top-saved.offset);
+        // Do not promote a clamp during unfolding into a decision to follow new messages.
+        if(shift!==undefined){
+          const all=items();
+          remember({...saved,tail:all[all.length-1]?.dataset.entry??''});
+          return;
+        }
+      }else area.scrollTop=saved.scroll;
     }
     remember();
   };
@@ -97,7 +112,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
     const area=root.current,anchor=locate(key);
     if(!area||!anchor)return;
     const offset=anchor.getBoundingClientRect().top-area.getBoundingClientRect().top;
-    memory.current.set(id,{...position(),key,offset,bottom:false});
+    memory.current.set(id,{...position(),key,offset,bottom:false,mark:undefined});
   };
   const first=room?.messages[0]?'m-'+room.messages[0].id:'';
   const jump=(key:string)=>{
@@ -137,7 +152,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
       // A resize can clamp scrollTop before ResizeObserver runs. Preserve the
       // previous anchor instead of recording that intermediate browser position.
       if(measured.current!==dimensions(e.currentTarget))restore(memory.current.get(id));
-      else remember();
+      else if(applied.current!==e.currentTarget.scrollTop)remember();
     }}>
       <div className="chat-column" ref={content}>
         {children}

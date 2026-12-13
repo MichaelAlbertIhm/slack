@@ -1,3 +1,4 @@
+import {detailReading} from './reading';
 import {FeedbackPanel} from './FeedbackPanel';
 import {ScorePanel} from './ScorePanel';
 import {roomLabel} from './identity';
@@ -97,11 +98,12 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
       setOverflow(el.scrollHeight-el.clientHeight>footer+2);
       setAtBottom(el.scrollHeight-el.scrollTop-el.clientHeight<24);
     };
+    const forget=detailReading(el);
     const observer=new ResizeObserver(measure);
     observer.observe(el);
     for(const child of el.children)observer.observe(child);
     measure();
-    return ()=>observer.disconnect();
+    return ()=>{observer.disconnect();forget();};
   },[opened,browsing,scrollArea,task?.id,!!live]);
   const view=task&&live?taskCard(task,live):null;
   const closedFlow=task&&(task.stopped_flow_id||live?.collaborations.find(f=>f.state==='stopped'&&(f.review_task_id===task.id||f.worker_task_id===task.id))?.id);

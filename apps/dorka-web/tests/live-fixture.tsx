@@ -122,6 +122,14 @@ if(location.search.includes('lengthy')&&tasks.length){
   tasks.push({room_id:'a',id:'long-answer',agent_id:'work',state:'completed',created:Date.now()/1000,
     title:'최종 점검 보고서',result:{text:Array.from({length:52},(_,i)=>'검토 항목 '+(i+1)+' · 대화 위치를 확인했습니다.').join('\n')}});
 }
+if(location.search.includes('fold-read')){
+ const paragraph=' · 대화와 상세 내역에서 화면 전환 이후에도 같은 문장을 확인하고 이어서 읽을 수 있는지 점검했습니다.';
+ const count=location.search.includes('brief-fold')?16:52;
+ const lines=Array.from({length:count},(_,i)=>'검토 '+(i+1)+paragraph);
+ const text=location.search.includes('fold-code')?['## 확인한 값','```ts',...lines.map((_,i)=>'// 검토 '+(i+1)), '```'].join('\n'):lines.join(location.search.includes('fold-prose')?' ':'\n');
+ tasks.push({room_id:'a',id:'fold-read',agent_id:'work',state:'completed',created:Date.now()/1000,
+    title:'화면 크기별 확인 결과',result:{text}});
+}
 if(location.search.includes('render-result')){
  const code='const status = checks.filter(item => item.passed).map(item => item.title).join(", ");';
  const text=['## 모바일 작업실 점검','접은 화면과 펼친 화면에서 같은 작업을 이어갈 수 있습니다.','',
