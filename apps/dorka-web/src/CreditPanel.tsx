@@ -147,6 +147,8 @@ export function CreditPanel({model,live,board,flow,phase,step,reset,askReset,sen
           <p>{d.evidence}</p>
           {direct&&shares?allocations(shares.values,points):<>
             <h3>모더레이터 · {name(d.grader)}</h3>
+            {live.members.filter(m=>m.kind==='agent'&&m.profile.owner_only&&[d.grader,d.auditor].includes(m.profile.id))
+              .map(m=><p className="credit-caution" key={m.profile.id}>{name(m.profile.id)} · {m.profile.binding?.model} · 외부 API 비용 발생 가능</p>)}
             <p>{d.auditor?'오디터 · '+name(d.auditor)+' · 승인하면 자동 게시':'제안 후 작업실 관리자가 확정합니다.'}</p>
             {d.target.participants.includes(d.grader)&&<p className="credit-caution">참여자가 자신의 기여도를 평가할 수 있습니다.</p>}
             <p>평가자{d.auditor?'와 오디터':''}에게 요청, 목표, 측정 근거, 각 작업의 공개 결과 앞 6,000자와 사용량을 보냅니다.</p>
@@ -184,7 +186,7 @@ export function CreditPanel({model,live,board,flow,phase,step,reset,askReset,sen
       <footer className="score-footer">
         {d.error&&<p role="alert">{d.error}</p>}
         <div><span role="status">{d.busy?'접수 확인 중':d.locked?'기존 요청 유지':issue||'기여점 변화 '+signed(points)}</span>
-          <button className="score-submit" disabled={d.busy||!!issue&&!d.locked} onClick={confirm?submit:()=>step('confirm')}>
+          <button className="score-submit" disabled={d.busy||!!issue&&!d.locked} onClick={confirm?submit:()=>{d.reviewConnections(live);step('confirm');}}>
             {d.receipt?'다시 불러오기':d.request.pending?'같은 요청 확인':confirm?permission:'내용 확인'}</button>
         </div>
       </footer>

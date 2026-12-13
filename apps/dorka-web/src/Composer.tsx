@@ -59,6 +59,7 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
   });
   const unavailable=broken?crew.find(a=>a.id===c[broken]):undefined;
   const reason=broken==='moderator'?unavailable?.moderatorLimit:unavailable?.unavailable;
+  const external=model.externalRoutes(c);
   const hasFiles=!!(task&&c.files?.length);
   const fileIssue=hasFiles&&!missing&&(worker?.owner_id!==model.owner||!['local_api','codex'].includes(worker?.capability_status??''))?
     '첨부는 직접 연결한 Codex 또는 로컬 API 담당자를 선택하세요.':'';
@@ -73,7 +74,7 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
   const role=allRoles.find(r=>r===panel);
   const close=()=>{if(files.uploading.current)return;if(files.active){files.back();return;}setPanel('');showReview(undefined);};
   useEffect(()=>{if(panel==='retry'&&!pending)close();},[panel,pending]);
-  const title=panel==='files'?'파일 첨부':panel==='public'?review?.content.mode&&review.content.run_model?.target_id?'Codex 대화 설정 변경':'공개 범위 확인':role?(role==='recipient'?target:roles[role])+' 선택':panel==='retry'?'이전 전송 확인':panel==='compare'?'초안 비교':'역할 배정';
+  const title=panel==='files'?'파일 첨부':panel==='public'?review?.content.mode&&review.content.run_model?.target_id?'Codex 대화 설정 변경':review?.external?.length?'외부 API 전송 확인':'공개 범위 확인':role?(role==='recipient'?target:roles[role])+' 선택':panel==='retry'?'이전 전송 확인':panel==='compare'?'초안 비교':'역할 배정';
   const name=(id:string)=>{const a=crew.find(a=>a.id===id);return a?fullName(a):id?'참여 종료':'미지정';};
   const canPlace=model.room?.room.owner_id===model.owner;
   const emptyRoom=!crew.length&&!model.room?.messages.length&&!model.room?.tasks.length;
@@ -209,7 +210,7 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
         {task&&(!!crew.length||!!extra)&&<button className="compose-roles" aria-label="작성 옵션" aria-haspopup="dialog" title="검토자와 모더레이터" onClick={()=>setPanel('options')}>
           <IconAdjustmentsHorizontal size={16}/>{extra>0&&<small>{extra}</small>}
         </button>}
-        <ActionIcon aria-label={task&&pinned?.target_id?'Codex 변경 확인':hasFiles?'첨부 전송 확인':containsImportedText(c.text)?'공개 범위 확인':task?'작업 요청 보내기':'메시지 보내기'} title={issue||undefined} loading={busy} disabled={!ready} onClick={send}><IconArrowUp size={16}/></ActionIcon>
+        <ActionIcon aria-label={external.length?'외부 API 전송 확인':task&&pinned?.target_id?'Codex 변경 확인':hasFiles?'첨부 전송 확인':containsImportedText(c.text)?'공개 범위 확인':task?'작업 요청 보내기':'메시지 보내기'} title={issue||undefined} loading={busy} disabled={!ready} onClick={send}><IconArrowUp size={16}/></ActionIcon>
       </div>
     </div>
     {!mobile&&<div className="composer-hint">{draft.conflict?'초안 비교 필요':draft.error?'초안 저장 실패':draft.saving?'초안 저장 중':draft.dirty?'초안 저장 대기':'초안 저장됨'} · Ctrl+Enter로 전송</div>}
@@ -221,13 +222,17 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
       {panel==='public'&&review&&!files.active&&<section className="compose-public">
         <strong>{roomTitle}</strong>
         {containsImportedText(review.content.text)&&<span>본문 속 과거 대화도 방 참여자 모두에게 보입니다.</span>}
+        {!!review.external?.length&&<section className="file-review">
+          {review.external.map(r=><bdi key={r.id}>{r.role} · {name(r.id)} · {r.account} · {r.model}</bdi>)}
+          <small>요청과 역할별 맥락이 외부 서비스에 전달되며 API 요금이 발생할 수 있습니다.</small>
+        </section>}
         {threadChange&&<section className="file-review">
           <bdi>{[name(review.content.recipient),threadChange.model,effortName(threadChange.effort)].filter(Boolean).join(' · ')}</bdi>
           <small>연결된 Codex 대화의 이후 요청에도 적용됩니다. 데스크톱에서 이어갈 때도 유지됩니다.</small>
         </section>}
         {review.content.mode&&!!review.content.files?.length&&<section className="file-review">
           <span>파일 수신 · {name(review.content.recipient)}</span>
-          {!threadChange&&<bdi>{[reviewProvider,reviewModel].filter(Boolean).join(' · ')}</bdi>}
+          {!threadChange&&!review.external?.some(r=>r.id===review.content.recipient)&&<bdi>{[reviewProvider,reviewModel].filter(Boolean).join(' · ')}</bdi>}
           {review.content.files.map(f=><button key={f.id} className="compose-role" onClick={()=>files.inspect(f)} aria-label={f.name+' 전달 내용 확인'}>
             <bdi>{f.name}</bdi><span>{f.kind==='pdf'?'추출한 본문':f.kind==='text'?'텍스트':'이미지'}</span><IconChevronRight size={14}/>
           </button>)}
@@ -237,9 +242,9 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
         <div tabIndex={0} aria-label="공개할 본문">{review.content.text}</div>
         <div className="public-actions">
           <Button data-autofocus variant="default" onClick={()=>{if(review.retryId){setPanel('retry');showReview(undefined);}else{refocus.current=true;close();}}}>
-            {review.retryId?'돌아가기':threadChange||review.content.files?.length?'돌아가서 수정':'본문 수정'}
+            {review.retryId?'돌아가기':threadChange||review.external?.length||review.content.files?.length?'돌아가서 수정':'본문 수정'}
           </Button>
-          <Button color="orange" variant="light" disabled={busy} onClick={()=>attempt(review.retryId,review)}>{threadChange?'설정 변경 후 전송':review.content.mode&&review.content.files?.length?'첨부와 함께 전송':'방에 공개 전송'}</Button>
+          <Button color="orange" variant="light" disabled={busy} onClick={()=>attempt(review.retryId,review)}>{threadChange?'설정 변경 후 전송':review.external?.length?'외부 API로 전송':review.content.mode&&review.content.files?.length?'첨부와 함께 전송':'방에 공개 전송'}</Button>
         </div>
       </section>}
       {panel==='options'&&<>

@@ -570,7 +570,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   const [, , ,cid,action]=path.split('/');
   const existing=localConnections.find(c=>c.id===cid);
   if(!cid&&method==='POST'){
-   const next={id:crypto.randomUUID(),name:body.name,base_url:body.base_url,models:body.models,has_key:0,revision:1,check:null};
+   const next={id:crypto.randomUUID(),api_kind:body.api_kind,name:body.name,base_url:body.base_url,models:body.models,has_key:0,revision:1,check:null};
    localConnections.push(next);return {id:next.id};
   }
   if(!existing||body?.revision!==existing.revision)throw new ApiError(409,'설정을 다시 확인하세요.');
@@ -579,7 +579,7 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
    return {id:cid};
   }
   const check={id:crypto.randomUUID(),connection_id:cid,current:true,revision:existing.revision,model:body.model??'',
-    kind:action,status:'completed',result:action==='models'?{models:['sample-small','sample-large','sample-code']}:{ok:true}};
+    kind:action,status:'completed',result:action==='models'?{models:existing.api_kind==='gemini'?['gemini-sample','gemini-sample-fast']:existing.api_kind==='anthropic'?['claude-sample','claude-sample-fast']:['sample-small','sample-large','sample-code']}:{ok:true}};
   existing.check=check;return {id:check.id};
  }
  if(method==='POST'&&path==='/api/connections'){
@@ -655,7 +655,8 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   if(body.local_model){
     const b=body.local_model;
     if(!localConnections.some(c=>c.id===b.connection_id&&c.revision===b.revision&&c.models.includes(b.model)))throw new ApiError(409,'모델을 다시 확인하세요.');
-    placed.binding={provider:'local_api',connection_id:b.connection_id,model:b.model,connected:true};
+    placed.binding={provider:'local_api',api_kind:localConnections.find(c=>c.id===b.connection_id)?.api_kind,connection_id:b.connection_id,model:b.model,connected:true};
+    placed.owner_only=['anthropic','gemini'].includes(placed.binding.api_kind);
     placed.capability_status='local_api';placed.revision++;
   }
   if(body.profile)agents.push(placed);

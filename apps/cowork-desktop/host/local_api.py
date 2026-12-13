@@ -1,4 +1,4 @@
-"""Owner-scoped OpenAI-compatible endpoints; secrets remain DPAPI-encrypted in SQLite."""
+"""Owner-scoped model endpoints, secrets remain DPAPI-encrypted in SQLite."""
 import base64
 import ctypes
 import hashlib
@@ -11,6 +11,7 @@ import threading
 from urllib.parse import urlsplit
 
 import requests
+import provider_api as vendor
 from fastapi import Depends, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -41,6 +42,7 @@ def protect(value, decrypt=False):
 
 
 class Config(BaseModel):
+    api_kind: str = vendor.COMPAT
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=80)
     base_url: str = Field(min_length=1, max_length=1000)
@@ -60,6 +62,12 @@ class Probe(CheckInput):
 
 
 def validate(body):
+    vendor.endpoint(body.api_kind,body.base_url.rstrip('/'))
+    if body.api_kind!=vendor.COMPAT:
+        if body.clear_key:
+            raise HTTPException(422,'공식 API는 키가 필요합니다. 키를 교체하거나 연결을 삭제하세요.')
+        for model in body.models:
+            vendor.model_id(body.api_kind,model)
     if body.clear_key and body.api_key:
         raise HTTPException(422, '키 입력과 삭제 중 하나만 선택하세요.')
     u = urlsplit(body.base_url)
@@ -89,6 +97,8 @@ class LocalAPI:
                 id TEXT PRIMARY KEY, owner_id TEXT REFERENCES users(id), name TEXT NOT NULL,
                 base_url TEXT NOT NULL, secret TEXT NOT NULL DEFAULT '', models TEXT NOT NULL DEFAULT '[]',
                 revision INTEGER NOT NULL DEFAULT 1, created REAL NOT NULL)''')
+            if 'api_kind' not in [r[1] for r in c.execute('PRAGMA table_info(local_api_connections)')]:
+                c.execute("ALTER TABLE local_api_connections ADD COLUMN api_kind TEXT NOT NULL DEFAULT 'openai_compatible'")
             c.execute("""CREATE TABLE IF NOT EXISTS local_api_checks(
                 connection_id TEXT PRIMARY KEY REFERENCES local_api_connections(id),
                 id TEXT NOT NULL, revision INTEGER NOT NULL, kind TEXT NOT NULL, model TEXT NOT NULL,
@@ -105,19 +115,25 @@ class LocalAPI:
         def create(body: Config, user=Depends(actor)):
             url, models = validate(body)
             cid = secrets.token_hex(16)
+            if body.api_kind!=vendor.COMPAT and not body.api_key:
+                raise HTTPException(422,'API 키를 입력하세요.')
             encrypted = protect(body.api_key)
             with store.db(True) as c:
                 # Never retain request bodies, plaintext keys or key digests in the receipt table.
                 owner = user['id']
-                intent = hashlib.sha256(json.dumps([body.name, url, models]).encode()).hexdigest()
+                fields = [body.name,url,models]
+                if body.api_kind!=vendor.COMPAT:
+                    fields.append(body.api_kind)
+                intent = hashlib.sha256(json.dumps(fields).encode()).hexdigest()
                 prior = store.connections.operation(c, owner, 'local_create', body.client_id, intent)
                 if prior:
                     saved = self.row(c, prior['id'], owner)
                     if saved['revision'] != 1 or not secrets.compare_digest(protect(saved['secret'], True), body.api_key):
                         raise HTTPException(409, '이미 처리한 연결입니다. 저장된 설정을 확인하세요.')
                     return prior
-                c.execute('INSERT INTO local_api_connections VALUES(?,?,?,?,?,?,1,?)',
-                          (cid, user['id'], body.name, url, encrypted, json.dumps(models), time.time()))
+                c.execute('''INSERT INTO local_api_connections
+                    (id,owner_id,name,base_url,secret,models,revision,created,api_kind) VALUES(?,?,?,?,?,?,1,?,?)''',
+                    (cid,user['id'],body.name,url,encrypted,json.dumps(models),time.time(),body.api_kind))
                 receipt = {'id': cid, 'message': '연결 설정을 저장했습니다.'}
                 store.connections.record_operation(c, owner, 'local_create', body.client_id, intent, receipt)
             return receipt
@@ -128,6 +144,8 @@ class LocalAPI:
             with store.db(True) as c:
                 old = self.row(c, cid, user['id'])
                 self.idle(c, cid)
+                if old['api_kind']!=body.api_kind:
+                    raise HTTPException(409,'API 제공자는 바꿀 수 없습니다. 새 연결을 만드세요.')
                 if old['revision'] != body.revision:
                     raise HTTPException(409, '설정이 변경되었습니다. 다시 열어 주세요.')
                 # A blank field preserves the key, but never carries it to another endpoint.
@@ -189,17 +207,15 @@ class LocalAPI:
     def check(self,row,jid,kind,model):
         try:
             if kind=='models':
-                data=self.call(row,'GET','/models')
-                found=list(dict.fromkeys(x['id'] for x in data.get('data',[]) if isinstance(x,dict)
-                    and isinstance(x.get('id'),str) and 0<len(x['id'])<=200))[:200]
+                found=vendor.catalog(row['api_kind'],lambda path:self.call(row,'GET',path))
                 if not found:
                     raise HTTPException(422,'모델 목록이 비어 있습니다. 모델 ID를 직접 등록할 수 있습니다.')
                 result={'models':found,'message':f'모델 {len(found)}개를 조회했습니다. 선택 후 저장하세요.'}
             else:
-                data=self.call(row,'POST','/chat/completions',{'model':model,
-                    'messages':[{'role':'user','content':'Reply with OK only.'}],'max_tokens':32,'stream':False})
+                path,payload=vendor.request(row['api_kind'],model,'Reply with OK only.',[],False)
+                data=self.call(row,'POST',path,payload)
                 try:
-                    answer=data['choices'][0]['message']['content']
+                    answer=vendor.answer(row['api_kind'],data)
                     if not isinstance(answer,str) or not answer.strip():
                         raise ValueError()
                 except (KeyError,IndexError,TypeError,ValueError):
@@ -218,7 +234,7 @@ class LocalAPI:
 
     def list(self, owner):
         with self.store.db() as c:
-            rows = [dict(r) for r in c.execute('SELECT id,name,base_url,models,revision,length(secret)>0 has_key FROM local_api_connections WHERE owner_id=? ORDER BY created', (owner,))]
+            rows = [dict(r) for r in c.execute('SELECT id,name,base_url,api_kind,models,revision,length(secret)>0 has_key FROM local_api_connections WHERE owner_id=? ORDER BY created', (owner,))]
             checks = {r['connection_id']:dict(r) for r in c.execute('SELECT k.* FROM local_api_checks k JOIN local_api_connections n ON n.id=k.connection_id WHERE n.owner_id=?',(owner,))}
         for r in rows:
             r['models'] = json.loads(r['models'])
@@ -257,8 +273,8 @@ class LocalAPI:
         session = requests.Session()
         session.trust_env = False
         headers = {'Content-Type': 'application/json'}
-        if row['secret']:
-            headers['Authorization'] = 'Bearer ' + protect(row['secret'], True)
+        vendor.endpoint(row['api_kind'],row['base_url'])
+        headers.update(vendor.auth(row['api_kind'],protect(row['secret'],True) if row['secret'] else ''))
         try:
             with session.request(method, row['base_url'] + path, headers=headers, json=body,
                                  timeout=(8, 90), allow_redirects=False, stream=True) as response:
@@ -289,13 +305,15 @@ class LocalAPI:
                     return
                 binding = json.loads(json.loads(t['snapshot'])['binding'])
                 row = self.binding(c, binding, t['owner_id'])
+                kind=row['api_kind']
+                if kind!=vendor.COMPAT and t['owner_id']!=t['requester_id']:
+                    raise HTTPException(403,'외부 API는 연결 소유자만 실행할 수 있습니다.')
                 prompt,images = self.store.files.inputs(c,t,task_prompt(t))
-                content = prompt if not images else [
-                    {'type':'text','text':prompt},
-                    *({'type':'image_url','image_url':{'url':url}} for url in images)]
+                path,payload=vendor.request(kind,binding['model'],prompt,images)
 
             def consume(response):
                 completed = False
+                native=vendor.NativeStream(kind) if kind!=vendor.COMPAT else None
                 deadline = time.monotonic() + 300
                 def lines():
                     pending = bytearray()
@@ -327,9 +345,19 @@ class LocalAPI:
                         continue
                     payload = raw[5:].strip()
                     if payload == b'[DONE]':
-                        completed = True
+                        if not native:
+                            completed = True
                         break
                     packet = json.loads(payload)
+                    if native:
+                        completed=native.update(packet,result)
+                        if result['text']:
+                            with self.store.db(True) as c:
+                                c.execute("UPDATE tasks SET result=?,updated=? WHERE id=? AND state='running'",
+                                    (json.dumps(result,ensure_ascii=False),time.time(),tid))
+                        if completed and kind=='anthropic':
+                            break
+                        continue
                     if 'error' in packet:
                         raise HTTPException(502, '모델이 생성 오류를 반환했습니다.')
                     for choice in packet.get('choices', []):
@@ -355,9 +383,7 @@ class LocalAPI:
                                   (json.dumps(result, ensure_ascii=False), time.time(), tid))
                 return completed and bool(result['text'].strip())
 
-            complete = self.call(row, 'POST', '/chat/completions', {
-                'model': binding['model'], 'messages': [{'role':'user', 'content':content}],
-                'stream': True}, consume)
+            complete = self.call(row,'POST',path,payload,consume)
             with self.store.db(True) as c:
                 current = c.execute('SELECT * FROM tasks WHERE id=?', (tid,)).fetchone()
                 if current['state'] == 'running':

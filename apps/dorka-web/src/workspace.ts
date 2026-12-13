@@ -9,8 +9,9 @@ import {earlierRange,mergeMessages,readRange} from './messages.ts';
 import {containsImportedText,assignmentError,DraftSession,Submission} from './draft.ts';
 import type {DraftContent} from './draft.ts';
 
+type ExternalRoute={id:string;revision:number;role:string;account:string;model:string};
 export type PublicReview=Readonly<{
-  fileRevision?:number;room:string;owner:string;content:DraftContent;generation:number;client:string;retryId?:string
+  external?:ExternalRoute[];fileRevision?:number;room:string;owner:string;content:DraftContent;generation:number;client:string;retryId?:string
 }>;
 
 type RoomWire=Omit<Room,'tasks'>&{results_unchanged?:boolean;tasks:Array<Partial<Pick<Room['tasks'][number],'result'>>&Omit<Room['tasks'][number],'result'>>};
@@ -53,7 +54,7 @@ export class Workspace {
     return this.placements.get(this.selected)!;
   }
   creating:{name:string;client_id:string;id?:string}|null=null;
-  submissions=new Map<string,{request:Submission;generation:number;sent:DraftContent;revision?:number}>();
+  submissions=new Map<string,{request:Submission;generation:number;sent:DraftContent;external?:ExternalRoute[];revision?:number}>();
   private navigation=0;
   private refreshRequest:Promise<void>|null=null;
   private sending=new Set<string>();
@@ -286,6 +287,18 @@ export class Workspace {
   // Older desktop drafts embedded a transcript in the shared message body.
   // Review the actual outgoing text, including an immutable retry after edits.
   private reviews=new WeakSet<PublicReview>();
+  externalRoutes(content:DraftContent){
+    const result:ExternalRoute[]=[];
+    if(content.mode)for(const [id,role] of [[content.recipient,'담당'],[content.reviewer,'검토'],[content.moderator,'모더레이션']]){
+      const worker=id&&this.room?.members.find(m=>m.kind==='agent'&&m.profile.id===id)?.profile;
+      if(!worker||worker.owner_id!==this.owner||!['anthropic','gemini'].includes(worker.binding?.api_kind??''))continue;
+      const api=this.state?.local_connections?.find(c=>c.id===worker.binding.connection_id);
+      const service=worker.binding.api_kind==='gemini'?'Gemini API':'Claude API';
+      const account=api&&api.name!==service?service+' · '+api.name:service;
+      result.push({id,role,revision:worker.revision,account,model:(role==='담당'&&content.run_model?.model)||worker.binding.model||''});
+    }
+    return result;
+  }
   reviewPublic(retryId?:string):PublicReview|undefined{
     const draft=this.draft,room=this.selected;
     const previous=retryId?this.submissions.get(room):undefined;
@@ -293,10 +306,11 @@ export class Workspace {
     if(retryId&&previous?.request.pending?.body.client_id!==retryId)return;
     const content=previous?.sent??draft.content;
     const files=!!(content.mode&&content.files?.length);
-    if(!containsImportedText(content.text)&&!files&&!(content.mode&&content.run_model?.target_id))return;
+    const external=previous?.external??this.externalRoutes(content);
+    if(!external.length&&!containsImportedText(content.text)&&!files&&!(content.mode&&content.run_model?.target_id))return;
     const fileRevision=files?(previous?Number(previous.request.pending?.body.file_agent_revision):
       this.room.members.find(m=>m.kind==='agent'&&m.profile.id===content.recipient)?.profile.revision):undefined;
-    const review={fileRevision,room,owner:this.owner,generation:draft.generation,content,client:retryId??crypto.randomUUID(),retryId};
+    const review={fileRevision,external,room,owner:this.owner,generation:draft.generation,content,client:retryId??crypto.randomUUID(),retryId};
     this.reviews.add(review);
     return review;
   }
@@ -304,18 +318,20 @@ export class Workspace {
     const selected=this.selected;
     if(this.sending.has(selected))throw new Error('요청을 전송하고 있습니다.');
     const current=retryId?this.submissions.get(selected)?.sent:this.draft?.content;
-    if(!checkOnly&&(review||current?.mode&&(current.files?.length||current.run_model?.target_id)||containsImportedText(current?.text??''))){
+    if(!checkOnly&&(review||current&&this.externalRoutes(current).length||current?.mode&&(current.files?.length||current.run_model?.target_id)||containsImportedText(current?.text??''))){
       if(!review||!this.reviews.delete(review)||review.content!==current||review.room!==selected||
          review.owner!==this.owner||review.retryId!==retryId||this.draft?.generation!==review.generation)
         throw new Error('본문과 첨부의 공개 범위를 다시 확인하세요.');
+      if(!retryId&&current&&JSON.stringify(review.external)!==JSON.stringify(this.externalRoutes(current)))
+        throw new Error('외부 연결이 변경되었습니다. 다시 확인하세요.');
       if(!retryId&&current?.mode&&current.files?.length&&(!review.fileRevision||
          review.fileRevision!==this.room?.members.find(m=>m.kind==='agent'&&m.profile.id===current.recipient)?.profile.revision))
         throw new Error('담당자 연결이 변경됐습니다. 첨부 대상을 다시 확인하세요.');
     }
     this.sending.add(selected);
-    try{return await this.performSubmit(retryId,checkOnly,review?.client,review?.fileRevision);}finally{this.sending.delete(selected);}
+    try{return await this.performSubmit(retryId,checkOnly,review?.client,review?.fileRevision,review?.external);}finally{this.sending.delete(selected);}
   }
-  private async performSubmit(retryId?:string,checkOnly=false,client?:string,fileRevision?:number){
+  private async performSubmit(retryId?:string,checkOnly=false,client?:string,fileRevision?:number,external?:ExternalRoute[]){
     const room=this.selected;const draft=this.draft;
     if(!draft?.loaded||!room)throw new Error('대화를 먼저 선택하세요.');
     let submission=this.submissions.get(room);
@@ -337,14 +353,14 @@ export class Workspace {
       }
       if(c.mode&&c.history_chat_id&&!c.history_version)
         throw new ApiError(409,'보낼 첨부를 다시 확인하세요.','history_changed');
-      const body=c.mode?{text:c.text,...(c.files?.length?{file_ids:c.files.map(f=>f.id),file_agent_revision:fileRevision}:{}),...(c.run_model?{run_model:c.run_model}:{}),...(c.run_model?.target_id?{confirm_thread_change:true}:{}),agent_id:c.recipient,reviewer_id:c.reviewer,moderator_id:c.moderator,
+      const body=c.mode?{text:c.text,...(external?.length?{external_revisions:Object.fromEntries(external.map(r=>[r.id,r.revision]))}:{}),...(c.files?.length?{file_ids:c.files.map(f=>f.id),file_agent_revision:fileRevision}:{}),...(c.run_model?{run_model:c.run_model}:{}),...(c.run_model?.target_id?{confirm_thread_change:true}:{}),agent_id:c.recipient,reviewer_id:c.reviewer,moderator_id:c.moderator,
         source_message_id:c.source_message,source_task_id:c.source_task,history_chat_id:c.history_chat_id,
         ...(c.history_chat_id?{history_version:c.history_version}:{})}:
         {body:c.text,target_kind:c.recipient?'agent':'all',target_id:c.recipient};
       const revision=draft.atomicSend&&draft.revision>0?draft.revision:undefined;
       const request=new Submission();
       request.begin('POST',`/api/rooms/${room}/${c.mode?'collaborations':'messages'}`,revision?{...body,draft_revision:revision}:body,client??crypto.randomUUID());
-      submission={request,generation,sent:c,revision};this.submissions.set(room,submission);
+      submission={request,generation,sent:c,revision,external};this.submissions.set(room,submission);
     }
     const release=submission.revision?draft.holdSaves():undefined;
     try{

@@ -57,3 +57,17 @@ test('connection editor cannot remove an in-use model',async()=>{
  setup.edit();setup.editing.models=['small'];await assert.rejects(setup.save(''),/사용하는 모델/);
  assert.equal(calls.length,0);
 });
+test('hosted provider forms isolate endpoints and secrets, preserving compatible settings',async()=>{
+ const {workspace,calls}=fixture();
+ const api=new LocalSetup(workspace,false,()=>{},'anthropic');
+ assert.deepEqual(api.list,[]);api.edit();
+ assert.equal(api.editing.base_url,'https://api.anthropic.com/v1');
+ await assert.rejects(api.save(''),/키/);
+ api.editing.base_url='https://example.invalid/v1';
+ await assert.rejects(api.save('synthetic'),/주소/);
+ assert.equal(calls.length,0);api.edit();
+ await api.save('synthetic');
+ assert.equal(calls[0].body.api_kind,'anthropic');
+ assert.equal(calls[0].body.base_url,'https://api.anthropic.com/v1');
+ assert.equal(api.editing,null);
+});

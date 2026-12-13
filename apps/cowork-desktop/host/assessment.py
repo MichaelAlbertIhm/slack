@@ -16,6 +16,7 @@ class AssessmentInput(BaseModel):
     expected_revision: int
     evidence: str = Field(min_length=1,max_length=3000)
     moderator_id: str
+    external_revisions: dict[str,int] | None = Field(default=None,min_length=1,max_length=2)
     auditor_id: str = ''
     client_id: str = Field(min_length=8,max_length=80)
 
@@ -40,7 +41,7 @@ class Assessment:
                 store.room(c,rid,user['id'],True)
                 old = c.execute('SELECT * FROM credit_assessments WHERE requester_id=? AND client_id=?',(user['id'],body.client_id)).fetchone()
                 if old:
-                    if old['room_id']!=rid or old['payload']!=body.model_dump_json():
+                    if old['room_id']!=rid or old['payload']!=body.model_dump_json(exclude_none=True):
                         raise HTTPException(409,'같은 평가 요청 ID에 다른 내용을 보낼 수 없습니다.')
                     return {'id':old['id']}
                 flow = c.execute("SELECT * FROM collaborations WHERE id=? AND room_id=? AND state='completed'",(body.collaboration_id,rid)).fetchone()
@@ -52,6 +53,7 @@ class Assessment:
                 self.release_stale(c,flow['id'])
                 if c.execute("SELECT 1 FROM credit_assessments WHERE collaboration_id=? AND state IN ('grading','auditing','ready')",(flow['id'],)).fetchone():
                     raise HTTPException(409,'이 과업의 평가가 이미 진행 중입니다.')
+                store.collaboration.check_external(c,user['id'],(body.moderator_id,body.auditor_id),body.external_revisions)
                 participants = store.scoreboard.participants(c,flow)
                 if body.auditor_id and body.auditor_id in participants | {body.moderator_id}:
                     raise HTTPException(422,'오디터는 과업 참여자 및 평가 모더레이터와 독립적이어야 합니다.')
@@ -82,7 +84,7 @@ class Assessment:
                 task = self.task(c,rid,body.moderator_id,obj,'KPI 기여도 평가',prompt,user)
                 aid = uuid4().hex
                 c.execute('INSERT INTO credit_assessments(id,room_id,collaboration_id,requester_id,payload,grade_task_id,auditor_snapshot,state,evidence_snapshot,created,client_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-                          (aid,rid,flow['id'],user['id'],body.model_dump_json(),task['id'],snapshot,'grading',evidence,time.time(),body.client_id))
+                          (aid,rid,flow['id'],user['id'],body.model_dump_json(exclude_none=True),task['id'],snapshot,'grading',evidence,time.time(),body.client_id))
             return {'id':aid}
 
         @app.post('/api/assessments/{aid}/confirm')

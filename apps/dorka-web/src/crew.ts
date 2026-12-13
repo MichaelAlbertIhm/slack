@@ -9,6 +9,8 @@ const active=(t:Task)=>['running','stop_requested'].includes(t.state);
 const problems=['failed','interrupted','detached'];
 
 export function providerName(agent:Agent){
+ if(agent.binding?.api_kind==='anthropic')return 'Claude API';
+ if(agent.binding?.api_kind==='gemini')return 'Gemini API';
  const provider=agent.binding?.provider||agent.capability_status;
  return ({codex:'Codex',orca:'Orca',local_api:'로컬 API',configured_only:'문서 검사',claude:'Claude',gemini:'Gemini'} as Record<string,string>)[provider]||provider||'문서 검사';
 }
@@ -18,7 +20,7 @@ export function requestLimit(m:Room['members'][number],owner:string){
  if(m.draining)return '작업 수신 중지';
  if(a.owner_id&&owner&&a.owner_id!==owner){
   if(!a.shared)return '공유 중지';
-  if(a.capability_status==='codex')return '연결 소유자 전용';
+  if(a.owner_only||a.capability_status==='codex')return '연결 소유자 전용';
  }
  if(['claude','gemini'].includes(a.binding?.provider??''))return '직접 연결 미지원';
  return '';
@@ -86,7 +88,7 @@ export function assignmentPlan(id:string,crew:CrewCardData[],c:DraftContent|unde
  const previousName=previousAgent&&fullName(previousAgent);
  const previous=c.mode?(previousName||'이전 담당자'):(previousName?'일반 대화 · '+previousName+' 언급':'일반 대화');
  const switching=!c.mode||c.recipient&&c.recipient!==id;
- const hasContent=c.text.trim()||c.source_message||c.source_task||c.history_chat_id;
+ const hasContent=c.text.trim()||c.source_message||c.source_task||c.history_chat_id||c.files?.length||c.run_model;
  const release=c.reviewer===id?'reviewer':c.moderator===id?'moderator':undefined;
  return {reason:'',change:switching&&hasContent?previous:'',release};
 }

@@ -76,6 +76,12 @@ export class CreditDraft{
     }
     return '';
   }
+  private reviewedExternal='';
+  externalKey(room:Room){
+    return JSON.stringify(room.members.filter(m=>m.kind==='agent'&&m.profile.owner_only&&[this.grader,this.auditor].includes(m.profile.id))
+      .map(m=>[m.profile.id,m.profile.revision,m.profile.binding?.connection_id,m.profile.binding?.model]).sort());
+  }
+  reviewConnections(room:Room){this.reviewedExternal=this.externalKey(room);}
   async send(model:Workspace){
     const room=model.room,board=room?.scoreboard,t=this.target;
     if(this.busy||!board||!room||model.owner!==t.owner||room.room.owner_id!==t.owner||room.room.id!==t.room)return false;
@@ -87,8 +93,13 @@ export class CreditDraft{
           if(issue||!this.goal){this.error=issue;return false;}
           const common={collaboration_id:t.id,value:decimal(this.measured),expected_revision:this.goal.revision,evidence:this.evidence.trim()};
           const direct=this.mode==='direct';
+          const external=room.members.filter(m=>m.kind==='agent'&&m.profile.owner_only&&[this.grader,this.auditor].includes(m.profile.id));
+          if(!direct&&(external.length||this.reviewedExternal)&&this.reviewedExternal!==this.externalKey(room)){
+            this.error='외부 API 설정이 변경됐습니다. 이전 화면에서 다시 확인하세요.';return false;
+          }
           const payload=direct?{...common,shares:sharesOf(t.participants,this.split)!.values}:
-            {...common,metric_id:this.goal.id,moderator_id:this.grader,auditor_id:this.auditor};
+            {...common,metric_id:this.goal.id,moderator_id:this.grader,auditor_id:this.auditor,
+              ...(external.length?{external_revisions:Object.fromEntries(external.map(m=>[m.profile.id,m.profile.revision]))}:{})};
           this.request.begin('POST',direct?'/api/metrics/'+this.goal.id+'/evaluate':'/api/rooms/'+t.room+'/assessments',payload,crypto.randomUUID());
         }
         this.receipt=(await this.request.send(model.api)).id;

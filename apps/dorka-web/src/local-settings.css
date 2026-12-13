@@ -41,3 +41,5 @@ html[data-style=ship] .local-footer .mantine-Button-root {width:auto;flex:none}
 @media(max-height:400px){.local-scroll{padding-block:4px}.local-footer{padding-block:2px}}
 .local-line button {white-space:nowrap;flex:none}
 .local-body .local-editor>label>span{white-space:nowrap}
+.provider-mark {width:17px;line-height:17px;text-align:center;border-radius:4px;background:#53382f;color:#ffccb5;font-weight:500;font-size:var(--text-sub)}
+.provider-mark[data-provider=gemini] {background:#293b5b;color:#acd4ff}

@@ -73,7 +73,9 @@ export class Correction {
       if(reason){this.error=reason;notify();return;}
       const revisions=Object.fromEntries(roles.filter(r=>this.selection[r]).map(r=>[this.selection[r],this.versions[r]]));
       const path='/api/rooms/'+encodeURIComponent(this.room)+'/collaborations/'+encodeURIComponent(this.flow)+'/correction';
-      this.request.begin('POST',path,{text:this.text.trim(),...this.selection,revisions},crypto.randomUUID());
+      const external=room.members.filter(m=>m.kind==='agent'&&m.profile.owner_only&&Object.hasOwn(revisions,m.profile.id));
+      this.request.begin('POST',path,{text:this.text.trim(),...this.selection,revisions,
+        ...(external.length?{external_revisions:Object.fromEntries(external.map(m=>[m.profile.id,revisions[m.profile.id]]))}:{})},crypto.randomUUID());
     }
     this.sending=true;this.error='';notify();
     try{

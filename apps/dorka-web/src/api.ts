@@ -37,7 +37,7 @@ export class Api implements Transport {
 
 export type Identity = {id:string;name:string;email?:string};
 export type Auth = {authenticated:boolean;me:Identity|null;google:{configured:boolean;phase:string;message:string}};
-export type Agent = {id:string;skill_config?:SkillConfig;name:string;role:string;owner_id:string;owner_name?:string;spec?:{persona?:string;skills?:string[]};shared?:boolean|number;revision:number;character_id:string;capability_status:string;binding:{provider?:string;model?:string;connection_id?:string;target_id?:string}};
+export type Agent = {id:string;skill_config?:SkillConfig;name:string;role:string;owner_id:string;owner_name?:string;spec?:{persona?:string;skills?:string[]};shared?:boolean|number;revision:number;character_id:string;owner_only?:boolean;capability_status:string;binding:{api_kind?:ApiKind;provider?:string;model?:string;connection_id?:string;target_id?:string}};
 export type Participant = Pick<Agent,'id'|'name'|'role'|'character_id'>;
 export type RoomActivity = {running:number;queued:number;attention:number;latest_title:string};
 export type RoomSummary = {id:string;owner_id?:string;name:string;participants?:Participant[];activity?:RoomActivity};
@@ -46,7 +46,8 @@ export type Connection = {id:string;name:string;status:string;mode:string;cwd:st
 export type ModelCheck={id:string;connection_id:string;revision:number;kind:'models'|'test';model:string;
   status:'running'|'completed'|'failed'|'obsolete'|'interrupted';current:boolean;
   result:{message?:string;models?:string[];ok?:boolean}};
-export type LocalConnection={id:string;name:string;base_url:string;models:string[];has_key:boolean|number;
+export type ApiKind="openai_compatible"|"anthropic"|"gemini";
+export type LocalConnection={api_kind?:ApiKind;id:string;name:string;base_url:string;models:string[];has_key:boolean|number;
   revision:number;check:ModelCheck|null};
 export type State = {me:Identity;common_skills?:Skill[];local_connections?:LocalConnection[];rooms:RoomSummary[];agents:Agent[];connections:Connection[];history:{projects:Project[];job:Job|null;onboarding_complete:boolean}};
 export type Message = {id:string;room_id:string;sender_id:string;created:number;target_kind?:string;target_id?:string;sender_name:string;body:string;seq:number;target_name:string};

@@ -17,6 +17,7 @@ class HistoryChanged(Exception):
 class CollaborationInput(BaseModel):
     file_ids: list[str] | None = Field(default=None,min_length=1,max_length=4)
     file_agent_revision: int | None = Field(default=None,ge=1,strict=True)
+    external_revisions: dict[str,int] | None = Field(default=None,min_length=1,max_length=3)
     confirm_thread_change: bool | None = Field(default=None,strict=True)
     run_model: RunModel | CodexModel | None = None
     draft_revision: int | None = Field(default=None, ge=1, strict=True)
@@ -123,6 +124,7 @@ class Collaboration:
                     if set(body.revisions)!=roles or any(
                             self.recipient(c,rid,aid,user['id'])['revision']!=body.revisions[aid] for aid in roles):
                         raise HTTPException(409,'참여자 또는 연결 설정이 바뀌었습니다. 역할을 다시 선택하세요.')
+                self.check_external(c,user['id'],(body.agent_id,body.reviewer_id,body.moderator_id),body.external_revisions)
                 context, attachment = self.context(c,rid,body,user['id'])
                 context += store.scoreboard.brief(c,rid)
                 if body.moderator_id and body.moderator_id in (body.agent_id,body.reviewer_id):
@@ -242,6 +244,18 @@ class Collaboration:
             AND (id IN (?,?) OR id IN (SELECT task_id FROM moderation_checks WHERE collaboration_id=?))
             AND state NOT IN ('completed','stopped','failed') LIMIT 1""",
             (flow['room_id'],flow['worker_task_id'],flow['review_task_id'],flow['id'])).fetchone()
+
+    @staticmethod
+    def check_external(c, user_id, roles, expected):
+        external={}
+        for aid in filter(None,roles):
+            agent=c.execute('SELECT owner_id,binding,revision FROM agents WHERE id=? AND (owner_id=? OR shared=1)',(aid,user_id)).fetchone()
+            if agent and json.loads(agent['binding']).get('api_kind') in ('anthropic','gemini'):
+                if agent['owner_id']!=user_id:
+                    raise HTTPException(403,'외부 API는 연결 소유자만 작업을 요청할 수 있습니다.')
+                external[aid]=agent['revision']
+        if (expected or {})!=external:
+            raise HTTPException(409,'외부 API 연결과 비용을 웹 작성창에서 다시 확인하세요.')
 
     def recipient(self,c,rid,aid,user):
         row = c.execute('''SELECT a.* FROM agents a JOIN members m ON m.participant_id=a.id

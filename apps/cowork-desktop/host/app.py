@@ -142,6 +142,7 @@ class ObjectEdit(Input):
     revision: int
 
 class TaskInput(Input):
+    external_revision: int | None = Field(default=None,ge=1,strict=True)
     agent_id: str
     object_id: str
     title: str = Field(min_length=1, max_length=100)
@@ -669,6 +670,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         a['capability_status'] = 'orca' if a['binding'].get('provider') == 'orca' and a['binding'].get('orca_session_id') else 'configured_only'
         if a['binding'].get('provider') == 'local_api' and a['binding'].get('connection_id'):
             a['capability_status'] = 'local_api'
+            if a['binding'].get('api_kind') in ('anthropic','gemini'):
+                a['owner_only'] = True
         if a['binding'].get('provider') == 'codex' and a['binding'].get('target_id'):
             a['capability_status'] = 'codex'
         if a['owner_id'] != user:
@@ -776,6 +779,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 config = store.local_api.row(c, choice.connection_id, owner)
                 if config['revision'] != choice.revision:
                     fail(409, 'API 설정이 바뀌었습니다. 연결과 모델을 다시 확인하세요.')
+                if config['api_kind']!='openai_compatible':
+                    value['api_kind']=config['api_kind']
                 store.local_api.model(config, choice.model)
                 current = json.loads(agent['binding'])
                 if any(current.get(k) != v for k, v in value.items()):
@@ -828,7 +833,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                     if json.loads(row['binding']).get('orca_session_id') == body.orca_session_id:
                         fail(409, '이 Orca 대화는 이미 다른 프로필에 연결되어 있습니다.')
             if body.provider == 'local_api':
-                store.local_api.binding(c, body.model_dump(), user['id'])
+                api_config=store.local_api.binding(c, body.model_dump(), user['id'])
                 connected = True
             if body.provider == 'codex':
                 target = store.connections.target(c, body.target_id, user['id'])
@@ -839,6 +844,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                         fail(409, '이 대화는 이미 다른 프로필에 연결되어 있습니다.')
                 connected = True
             value = body.model_dump(exclude={'revision'}) | {'connected': connected}
+            if body.provider=='local_api' and api_config['api_kind']!='openai_compatible':
+                value['api_kind']=api_config['api_kind']
             c.execute('UPDATE agents SET binding=?,revision=revision+1 WHERE id=?', (encode(value), aid))
             store.audit(c, None, user['id'], 'agent.binding.changed', aid)
         return {'ok': True, 'connected': connected}
@@ -1123,6 +1130,8 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 fail(409,'선택한 모델을 이 담당자에게 사용할 수 없습니다.')
         if is_api:
             connection = store.local_api.binding(c, execution, a['owner_id'])
+            if connection['api_kind']!='openai_compatible' and user['id']!=a['owner_id']:
+                fail(403,'외부 API는 연결 소유자만 작업을 요청할 수 있습니다.')
             if run_model and run_model.connection_revision != connection['revision']:
                 fail(409, 'API 설정이 변경됐습니다. 모델을 다시 선택하세요.')
         is_codex = execution.get('provider') == 'codex' and execution.get('target_id')
@@ -1160,6 +1169,10 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
     @app.post('/api/rooms/{rid}/tasks')
     def task(rid: str, body: TaskInput, user=Depends(actor)):
         with store.db(True) as c:
+            store.room(c,rid,user['id'])
+            if not c.execute('SELECT 1 FROM tasks WHERE requester_id=? AND client_id=?',(user['id'],body.client_id)).fetchone():
+                expected={body.agent_id:body.external_revision} if body.external_revision else None
+                store.collaboration.check_external(c,user['id'],[body.agent_id],expected)
             return enqueue_task(c, rid, body, user)
 
     @app.post('/api/tasks/{tid}/stop')

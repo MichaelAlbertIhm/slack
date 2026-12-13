@@ -238,6 +238,10 @@ impl Desktop {
         let dirty = self.local_api_dirty(cx);
         let mut saved = div().flex().flex_wrap().gap_2();
         for row in array(&self.catalog, "local_connections") {
+            if matches!(text(&row, "api_kind").as_str(), "anthropic" | "gemini") {
+                saved = saved.child(caption(format!("{} · 외부 API 관리 및 요금 확인은 웹에서", text(&row, "name"))));
+                continue;
+            }
             let cid = text(&row, "id");
             saved = saved.child(
                 button(

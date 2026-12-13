@@ -54,6 +54,8 @@ export function CorrectionEditor({draft,flow,room,suggestion,close,send,notify,b
       <small>이 창에 임시 보관 · 기존 초안과 참조 유지</small>
     </section>
     <footer className="correction-footer">
+      {room.members.some(m=>m.kind==='agent'&&m.profile.owner_only&&Object.values(draft.selection).includes(m.profile.id))&&
+        <p>외부 API로 전송하며 요금이 발생할 수 있습니다.</p>}
       {warning?<p role="alert">{warning}</p>:<p>보내면 원래 인계를 끝내고 새 작업을 시작합니다.</p>}
       <div>
       <button className="correction-back" disabled={draft.sending} onClick={close}><IconChevronLeft size={14}/> 협업 기록</button>

@@ -492,3 +492,18 @@ test('a Codex thread change is confirmed once for the exact draft and never adde
  assert.equal(one.body.confirm_thread_change,true);assert.deepEqual(one.body.run_model,run_model);
  assert.ok(!('run_model' in two.body)&&!('confirm_thread_change' in two.body));
 });
+test('paid reviewer and moderator routes require explicit approval including revisions',async()=>{
+ const f=fixture(),w=new Workspace(f.api,'alice');await w.refresh();await w.selectRoom('a');
+ w.draft.edit({recipient:'agent',reviewer:'review',moderator:'mod',text:'draft',mode:true});
+ const roles=w.room.members.slice(1);
+ roles.forEach(({profile},i)=>Object.assign(profile,{owner_id:'alice',revision:i+2,capability_status:'local_api',
+    binding:{provider:'local_api',connection_id:'c'+i,model:'m'+i,api_kind:i?'gemini':'anthropic'}}));
+ await assert.rejects(w.submit(),/공개 범위/);
+ const review=w.reviewPublic();
+ assert.deepEqual(review.external.map(r=>r.account),['Claude API','Gemini API']);
+ roles[0].profile.revision++;
+ await assert.rejects(w.submit(undefined,false,review),/외부 연결/);
+ await w.submit(undefined,false,w.reviewPublic());
+ const req=f.calls.find(c=>c.method==='POST');
+ assert.deepEqual(req.body.external_revisions,{review:3,mod:3});
+});

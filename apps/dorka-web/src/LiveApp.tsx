@@ -10,6 +10,7 @@ import type {Auth,Task,Transport} from './api';
 import {Workspace} from './workspace';
 import {TabRoom} from './tab-room';
 import {LayoutLayers} from './LayoutLayers';
+import type {ApiKind} from './api';
 import {LocalSettings,ModelChooser} from './LocalSettings';
 import {CodexSettings} from './CodexSettings';
 import {HistoryPanel} from './HistoryPanel';
@@ -126,7 +127,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   const [historyOpen,setHistoryOpen]=useState(false);const [historyReference,setHistoryReference]=useState('');
   const [,render]=useState(0);const [error,setError]=useState('');
   const connectDraft=useRef<Workspace['draft']>(undefined);
-  const [models,setModels]=useState<'choose'|'local'|''>('');
+  const [models,setModels]=useState<'choose'|ApiKind|''>('');
   const [codexOpen,setCodexOpen]=useState(false);const [menu,setMenu]=useState(false);const [rail,setRail]=useState(false);const [newRoom,setNewRoom]=useState(false);const [startImport,setStartImport]=useState(false);
   const [selectedTask,setSelectedTask]=useState<Task|null>(null);const [agentSelection,setSelectedAgent]=useState<ProfileOrigin|null>(null);
   const [team,setTeam]=useState(false);
@@ -211,8 +212,9 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     return true;
   };
   const assignAgent=(id:string,confirmed=false,fromList=false)=>{
-    const plan=planFor(id);
-    if(!room||model.selected!==room.room.id||!draft?.loaded)return;
+    if(!room||model.selected!==room.room.id||!draft?.loaded||!model.room||model.draft!==draft)return;
+    // Deployment can finish before the next React render. Use the refreshed room.
+    const plan=assignmentPlan(id,roomCrew(model.room,model.owner),draft.content,model.submissions.has(model.selected),draft.conflict);
     if(plan.reason||((plan.change||plan.release)&&!confirmed)){if(!confirmed)openProfile(id,fromList);return;}
     setSelectedAgent(null);setRail(false);edit({mode:true,recipient:id,...(plan.release?{[plan.release]:''}:{})});
     requestAnimationFrame(()=>{if(model.draft===draft)composer.current?.focus();});
@@ -359,8 +361,8 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
   {room&&flowId&&<ModerationPanel key={flowId} id={flowId} room={room} model={model} onClose={()=>setFlowId('')}
     onTask={task=>{setFlowId('');setAttentionOpen(false);setSelectedAgent(null);setSelectedTask(task);}}/>}
   <ModelChooser model={model} opened={models==='choose'} onClose={()=>{setModels('');if(connectDraft.current===draft)picker.current?.focus();connectDraft.current=undefined;}}
-    onCodex={()=>{connectDraft.current=undefined;setModels('');setCodexOpen(true);}} onLocal={()=>setModels('local')}/>
-  {models==='local'&&<LocalSettings demo={demo} model={model} onClose={()=>{setModels('');connectDraft.current=undefined;}} onPlaced={id=>{
+    onCodex={()=>{connectDraft.current=undefined;setModels('');setCodexOpen(true);}} onLocal={kind=>setModels(kind)}/>
+  {models&&models!=='choose'&&<LocalSettings key={models} kind={models} demo={demo} model={model} onClose={()=>{setModels('');connectDraft.current=undefined;}} onPlaced={id=>{
     setModels('');const origin=connectDraft.current;connectDraft.current=undefined;
     if(origin&&origin===draft)assignAgent(id);else openProfile(id);
   }}/>}
