@@ -43,7 +43,8 @@ const theme=createTheme({fontSizes:{xs:subSize,sm:mainSize,md:mainSize,lg:mainSi
 const errorText=(e:unknown)=>e instanceof Error?e.message:'요청 처리에 실패했습니다.';
 const transport=(owner:string)=>{const api=new Api();api.owner=owner;return api;};
 
-export function LiveApp({makeTransport=transport,demo=false}:{demo?:boolean;makeTransport?:(owner:string)=>Transport}){
+type PreviewTools=React.ComponentType<{actions:Record<string,()=>void>;model:Workspace}>;
+export function LiveApp({makeTransport=transport,demo=false,previewTools}:{previewTools?:PreviewTools;demo?:boolean;makeTransport?:(owner:string)=>Transport}){
   const [,render]=useState(0);const [auth,setAuth]=useState<Auth|null>(null);const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);const [config,setConfig]=useState('');
   const publicApi=useRef(makeTransport('')).current;
@@ -82,7 +83,7 @@ export function LiveApp({makeTransport=transport,demo=false}:{demo?:boolean;make
     if(!workspace){workspace=new Workspace(makeTransport(auth.me.id),auth.me.id,()=>render(v=>v+1),demo?undefined:new TabRoom(auth.me.id));sessions.current.set(auth.me.id,workspace);}
   }
   return <MantineProvider theme={theme} forceColorScheme="dark">
-    {workspace?<LiveWorkspace demo={demo} key={workspace.owner} model={workspace} accountName={auth!.me!.name}
+    {workspace?<LiveWorkspace previewTools={previewTools} demo={demo} key={workspace.owner} model={workspace} accountName={auth!.me!.name}
       onExpired={()=>{setAuth(null);void refresh();}}
       onLogout={()=>action(async()=>{
         await workspace.logout();sessions.current.delete(workspace.owner);setAuth(null);
@@ -108,7 +109,7 @@ export function LiveApp({makeTransport=transport,demo=false}:{demo?:boolean;make
   </MantineProvider>;
 }
 
-function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean;model:Workspace;accountName:string;onLogout:()=>void;onExpired:()=>void}){
+function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:Tools}:{previewTools?:PreviewTools;demo:boolean;model:Workspace;accountName:string;onLogout:()=>void;onExpired:()=>void}){
   useKeyboardFrame();
   const mobile=useMediaQuery('(max-width: 47.99em)');
   const showRail=useMediaQuery('(min-width:80em)');
@@ -308,6 +309,11 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean
     </div></>;
   return <><AppShell className="dorka ship live" header={{height:'max(36px, 1.5rem)'}} navbar={{width:'var(--shell-sidebar)',breakpoint:'sm',collapsed:{mobile:true,desktop:standalone}}} aside={{width:'var(--shell-rail)',breakpoint:1280,collapsed:{mobile:true,desktop:!room}}} padding={0} transitionDuration={0}>
     <AppShell.Header><Group h="100%" px={16} wrap="nowrap">
+      {demo&&Tools&&<Tools model={model} actions={{
+        ...(accountDrawer?{rooms:()=>setMenu(true)}:{}),create,history:()=>openHistory(),
+        models:()=>setModels('choose'),...(room?{compose:()=>composer.current?.focus(),people:showPeople,
+          team:()=>setTeam(true),tasks:()=>setTasksOpen(true),alerts:showAttention,search:()=>setSearchRoom(room.room.id)}:{})
+      }}/>}
       <Text className="header-brand" fw={500}><IconRocket size={18}/>Dorka</Text>
       {room?<button type="button" ref={finderTrigger} className="header-title" aria-label={title+' 메시지 검색'} aria-haspopup="dialog"
         title={title+' 메시지 검색'} onClick={()=>setSearchRoom(room.room.id)}>

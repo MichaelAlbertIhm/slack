@@ -1,3 +1,4 @@
+import {ManualChecklist} from './ManualChecklist';
 import {tagsFor} from '../src/identity';
 // Browser-only test entry. It is not imported or served by the production build.
 import React from 'react';
@@ -782,4 +783,4 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
  }
  throw new ApiError(400,`테스트에서 지원하지 않는 요청: ${path}`);
 }});
-createRoot(document.getElementById('root')!).render(<>{!preview&&<div style={{position:'fixed',bottom:0,right:0,zIndex:10000,fontSize:10,background:'#542522',color:'white'}}>UI 검증 대역 · 실제 인증/실행 아님</div>}<LiveApp makeTransport={makeTransport} demo={preview}/></>);
+createRoot(document.getElementById('root')!).render(<>{!preview&&<div style={{position:'fixed',bottom:0,right:0,zIndex:10000,fontSize:10,background:'#542522',color:'white'}}>UI 검증 대역 · 실제 인증/실행 아님</div>}<LiveApp makeTransport={makeTransport} previewTools={ManualChecklist} demo={preview}/></>);
