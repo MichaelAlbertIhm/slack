@@ -1,4 +1,4 @@
-import {tagsFor,fullName} from './identity.ts';
+import {roomTags,fullName} from './identity.ts';
 import type {DraftContent} from './draft.ts';
 import type {Agent,Room,Task} from './api.ts';
 import {attentionItems} from './attention.ts';
@@ -50,7 +50,7 @@ export function agentActivity(room:Room,id:string,issues=attentionItems(room)){
 
 export function roomCrew(room:Room,owner=''):CrewCardData[]{
  const issues=attentionItems(room);
- const tags=tagsFor(room.members.filter(m=>m.kind==='agent').map(m=>m.profile));
+ const tags=roomTags(room);
  return room.members.filter(m=>m.kind==='agent').map(m=>{
   const a=m.profile;
   const {current,state,issue,attention}=agentActivity(room,a.id,issues);

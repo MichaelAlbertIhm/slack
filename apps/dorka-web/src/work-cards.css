@@ -47,3 +47,7 @@
   .work-card .card-action {padding-inline:3px 6px}
   .task-state svg,.card-action svg:first-child {display:none}
 }
+.work-detail .task-meta:has(em) {width:clamp(92px,26cqi,128px);max-width:42%}
+@container (max-width:415px) {
+  .work-detail .task-meta:has(em) .task-portrait {display:none}
+}

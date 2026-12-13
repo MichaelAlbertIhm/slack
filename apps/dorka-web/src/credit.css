@@ -29,3 +29,6 @@
 .credit-body .credit-parts div span:first-child {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .credit-body button.credit-restart {margin-left:auto;font-size:var(--text-sub)}
 @media(max-height:580px){.score-sheet .credit-body fieldset {margin-block:3px;gap:4px}.score-sheet .credit-body textarea {height:54px}.score-sheet .credit-body>strong {padding-block:2px}}
+.credit-artifact summary .roster-name {max-width:43%;vertical-align:middle}
+.credit-parts .roster-name {display:flex}
+.credit-split label .roster-name {font-size:var(--text-main)}

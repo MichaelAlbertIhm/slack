@@ -1,7 +1,8 @@
 import {detailReading} from './reading';
 import {FeedbackPanel} from './FeedbackPanel';
 import {ScorePanel} from './ScorePanel';
-import {roomLabel} from './identity';
+import {CrewName} from './Roster';
+import {roomTags} from './identity';
 import {onInputEnter} from './enter';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Button,Drawer,Group,Loader,TextInput} from '@mantine/core';
@@ -28,12 +29,12 @@ type Run=(fn:()=>Promise<unknown>)=>Promise<void>;
 const timestamp=new Intl.DateTimeFormat('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
 const duration=(seconds:number)=>seconds<60?Math.floor(seconds)+'초':seconds<3600?
   Math.floor(seconds/60)+'분 '+Math.floor(seconds%60)+'초':Math.floor(seconds/3600)+'시간 '+Math.floor(seconds/60%60)+'분';
-function Meta({task,live,row=false}:{task:Task;live:Room;row?:boolean}){
+function Meta({task,live,tag,row=false}:{task:Task;tag?:string;live:Room;row?:boolean}){
   const agent=live.members.find(m=>m.kind==='agent'&&m.participant_id===task.agent_id)?.profile;
   const view=taskCard(task,live);
   return <span className="archive-meta" data-tone={view.color}>
     {agent&&<span className="task-portrait"><img alt="" src={characterImage(agent.character_id)}/></span>}
-    <strong>{roomLabel(live,task.agent_id,task.agent_name||agent?.name||'에이전트')}</strong>
+    <strong>{!agent&&tag&&<small>이전</small>}<CrewName agent={{name:task.agent_name||agent?.name||'에이전트',tag}}/></strong>
     <span className="card-state">{row?archiveLabel(task,view):view.label+(task.state==='queued'&&task.queue_position?' · '+task.queue_position+'번':'')}</span>
     {task.created&&<time dateTime={new Date(task.created*1000).toISOString()}>{timestamp.format(task.created*1000)}</time>}
   </span>;
@@ -130,6 +131,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
   const view=task&&live?taskCard(task,live):null;
   const closedFlow=task&&(task.stopped_flow_id||live?.collaborations.find(f=>f.state==='stopped'&&(f.review_task_id===task.id||f.worker_task_id===task.id))?.id);
   const page=archive.page;
+  const tags=live&&roomTags(live,[...(page?.tasks??[]),...(task?[task]:[])]);
   const resetPosition=()=>{position.current=0;prior.current='';if(area.current)area.current.scrollTop=0;};
   const search=(q:string,state:string)=>{
     setQuery(q);setFilter(state);
@@ -188,7 +190,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
         </div>
         <div className="task-archive-list">{page.tasks.map(t=>
           <button className="archive-row" key={t.id} data-task={t.id} disabled={busy} onClick={()=>select(t.id)}>
-            <Meta task={t} live={live} row/>
+            <Meta task={t} live={live} tag={tags?.get(t.agent_id)} row/>
             <SearchTitle title={t.title} hit={archive.hits.get(t.id)}/>
           </button>)}</div>
         {!page.tasks.length&&<div className="archive-empty"><IconListCheck/><strong>{page.query||page.state?'조건에 맞는 작업이 없습니다':'아직 작업이 없습니다'}</strong>
@@ -197,7 +199,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
       </>}
       {!browsing&&task&&live&&view&&<>
         <header className="archive-summary">
-          <Meta task={task} live={live}/><h3><Highlight text={task.title||'제목 없는 작업'} hit={hit?.source==='title'?hit:undefined}/></h3>
+          <Meta task={task} live={live} tag={tags?.get(task.agent_id)}/><h3><Highlight text={task.title||'제목 없는 작업'} hit={hit?.source==='title'?hit:undefined}/></h3>
           {match&&!hit&&<small role="status">내용이 변경됐습니다. 다시 검색해 주세요.</small>}
           {(task.requester_name||task.elapsed_seconds!=null||task.created)&&<div className="archive-facts">
             {task.created&&<time dateTime={new Date(task.created*1000).toISOString()}>{new Date(task.created*1000).getFullYear()===new Date().getFullYear()?timestamp.format(task.created*1000):new Date(task.created*1000).toLocaleString('ko-KR',{dateStyle:'short',timeStyle:'short'})}</time>}

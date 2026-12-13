@@ -1,3 +1,4 @@
+import {CrewName} from './Roster';
 import {CreditPanel,CreditList,type Phase} from './CreditPanel';
 import {useRef,useState,useLayoutEffect} from 'react';
 import {Drawer} from '@mantine/core';
@@ -130,7 +131,7 @@ export function ScorePanel({model,live,board,onClose}:Props){
           const key='agent:'+a.id,open=active===key;
           return <div key={key} className="score-item">
             <button className="score-row" aria-expanded={open} onClick={()=>toggle(key)}>
-              <strong>{!a.current&&<small>이전 </small>}{a.display}</strong>
+              <strong>{!a.current&&<small>이전 </small>}<CrewName agent={a}/></strong>
               <b data-sign={!a.awards||!a.points?'':a.points>0?'positive':'negative'}>{a.awards?signed(a.points):a.tasks?'미평가':'—'}</b>
               <span>{tokenLabel(a)}</span>{chevron(open)}
             </button>

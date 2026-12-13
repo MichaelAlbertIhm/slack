@@ -1,5 +1,6 @@
+import {CrewName} from './Roster';
 import {textShift} from './reading';
-import {tagsFor,fullName} from './identity';
+import {roomTags,fullName} from './identity';
 import {answerPreview,answerTitleParts,collapsedText,foldAnswer} from './results';
 import {ReadableText} from './ResultReader';
 import {Fragment,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -87,7 +88,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
   const [shownRequest,showRequest]=useState<{room:string;task:string;message:string}|null>(null);
   const requestId=useId();
   const [jumpLabel,setJumpLabel]=useState('');
-  const tags=useMemo(()=>tagsFor(room?.members.filter(m=>m.kind==='agent').map(m=>m.profile)??[]),[room]);
+  const tags=useMemo(()=>room?roomTags(room):new Map<string,string>(),[room]);
   const identity=(name:string,id?:string)=>fullName({name,tag:id?tags.get(id):undefined});
   const entries=useMemo(()=>room?timelineEntries(room):[],[room]);
 
@@ -180,7 +181,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
       else onOpen(task);
     };
     return <button className="feed-progress" key={task.id} onClick={e=>activate(e.currentTarget)} data-tone={view.color}>
-      {!compact&&<span>{identity(agent?.name||task.agent_name||'에이전트',task.agent_id)}</span>}
+      {!compact&&<span><CrewName agent={{name:task.agent_name||agent?.name||'에이전트',tag:tags.get(task.agent_id)}}/></span>}
       <span className="card-state">{done&&!view.approvalId&&!view.flowId?'답변 보기':view.label}</span><IconChevronRight size={14}/>
     </button>;
   };
@@ -210,7 +211,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
               <div className="feed-bubble" data-inline={!m.body.includes('\n')&&m.body.length<=64&&!links.length}>
                 <div className="feed-meta">
                   <strong>{me?'나':m.sender_name}</strong>
-                  {m.target_kind!=='all'&&recipient&&<span className="feed-to" dir="auto" title={recipient}>→ {recipient}{entry.linked.length?'에게':''}</span>}
+                  {m.target_kind!=='all'&&recipient&&<span className="feed-to" dir="auto" title={recipient}>→ {m.target_id&&tags.has(m.target_id)?<CrewName agent={{name:m.target_name!,tag:tags.get(m.target_id)}}/>:recipient}{entry.linked.length?'에게':''}</span>}
                   {!!entry.linked.length&&<span className="feed-request">요청</span>}
                   {compact&&linked(links[0],room,true)}
                   <Time value={entry.time}/>
@@ -234,7 +235,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
           return <article key={entry.key} data-entry={entry.key} tabIndex={-1} className="feed-answer" data-long-title={title.length>10}>
             <div className="feed-meta">
               {agent&&<span className="task-portrait"><img alt="" src={characterImage(agent.character_id)}/></span>}
-              <strong>{identity(task.agent_name||agent?.name||'에이전트',task.agent_id)}</strong>
+              <strong><CrewName agent={{name:task.agent_name||agent?.name||'에이전트',tag:tags.get(task.agent_id)}}/></strong>
               <Time value={entry.time}/>
               {entry.origin&&!adjacent?<button className="feed-origin" onClick={e=>jump(entry.origin,e.currentTarget)} aria-label={'원 요청으로 이동 · '+task.title}>
                 <IconArrowBackUp size={14}/><AnswerTitle text={title||'원 요청'}/>

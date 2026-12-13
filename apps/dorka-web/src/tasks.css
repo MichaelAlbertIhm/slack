@@ -89,3 +89,13 @@ html[data-style=ship] .archive-drawer .task-archive {display:flex;flex:1;flex-di
 .task-archive mark {background:#19484a;color:#a1ffe9;border-radius:2px}
 .task-archive .archive-match .find-copy {overflow:hidden}
 .task-archive .archive-match .find-copy mark {white-space:nowrap}
+.archive-meta strong {display:flex;align-items:baseline;min-width:0;gap:3px}
+.archive-meta strong small {flex:none;color:#a6bcd0;font-size:var(--text-sub)}
+.archive-summary .archive-meta strong .roster-name {display:inline;white-space:normal;overflow-wrap:anywhere}
+.archive-summary .archive-meta strong bdi {white-space:normal}
+.task-archive .task-archive-list:has(.roster-name em) .archive-row {grid-template-columns:18px 78px minmax(0,1fr) 102px 80px}
+@container (width < 470px) {
+ .task-archive .task-archive-list:has(.roster-name em) .archive-row {grid-template-columns:18px 74px minmax(0,1fr) auto}
+}
+.archive-row .archive-meta:has(em) strong {grid-column:1/3}
+.archive-row .archive-meta:has(em) .task-portrait {display:none}

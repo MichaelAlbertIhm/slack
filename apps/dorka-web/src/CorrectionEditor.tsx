@@ -1,4 +1,4 @@
-import {tagsFor,fullName} from './identity';
+import {roomTags,fullName} from './identity';
 import {useLayoutEffect,useRef} from 'react';
 import {Button} from '@mantine/core';
 import {IconChevronLeft} from '@tabler/icons-react';
@@ -9,7 +9,7 @@ import {choices,roleNames,roles} from './correction';
 type Props={draft:Correction;flow:Collaboration;room:Room;suggestion:string;close:()=>void;send:()=>void;notify:()=>void;busy:boolean};
 
 export function CorrectionEditor({draft,flow,room,suggestion,close,send,notify,busy}:Props){
-  const tags=tagsFor(room.members.filter(m=>m.kind==='agent').map(m=>m.profile));
+  const tags=roomTags(room);
   const input=useRef<HTMLTextAreaElement>(null);
   const retry=!!draft.request.pending;
   const disabled=draft.locked||busy;

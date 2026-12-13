@@ -105,3 +105,7 @@
 .live-feed .feed-original button {display:block;min-height:var(--control-hit);margin-left:auto;padding-inline:5px;
  border:0;border-radius:4px;background:transparent;color:#9be9da;cursor:pointer;font-size:var(--text-main)}
 .live-feed .feed-original button:hover {background:#254459}
+.feed-meta strong:has(.roster-name),.feed-meta .feed-to:has(.roster-name),.feed-progress>span:has(.roster-name) {display:flex;align-items:baseline;min-width:0;gap:3px}
+.feed-meta strong:has(.roster-name em) {max-width:clamp(84px,30%,160px)}
+.feed-answer .feed-meta:has(.roster-name em) .task-portrait {display:none}
+.feed-meta .feed-to:has(em) .roster-name {flex-shrink:1}

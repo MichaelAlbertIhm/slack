@@ -1,4 +1,5 @@
-import {roomLabel} from './identity';
+import {CrewName} from './Roster';
+import {roomTags,fullName} from './identity';
 import {IconChevronRight,IconFolder,IconCircleCheck,IconAlertCircle,IconClock,IconPlayerPlay,IconPlayerPause,IconShieldCheck,IconMessageCircle} from '@tabler/icons-react';
 import type {RoomSummary,Project,Task,Room} from './api';
 import {ParticipantStack} from './Participants';
@@ -33,7 +34,8 @@ export function WorkCard({task,room,onOpen,onApproval,onProblem}:{task:Task;room
  const view=taskCard(task,room);
  const hint=taskHint(task,view);
  const agent=room.members.find(m=>m.kind==='agent'&&m.participant_id===task.agent_id)?.profile;
- const name=roomLabel(room,task.agent_id,agent?.name??task.agent_name??'에이전트');
+ const person={name:task.agent_name||agent?.name||'에이전트',tag:roomTags(room).get(task.agent_id)};
+ const name=fullName(person);
  const Status=view.approvalId?IconShieldCheck:view.flowId?IconPlayerPause:view.color==='red'?IconAlertCircle:
    task.state==='completed'?IconCircleCheck:task.state==='running'?IconPlayerPlay:IconClock;
  const review=!!(view.approvalId||view.flowId);
@@ -43,7 +45,7 @@ export function WorkCard({task,room,onOpen,onApproval,onProblem}:{task:Task;room
     aria-label={`${name} ${view.label} ${task.title} ${view.summary} ${review?'작업 보기':view.action}`}>
    <span className="task-meta">
     {agent&&<span className="task-portrait"><img alt="" src={characterImage(agent.character_id)}/></span>}
-    <span className="task-owner" title={name}>{name}</span>
+    {person.tag?<CrewName agent={person}/>:<span className="task-owner" title={name}>{name}</span>}
    </span>
    <strong className="task-title">{task.title||'제목 없는 작업'}</strong>
    {hint&&<span className="card-summary">{hint}</span>}

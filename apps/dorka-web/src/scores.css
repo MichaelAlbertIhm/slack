@@ -47,3 +47,5 @@
   .score-form textarea {height:70px}
   .score-footer {padding-block:3px}
 }
+.score-row strong:has(.roster-name) {display:flex;gap:3px;align-items:baseline}
+.score-row strong small {flex:none;font-size:var(--text-sub)}

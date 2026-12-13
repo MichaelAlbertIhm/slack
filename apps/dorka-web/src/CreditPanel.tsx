@@ -1,3 +1,4 @@
+import {CrewName} from './Roster';
 import {useEffect,useRef,useState} from 'react';
 import {IconChevronRight} from '@tabler/icons-react';
 import type {Room,Task} from './api';
@@ -27,7 +28,7 @@ export function CreditList({model,board,live,open}:Shared&{open:(id:string)=>voi
 }
 
 function Artifact({item,model,name,role}:{
- item:ScoreFlow['tasks'][number];model:Workspace;name:string;role:string;
+ item:ScoreFlow['tasks'][number];model:Workspace;name:React.ReactNode;role:string;
 }){
   const [result,read]=useState('');
   const [error,fail]=useState(false);
@@ -62,6 +63,10 @@ export function CreditPanel({model,live,board,flow,phase,step}:Props){
   const owner=live.room.owner_id===model.owner;
   const roster=team(live,board);
   const name=(id:string)=>roster.find(a=>a.id===id)?.display||'이전 작업자 #'+id.slice(-4);
+  const person=(id:string)=>{
+    const a=roster.find(p=>p.id===id);
+    return a?<CrewName agent={a}/>:name(id);
+  };
   const labels=creditRoles(live,model.owner);
   const pending=ongoing(board,flow.id);
   const assessments=(board.assessments??[]).filter(a=>a.collaboration_id===flow.id);
@@ -84,7 +89,7 @@ export function CreditPanel({model,live,board,flow,phase,step}:Props){
     return ()=>observer.disconnect();
   },[phase]);
   const allocations=(shares:Record<string,number>,points:number)=><div className="credit-parts">
-    {Object.entries(shares).map(([id,v])=><div key={id}><span>{name(id)}</span><b>{amount(v*100)}%</b><span>{signed(points*v)}점</span></div>)}
+    {Object.entries(shares).map(([id,v])=><div key={id}><span>{person(id)}</span><b>{amount(v*100)}%</b><span>{signed(points*v)}점</span></div>)}
   </div>;
   const proposal=pending&&board.metrics.find(g=>g.id===pending.payload.metric_id);
   const decide=async()=>{
@@ -158,7 +163,7 @@ export function CreditPanel({model,live,board,flow,phase,step}:Props){
           <div className="credit-modes">{(['assess','direct'] as const).map(m=><button key={m} aria-pressed={d.mode===m}
             onClick={()=>update(()=>{d.mode=m;})}>{m==='direct'?'직접 배분':'모더레이터 평가'}</button>)}</div>
           {direct?<>{d.target.participants.map(id=><div className="credit-split" key={id}>
-            <label>{name(id)}<input aria-label={name(id)+' 기여 비율'} inputMode="decimal" value={d.split[id]??''}
+            <label>{person(id)}<input aria-label={name(id)+' 기여 비율'} inputMode="decimal" value={d.split[id]??''}
               onChange={e=>update(()=>{d.split[id]=e.target.value;})}/>%</label>
             {shares&&shares.remaining>0&&<button onClick={()=>update(()=>{d.split[id]=String(Math.round((100*shares.values[id]+shares.remaining)*100)/100);})}>나머지 배정</button>}
           </div>)}{shares&&<p>남은 비율 {amount(shares.remaining)}%</p>}</>:<div className="credit-roles">
@@ -192,7 +197,7 @@ export function CreditPanel({model,live,board,flow,phase,step}:Props){
       <strong>{title(flow,live)}</strong>
       {data?.request_text&&data.request_text!==title(flow,live)&&<details><summary>원 요청</summary><p>{data.request_text}</p></details>}
       <h3>결과와 사용량</h3>
-      {flow.tasks.map(t=><Artifact key={t.task_id} item={t} model={model} name={name(t.agent_id)} role={role(t.task_id)}/>)}
+      {flow.tasks.map(t=><Artifact key={t.task_id} item={t} model={model} name={person(t.agent_id)} role={role(t.task_id)}/>)}
       {pending&&<section><h3>{stages[pending.state]} · {proposal?.name}</h3>
         <p>평가자 {name(pending.payload.moderator_id)}{pending.payload.auditor_id?' · 오디터 '+name(pending.payload.auditor_id):''}</p>
         <p>측정 {pending.payload.value} · {pending.payload.evidence}</p>

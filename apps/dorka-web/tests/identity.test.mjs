@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {filterRooms,tagsFor,fullName,roomLabel,visibleCount,searchRoster} from '../src/identity.ts';
+import {roomTags,filterRooms,tagsFor,fullName,roomLabel,visibleCount,searchRoster} from '../src/identity.ts';
 import {moderatorLimit} from '../src/crew.ts';
 const people=['A0001','B0001','C0002'].map((id,i)=>({id,name:i===2?'해':'한별',role:'개발',provider:'Codex',ownerLabel:i?'협업 계정':'나'}));
 test('duplicate ids and suffix collisions are disambiguated independently of sort or filtering',()=>{
@@ -39,4 +39,17 @@ test('room name search preserves original ids and tags while narrowing similar n
  assert.deepEqual(filterRooms(rooms,tags,'검수  #0050'),[rooms[1]]);
  assert.deepEqual(filterRooms(rooms,tags,'dorka'),[rooms[2]]);
  assert.deepEqual(filterRooms(rooms,tags,'mobile'),[]);
+});
+test('one room identity follows tasks, former participants and renamed profiles',()=>{
+ const current={id:'a14f2b',name:'한별'};
+ const members=[{kind:'agent',profile:current}];
+ const tasks=[{agent_id:current.id,agent_name:'한별'},{agent_id:current.id,agent_name:'다른 이름'}];
+ const room={members,tasks,scoreboard:{agents:[current,{id:'b14f2b',name:'한별'.normalize('NFD')},{id:'c20000',name:'다른 이름'}]}};
+ assert.equal(roomLabel(room,current.id,current.name),'한별 #a14f2b');
+ assert.equal(roomLabel(room,'b14f2b','한별'),'한별 #b14f2b');
+ assert.equal(roomTags(room),roomTags(room));
+ assert.deepEqual(roomTags(room),roomTags({...room,tasks:tasks.toReversed()}));
+ assert.equal(roomTags(room,[{agent_id:'d34f2b',agent_name:'한별'}]).get('d34f2b'),'d34f2b');
+ assert.equal(roomTags(room).has('d34f2b'),false);
+ assert.equal(roomTags({members,tasks}).size,0);
 });

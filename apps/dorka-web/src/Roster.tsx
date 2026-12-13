@@ -11,7 +11,7 @@ export type Role=keyof typeof roles;
 export const allRoles=Object.keys(roles) as Role[];
 export function CrewName({agent}:{agent:Pick<CrewCardData,'name'|'tag'>}){
   const letters=Array.from(agent.name);
-  const tail=letters.length>7?letters.splice(-2).join('').trimStart():'';
+  const tail=!agent.tag&&letters.length>7?letters.splice(-2).join('').trimStart():'';
   return <span className="roster-name" title={fullName(agent)}>
     <bdi>{letters.join('')}</bdi>{tail&&<bdi>{tail}</bdi>}{agent.tag&&<em>#{agent.tag}</em>}
   </span>;

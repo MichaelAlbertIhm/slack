@@ -239,6 +239,21 @@ if(location.search.includes('credit')||location.search.includes('peer')){
  }
  flows.unshift({id:'building-flow',room_id:'a',state:'completed',agent_id:'work',worker_task_id:'building',review_task_id:'reviewing',reviewer_id:'wait',request_text:'프로젝트 열기 수정과 검증',checks:[]});
 }
+if(location.search.includes('identity')){
+ const same='모바일 인터페이스 디자인 한별';
+ const pair=new Map([['work','aaa14f2b'],['wait','bbb24f2b']]);
+ const mapId=(id:string)=>pair.get(id)??id;
+ for(const a of agents)if(pair.has(a.id)){a.id=mapId(a.id);a.name=same;}
+ memberships.set('a',new Set(agents.map(a=>a.id)));
+ for(const t of tasks)if(pair.has(t.agent_id)){t.agent_id=mapId(t.agent_id);t.agent_name=same;}
+ for(const f of flows){
+   f.agent_id=mapId(f.agent_id);
+   if(f.reviewer_id)f.reviewer_id=mapId(f.reviewer_id);
+ }
+ for(const m of messages)if(pair.has(m.target_id)){m.target_id=mapId(m.target_id);m.target_name=same;}
+ tasks.push({id:'past-name',room_id:'a',agent_id:'ccc34f2b',agent_name:same,
+   title:'수정 전 시안 기록',state:'stopped',created:Date.now()/1000,result:{}});
+}
 function scores(id:string){
   const metrics=goals.filter(g=>g.room_id===id),evaluations=awards.filter(a=>metrics.some(g=>g.id===a.metric_id));
   const list=roomTasks(id);

@@ -14,7 +14,10 @@ export function tagsFor(people:Identity[]){
     if(ids.size<2)continue;
     let width=4;
     while(new Set([...ids].map(id=>id.slice(-width))).size<ids.size)width++;
-    for(const id of ids)result.set(id,id.slice(-width));
+    for(const id of ids){
+      const tag=id.slice(-width);
+      if(tag.length>(result.get(id)?.length??0))result.set(id,tag);
+    }
   }
   return result;
 }
@@ -40,9 +43,25 @@ export function visibleCount(width:number,compact:boolean,canAdd:boolean,people:
   while(n<widths.length&&space>=widths[n])space-=widths[n++];
   return Math.min(people.length,Math.max(1,n));
 }
-export function roomLabel(room:{members:{kind:string;profile:Identity}[]},id:string,name:string){
-  if(!room.members.some(m=>m.kind==='agent'&&m.profile.id!==id&&clean(m.profile.name||'')===clean(name||'')))return name;
-  return fullName({name,tag:tagsFor(room.members.filter(m=>m.kind==='agent').map(m=>m.profile)).get(id)});
+type Owner={agent_id:string;agent_name?:string};
+type RosterSnapshot={members:{kind:string;profile:Identity}[];tasks?:Owner[];scoreboard?:{agents:Identity[]}};
+// Workspace publishes a new snapshot on each refresh. Include former workers
+// and historical spellings without rebuilding the index for every card.
+const bySnapshot=new WeakMap<RosterSnapshot,Map<string,string>>();
+export function roomTags(room:RosterSnapshot,archive:Owner[]=[],board=room.scoreboard){
+  const cached=bySnapshot.get(room);
+  const local=!archive.length&&board===room.scoreboard;
+  if(local&&cached)return cached;
+  const tags=tagsFor([
+    ...room.members.filter(m=>m.kind==='agent').map(m=>m.profile),
+    ...(board?.agents??[]),
+    ...[...(room.tasks??[]),...archive].flatMap(t=>t.agent_name?[{id:t.agent_id,name:t.agent_name}]:[])
+  ]);
+  if(local)bySnapshot.set(room,tags);
+  return tags;
+}
+export function roomLabel(room:RosterSnapshot,id:string,name:string){
+  return fullName({name,tag:roomTags(room).get(id)});
 }
 
 export function filterRooms<T extends Identity>(rooms:T[],tags:Map<string,string>,query:string){

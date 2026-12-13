@@ -93,3 +93,11 @@ html[data-style=ship] .decision-controls>.mantine-Button-root {width:100%}
   .attention-item[data-single=true] .issue-row svg:first-child {display:none}
   .attention-item[data-single=true] .attention-identity strong {display:none}
 }
+.attention-identity strong {display:flex;min-width:0}
+.attention-item .attention-identity:has(em) {max-width:42%;min-width:76px}
+.attention-identity:has(em) .task-portrait {display:none}
+.attention-item[data-single=true] .attention-identity:has(em) strong {display:flex}
+.decision-title:has(.roster-name em) {flex-wrap:wrap;row-gap:4px}
+.decision-title .attention-identity:has(em) {max-width:100%}
+.decision-title .attention-identity .roster-name {display:inline;white-space:normal}
+.decision-title .attention-identity bdi {white-space:normal}
