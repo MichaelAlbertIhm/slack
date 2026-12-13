@@ -19,6 +19,7 @@ RECOVERY = {
     'local_api_checks': ('status', {'running'}, 'interrupted', ('result','finished')),
 }
 ROUTES = [
+    ('GET','/api/rooms/{rid}'), ('GET','/api/tasks/{tid}'), ('GET','/api/rooms/{rid}/tasks'),
     ('POST','/api/rooms/{rid}/assessments'), ('POST','/api/assessments/{aid}/confirm'),
     ('POST','/api/assessments/{aid}/dismiss'), ('GET','/api/state'), ('POST','/api/rooms/{rid}/metrics'), ('POST','/api/metrics/{mid}/evaluate'), ('GET','/api/history/projects'), ('GET','/api/history/chats/{cid}'),
     ('GET','/api/rooms/{rid}/draft'), ('PUT','/api/rooms/{rid}/draft'),
@@ -109,3 +110,44 @@ def check_web(client, built):
             require(sha256(response.content).digest()==sha256(source.read_bytes()).digest(),
                     'Build differs from packaged file: '+asset)
     return assets
+
+def check_room_refresh(create_app, client_type):
+    """Contract probe on a fresh throw-away domain, separate from all cloned data."""
+    import json
+    from secrets import token_hex
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory(prefix='dorka-refresh-check-') as folder:
+        invite=token_hex(12)
+        domain=create_app(Path(folder),invite=invite,worker=False)
+        with client_type(domain,headers={'x-cowork-request':'1'}) as client:
+            def post(path,payload):
+                result=client.post('/api/'+path,json=payload)
+                require(result.is_success,'Synthetic setup failed: '+path.split('/')[0])
+                return result.json()
+            post('register',{'invite':invite,'name':'Test','username':'qualification','password':token_hex(24)})
+            aid=post('agents',{'name':'Test','role':'Reviewer'})['id']
+            rid=post('rooms',{'name':'Contract','agents':[aid]})['id']
+            def read(**params):
+                response=client.get('/api/rooms/'+rid,params=params)
+                require(response.is_success,'Room read failed')
+                return response.json()
+            table=next(o['id'] for o in read()['objects'] if o['kind']=='table')
+            tid=post('rooms/'+rid+'/tasks',{'agent_id':aid,'object_id':table,'title':'Test',
+                                         'text':'Sample','client_id':token_hex(12)})['id']
+            def finish(value):
+                with domain.state.store.db(True) as c:
+                    c.execute("UPDATE tasks SET state='completed',result=? WHERE id=?",(json.dumps({'text':value}),tid))
+            finish('가')
+            original=read()
+            token=original.get('result_digest','')
+            require(re.fullmatch('[a-f0-9]{64}',token) and original['tasks'][0]['result']['text']=='가','Missing full result')
+            params={'include_messages':'false','known_results':token}
+            same=read(**params)
+            require(same.get('results_unchanged') is True and same.get('result_digest')==token and
+                    len(same['tasks'])==1 and same['tasks'][0]['id']==tid and 'result' not in same['tasks'][0],
+                    'Compact result was not validated')
+            finish('나')
+            changed=read(**params)
+            require(changed.get('results_unchanged') is False and changed['result_digest']!=token and
+                    changed['tasks'][0]['result']['text']=='나','Stale result after equal-length update')
+            require(read(include_messages='false')['tasks'][0]['result']['text']=='나','Incompatible legacy result')
