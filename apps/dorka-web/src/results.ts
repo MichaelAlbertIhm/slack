@@ -115,3 +115,14 @@ export async function attachResult(w:Workspace,task:Task,confirmed=''){
   if(!await draft.flush())throw new Error('참조를 저장하지 못했습니다. 초안을 확인하세요.');
   return w.draft===draft&&draft.content.source_task===task.id&&draft.content.mode;
 }
+
+export function foldAnswer(text:string){
+  // Do not create a node for a very large answer until the reader asks.
+  return text.length>240||text.split(/\r\n|\n|\r/,5).length>4;
+}
+
+export function answerTitleParts(value:string){
+  const title=value.trim().replace(/\s+/g,' ');
+  const suffix=title.match(/(?:\s+·)?\s+(?:v|#)?\d[\d._-]{0,8}$/i)?.[0]??'';
+  return suffix?[title.slice(0,-suffix.length),suffix]:[title,''];
+}

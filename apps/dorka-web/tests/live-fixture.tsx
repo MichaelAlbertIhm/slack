@@ -142,6 +142,15 @@ if(location.search.includes('render-result')){
    '','- 작성하던 내용 유지','- 승인 위치와 결과 확인','',...Array.from({length:15},(_,i)=>'검토 '+(i+1)+' · 폭 변경 후 표시 상태를 확인했습니다.')].join('\n');
  tasks.push({id:'formatted',room_id:'a',agent_id:'work',state:'completed',title:'작업실 표시 검토',requester_name:'한결',elapsed_seconds:78,result:{text},created:Date.now()/1000});
 }
+if(location.search.includes('answer-set')){
+ agents[1].name=agents[2].name='한별';
+ ['문장'.repeat(58),'가'.repeat(720),'나'.repeat(721),Array(10).fill('열 줄').join('\n'),Array(11).fill('열한 줄').join('\n'),
+  '검토한 결과는 다음과 같습니다.\r\n'+('공백없는파일이름'.repeat(100))+'🙂',
+  '```py\r\nprint("완료🙂")\r\n```\r\n'+'검토 완료\n'.repeat(14)].forEach((text,i)=>{
+  tasks.push({id:i?'case-'+(i-1):'measure-short',agent_id:i%2?'work':'wait',room_id:'a',state:'completed',created:1800000000+i,
+    title:i>4?'작업실의 접힌 화면과 펼친 화면에 대한 접근성 및 긴 문장 검사 · v2.0'+(i-1):i?'경계 사례 '+(i-1):'줄바꿈 측정',result:{text}});
+ });
+}
 if(location.search.includes('huge-result')){
  for(let i=0;i<4;i++)tasks.push({id:'huge'+i,room_id:'a',agent_id:'work',state:'completed',title:'긴 점검 결과 '+i,
    result:{text:('검토 결과 🙂\n').repeat(22000)+'마지막 확인 '+i},created:Date.now()/1000+i});

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {answerPreview,copyResult,resultBlocks,collapsedText,resultPlan,attachResult} from '../src/results.ts';
+import {answerTitleParts,foldAnswer,answerPreview,copyResult,resultBlocks,collapsedText,resultPlan,attachResult} from '../src/results.ts';
 import {DraftSession,emptyDraft} from '../src/draft.ts';
 const task={id:'t',room_id:'r',state:'completed',result:{text:'검토 결과'}};
 function fixture(){
@@ -55,4 +55,19 @@ test('preview skips table markup and code and denied clipboard access cannot rep
  assert.equal(await copyResult(value,undefined),false);
  assert.equal(await copyResult(value,()=>{throw new Error('no access');}),false);
  assert.equal(answerPreview('\n\n|열1|열2|'),'표가 포함된 결과');
+});
+test('answer fold threshold and preview never replace literal content',()=>{
+ for(const n of [239,240,241,720,721]){
+  const text='가'.repeat(n);
+  assert.equal(foldAnswer(text),n>240);
+ }
+ for(const n of [4,5,10,11])assert.equal(foldAnswer(Array(n).fill('줄').join('\r\n')),n>4);
+ const text='\u0060\u0060\u0060ts\r\nconst name = "아리🙂"\r\n\u0060\u0060\u0060\r\n'+'긴 문장'.repeat(500);
+ assert.equal(answerPreview(text),'코드가 포함된 결과');
+ assert.ok(resultBlocks(text)[0].value.includes('아리🙂'));
+});
+test('answer title suffix stays distinct for repeated reports or versions',()=>{
+ assert.deepEqual(answerTitleParts('검토서 128'),['검토서',' 128']);
+ assert.deepEqual(answerTitleParts('검토서 · v2.03'),['검토서',' · v2.03']);
+ assert.deepEqual(answerTitleParts('전체\n요청 내용'),['전체 요청 내용','']);
 });

@@ -28,11 +28,41 @@
 .feed-progress .card-state {margin-left:auto;color:var(--tone,#bcd7e6)}
 .feed-progress svg,.feed-meta svg,.feed-origin svg {flex:none}
 .live-feed .feed-meta button {margin-left:auto;flex:none;padding:0 4px}
-.feed-answer {min-width:0;padding:2px 9px 7px;border-radius:4px 7px 7px 7px;border:1px solid #314960;border-left:2px solid #58b8ad;background:#132639eb}
-.feed-answer .feed-meta {font-size:var(--text-main)}
-.feed-answer h3 {overflow-wrap:anywhere;line-height:20px;font-size:var(--text-main);font-weight:500;margin:0 0 4px}
-.live-feed .feed-answer .feed-origin {justify-content:start;width:100%;padding:0 10px;background:#0c1d2f;color:#b7cedf;margin:0 0 10px}
-.feed-origin span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feed-answer {min-width:0;padding:0 7px 7px 9px;border-radius:5px;border:1px solid #2b4359;border-left:2px solid #4da99f;background:#112334}
+.feed-answer .feed-meta {font-size:var(--text-sub);gap:6px;min-height:var(--control-hit)}
+.feed-answer .feed-meta strong {flex:none;max-width:30%;font-size:var(--text-sub)}
+.feed-answer .feed-meta time {font-size:var(--text-sub)}
+.feed-answer .feed-meta h3,.live-feed .feed-answer button.feed-origin {
+ flex:1;display:flex;align-items:center;justify-content:flex-start;gap:3px;min-width:0;
+ font:400 var(--text-main)/1.5 var(--font-ui);padding:0 2px;margin:0;color:#d4e4f3
+}
+.live-feed .feed-answer button.feed-origin {color:#a5cfec;text-align:left}
+.feed-answer .feed-meta span.answer-subject {text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}
+.feed-answer .feed-meta span.answer-version {flex:none;white-space:pre;font:400 var(--text-sub) var(--font-mono)}
+.live-feed .feed-answer button.answer-detail {justify-content:center;min-width:var(--control-hit);margin-right:-5px;color:#a5c9df}
+/* The same disclosure stays focused. In reading mode it shares the header
+   with task details, leaving the whole next row for long titles. */
+.feed-answer:has(.feed-expand[aria-expanded=true]) {
+ display:grid;grid-template-columns:auto fit-content(32%) auto minmax(0,1fr) auto auto;align-items:center;column-gap:5px;
+ & :is(.feed-meta,.answer-copy) {display:contents}
+ & .task-portrait {grid-area:1/1}
+ & .feed-meta strong {grid-area:1/2;max-width:none;min-width:0}
+ & .feed-meta time {grid-area:1/3}
+ & .feed-meta :is(h3,button.feed-origin) {grid-area:1/4}
+ & .feed-expand {grid-area:1/5}
+ & .answer-detail {grid-area:1/6}
+ & .answer-copy>div {grid-area:3/1/4/-1}
+ &[data-long-title=true] .feed-meta :is(h3,button.feed-origin) {
+   grid-area:2/1/3/-1;display:block;padding:2px 0 5px;overflow-wrap:anywhere;word-break:keep-all
+ }
+ &[data-long-title=true] .feed-meta span.answer-subject {white-space:normal}
+ & .feed-origin svg {vertical-align:middle;margin-right:3px}
+ @media(max-width:359px) {
+   & .feed-meta :is(h3,button.feed-origin) {grid-area:2/1/3/-1;display:block;padding:2px 0 5px;overflow-wrap:anywhere}
+   & .feed-meta span.answer-subject {white-space:normal}
+ }
+}
+.feed-answer:has(.feed-expand[aria-expanded=false]) {padding-bottom:0}
 .live-feed button.feed-jump {flex:none;align-self:center;min-width:144px;padding:0 16px;min-height:var(--control-hit);border-radius:22px;color:#c3f5eb;background:#173a47;border:1px solid #396071;font-size:var(--text-main)}
 .live-feed button.feed-jump:hover {background:#2c6877}
 .live-feed .feed-meta button:hover,.live-feed .feed-expand:hover,.live-feed .feed-origin:hover,.live-feed .feed-progress:hover,.live-feed .feed-earlier:hover {background:#254459}
@@ -61,8 +91,9 @@
  .feed-bubble .feed-meta .feed-to+.feed-request {margin-left:0}
 }
 
-.answer-copy {display:flex;flex-direction:column;min-width:0}
-.answer-copy .feed-expand {align-self:start}
-.answer-copy .feed-expand[aria-expanded=false] {order:1}
-.answer-copy .feed-text[data-limited=true] {-webkit-line-clamp:4}
+.answer-copy {min-width:0}
+.live-feed .answer-copy .feed-expand {display:flex;width:100%;gap:8px;justify-content:space-between;font-size:var(--text-sub);padding:0 2px 0 0;font-weight:400;min-width:0;border-radius:3px}
+.live-feed .answer-copy .feed-expand[aria-expanded=true] {width:auto;margin-left:auto;padding:0 6px}
+.answer-copy .feed-expand .feed-text {display:block;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;line-height:20px;color:#c8daec}
+.answer-toggle {flex:none;white-space:nowrap}
 .feed-bubble[data-inline=true] .feed-meta strong {max-width:min(88px,20vw)}

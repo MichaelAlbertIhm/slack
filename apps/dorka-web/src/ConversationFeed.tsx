@@ -1,9 +1,9 @@
 import {textShift} from './reading';
 import {tagsFor,fullName} from './identity';
-import {answerPreview,collapsedText} from './results';
+import {answerPreview,answerTitleParts,collapsedText,foldAnswer} from './results';
 import {ReadableText} from './ResultReader';
-import {Fragment,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {IconArrowDown,IconArrowBackUp,IconChevronRight,IconMessages} from '@tabler/icons-react';
+import {Fragment,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {IconArrowDown,IconArrowBackUp,IconChevronRight,IconFileDescription,IconMessages} from '@tabler/icons-react';
 import type {ReactNode} from 'react';
 import type {Room,Task} from './api';
 import type {Workspace} from './workspace';
@@ -28,13 +28,44 @@ function Time({value}:{value:number}){
 function agentFor(task:Task,room:Room){
   return room.members.find(m=>m.kind==='agent'&&m.participant_id===task.agent_id)?.profile;
 }
-function FeedText({text,large=false,preserve}:{text:string;large?:boolean;preserve:()=>void}){
+function AnswerTitle({text}:{text:string}){
+  const [main,version]=answerTitleParts(text);
+  return <><span className="answer-subject">{main}</span>{version&&<span className="answer-version">{version}</span>}</>;
+}
+
+function AnswerBody({text,title,preserve}:{text:string;title:string;preserve:(expanding:boolean)=>void}){
   const [open,setOpen]=useState(false);
-  const long=text.length>(large?720:500)||text.split('\n',11).length>10;
-  if(large)return <div className="answer-copy">
-    {long&&<button className="feed-expand" aria-expanded={open} onClick={()=>{preserve();setOpen(!open);}}>{open?'접기':'전체 읽기'}</button>}
-    {long&&!open?<div className="feed-text" data-limited="true" dir="auto">{answerPreview(text)}</div>:<ReadableText text={text}/>}
+  const [tall,setTall]=useState(false);
+  const body=useRef<HTMLDivElement>(null);
+  const id=useId();
+  const long=foldAnswer(text)||tall;
+  useLayoutEffect(()=>{
+    const el=body.current;
+    if(!el||long)return;
+    const measure=()=>{
+      const node=el.firstElementChild;
+      if(node&&node.getBoundingClientRect().height>parseFloat(getComputedStyle(node).lineHeight)*4+1)setTall(true);
+    };
+    measure();
+    const observer=new ResizeObserver(measure);
+    observer.observe(el);
+    return ()=>observer.disconnect();
+  },[long,text]);
+  const preview=long&&!open?answerPreview(text).replace(/\s+/g,' '):'';
+  return <div className="answer-copy">
+    {long&&<button className="feed-expand" aria-expanded={open} aria-controls={id}
+      aria-label={open?'접기':'전체 읽기'} aria-description={open?title:preview}
+      onClick={()=>{preserve(!open);setOpen(!open);}}>
+      {!open&&<span dir="auto" className="feed-text" data-limited="true">{preview}</span>}
+      <span className="answer-toggle">{open?'접기':'전체 읽기'}</span>
+    </button>}
+    <div ref={body} id={id} hidden={long&&!open}>{(!long||open)&&<ReadableText text={text}/>}</div>
   </div>;
+}
+
+function FeedText({text,preserve}:{text:string;preserve:()=>void}){
+  const [open,setOpen]=useState(false);
+  const long=text.length>500||text.split('\n',11).length>10;
   return <>
     <div className="feed-text" data-limited={long&&!open} dir="auto">
       {long&&!open?collapsedText(text,500):text}
@@ -108,11 +139,11 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
     observer.observe(root.current);observer.observe(content.current);
     return ()=>observer.disconnect();
   },[id]);
-  const pin=(key:string)=>{
+  const pin=(key:string,expanding=false)=>{
     const area=root.current,anchor=locate(key);
     if(!area||!anchor)return;
     const offset=anchor.getBoundingClientRect().top-area.getBoundingClientRect().top;
-    memory.current.set(id,{...position(),key,offset,bottom:false,mark:undefined});
+    memory.current.set(id,{...position(),key,offset:expanding?Math.max(0,Math.min(offset,area.clientHeight*.18)):offset,bottom:false,mark:undefined});
   };
   const first=room?.messages[0]?'m-'+room.messages[0].id:'';
   const jump=(key:string)=>{
@@ -188,17 +219,22 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
             <WorkCard task={task} room={room} onOpen={()=>onOpen(task)} onApproval={onApproval} onProblem={onProblem}/>
           </div>;
           const agent=agentFor(task,room);
-          return <article key={entry.key} data-entry={entry.key} tabIndex={-1} className="feed-answer">
+          const previous=entries[index-1];
+          const adjacent=!!entry.origin&&previous?.key===entry.origin;
+          const title=adjacent&&previous.kind==='message'&&previous.message.body.trim()===task.title.trim()?'':task.title;
+          return <article key={entry.key} data-entry={entry.key} tabIndex={-1} className="feed-answer" data-long-title={title.length>10}>
             <div className="feed-meta">
               {agent&&<span className="task-portrait"><img alt="" src={characterImage(agent.character_id)}/></span>}
               <strong>{identity(task.agent_name||agent?.name||'에이전트',task.agent_id)}</strong>
               <Time value={entry.time}/>
-              <button onClick={()=>onOpen(task)}>작업 상세<IconChevronRight size={15}/></button>
+              {entry.origin&&!adjacent?<button className="feed-origin" onClick={()=>jump(entry.origin)} aria-label={'원 요청으로 이동 · '+task.title}>
+                <IconArrowBackUp size={14}/><AnswerTitle text={title||'원 요청'}/>
+              </button>:title&&<h3 title={title} aria-label={title}><AnswerTitle text={title}/></h3>}
+              <button className="answer-detail" onClick={()=>onOpen(task)} title="작업 상세" aria-label="작업 상세" aria-description={task.title}>
+                <IconFileDescription size={16} aria-hidden/>
+              </button>
             </div>
-            {entry.origin&&entries[index-1]?.key===entry.origin?null:entry.origin?<button className="feed-origin" onClick={()=>jump(entry.origin)} aria-label={'원 요청으로 이동 · '+task.title}>
-              <IconArrowBackUp size={16}/><span>{task.title}</span>
-            </button>:<h3>{task.title}</h3>}
-            <FeedText preserve={()=>pin(entry.key)} text={entry.text} large/>
+            <AnswerBody preserve={expanding=>pin(entry.key,expanding)} text={entry.text} title={task.title}/>
           </article>;
         })}
       </div>
