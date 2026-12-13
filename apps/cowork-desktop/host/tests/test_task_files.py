@@ -125,7 +125,11 @@ def test_local_files_and_model(world,endpoint):
     finish(world,tid)
     own=client.get('/api/tasks/'+tid).json()
     assert own.get('requested_model')=='local-large' and own.get('input_file_count')==2
+    assert own['file_kinds']==['pdf','image/png']
+    assert own['input_route']=={'service':'openai_compatible','account':'Local'}
+    assert 'file_kinds' not in next(t for t in client.get(room).json()['tasks'] if t['id']==tid)
     other=clients[0].get('/api/tasks/'+tid).json()
+    assert 'file_kinds' not in other and 'input_route' not in other
     assert 'input_file_count' not in other and 'requested_model' not in other
     payload=endpoint[1][-1][2]
     assert payload['model']=='local-large'
@@ -152,6 +156,10 @@ def test_codex_input_and_terminal_cleanup(world,tmp_path):
     refs=[send(client,room,'plan.md',b'confidential-example-371').json(),send(client,room,'photo.png',picture()).json()]
     tid=enqueue(world,refs)
     finish(world,tid)
+    info=client.get('/api/tasks/'+tid).json()
+    assert info['input_route']==dict(service='codex',thread='Dorka 새 대화',account='Fixture')
+    assert info['file_kinds']==['text','image/png']
+    assert 'input_route' not in clients[0].get('/api/tasks/'+tid).json()
     text,image=store.connections.runtimes[cid].sent
     assert 'confidential-example-371' in text['text']
     assert image['type']=='image' and image['url'].startswith('data:image/png;base64,')

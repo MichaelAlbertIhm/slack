@@ -4,7 +4,7 @@ import {roomTags,fullName} from './identity';
 import {answerPreview,answerTitleParts,collapsedText,foldAnswer} from './results';
 import {ReadableText} from './ResultReader';
 import {Fragment,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {IconArrowDown,IconArrowBackUp,IconChevronRight,IconChevronDown,IconFileDescription,IconMessages} from '@tabler/icons-react';
+import {IconArrowDown,IconArrowBackUp,IconChevronRight,IconChevronDown,IconFileDescription,IconMessages,IconPaperclip} from '@tabler/icons-react';
 import type {ReactNode} from 'react';
 import type {Room,Task} from './api';
 import type {Workspace} from './workspace';
@@ -255,6 +255,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
             const next=entries[index+1];
             const links=entry.linked.filter(t=>next?.kind!=='answer'||next.task.id!==t.id||taskCard(t,room).flowId);
             const recipient=m.target_name&&identity(m.target_name,m.target_id);
+            const attachment=me&&entry.linked.find(t=>t.input_file_count&&t.agent_id===m.target_id);
             const compact=links.length===1&&m.target_kind==='agent'&&!!m.target_name&&m.target_id===links[0].agent_id;
             return <Fragment key={entry.key}>
             {entry.key===first&&model.hasEarlier&&<button className="feed-earlier" disabled={model.olderPending}
@@ -266,7 +267,9 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
                 <div className="feed-meta">
                   <strong>{me?'나':m.sender_name}</strong>
                   {m.target_kind!=='all'&&recipient&&<span className="feed-to" dir="auto" title={recipient}>→ {m.target_id&&tags.has(m.target_id)?<CrewName agent={{name:m.target_name!,tag:tags.get(m.target_id)}}/>:recipient}{entry.linked.length?<span className="feed-suffix">에게</span>:null}</span>}
-                  {!!entry.linked.length&&<span className="feed-request">요청</span>}
+                  {attachment?<button className="feed-files" onClick={()=>onOpen(attachment)} aria-label={'첨부 '+attachment.input_file_count+'개 · 작업 상세'}>
+                    <IconPaperclip size={14}/>{attachment.input_file_count}
+                  </button>:!!entry.linked.length&&<span className="feed-request">요청</span>}
                   {compact&&linked(links[0],room,true)}
                   <Time value={entry.time}/>
                 </div>

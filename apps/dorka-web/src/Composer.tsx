@@ -161,6 +161,7 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
   const threadChange=review?.content.mode&&review.content.run_model?.target_id?review.content.run_model:undefined;
   const reviewWorker=workers.find(a=>a.id===review?.content.recipient);
   const reviewProvider=crew.find(a=>a.id===review?.content.recipient)?.provider;
+  const reviewAccount=(reviewWorker?.binding?.provider==='codex'?model.state?.connections:model.state?.local_connections)?.find(a=>a.id===reviewWorker?.binding?.connection_id)?.name;
   const reviewModel=review?.content.run_model?.model||(reviewWorker?.binding?.provider==='local_api'?reviewWorker.binding.model:'');
   const details=(value:DraftContent)=> <div className="compose-summary">
     <strong>{value.mode?'작업 요청 · '+name(value.recipient):'대화 · 모두에게 공개'+(value.recipient?' · '+name(value.recipient)+' 언급':'')}</strong>
@@ -227,12 +228,13 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
           <small>요청과 역할별 맥락이 외부 서비스에 전달되며 API 요금이 발생할 수 있습니다.</small>
         </section>}
         {threadChange&&<section className="file-review">
+          <bdi>{[reviewAccount,reviewWorker?.thread_title].filter(Boolean).join(' · ')}</bdi>
           <bdi>{[name(review.content.recipient),threadChange.model,effortName(threadChange.effort)].filter(Boolean).join(' · ')}</bdi>
           <small>연결된 Codex 대화의 이후 요청에도 적용됩니다. 데스크톱에서 이어갈 때도 유지됩니다.</small>
         </section>}
         {review.content.mode&&!!review.content.files?.length&&<section className="file-review">
           <span>파일 수신 · {name(review.content.recipient)}</span>
-          {!threadChange&&!review.external?.some(r=>r.id===review.content.recipient)&&<bdi>{[reviewProvider,reviewModel].filter(Boolean).join(' · ')}</bdi>}
+          {!threadChange&&!review.external?.some(r=>r.id===review.content.recipient)&&<bdi>{[reviewAccount||reviewProvider,reviewWorker?.thread_title,reviewModel].filter(Boolean).join(' · ')}</bdi>}
           {review.content.files.map(f=><button key={f.id} className="compose-role" onClick={()=>files.inspect(f)} aria-label={f.name+' 전달 내용 확인'}>
             <bdi>{f.name}</bdi><span>{f.kind==='pdf'?'추출한 본문':f.kind==='text'?'텍스트':'이미지'}</span><IconChevronRight size={14}/>
           </button>)}
@@ -254,7 +256,7 @@ export function Composer({demo,roomTitle,model,draft,crew,mobile,input,picker,ed
         <Button onClick={()=>{refocus.current=true;close();}}>완료</Button>
       </>}
       {role&&<RolePicker key={role} role={role} crew={crew} c={c} pick={(id,option)=>assign(role,id,option)}
-        routes={task&&role==='recipient'?{workers,codex:draft.codexModels?model.api:undefined,connections:draft.requestOptions?model.state?.local_connections??[]:[],connect:canPlace?()=>{close();connect();}:undefined}:undefined}
+        routes={task&&role==='recipient'?{workers,accounts:model.state?.connections,codex:draft.codexModels?model.api:undefined,connections:draft.requestOptions?model.state?.local_connections??[]:[],connect:canPlace?()=>{close();connect();}:undefined}:undefined}
         place={canPlace?q=>{close();showTeam(q);}:undefined}/>}
       {panel==='retry'&&pending&&<Stack gap={12}>
         {details({...c,files:model.submissions.get(draft.room)?.sent.files,run_model:pending.run_model as RunModel|undefined,text:String(pending.text??pending.body),recipient:String(pending.agent_id??pending.target_id??''),

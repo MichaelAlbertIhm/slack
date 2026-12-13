@@ -659,7 +659,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         response.delete_cookie('cowork_session')
         return {'ok': True}
 
-    def agent_view(row, user):
+    def agent_view(row, user, c):
         a = dict(row)
         settings = a.pop('private_config')
         a['spec'] = json.loads(a['spec'])
@@ -674,6 +674,12 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 a['owner_only'] = True
         if a['binding'].get('provider') == 'codex' and a['binding'].get('target_id'):
             a['capability_status'] = 'codex'
+            if a['owner_id']==user:
+                own=c.execute("""SELECT t.title FROM external_targets t JOIN connections n ON n.id=t.connection_id
+                    WHERE t.id=? AND n.enabled=1 AND n.owner_id=? AND n.id=?""",
+                    (a['binding']['target_id'],user,a['binding'].get('connection_id'))).fetchone()
+                if own:
+                    a['thread_title']=(own['title'] or 'Codex 대화')[:160]
         if a['owner_id'] != user:
             a['spec'] = {'skills': a['spec']['skills'], 'persona': a['spec']['persona']}
             a['binding'] = {'connected': False}
@@ -716,7 +722,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 WHERE viewer.kind='human' AND viewer.participant_id=? AND viewer.active=1 GROUP BY t.room_id''', (user['id'], user['id'])):
                 data = dict(activity)
                 by_room[data.pop('room_id')]['activity'] = data
-            agents = [agent_view(r,user['id']) for r in c.execute('''SELECT a.*,u.name owner_name,s.config private_config
+            agents = [agent_view(r,user['id'],c) for r in c.execute('''SELECT a.*,u.name owner_name,s.config private_config
                 FROM agents a JOIN users u ON u.id=a.owner_id
                 LEFT JOIN agent_skill_configs s ON s.agent_id=a.id AND a.owner_id=?
                 WHERE a.shared=1 OR a.owner_id=? ORDER BY a.name''',(user['id'],user['id']))]
@@ -952,7 +958,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         with store.db() as c:
             room = dict(store.room(c, rid, user['id']))
             members = []
-            agents = {r['id']:agent_view(r,user['id']) for r in c.execute('''SELECT a.*,u.name owner_name,s.config private_config
+            agents = {r['id']:agent_view(r,user['id'],c) for r in c.execute('''SELECT a.*,u.name owner_name,s.config private_config
                 FROM members m JOIN agents a ON a.id=m.participant_id JOIN users u ON u.id=a.owner_id
                 LEFT JOIN agent_skill_configs s ON s.agent_id=a.id AND a.owner_id=?
                 WHERE m.room_id=? AND m.active=1 AND m.kind='agent' ''',(user['id'],rid))}
@@ -1130,6 +1136,7 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
                 fail(409,'선택한 모델을 이 담당자에게 사용할 수 없습니다.')
         if is_api:
             connection = store.local_api.binding(c, execution, a['owner_id'])
+            a['input_route']={'account':connection['name'],'service':connection['api_kind']}
             if connection['api_kind']!='openai_compatible' and user['id']!=a['owner_id']:
                 fail(403,'외부 API는 연결 소유자만 작업을 요청할 수 있습니다.')
             if run_model and run_model.connection_revision != connection['revision']:
@@ -1139,6 +1146,9 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
             fail(409, '이 제공자의 직접 연결 어댑터는 아직 구현되지 않았습니다. 로컬 검사로 대신 실행하지 않습니다.')
         if is_codex:
             target = store.connections.target(c, execution['target_id'], a['owner_id'])
+            if target.get('connection_name'):
+                a['input_route']={'account':target['connection_name'],'service':'codex',
+                                  'thread':(target['title'] or 'Codex 대화')[:160]}
             if run_model:
                 store.connections.check_target(c,target,a['id'],run_model.connection_id)
             if target.get('cwd'):

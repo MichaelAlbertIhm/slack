@@ -217,7 +217,7 @@ if(location.search.includes('skills')&&agents.length>1){
 }
 if(location.search.includes('picker-demo')){
   const a=agents.find(a=>a.id==='work');
-  if(a){a.binding={provider:'codex',connection_id:'sample-codex',target_id:'sample-thread'};a.revision=3;}
+  if(a){connections.push({id:'sample-codex',name:'업무용 Codex',account:{},status:'ready'});a.thread_title='폴드 화면 검수';a.binding={provider:'codex',connection_id:'sample-codex',target_id:'sample-thread'};a.revision=3;}
 }
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);
 const members=(id:string)=>agents.filter(a=>memberships.get(id)?.has(a.id));
@@ -728,13 +728,16 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
       reversed:false,scroll:0,...(collab?{files:[],run_model:undefined,source_message:'',source_task:'',history_chat_id:'',history_version:undefined}:{})}});
     await new Promise(resolve=>setTimeout(resolve,3600));
   }
-  if(collab)for(const key of body.file_ids??[])uploadedFiles.delete(key);
   const target=members(id).find(a=>a.id===(collab?body.agent_id:body.target_id));
   const m=appendMessage(id,collab?body.text:body.body,{id:body.client_id,client_id:collab?undefined:body.client_id,target_kind:target?'agent':'all',target_id:target?.id??'',target_name:target?.name??'모두'});
   if(collab){
    const taskId='fixture-'+body.client_id;
+   const file_kinds=body.file_ids?.map((key:string)=>uploadedFiles.get(key)?.match(/^data:(image\/[^;]+);/)?.[1]||'text');
+   for(const key of body.file_ids??[])uploadedFiles.delete(key);
+   const account=[...connections,...localConnections].find(a=>a.id===target?.binding?.connection_id)?.name;
+   const input_route=account?{service:target?.binding?.provider,account,thread:target?.thread_title}:undefined;
    tasks.unshift({room_id:id,id:taskId,title:body.text.split('\n')[0].slice(0,100),agent_id:body.agent_id,state:'completed',
-     requested_model:body.run_model?.model||target?.binding?.model,requested_effort:body.run_model?.effort,input_file_count:body.file_ids?.length,
+     file_kinds,input_route,requested_model:body.run_model?.model||target?.binding?.model,requested_effort:body.run_model?.effort,input_file_count:body.file_ids?.length,
      created:m.created,ended:m.created+.01,can_stop:false,result:{text:'요청을 접수했습니다. 체험판에서는 모델을 호출하지 않습니다.'}});
    flows.push({room_id:id,client_id:body.client_id,id:'flow-'+body.client_id,worker_task_id:taskId,message_id:m.id,state:'completed'});
   }

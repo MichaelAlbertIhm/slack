@@ -137,6 +137,13 @@ def install(app, store, actor, orca_owner):
                 raise HTTPException(404, '작업을 찾을 수 없습니다.')
             room = store.room(c, task['room_id'], user['id'])
             result = task_view(task, user['id'], room['owner_id'], queue_positions(c))
+            if user['id']==task['requester_id']==task['owner_id']:
+                saved=json.loads(task['snapshot'])
+                route=saved.get('input_route',{})
+                if route:
+                    result['input_route']={k:route[k] for k in ('service','account','thread') if k in route}
+                if saved.get('file_kinds'):
+                    result['file_kinds']=saved['file_kinds']
             original = c.execute("""SELECT linked.id AS flow_id,linked.requester_id,linked.payload,
                 original.id AS message_id,original.room_id,original.seq,
                 original.body AS text,CASE WHEN linked.review_task_id=t.id THEN 'reviewer' ELSE 'worker' END AS role

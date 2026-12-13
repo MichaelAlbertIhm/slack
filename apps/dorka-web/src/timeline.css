@@ -159,3 +159,12 @@
 }
 .feed-answer .feed-meta .feed-model {min-width:0;max-width:26%;color:#9ebbcf;font-size:var(--text-sub)}
 .task-input-info {font-size:var(--text-sub);color:#a6c7dc;overflow-wrap:anywhere;line-height:1.5}
+.live-feed .feed-meta button.feed-files {flex:none;min-width:36px;min-height:var(--control-hit);font-size:var(--text-sub);gap:2px;padding:0 4px;border:1px solid #356061;border-radius:6px}
+.task-input-info summary {cursor:pointer;color:#9be9da;min-height:var(--control-hit);line-height:max(var(--control-hit),1.4em)}
+.task-input-info[open] {padding-bottom:4px}
+.codex-thread {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container conversation (max-width:22rem) {
+ .feed-bubble .feed-meta:has(.feed-files) time,.feed-answer .feed-meta .feed-model {display:none}
+ .feed-bubble .feed-meta:has(.feed-files) .feed-to {grid-column:2}
+ .feed-bubble .feed-meta:has(.feed-files) .feed-files {grid-area:1/3}
+}

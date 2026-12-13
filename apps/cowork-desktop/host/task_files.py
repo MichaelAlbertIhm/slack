@@ -177,7 +177,7 @@ class TaskFiles:
         snapshot=json.loads(task['snapshot'])
         binding=json.loads(snapshot['binding'])
         if task['owner_id']!=owner or binding.get('provider') not in ('local_api','codex'):
-            raise HTTPException(403,'직접 연결한 Codex 또는 로컬 API만 첨부를 받을 수 있습니다.')
+            raise HTTPException(403,'내 Codex 또는 내 API에 연결한 담당자만 첨부를 받을 수 있습니다.')
         if snapshot['revision']!=revision:
             raise HTTPException(409,'담당자 연결이 바뀌었습니다. 첨부 대상을 다시 확인하세요.')
         if binding.get('provider')=='codex':
@@ -191,6 +191,8 @@ class TaskFiles:
                             AND drafted=1 AND task_id IS NULL''',(tid,fid,owner,rid)).rowcount!=1:
                 raise HTTPException(409,'첨부를 다시 확인하세요.')
         snapshot['file_ids']=ids
+        kinds=dict(c.execute("SELECT id,kind FROM task_files WHERE task_id=?",(tid,)))
+        snapshot['file_kinds']=[kinds[fid] for fid in ids]
         c.execute('UPDATE tasks SET snapshot=? WHERE id=?',(json.dumps(snapshot,ensure_ascii=False),tid))
 
     def inputs(self,c,task,prompt):

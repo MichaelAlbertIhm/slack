@@ -28,7 +28,7 @@ export function RosterSearch({value,label,onChange}:{value:string;label:string;o
   </div>;
 }
 
-type Routes={codex?:Transport;workers:Agent[];connections:LocalConnection[];connect?:()=>void};
+type Routes={accounts?:{id:string;name:string}[];codex?:Transport;workers:Agent[];connections:LocalConnection[];connect?:()=>void};
 type Props={routes?:Routes;crew:CrewCardData[];role:Role;c:DraftContent;pick:(id:string,option?:RunModel)=>void;place?:(query:string)=>void};
 export function RolePicker({crew,role,c,pick,place,routes}:Props){
   const [query,setQuery]=useState('');
@@ -48,7 +48,7 @@ export function RolePicker({crew,role,c,pick,place,routes}:Props){
   const rows=useRef<HTMLDivElement>(null);
   const search=query.trim();
   if(selected&&worker?.binding?.provider==='codex'&&worker.binding.target_id&&routes?.codex){
-    return <CodexOptions key={worker.id+':'+worker.revision} api={routes.codex} person={fullName(selected)} worker={worker}
+    return <CodexOptions key={worker.id+':'+worker.revision} api={routes.codex} account={routes.accounts?.find(x=>x.id===worker.binding.connection_id)?.name} person={fullName(selected)} worker={worker}
       content={c} blocked={!!selected.unavailable||[c.reviewer,c.moderator].includes(worker.id)}
       back={()=>choose('')} pick={pick}/>;
   }

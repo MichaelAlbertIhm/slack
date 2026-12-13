@@ -41,6 +41,20 @@ function Meta({task,live,tag,row=false}:{task:Task;tag?:string;live:Room;row?:bo
   </span>;
 }
 
+function RequestInfo({task}: {task:Task}){
+  const route=task.input_route;
+  const kinds=task.file_kinds?.map(k=>k==='text'?'텍스트':k==='pdf'?'PDF 본문':'이미지')??[];
+  const files=[...new Set(kinds)].map(kind=>kind+' '+kinds.filter(k=>k===kind).length);
+  const label=[task.requested_model&&'요청 모델 · '+task.requested_model,effortName(task.requested_effort),
+    task.input_file_count&&'첨부 '+task.input_file_count+'개'].filter(Boolean).join('　');
+  if(!route&&!files.length)return label?<div className="task-input-info">{label}</div>:null;
+  return <details className="task-input-info" key={task.id}>
+    <summary>{label||'요청한 대화'}</summary>
+    {route&&<div>연결 · <bdi>{[route.account,route.thread].filter(Boolean).join(' · ')}</bdi></div>}
+    {!!files.length&&<div>요청에 포함 · {files.join(' · ')}</div>}
+  </details>;
+}
+
 export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,initial,initialFilter='',onClose,onUpdated,onApproval,onProblem}:Props){
   const [,render]=useState(0);
   const archive=useMemo(()=>new TaskArchive(api,owner,room,()=>render(v=>v+1)),[api,owner,room,opened]);
@@ -232,9 +246,7 @@ export function TaskPanel({model,onRequest,api,owner,room,live,reviewing,opened,
       {!browsing&&task&&live&&view&&<>
         <header className="archive-summary">
           <Meta task={task} live={live} tag={tags?.get(task.agent_id)}/>
-          {(task.requested_model||task.input_file_count)&&<div className="task-input-info">
-            {[task.requested_model&&'요청 모델 · '+task.requested_model,effortName(task.requested_effort),task.input_file_count&&'첨부 '+task.input_file_count+'개'].filter(Boolean).join('　')}
-          </div>}
+          <RequestInfo task={task}/>
           <h3><Highlight text={task.title||'제목 없는 작업'} hit={hit?.source==='title'?hit:undefined}/></h3>
           {match&&!hit&&<small role="status">내용이 변경됐습니다. 다시 검색해 주세요.</small>}
           {(task.requester_name||task.elapsed_seconds!=null||task.created)&&<div className="archive-facts">

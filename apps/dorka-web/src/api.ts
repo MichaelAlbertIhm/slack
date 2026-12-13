@@ -37,7 +37,7 @@ export class Api implements Transport {
 
 export type Identity = {id:string;name:string;email?:string};
 export type Auth = {authenticated:boolean;me:Identity|null;google:{configured:boolean;phase:string;message:string}};
-export type Agent = {id:string;skill_config?:SkillConfig;name:string;role:string;owner_id:string;owner_name?:string;spec?:{persona?:string;skills?:string[]};shared?:boolean|number;revision:number;character_id:string;owner_only?:boolean;capability_status:string;binding:{api_kind?:ApiKind;provider?:string;model?:string;connection_id?:string;target_id?:string}};
+export type Agent = {id:string;thread_title?:string;skill_config?:SkillConfig;name:string;role:string;owner_id:string;owner_name?:string;spec?:{persona?:string;skills?:string[]};shared?:boolean|number;revision:number;character_id:string;owner_only?:boolean;capability_status:string;binding:{api_kind?:ApiKind;provider?:string;model?:string;connection_id?:string;target_id?:string}};
 export type Participant = Pick<Agent,'id'|'name'|'role'|'character_id'>;
 export type RoomActivity = {running:number;queued:number;attention:number;latest_title:string};
 export type RoomSummary = {id:string;owner_id?:string;name:string;participants?:Participant[];activity?:RoomActivity};
@@ -54,7 +54,7 @@ export type Message = {id:string;room_id:string;sender_id:string;created:number;
 export type OriginalRequest={room_id:string;message_id:string;seq:number;text:string;role:'worker'|'reviewer'};
 export type TaskHit={source:'title'|'request'|'review'|'result';offset:number;prefix:string;match:string;suffix:string};
 export type SentHistory = {archived:false}|{archived:true;provider:string;title:string;tag:string;reference:string};
-export type Task = {requested_model?:string;requested_effort?:string;input_file_count?:number;id:string;history_attachment?:SentHistory;search_hit?:TaskHit;original_request?:OriginalRequest;peer_count?:number;stopped_flow_id?:string;corrects_flow_id?:string;room_id?:string;title:string;state:string;agent_id:string;agent_name?:string;requester_name?:string;created?:number;ended?:number|null;updated?:number;elapsed_seconds?:number;active_seconds?:number;error?:string;can_stop:boolean;can_recover?:boolean;can_inspect_changes?:boolean;queue_position?:number|null;result:Record<string,unknown>|null};
+export type Task = {input_route?:{service:string;account:string;thread?:string};file_kinds?:string[];requested_model?:string;requested_effort?:string;input_file_count?:number;id:string;history_attachment?:SentHistory;search_hit?:TaskHit;original_request?:OriginalRequest;peer_count?:number;stopped_flow_id?:string;corrects_flow_id?:string;room_id?:string;title:string;state:string;agent_id:string;agent_name?:string;requester_name?:string;created?:number;ended?:number|null;updated?:number;elapsed_seconds?:number;active_seconds?:number;error?:string;can_stop:boolean;can_recover?:boolean;can_inspect_changes?:boolean;queue_position?:number|null;result:Record<string,unknown>|null};
 export type Approval = {id:string;expires?:number;task_id:string;kind:string;details:Record<string,unknown>};
 export type Check = {source_task_id:string;action:string;reason?:string;observed?:string;quote?:string;correction?:string};
 export type Step = Pick<Task,'id'|'state'|'agent_id'|'title'>;

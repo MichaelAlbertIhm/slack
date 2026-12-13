@@ -4,12 +4,12 @@ import type {DraftContent,RunModel} from './draft';
 import {IconCheck,IconPhoto} from '@tabler/icons-react';
 
 type Entry={model:string;efforts:string[];default_effort:string;images:boolean};
-type Props={api:Transport;person:string;worker:Agent;content:DraftContent;blocked:boolean;
+type Props={account?:string;api:Transport;person:string;worker:Agent;content:DraftContent;blocked:boolean;
   back:()=>void;pick:(id:string,option?:RunModel)=>void};
 const levels:Record<string,string>={none:'없음',minimal:'최소',low:'낮음',medium:'중간',high:'높음',xhigh:'최고'};
 export const effortName=(value?:string)=>value?levels[value]||value:'';
 
-export function CodexOptions({api,person,worker,content,blocked,back,pick}:Props){
+export function CodexOptions({api,account,person,worker,content,blocked,back,pick}:Props){
   const {connection_id,target_id}=worker.binding;
   const current=content.run_model?.agent_id===worker.id?content.run_model:undefined;
   const [cursor,select]=useState(current?.model??'');
@@ -36,6 +36,7 @@ export function CodexOptions({api,person,worker,content,blocked,back,pick}:Props
   };
   return <div className="role-picker codex-options">
     <button className="compose-role" onClick={back}>‹ {person} · Codex</button>
+    {(worker.thread_title||account)&&<small className="codex-thread"><bdi>{[account,worker.thread_title].filter(Boolean).join(' · ')}</bdi></small>}
     <button className="compose-role" disabled={blocked} onClick={()=>pick(worker.id)}>현재 대화 설정 유지</button>
     {error?<><small role="alert">{error}</small><button className="compose-role" onClick={()=>retry(n=>n+1)}>목록 다시 읽기</button></>:
      !list.length?<small role="status">모델 목록 확인 중…</small>:<>

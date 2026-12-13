@@ -37,7 +37,7 @@ export class TaskArchive {
     if(epoch===this.detailEpoch&&refresh===this.refreshEpoch&&this.selected?.id===id&&task.id===id&&task.room_id===this.room){
       if(!task.can_inspect_changes)this.resetReview();
       this.selected=task;
-      const {history_attachment:privateReference,...row}=task;
+      const {history_attachment:privateReference,input_route,file_kinds,...row}=task;
       if(this.page)this.page.tasks=this.page.tasks.map(t=>t.id===id?row:t);
       this.notify();
     }
@@ -48,8 +48,8 @@ export class TaskArchive {
     const current=(previous:Task)=>{
       const latest=map.get(previous.id);
       if(!latest||(latest.updated??0)<(previous.updated??0))return previous;
-      return previous.stopped_flow_id||previous.corrects_flow_id||previous.original_request||previous.history_attachment?
-        {...latest,history_attachment:previous.history_attachment,original_request:previous.original_request,stopped_flow_id:previous.stopped_flow_id,corrects_flow_id:previous.corrects_flow_id}:latest;
+      return previous.stopped_flow_id||previous.corrects_flow_id||previous.original_request||previous.history_attachment||previous.input_route||previous.file_kinds?
+        {...latest,input_route:previous.input_route,file_kinds:previous.file_kinds,history_attachment:previous.history_attachment,original_request:previous.original_request,stopped_flow_id:previous.stopped_flow_id,corrects_flow_id:previous.corrects_flow_id}:latest;
     };
     if(this.selected){
       const next=current(this.selected);

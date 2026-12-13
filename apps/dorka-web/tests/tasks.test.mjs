@@ -114,12 +114,16 @@ test('search detail validates exact public text at UTF-16 offsets and rejects ch
 test('a sent excerpt stays on its detail through a poll and never moves into archive rows',async()=>{
  const history_attachment={archived:true,provider:'codex',tag:'3210',title:'개인 기록',reference:'보낸 발췌'};
  const api={request:async(_,p)=>p.startsWith('/api/rooms')?{room_id:'room',owner_id:'owner',tasks:[task('x')]}:
-    {...task(p.split('/').pop()),...(p.endsWith('/x')?{history_attachment}:{})}};
+    {...task(p.split('/').pop()),...(p.endsWith('/x')?{history_attachment,input_route:{service:'codex',account:'내 계정'},file_kinds:['text']}:{})}};
  const a=new TaskArchive(api,'owner','room');
  await a.load();await a.select('x');await a.refresh();
  assert.ok(!('history_attachment' in a.page.tasks[0]));
  a.sync([task('x','completed')]);
  assert.equal(a.selected.history_attachment,history_attachment);
+ assert.equal(a.selected.input_route.account,'내 계정');
+ assert.deepEqual(a.selected.file_kinds,['text']);
+ assert.equal(a.page.tasks[0].input_route,undefined);
+ assert.equal(a.page.tasks[0].file_kinds,undefined);
  assert.equal(a.page.tasks[0].history_attachment,undefined);
  await a.select('y');assert.equal(a.selected.history_attachment,undefined);
 });

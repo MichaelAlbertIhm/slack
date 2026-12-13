@@ -227,7 +227,7 @@ class Connections:
         return {'id': target_id, 'external_id': item['id']}
 
     def target(self, c, target_id, owner):
-        row = c.execute('''SELECT t.*,n.owner_id,n.provider FROM external_targets t JOIN connections n
+        row = c.execute('''SELECT t.*,n.owner_id,n.provider,n.name connection_name FROM external_targets t JOIN connections n
             ON n.id=t.connection_id WHERE t.id=? AND n.owner_id=? AND n.enabled=1''', (target_id, owner)).fetchone()
         if not row:
             raise ProviderError('내 계정에 연결된 대화를 선택하세요.')
