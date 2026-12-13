@@ -9,3 +9,9 @@ export function onInputEnter(action:()=>void,disabled=false){
     if(!disabled&&!e.repeat)action();
   };
 }
+
+export function sendShortcut(e:KeyboardEvent<HTMLTextAreaElement>,composing:boolean,send:()=>void){
+  if(e.key!=='Enter'||!(e.ctrlKey||e.metaKey)||composing||e.nativeEvent.isComposing||e.keyCode===229)return;
+  e.preventDefault();
+  if(!e.repeat)send();
+}

@@ -7,6 +7,14 @@ import {LiveApp} from '../src/LiveApp';
 import {ApiError} from '../src/api';
 import {emptyDraft} from '../src/draft';
 const preview=import.meta.env.MODE==='preview';
+// Test-only mock for browsers which shrink just the visual viewport.
+if(location.search.includes('keyboard-overlay')&&window.visualViewport){
+ Object.defineProperties(window.visualViewport,{
+   height:{get:()=>document.activeElement?.matches('textarea,input')?306:window.innerHeight},
+   offsetTop:{get:()=>document.activeElement?.matches('textarea,input')?28:0},
+   scale:{get:()=>location.search.includes('pinch')?1.5:1}
+ });
+}
 let authenticated=preview;
 const firstVisit=location.search.includes('first-visit');
 let lostRoom=location.search.includes('lost-room'),failedRead=false,loginPhase='idle';
@@ -132,6 +140,13 @@ if(location.search.includes('git-review')){
   .map(([status,exitCode,durationMs],i)=>({id:'command-'+i,status,exitCode,durationMs}));
  tasks.push({id:'review',room_id:'a',agent_id:'work',state:'completed',title:'모바일 입력창 수정',requester_name:'한결',elapsed_seconds:78,
   can_inspect_changes:true,result:{text:'입력창 높이를 줄이고 폴드 화면 테스트를 추가했습니다. 일부 명령의 실패 원인을 확인해 주세요.',execution_checks},created:Date.now()/1000});
+}
+if(location.search.includes('keyboard')){
+  const text=Array.from({length:16},(_,i)=>`문단 ${i+1} · 폴드 두 화면에서 한글🙂 입력을 확인합니다.`).join('\n');
+  const end=new TextEncoder().encode(text).length;
+  drafts.set('a',{content:{...emptyDraft(),mode:true,text,recipient:'work',reviewer:'wait',moderator:'error',source_task:'formatted',
+    selection_start:end,selection_end:end,scroll:420},revision:4,updated:1});
+  agents.find(a=>a.id==='work').name='모바일 인터페이스 개발 담당자 아리';
 }
 if(firstVisit){rooms.length=0;agents.length=0;}
 const memberships=new Map<string,Set<string>>([['a',new Set(agents.map(a=>a.id))],['b',new Set([agent.id])]]);

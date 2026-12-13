@@ -45,6 +45,8 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
   const root=useRef<HTMLDivElement>(null);
   const content=useRef<HTMLDivElement>(null);
   const memory=useRef(new Map<string,ReadingPosition>());
+  const measured=useRef('');
+  const dimensions=(el:HTMLElement)=>[el.clientWidth,el.clientHeight,el.scrollHeight].join('/');
   const previous=useRef<ReadingPosition|null>(null);
   const current=useRef('');
   const unseen=useRef(new Set<string>());
@@ -56,6 +58,7 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
   const locate=(key:string)=>Array.from(items()).find(item=>item.dataset.entry===key);
   const remember=()=>{
     if(!root.current||current.current!==id||!id)return;
+    measured.current=dimensions(root.current);
     const pos=position();
     memory.current.set(id,pos);
     if(pos.bottom)unseen.current.delete(id);
@@ -127,7 +130,12 @@ export function Timeline({model,room,children,onOpen,onApproval,onProblem,earlie
     </button>;
   };
   return <div className="timeline live-feed">
-    <div ref={root} className="feed-scroll" role="region" aria-label="대화 기록" tabIndex={0} onScroll={remember}>
+    <div ref={root} className="feed-scroll" role="region" aria-label="대화 기록" tabIndex={0} onScroll={e=>{
+      // A resize can clamp scrollTop before ResizeObserver runs. Preserve the
+      // previous anchor instead of recording that intermediate browser position.
+      if(measured.current!==dimensions(e.currentTarget))restore(memory.current.get(id));
+      else remember();
+    }}>
       <div className="chat-column" ref={content}>
         {children}
         {room&&entries.map((entry,index)=>{

@@ -1,0 +1,35 @@
+/* Only constrain a viewport the browser has not already resized. Keep all
+   three navigation destinations reachable even with a hardware keyboard. */
+html[data-keyboard-overlay] .dorka.ship.live {position:fixed;top:var(--visible-top);inset-inline:0;height:var(--visible-height)}
+html[data-keyboard-overlay] .dorka.ship.live .mantine-AppShell-header {top:var(--visible-top)}
+html[data-keyboard-overlay] .dorka.ship.live .mantine-AppShell-main {height:var(--visible-height);min-height:0}
+html[data-keyboard-overlay] .dorka.ship.live :is(.conversation,.mantine-AppShell-navbar,.mantine-AppShell-aside) {height:calc(var(--visible-height) - var(--topbar))}
+html[data-keyboard-overlay] .dorka.ship.live :is(.mantine-AppShell-navbar,.mantine-AppShell-aside) {top:calc(var(--visible-top) + var(--topbar))}
+html[data-keyboard-overlay] :is(.mantine-Modal-inner,.mantine-Drawer-inner) {top:var(--visible-top);height:var(--visible-height);bottom:auto}
+html[data-keyboard-overlay][data-style=ship] .mantine-Modal-content {max-height:calc(var(--visible-height) - 12px)}
+html[data-keyboard-overlay][data-style=ship] .mantine-Drawer-content {height:var(--visible-height);max-height:var(--visible-height)}
+html[data-style=ship] .compose-sheet {display:flex;flex-direction:column;max-height:calc(var(--visible-height,100dvh) - 24px);overflow:hidden}
+html[data-style=ship] .compose-sheet .mantine-Modal-header {flex:none}
+html[data-style=ship] .compose-sheet .mantine-Modal-body {padding:6px 10px 10px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.compose-sheet .compose-panel {gap:4px}
+html[data-short-frame]:not([data-short-frame=regular]) .live.ship .composer-zone {padding-block:3px;max-height:calc(var(--visible-height,100dvh) - 88px)}
+.live.ship .composer-zone .history-reference:not(.history-chip) {padding:0;min-height:var(--control-hit);gap:4px}
+.live.ship .composer-zone .history-reference .mantine-Badge-root {max-width:calc(100% - 38px);font-size:var(--text-sub);font-weight:400;letter-spacing:normal;background:#233f51;color:#c3e6f1;border-radius:4px}
+.live.ship .composer-zone .history-reference .mantine-ActionIcon-root {flex:none;color:#b3cbdc;background:transparent}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .live.ship .chat-participants {display:none}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .live.ship .composer-zone .composer-input textarea {max-height:58px!important;overflow-y:auto!important}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .live.ship .composer-zone .compose-warning {margin-bottom:2px;font-size:var(--text-sub);padding:2px 6px;line-height:18px;max-height:40px;overflow:auto}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .live.ship .composer-box {padding:2px 5px}
+html:is([data-short-frame=short],[data-short-frame=tiny]) .live.ship .composer-zone .composer-hint {display:none}
+html[data-short-frame=tiny] .live.ship .composer-zone .composer-input textarea {max-height:40px!important}
+html[data-short-frame=tiny] .live.ship .mobile-dock button {min-height:var(--control)}
+html[data-short-frame=tiny] .live.ship .composer-zone .history-reference {padding:0;min-height:var(--control)}
+html[data-short-frame=tiny] .live.ship .composer-zone .compose-warning {min-height:var(--control)}
+html[data-short-frame=tiny] .live.ship .composer-zone {max-height:calc(var(--visible-height,100dvh) - 70px)}
+html[data-short-frame=tiny] .live.ship .composer-zone .compose-actions {position:sticky;bottom:0;background:#16293a}
+html[data-short-frame=tiny] .live.ship .mobile-dock {padding-inline:0}
+html[data-keyboard-overlay] .live.ship .composer-zone {overflow:auto}
+html[data-style=ship] .mantine-Modal-inner:has(.compose-sheet) {padding:6px}
+html[data-short-frame=tiny] .live-feed {flex-direction:row}
+html[data-short-frame=tiny] .live-feed button.feed-jump {min-width:0;padding:0 5px;min-height:var(--control);margin-right:4px;border-radius:6px}
+html[data-short-frame=tiny] .live-feed button.feed-jump svg {display:none}

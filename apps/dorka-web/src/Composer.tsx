@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useLayoutEffect,useEffect,useRef,useState} from 'react';
 import {ActionIcon,Badge,Button,Modal,Stack,Textarea} from '@mantine/core';
 import {IconAdjustmentsHorizontal,IconArrowUp,IconCheck,IconChevronDown,IconChevronRight,IconX} from '@tabler/icons-react';
 import {ApiError} from './api';
@@ -7,6 +7,8 @@ import {crewStates,type CrewCardData} from './crew';
 import {assignmentError,type DraftContent,type DraftSession} from './draft';
 import {HistoryReference,useHistoryTitle} from './HistoryPanel';
 import {restoreSelection,selectionFromInput,type Workspace} from './workspace';
+import {sendShortcut} from './enter';
+import {revealCaret} from './viewport';
 import './composer.css';
 
 const roles={recipient:'담당자',reviewer:'검토자',moderator:'모더레이터'};
@@ -33,6 +35,9 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   const composing=useRef(false);
+  const refocus=useRef(false);
+  const opener=useRef<HTMLElement|null>(null);
+  const sending=useRef(false);
   const c=draft.content;
   const task=c.mode;
   const selected=crew.find(a=>a.id===c.recipient);
@@ -55,7 +60,42 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
   const label=noWorker&&task?'담당자 없음':c.recipient?name(c.recipient):task?crew.length?'담당자 선택':'작업자 배치':'모두';
   const pick=()=>crew.length||c.recipient?setPanel('recipient'):showTeam();
 
-  useEffect(()=>{if(input.current)restoreSelection(input.current,draft.content);},[draft,input]);
+  useEffect(()=>{
+    const el=input.current;
+    if(!el)return;
+    restoreSelection(el,draft.content);
+    let frame=0;
+    const observer=new ResizeObserver(()=>{
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{if(!composing.current)revealCaret(el);});
+    });
+    observer.observe(el);
+    return ()=>{cancelAnimationFrame(frame);observer.disconnect();};
+  },[draft,input]);
+  const restoreInput=()=>{
+    if(!refocus.current)return;
+    refocus.current=false;
+    const el=input.current;
+    if(!el||model.draft!==draft)return;
+    el.focus({preventScroll:true});
+    restoreSelection(el,draft.content);
+    revealCaret(el);
+  };
+  useLayoutEffect(()=>{
+    if(panel){
+      const el=document.activeElement;
+      if(el instanceof HTMLElement&&el.closest('.composer-zone'))opener.current=el;
+      return;
+    }
+    if(!opener.current&&!refocus.current)return;
+    const frame=requestAnimationFrame(()=>{
+      const previous=opener.current;
+      opener.current=null;
+      if(refocus.current)restoreInput();
+      else if(previous?.isConnected)previous.focus({preventScroll:true});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[panel]);
   const run=async(action:()=>Promise<unknown>)=>{
     if(busy)return;
     setBusy(true);setNotice('');
@@ -66,10 +106,15 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
     }finally{setBusy(false);}
   };
   const send=()=>{
-    if(!composing.current&&ready)void run(()=>model.submit());
+    if(sending.current)return;
+    if(!composing.current&&ready){
+      sending.current=true;
+      void run(()=>model.submit()).finally(()=>{sending.current=false;});
+    }
     else if(missing&&!composing.current)picker.current?.focus();
   };
   const assign=(r:Role,id:string)=>{
+    if(r==='recipient')refocus.current=true;
     setNotice('');edit({[r]:id});setPanel(r==='recipient'?'':'options');
   };
   const change=(patch:Partial<DraftContent>)=>{setNotice('');edit(patch);};
@@ -103,7 +148,7 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
         onChange={e=>update(e.currentTarget)} onSelect={e=>update(e.currentTarget)}
         onScroll={e=>{if(e.currentTarget.scrollTop!==draft.content.scroll)edit({scroll:e.currentTarget.scrollTop});}}
         onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}}
-        onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.nativeEvent.isComposing&&!composing.current&&e.keyCode!==229){e.preventDefault();send();}}}/>
+        onKeyDown={e=>sendShortcut(e,composing.current,send)}/>
       <div className="compose-actions">
         <div className="compose-modes" role="group" aria-label="메시지 종류">
           <button aria-label="일반 대화" aria-pressed={!task} onClick={()=>change({mode:false})}>대화</button>
@@ -122,13 +167,14 @@ export function Composer({model,draft,crew,mobile,input,picker,edit,showTeam,sho
     </div>
     {!mobile&&<div className="composer-hint">{draft.conflict?'초안 비교 필요':draft.error?'초안 저장 실패':draft.saving?'초안 저장 중':draft.dirty?'초안 저장 대기':'초안 저장됨'} · Ctrl+Enter로 전송</div>}
   </div>
-  <Modal opened={!!panel} onClose={close} title={title} centered size="sm" closeButtonProps={{'aria-label':'닫기'}}>
+  <Modal opened={!!panel} onClose={close} classNames={{content:'compose-sheet'}}
+    returnFocus={false} title={title} centered size="sm" closeButtonProps={{'aria-label':'닫기'}}>
     <div className="compose-panel">
       {panel==='options'&&<>
         {allRoles.map(r=><button key={r} className="compose-role" onClick={()=>setPanel(r)}>
           <strong>{roles[r]}</strong><span>{name(c[r])}</span><IconChevronRight size={18}/>
         </button>)}
-        <Button onClick={close}>완료</Button>
+        <Button onClick={()=>{refocus.current=true;close();}}>완료</Button>
       </>}
       {role&&<>
         {(c[role]||!task)&&<button className="compose-role" onClick={()=>assign(role,'')}>

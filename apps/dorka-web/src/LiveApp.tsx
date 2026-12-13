@@ -15,6 +15,7 @@ import {AttentionPanel,ApprovalReview} from './AttentionPanel';
 import {attentionItems,approvalRoute} from './attention';
 import shipDeck from './assets/ship-deck-v1.png';
 import {CrewCards} from './CrewCards';
+import {useKeyboardFrame} from './useKeyboardFrame';
 import {Composer} from './Composer';
 import {roomCrew,assignmentPlan} from './crew';
 import {Welcome,NewRoomDialog} from './Welcome';
@@ -99,6 +100,7 @@ export function LiveApp({makeTransport=transport,demo=false}:{demo?:boolean;make
 }
 
 function LiveWorkspace({model,accountName,onLogout,onExpired,demo}:{demo:boolean;model:Workspace;accountName:string;onLogout:()=>void;onExpired:()=>void}){
+  useKeyboardFrame();
   const mobile=useMediaQuery('(max-width: 47.99em)');
   const narrowRail=useMediaQuery('(min-width:48em) and (max-width:63.99em)');
   const showRail=useMediaQuery('(min-width:80em)');
