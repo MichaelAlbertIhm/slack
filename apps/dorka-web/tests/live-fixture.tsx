@@ -326,7 +326,6 @@ if(twins&&historyProjects[0]){
  library.push({...library[0],id:'mirror-2cb1',project_id:'mirror-project'});
  if(library.length>54)library[53]={...library[53],title:library[51].title,provider:library[51].provider};
 }
-const chatTags=tagsFor(library.map(c=>({id:c.id,name:c.title})));
 const historyMessages=[{role:'user',text:'작업실 설계를 확인해주세요.'},{role:'assistant',text:'정리된 레이아웃과 상태 표시를 우선 검토했습니다.'}];
 if(location.search.includes('many'))for(let i=3;i<=83;i++)historyMessages.push({role:i%2?'user':'assistant',text:'모바일 테스트 메시지 '+i});
 if(location.search.includes('excerpt-limit')){
@@ -336,6 +335,46 @@ if(location.search.includes('excerpt-limit')){
 const candidates=library.map((c,i)=>({id:i?'candidate-'+i:historyCandidate.id,title:c.title,provider:c.provider,
  project_path:i<10?historyCandidate.project_path:'C:/fixture/research/project-'+Math.floor(i/10),
  modified:1765000000-i*600}));
+// PC rows survive both hiding and deleting a Dorka copy. Only a fresh import
+// creates a new timestamp, so an old confirmation cannot remove a newer copy.
+const historyCopies=new Map<string,number>();
+let importedAt=1765000000.125;
+if(historyProjects.length||simulateConflict)library.forEach((chat,i)=>historyCopies.set(chat.id,importedAt-i));
+const hiddenCandidates=new Set<string>();
+const historyJobs=new Map<string,any>();
+let activeScan='',jobSequence=0;
+function saveHistoryJob(kind:string,result:Record<string,unknown>,progress:number,running=false){
+  if(historyJob?.status==='running')throw new ApiError(409,'진행 중인 기록 작업을 먼저 마치세요.');
+  const id=(++jobSequence).toString(16).padStart(32,'0');
+  if(kind==='scan')activeScan=id;
+  historyJob={id,kind,scan_id:activeScan,status:running?'running':'completed',progress,result};
+  historyJobs.set(id,historyJob);
+  return {id};
+}
+function clearHistoryPreview(id:string){
+  for(const job of historyJobs.values())if(job.kind==='preview'&&job.result.candidate_id===id)
+    job.result={message:'미리보기를 닫았습니다.'};
+}
+function historySummary(){
+  const {id,kind,status,progress}=historyJob??{};
+  return {projects:historyProjects.filter(p=>p.chat_count>0),job:id?{id,kind,status,progress}:null,onboarding_complete:false};
+}
+function historyLines(chatId:string){
+  return historyMessages.map((m,i)=>revisedHistory&&i===historyMessages.length-1?
+    {role:'assistant',text:'다시 가져온 대화의 최신 발췌입니다.'}:
+    twins&&i===0?{...m,text:'검증 스레드 '+chatId}:twins&&i===43?{...m,text:'긴 대화에서 위치 확인 '.repeat(77)}:m);
+}
+function updateChatCounts(){
+  for(const p of historyProjects)p.chat_count=library.filter(c=>c.project_id===p.id&&historyCopies.has(c.id)).length;
+}
+function candidateSelection(ids:unknown,allowHidden=false):string[]{
+  if(!Array.isArray(ids)||!ids.length||ids.length>30||ids.some(id=>typeof id!=='string'))
+    throw new ApiError(422,'대화를 1~30개 선택하세요.');
+  if(!historyJobs.get(activeScan)?.progress||ids.some(id=>!candidates.some(c=>c.id===id)))
+    throw new ApiError(404,'기록 없음');
+  if(!allowHidden&&ids.some(id=>hiddenCandidates.has(id)))throw new ApiError(409,'숨긴 대화를 먼저 복원하세요.');
+  return [...new Set(ids)];
+}
 let lostFeedback=location.search.includes('peer-lost'),lostDispute=location.search.includes('dispute-lost');
 const feedback:any[]=[],peerReceipts=new Map<string,string>();
 if(location.search.includes('peer')){
@@ -523,63 +562,111 @@ const makeTransport=(owner:string)=>({request:async(method:string,path:string,bo
   return {ok:true};
  }
  if(path==='/api/state'&&(failedRead||location.search.includes('offline-state'))){failedRead=false;throw new ApiError(0,'목록을 불러오지 못했습니다.');}
- if(path==='/api/state')return structuredClone({me,claude_code:true,can_connect_orca:true,common_skills:commonSkills,rooms:rooms.map(summary),agents,connections,local_connections:localConnections,history:{projects:historyProjects,job:historyJob,onboarding_complete:false}});
+ if(path==='/api/state')return structuredClone({me,claude_code:true,can_connect_orca:true,common_skills:commonSkills,rooms:rooms.map(summary),agents,connections,local_connections:localConnections,history:historySummary()});
  if(method==='POST'&&path.startsWith('/api/approvals/')){const index=approvals.findIndex(a=>a.id===path.split('/')[3]);if(index<0)throw new ApiError(409,'이미 처리됨');
     if(location.search.includes('uncertain'))throw new ApiError(0,'전송 결과 불명');
     const [a]=approvals.splice(index,1);
     if(location.search.includes('ack-lost'))throw new ApiError(0,'응답 유실');const t=tasks.find(t=>t.id===a.task_id);if(approvals.some(other=>other.task_id===a.task_id))return {};t.state=body.decision==='approve'?'completed':'stopped';t.can_stop=false;t.result={text:(body.decision==='approve'?'승인':'거절')+' 처리 완료 · 체험판에서는 실제 명령을 실행하지 않습니다.'};return {};}
  if(path.startsWith('/api/history/')){
-  if(path.startsWith('/api/history/projects?')){
-   const params=new URLSearchParams(path.split('?')[1]);
-   const q=params.get('q')?.toLowerCase()??'',offset=Number(params.get('chat_offset')||0);
-   const projects=historyProjects.filter(p=>(p.name+' '+(p.path||historyCandidate.project_path)).toLowerCase().includes(q));
-   const hits=historyProjects.length&&params.has('search_chats')&&q?library.filter(chat=>chat.title.toLowerCase().includes(q)):[];
-   return {projects,total:projects.length,offset:0,matches:hits.slice(offset,offset+25).map(c=>({...c,tag:chatTags.get(c.id),project_room_id:historyProjects.find(p=>p.id===c.project_id)?.room_id})),match_total:hits.length};
-  }
-  if(path==='/api/history/scan'){
-    if(location.search.includes('no-matches'))candidates.length=0;
+  const [route,query]=path.split('?'),params=new URLSearchParams(query);
+  const rowId=route.split('/').at(-1)!;
+  const offset=Number(params.get('offset')||0),q=params.get('q')?.toLowerCase()??'';
+  const latest=(messages=historyMessages)=>params.get('include_latest')==='true'?
+    {latest_text:Array.from((messages.at(-1)?.text??'').trim().replace(/\s+/g,' ')).slice(0,120).join('')}:{};
+  if(route==='/api/history/scan'){
     const slow=location.search.includes('import-pending');
-    historyJob={id:'fixture-scan',kind:'scan',status:slow?'running':'completed',progress:slow?0:candidates.length,
-      result:slow?{}:{message:'기록 '+candidates.length+'개 찾음',candidates}};
-    return {id:historyJob.id};
+    const count=slow||location.search.includes('no-matches')?0:candidates.length;
+    return saveHistoryJob('scan',slow?{}:{message:'기록 '+count+'개 찾음'},count,slow);
   }
-  if(path.endsWith('/cancel')&&historyJob){historyJob={...historyJob,status:'cancelled'};return {};}
-  if(path.endsWith('/preview')){
-    const candidate=candidates.find(c=>c.id===path.split('/').at(-2));
+  if(route.startsWith('/api/history/jobs/')){
+    const job=historyJobs.get(route.split('/')[4]);
+    if(!job)throw new ApiError(404,'작업 없음');
+    if(route.endsWith('/cancel')){
+      if(job.status==='running')job.status='cancelled';
+      return {};
+    }
+    if(job.kind!=='scan')return structuredClone(job);
+    const rows=job.progress?candidates:[];
+    const hidden=params.get('hidden')==='true',limit=Number(params.get('limit')||50);
+    const scoped=rows.filter(c=>hiddenCandidates.has(c.id)===hidden);
+    return {...job,result:{...job.result,total:scoped.length,offset,hidden_total:rows.filter(c=>hiddenCandidates.has(c.id)).length,
+      candidates:scoped.slice(offset,offset+limit).map(c=>({...c,...latest()}))}};
+  }
+  if(method!=='GET'&&historyJob?.status==='running')throw new ApiError(409,'진행 중인 기록 작업을 먼저 마치세요.');
+  if(route==='/api/history/candidates/visibility'){
+    if(body?.scan_id!==activeScan)throw new ApiError(409,'PC 기록 목록이 바뀌었습니다. 다시 열어 주세요.');
+    if(typeof body.hidden!=='boolean')throw new ApiError(422,'숨김 여부를 선택하세요.');
+    for(const id of candidateSelection(body.candidate_ids,true)){
+      if(body.hidden){
+        hiddenCandidates.add(id);
+        clearHistoryPreview(id);
+      }else hiddenCandidates.delete(id);
+    }
+    return {hidden:body.hidden};
+  }
+  if(route.endsWith('/preview')){
+    const [id]=candidateSelection([route.split('/').at(-2)]);
+    const candidate=candidates.find(c=>c.id===id);
     const messages=historyMessages.length>10?[historyMessages[0],...historyMessages.slice(-9)]:historyMessages;
-    historyJob={id:'fixture-preview',kind:'preview',status:'completed',progress:1,result:{messages,candidate_id:candidate?.id,
-      metadata:candidate,preview_omitted:historyMessages.length-messages.length,message:'읽기 전용 미리보기'}};
-    return {id:historyJob.id};
+    return saveHistoryJob('preview',{messages,candidate_id:id,metadata:candidate,
+      preview_omitted:historyMessages.length-messages.length,message:'읽기 전용 미리보기'},1);
   }
-  if(path==='/api/history/import'){
-    if(firstVisit&&!rooms.some(r=>r.id==='b')){rooms.unshift({id:'b',name:'Dorka 프로젝트'});memberships.set('b',new Set());}
-    if(!historyProjects.length)historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',path:'C:/fixture',room_id:'b',chat_count:1});
-    const failed=location.search.includes('import-error')?body.candidate_ids.slice(-1):[];
-    const failures=failed.map((id:string)=>({id,message:'기록이 변경되었습니다. 다시 탐색하세요.'}));
-    const imported=body.candidate_ids.filter((id:string)=>!failed.includes(id)).map((id:string)=>({id:library[candidates.findIndex(c=>c.id===id)].id,candidate_id:id}));
-    historyJob={id:'fixture-import-'+Date.now(),kind:'import',status:'completed',progress:imported.length,
-      result:{imported,failures,message:'대화 '+imported.length+'개 가져옴'+(failures.length?' · 확인 필요 '+failures.length+'개':'')}};
-    return {id:historyJob.id};
+  if(route==='/api/history/import'){
+    const selected=candidateSelection(body?.candidate_ids);
+    const failed=location.search.includes('import-error')?selected.slice(-1):[];
+    const failures=failed.map(id=>({id,message:'기록이 변경되었습니다. 다시 탐색하세요.'}));
+    const imported=selected.filter(id=>!failed.includes(id)).map(candidate_id=>{
+      const chat=library[candidates.findIndex(c=>c.id===candidate_id)];
+      if(firstVisit&&!rooms.some(r=>r.id==='b')){rooms.unshift({id:'b',name:'Dorka 프로젝트'});memberships.set('b',new Set());}
+      if(!historyProjects.length)historyProjects.push({id:'fixture-project',name:'Dorka 프로젝트',path:'C:/fixture',room_id:'b',chat_count:0});
+      historyCopies.set(chat.id,++importedAt);
+      return {id:chat.id,candidate_id,project_id:chat.project_id,room_id:historyProjects.find(p=>p.id===chat.project_id)?.room_id};
+    });
+    updateChatCounts();
+    return saveHistoryJob('import',{imported,failures,message:'대화 '+imported.length+'개 가져옴'+
+      (failures.length?' · 확인 필요 '+failures.length+'개':'')},selected.length);
   }
-  if(path.includes('/jobs/'))return historyJob;
-  const params=new URLSearchParams(path.split('?')[1]);
-  const offset=Number(params.get('offset')||0);
-  if(path.startsWith('/api/history/projects/')){
-    const project=path.split('?')[0].split('/').pop();
-    const chats=library.filter(c=>c.project_id===project&&c.title.toLowerCase().includes(params.get('q')?.toLowerCase()??''));
-    return {chats:chats.slice(offset,offset+50).map(({id,title,provider})=>({id,title,provider,tag:chatTags.get(id)})),total:chats.length,offset};
+  const copies=library.filter(c=>historyCopies.has(c.id)).sort((a,b)=>historyCopies.get(b.id)!-historyCopies.get(a.id)!);
+  const chatTags=tagsFor(copies.map(c=>({id:c.id,name:c.title})));
+  const summaryOf=(c:typeof library[number])=>({id:c.id,title:c.title,provider:c.provider,imported:historyCopies.get(c.id),
+    tag:chatTags.get(c.id),...latest(revisedHistory?historyLines(c.id):historyMessages)});
+  if(route==='/api/history/projects'){
+    const chatOffset=Number(params.get('chat_offset')||0);
+    const projects=historyProjects.filter(p=>(p.name+' '+(p.path||historyCandidate.project_path)).toLowerCase().includes(q));
+    const hits=historyProjects.length&&params.get('search_chats')==='true'&&q?copies.filter(chat=>chat.title.toLowerCase().includes(q)):[];
+    return {projects:structuredClone(projects.slice(offset,offset+50)),total:projects.length,offset,
+      matches:hits.slice(chatOffset,chatOffset+25).map(c=>({...c,...summaryOf(c),
+        project_room_id:historyProjects.find(p=>p.id===c.project_id)?.room_id})),match_total:hits.length};
   }
-  if(path.startsWith('/api/history/chats/')){
-    const chat=library.find(c=>c.id===path.split('?')[0].split('/').pop());
+  if(route.startsWith('/api/history/projects/')){
+    const chats=copies.filter(c=>c.project_id===rowId&&c.title.toLowerCase().includes(q));
+    return {chats:chats.slice(offset,offset+50).map(summaryOf),total:chats.length,offset};
+  }
+  if(route.startsWith('/api/history/chats/')){
+    const chat=copies.find(c=>c.id===rowId);
     if(!chat)throw new ApiError(404,'기록 없음');
+    const imported=historyCopies.get(chat.id)!;
+    if(method==='DELETE'){
+      const raw=params.get('imported')?.trim();
+      if(!raw||!Number.isFinite(Number(raw))||Number(raw)<0)throw new ApiError(422,'가져온 시각을 확인하세요.');
+      if(Number(params.get('imported'))!==imported)throw new ApiError(409,'대화가 변경되었습니다. 다시 열어 주세요.');
+      if([...drafts.values()].some(d=>d.content.history_chat_id===chat.id))throw new ApiError(409,'먼저 초안에서 이 대화의 참조를 해제하세요.');
+      historyCopies.delete(chat.id);
+      updateChatCounts();
+      clearHistoryPreview(candidates[library.indexOf(chat)].id);
+      for(const {result} of historyJobs.values())if(result.imported?.some((r:{id:string})=>r.id===chat.id)){
+        result.imported=result.imported.filter((r:{id:string})=>r.id!==chat.id);
+        result.message='남은 대화 '+result.imported.length+'개 · '+result.failures.length+'개 확인 필요';
+      }
+      return {deleted:true};
+    }
     if(params.has('summary_only'))return {id:chat.id,tag:chatTags.get(chat.id),title:chat.title,provider:chat.provider};
     if(twins&&chat.id==='fixture-chat-52')await new Promise(resolve=>setTimeout(resolve,4100));
     if(twins&&chat.id==='fixture-chat-52'&&location.search.includes('late-error'))throw new ApiError(404,'늦은 읽기 오류');
-    const lines=twins?historyMessages.map((m,i)=>({...m,text:i===0?'검증 스레드 '+chat.id:i===43?'긴 대화에서 위치 확인 '.repeat(77):m.text})):historyMessages;
-    if(revisedHistory)lines[lines.length-1]={role:'assistant',text:'다시 가져온 대화의 최신 발췌입니다.'};
+    const lines=historyLines(chat.id);
     const selected=lines.length>6?[lines[0],...lines.slice(-5)]:lines;
     const reference='[읽기 전용 과거 대화 · 실행 재개 아님 · '+chat.provider+' · '+chat.title+']\n'+Array.from(selected.map(m=>'['+m.role+'] '+m.text).join('\n\n')).slice(0,4000).join('');
-    return {...chat,tag:chatTags.get(chat.id),reference,history_version:revisedHistory?'revision2':'revision1',
+    return {...chat,imported,tag:chatTags.get(chat.id),reference,history_version:revisedHistory?'revision2':'revision1',
       room_id:revisedHistory&&location.search.includes('history-moved')?'a':historyProjects.find(p=>p.id===chat.project_id)?.room_id??'b',body:{messages:lines.slice(offset,offset+40)},total:lines.length,offset};
   }
  }

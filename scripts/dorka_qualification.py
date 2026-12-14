@@ -9,7 +9,7 @@ PRESERVE = (
     'chat_pauses', 'claude_accounts', 'claude_targets', 'claude_file_rooms', 'external_targets', 'provider_approvals', 'collaborations', 'collaboration_history', 'collaboration_corrections',
     'kpi_metrics', 'kpi_creations', 'kpi_evaluations', 'credit_assessments', 'credit_publications',
     'peer_feedback', 'feedback_disputes', 'dispute_receipts',
-    'history_jobs', 'history_projects', 'history_chats',
+    'history_jobs', 'history_projects', 'history_chats', 'history_candidates', 'history_hidden',
 )
 # On boot a worker cannot silently resume in-flight operations.
 RECOVERY = {
@@ -33,6 +33,8 @@ CONNECTION_ROUTES = [
 ]
 ROUTES = [
     *CONNECTION_ROUTES,
+    ('GET','/api/history/jobs/{jid}'), ('POST','/api/history/candidates/visibility'),
+    ('DELETE','/api/history/chats/{cid}'),
     ('GET','/api/history/projects/{pid}'), ('GET','/api/rooms/{rid}/messages'),
     ('GET','/api/rooms/{rid}'), ('GET','/api/tasks/{tid}'), ('GET','/api/rooms/{rid}/tasks'),
     ('POST','/api/rooms/{rid}/assessments'), ('POST','/api/assessments/{aid}/confirm'),

@@ -1,15 +1,23 @@
 import type {Workspace} from './workspace.ts';
 import type {HistoryChat,Candidate,Project} from './api.ts';
 
-export type ChatSummary={id:string;tag?:string;title:string;provider:string};
+export type ChatSummary={id:string;tag?:string;title:string;provider:string;latest_text?:string};
 export type ChatMatch=ChatSummary & {project_id:string;project_room_id?:string;project_name:string};
 type LibraryPage={projects:Project[];total:number;matches?:ChatMatch[];match_total?:number};
-export type HistoryJob={id:string;scan_id?:string|null;kind:string;status:string;progress:number;result:{candidate_id?:string;omitted_messages?:number;message?:string;candidates?:Candidate[];limited?:boolean;messages?:{role:string;text:string}[];preview_omitted?:number;imported?:{id:string;candidate_id?:string}[];failures?:{id:string;message:string}[]}};
+export type HistoryJob={id:string;scan_id?:string|null;kind:string;status:string;progress:number;result:{candidate_id?:string;omitted_messages?:number;message?:string;candidates?:Candidate[];hidden_total?:number;limited?:boolean;messages?:{role:string;text:string}[];preview_omitted?:number;imported?:{id:string;candidate_id?:string}[];failures?:{id:string;message:string}[]}};
 
 /** Public, owner-scoped history only. Job receipts survive closing the panel. */
 export class HistoryBrowser {
   workspace:Workspace;
-  constructor(workspace:Workspace){this.workspace=workspace;}
+  constructor(workspace:Workspace){
+    this.workspace=workspace;
+    try{this.latest=localStorage.getItem(this.preference)==='1';}catch{/* Sandboxed preview. */}
+  }
+  private get preference(){return 'dorka.history.latest.'+this.workspace.owner;}
+  latest=false;
+  hidden=false;
+  hiddenTotal=0;
+  private get snippets(){return this.latest?'&include_latest=true':'';}
   projects:Project[]=[];projectTotal=0;projectQuery='';projectId='';
   matches:ChatMatch[]=[];matchTotal=0;
   chats:ChatSummary[]=[];chatTotal=0;chatQuery='';chat:HistoryChat|null=null;
@@ -36,7 +44,7 @@ export class HistoryBrowser {
     const offset=more?this.projects.length:0;
     const params=new URLSearchParams({q:query,offset:String(offset)});
     if(query&&!more){params.set('search_chats','true');params.set('room_links','true');}
-    const data=await this.workspace.api.request<LibraryPage>('GET','/api/history/projects?'+params);
+    const data=await this.workspace.api.request<LibraryPage>('GET','/api/history/projects?'+params+this.snippets);
     if(generation!==this.libraryRead)return;
     if(!more){
       this.matches=data.matches??[];this.matchTotal=data.match_total??0;
@@ -45,19 +53,20 @@ export class HistoryBrowser {
     }
     this.projectQuery=query;this.projects=more?[...this.projects,...data.projects]:data.projects;this.projectTotal=data.total;
   }
-  async moreMatches(){
-    if(!this.projectQuery||this.matches.length>=this.matchTotal)return;
+  async moreMatches(reload=false){
+    if(!this.projectQuery||(!reload&&this.matches.length>=this.matchTotal))return;
     const generation=++this.libraryRead;
-    const params=new URLSearchParams({q:this.projectQuery,search_chats:'true',room_links:'true',chat_offset:String(this.matches.length)});
-    const data=await this.workspace.api.request<LibraryPage>('GET','/api/history/projects?'+params);
+    const params=new URLSearchParams({q:this.projectQuery,search_chats:'true',room_links:'true',chat_offset:String(reload?0:this.matches.length)});
+    const data=await this.workspace.api.request<LibraryPage>('GET','/api/history/projects?'+params+this.snippets);
     if(generation!==this.libraryRead)return;
+    if(reload)this.matches=[];
     this.matches.push(...(data.matches??[]));this.matchTotal=data.match_total??this.matches.length;
   }
   async project(id:string,more=false,query=more?this.chatQuery:''){
     const generation=++this.projectRead;
     const params=new URLSearchParams({offset:String(more?this.chats.length:0)});
     if(query)params.set('q',query);
-    const data=await this.workspace.api.request<{chats:ChatSummary[];total:number}>('GET',`/api/history/projects/${id}?${params}`);
+    const data=await this.workspace.api.request<{chats:ChatSummary[];total:number}>('GET',`/api/history/projects/${id}?${params}`+this.snippets);
     if(generation!==this.projectRead)return;
     this.projectId=id;this.chatQuery=query;
     this.chats=more?[...this.chats,...data.chats]:data.chats;this.chatTotal=data.total;
@@ -73,37 +82,82 @@ export class HistoryBrowser {
     this.chat=old?{...data,body:{...data.body,messages:[...old.body.messages,...data.body.messages]}}:data;
   }
   choose(id:string,checked:boolean){
-    if(checked&&this.invalidCandidates.has(id))throw new Error('원본이 바뀌었거나 읽을 수 없습니다. PC 기록을 다시 찾으세요.');
-    if(checked&&this.selected.size>=30)throw new Error('한 번에 대화 30개까지 가져올 수 있습니다.');
+    if(!this.hidden&&checked&&this.invalidCandidates.has(id))throw new Error('원본이 바뀌었거나 읽을 수 없습니다. PC 기록을 다시 찾으세요.');
+    if(checked&&this.selected.size>=30)throw new Error('한 번에 대화 30개까지 선택할 수 있습니다.');
     if(checked)this.selected.add(id);else this.selected.delete(id);
   }
-  async recover(){
+  async recover(loadLatest=true){
     await this.workspace.refresh();
     const job=this.workspace.state?.history.job;
-    if(job)await this.poll(job.id);
+    if(job)await this.poll(job.id,true,loadLatest);
+  }
+  async toggleLatest(view:'import'|'projects'|'chats'){
+    this.latest=!this.latest;
+    try{localStorage.setItem(this.preference,this.latest?'1':'0');}catch{/* This view still works without storage. */}
+    if(!this.latest)return;
+    if(view==='import')await this.poll(undefined,true);
+    if(view==='projects')await this.projectsPage(this.projectQuery);
+    if(view==='chats'){
+      const id=this.projectId, query=this.chatQuery;
+      await this.project(id,false,query);
+      if(this.matches.length)await this.moreMatches(true);
+    }
+  }
+  async showHidden(hidden:boolean){
+    if(this.selected.size)throw new Error('선택을 해제한 후 목록을 전환하세요.');
+    const previous=this.hidden;
+    this.hidden=hidden;
+    try{await this.poll(undefined,true);}catch(e){this.hidden=previous;throw e;}
+  }
+  async changeVisibility(){
+    const ids=[...this.selected], hidden=!this.hidden;
+    if(!this.scanId||!ids.length||ids.some(id=>!this.candidates.some(c=>c.id===id)))
+      throw new Error('PC 기록을 다시 확인하세요.');
+    await this.workspace.api.request('POST','/api/history/candidates/visibility',
+      {scan_id:this.scanId,candidate_ids:ids,hidden});
+    this.selected.clear();
+    this.candidates=this.candidates.filter(c=>!ids.includes(c.id));
+    this.hiddenTotal=Math.max(0,this.hiddenTotal+(hidden?ids.length:-ids.length));
+    if(!this.hiddenTotal)this.hidden=false;
+    await this.poll(undefined,true);
+  }
+  async deleteCopy(chat:HistoryChat){
+    if(this.chat!==chat||chat.imported==null)throw new Error('대화를 다시 열고 삭제하세요.');
+    const w=this.workspace;
+    if([...w.drafts.values()].some(d=>d.content.history_chat_id===chat.id))
+      throw new Error('먼저 작성창에서 이 대화의 참조를 해제하세요.');
+    await w.api.request('DELETE','/api/history/chats/'+encodeURIComponent(chat.id)+'?imported='+encodeURIComponent(chat.imported));
+    if(this.chat!==chat)return;
+    ++this.chatRead;
+    this.chat=null;
+    this.chats=this.chats.filter(c=>c.id!==chat.id);
+    this.matches=this.matches.filter(c=>c.id!==chat.id);
+    if(this.job?.result.imported)this.job.result.imported=this.job.result.imported.filter(r=>r.id!==chat.id);
   }
   async start(kind:'scan'|'preview'|'import',id=''){
+    if(this.hidden&&kind!=='scan')throw new Error('숨긴 대화를 먼저 복원하세요.');
     if(this.job?.status==='running')throw new Error('진행 중인 작업을 완료하거나 중단하세요.');
     if(kind==='import'&&this.staleSelection)throw new Error('선택한 대화의 원본을 다시 확인하세요. PC 기록을 다시 찾거나 해당 대화를 선택 해제하세요.');
     const path=kind==='preview'?`/api/history/candidates/${id}/preview`:`/api/history/${kind}`;
     const body=kind==='scan'?{provider:'all'}:kind==='import'?{candidate_ids:[...this.selected]}:undefined;
     try{
       const receipt=await this.workspace.api.request<{id:string}>('POST',path,body);
-      if(kind==='scan'){this.selected.clear();this.candidates=[];this.scanLimited=false;this.scanId='';}
+      if(kind==='scan'){this.hidden=false;this.hiddenTotal=0;this.selected.clear();this.candidates=[];this.scanLimited=false;this.scanId='';}
       await this.poll(receipt.id);
     }catch(error){
       // Never automatically repeat an uncertain scan/import. Inspect its durable job first.
       await this.recover().catch(()=>{});throw error;
     }
   }
-  async poll(id=this.job?.id){
+  async poll(id=this.job?.id,reloadScan=false,loadLatest=true){
     if(!id)return;
     const generation=++this.jobRead;
-    const read=(jid:string)=>this.workspace.api.request<HistoryJob>('GET',`/api/history/jobs/${encodeURIComponent(jid)}?limit=500`);
+    const read=(jid:string)=>this.workspace.api.request<HistoryJob>('GET',`/api/history/jobs/${encodeURIComponent(jid)}?limit=500`+
+      (loadLatest?this.snippets:'')+(this.hidden?'&hidden=true':''));
     const job=await read(id);
     if(generation!==this.jobRead)return;
     // Reload the last scan only when its identity changes, never by starting another scan.
-    const scan=job.kind==='scan'?job:job.scan_id&&job.scan_id!==this.scanId?await read(job.scan_id):null;
+    const scan=job.kind==='scan'?job:job.scan_id&&(reloadScan||job.scan_id!==this.scanId)?await read(job.scan_id):null;
     if(generation!==this.jobRead)return;
     this.job=job;
     if(scan?.kind==='scan'){
@@ -111,6 +165,8 @@ export class HistoryBrowser {
       this.scanId=scan.id;
       this.scanLimited=!!scan.result.limited;
       this.candidates=scan.result.candidates??[];
+      this.hiddenTotal=scan.result.hidden_total??0;
+      for(const id of this.selected)if(!this.candidates.some(c=>c.id===id))this.selected.delete(id);
     }
     if(job.kind==='import'&&job.status!=='running'&&job.id!==this.completedImport){
       for(const failure of job.result.failures??[])this.invalidCandidates.add(failure.id);

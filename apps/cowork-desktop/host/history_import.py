@@ -24,6 +24,8 @@ MAX_LINE = 1024 * 1024
 MAX_RECORDS = 100000
 MAX_MESSAGES = 200
 MAX_TEXT = 120000
+LATEST_TAIL = 64 * 1024
+LATEST_CHARS = 120
 
 
 def dump(value):
@@ -143,7 +145,8 @@ def visible(row, provider):
             role, text, native_id, origin = 'user', value.get('message', ''), None, 'event'
         elif record_type == 'response_item' and value.get('type') == 'message':
             role = value.get('role')
-            if role not in ('user', 'assistant') or value.get('channel') not in (None, 'final', 'commentary'):
+            if (role not in ('user', 'assistant') or value.get('channel') not in (None, 'final', 'commentary')
+                    or value.get('recipient') not in (None, 'all')):
                 return None
             text, native_id = plain(value.get('content')), value.get('id')
         else:
@@ -152,6 +155,29 @@ def visible(row, provider):
         return None
     return {'role': role, 'text': text.strip(), 'native_id': str(native_id or '')[:200],
             'timestamp': str(row.get('timestamp') or '')[:60], 'origin': origin}
+
+
+def one_line(text):
+    return ' '.join(text.split())[:LATEST_CHARS].encode('utf-8', errors='replace').decode('utf-8')
+
+
+def latest_public_line(path, provider):
+    """Best effort only. Never report a partial record or fall back to tool text."""
+    with path.open('rb') as source:
+        start = max(0, source.seek(0, os.SEEK_END) - LATEST_TAIL)
+        source.seek(start)
+        lines = source.read(LATEST_TAIL).split(b'\n')
+    # The first line may start mid-record. The final one has no terminating newline.
+    for raw in reversed(lines[1 if start else 0:-1]):
+        if not raw.lstrip().startswith(b'{'):
+            continue
+        try:
+            row = json.loads(raw)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(row, dict) and (message := visible(row, provider)):
+            return one_line(message['text'])
+    return ''
 
 
 def transcript(path, provider, cancelled=lambda: False):
@@ -215,6 +241,11 @@ class Selection(Input):
     candidate_ids: list[str] = Field(min_length=1, max_length=30)
 
 
+class Visibility(Selection):
+    scan_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+    hidden: bool = Field(strict=True)
+
+
 class History:
     def __init__(self, app, store, actor):
         self.store = store
@@ -227,6 +258,8 @@ class History:
             CREATE TABLE IF NOT EXISTS history_candidates(id TEXT PRIMARY KEY, owner TEXT NOT NULL,
               provider TEXT NOT NULL, root TEXT NOT NULL, path TEXT NOT NULL, fingerprint TEXT NOT NULL,
               metadata TEXT NOT NULL, scan_id TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS history_hidden(owner TEXT NOT NULL, candidate_id TEXT NOT NULL,
+              PRIMARY KEY(owner,candidate_id));
             CREATE TABLE IF NOT EXISTS history_projects(id TEXT PRIMARY KEY, owner TEXT NOT NULL,
               project_key TEXT NOT NULL, room_id TEXT NOT NULL REFERENCES rooms(id), path TEXT NOT NULL,
               UNIQUE(owner,project_key));
@@ -248,21 +281,33 @@ class History:
             return self.start(user['id'], 'scan', body.provider)
 
         @app.get('/api/history/jobs/{jid}')
-        def job(jid: str, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=500), user=Depends(actor)):
+        def job(jid: str, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=500),
+                hidden: bool=False, include_latest: bool=False, user=Depends(actor)):
             with store.db() as c:
                 row = self.owned(c, 'history_jobs', jid, user['id'])
                 result = json.loads(row['result'])
                 if row['kind'] == 'scan':
-                    rows = c.execute('SELECT id,metadata FROM history_candidates WHERE owner=? AND scan_id=? ORDER BY json_extract(metadata,\'$.modified\') DESC LIMIT ? OFFSET ?',
-                                     (user['id'], jid, limit, offset)).fetchall()
+                    scope = ''' FROM history_candidates d LEFT JOIN history_hidden h
+                        ON h.owner=d.owner AND h.candidate_id=d.id WHERE d.owner=? AND d.scan_id=?'''
+                    args = (user['id'], jid)
+                    total, hidden_total = c.execute('SELECT count(*), count(h.candidate_id)' + scope, args).fetchone()
+                    rows = c.execute('SELECT d.*' + scope + ''' AND (h.candidate_id IS NOT NULL)=?
+                        ORDER BY json_extract(d.metadata,'$.modified') DESC,d.id LIMIT ? OFFSET ?''',
+                        (*args, hidden, limit, offset)).fetchall()
                     result['candidates'] = [dict(id=r['id'], **json.loads(r['metadata'])) for r in rows]
-                    result['total'] = c.execute('SELECT count(*) FROM history_candidates WHERE owner=? AND scan_id=?', (user['id'],jid)).fetchone()[0]
+                    result['hidden_total'] = hidden_total
+                    result['total'] = hidden_total if hidden else total - hidden_total
                     result['offset'] = offset
                 # A preview or import becomes the latest job. Keep the list discoverable
                 # after a reload without re-scanning the user's disk.
                 scan = c.execute('SELECT scan_id FROM history_candidates WHERE owner=? LIMIT 1',
                                  (user['id'],)).fetchone()
-                return {**dict(row), 'result': result, 'scan_id': scan['scan_id'] if scan else None}
+            # Do not hold a SQLite read transaction during optional PC file reads.
+            if include_latest and row['kind']=='scan' and row['status']!='running':
+                for source, candidate in zip(rows, result['candidates']):
+                    if line := self.candidate_line(source):
+                        candidate['latest_text'] = line
+            return {**dict(row), 'result': result, 'scan_id': scan['scan_id'] if scan else None}
 
         @app.post('/api/history/jobs/{jid}/cancel')
         def cancel(jid: str, user=Depends(actor)):
@@ -271,32 +316,46 @@ class History:
                 c.execute("UPDATE history_jobs SET status='cancelled' WHERE id=? AND status='running'", (jid,))
             return {'message': '중단했습니다. 이미 가져온 대화는 유지됩니다.'}
 
+        @app.post('/api/history/candidates/visibility')
+        def visibility(body: Visibility, user=Depends(actor)):
+            owner = user['id']
+            with store.db(True) as c:
+                self.require_idle(c, owner)
+                ids = list(dict.fromkeys(body.candidate_ids))
+                for cid in ids:
+                    candidate = self.owned(c, 'history_candidates', cid, owner)
+                    if candidate['scan_id'] != body.scan_id:
+                        raise HTTPException(409, 'PC 기록 목록이 바뀌었습니다. 다시 열어 주세요.')
+                    if body.hidden:
+                        c.execute('INSERT OR IGNORE INTO history_hidden VALUES(?,?)', (owner, cid))
+                    else:
+                        c.execute('DELETE FROM history_hidden WHERE owner=? AND candidate_id=?', (owner, cid))
+                if body.hidden:
+                    self.clear_previews(c, owner, ids)
+            return {'hidden': body.hidden}
+
         @app.post('/api/history/candidates/{cid}/preview')
         def preview(cid: str, user=Depends(actor)):
-            with store.db() as c:
-                self.owned(c, 'history_candidates', cid, user['id'])
             return self.start(user['id'], 'preview', cid)
 
         @app.post('/api/history/import')
         def import_chats(body: Selection, user=Depends(actor)):
-            with store.db() as c:
-                for cid in body.candidate_ids:
-                    self.owned(c, 'history_candidates', cid, user['id'])
             return self.start(user['id'], 'import', list(dict.fromkeys(body.candidate_ids)))
 
         @app.get('/api/history/projects')
         def projects(q: str=Query('',max_length=200),offset: int=Query(0,ge=0),
                      search_chats: bool=False, chat_offset: int=Query(0,ge=0),
-                     room_links: bool=False,user=Depends(actor)):
+                     room_links: bool=False, include_latest: bool=False, user=Depends(actor)):
             with store.db() as c:
                 clause='p.owner=? AND (?=\'\' OR instr(lower(r.name || char(10) || p.path),lower(?))>0)'
+                clause+=' AND EXISTS (SELECT 1 FROM history_chats h WHERE h.project_id=p.id AND h.owner=p.owner)'
                 args=(user['id'],q,q)
                 total=c.execute('SELECT count(*) FROM history_projects p JOIN rooms r ON r.id=p.room_id WHERE '+clause,args).fetchone()[0]
                 rows=c.execute('''SELECT p.*,r.name,(SELECT count(*) FROM history_chats h WHERE h.project_id=p.id AND h.owner=p.owner) chat_count
                     FROM history_projects p JOIN rooms r ON r.id=p.room_id WHERE '''+clause+' ORDER BY r.created DESC,p.id LIMIT 50 OFFSET ?',(*args,offset)).fetchall()
                 result = {'projects':[dict(r) for r in rows],'total':total,'offset':offset}
                 if search_chats and q:
-                    # Search only imported public titles. A hit never loads the transcript.
+                    # Search titles only, even when a line of context is requested.
                     scope = ''' FROM history_chats h
                         JOIN history_projects p ON p.id=h.project_id AND p.owner=h.owner
                         JOIN rooms r ON r.id=p.room_id
@@ -304,14 +363,19 @@ class History:
                     params = (user['id'],q)
                     result['match_total'] = c.execute('SELECT count(*)'+scope,params).fetchone()[0]
                     link = ',p.room_id project_room_id' if room_links else ''
+                    if room_links or include_latest:
+                        link += ',h.imported'
                     matches = c.execute('''SELECT h.id,h.title,h.provider,h.project_id,
                         r.name project_name''' + link + scope + ' ORDER BY h.imported DESC,h.id LIMIT 25 OFFSET ?',
                         (*params,chat_offset)).fetchall()
                     result['matches'] = self.with_tags(c, user['id'], matches)
+                    if include_latest:
+                        self.add_latest(c, user['id'], result['matches'])
             return result
 
         @app.get('/api/history/projects/{pid}')
-        def project(pid: str, offset: int = Query(0, ge=0), q: str = Query('', max_length=200), user=Depends(actor)):
+        def project(pid: str, offset: int = Query(0, ge=0), q: str = Query('', max_length=200),
+                    include_latest: bool=False, user=Depends(actor)):
             with store.db() as c:
                 row = self.owned(c, 'history_projects', pid, user['id'])
                 scope = ' FROM history_chats WHERE project_id=? AND owner=? AND instr(lower(title),lower(?))>0'
@@ -320,6 +384,8 @@ class History:
                                   (*params,offset)).fetchall()
                 total = c.execute('SELECT count(*)'+scope,params).fetchone()[0]
                 tagged = self.with_tags(c, user['id'], chats)
+                if include_latest:
+                    self.add_latest(c, user['id'], tagged)
             return {**dict(row), 'chats': tagged, 'total': total, 'offset': offset}
 
         @app.get('/api/history/chats/{cid}')
@@ -342,11 +408,64 @@ class History:
                     'reference': reference, 'history_version': self.version(row, project, reference),
                     'context': f"[가져온 과거 대화 · 실행 재개 아님 · {row['provider']}]\n{context}\n\n다음 요청: "}
 
+        @app.delete('/api/history/chats/{cid}')
+        def delete_chat(cid: str, imported: float = Query(...,ge=0,allow_inf_nan=False), user=Depends(actor)):
+            owner = user['id']
+            with store.db(True) as c:
+                chat = self.owned(c, 'history_chats', cid, owner)
+                self.require_idle(c, owner)
+                if chat['imported'] != imported:
+                    raise HTTPException(409, '다시 가져온 대화입니다. 최신 기록을 확인하세요.')
+                if c.execute("""SELECT 1 FROM private_drafts WHERE user_id=?
+                    AND json_extract(content,'$.history_chat_id')=? LIMIT 1""", (owner, cid)).fetchone():
+                    raise HTTPException(409, '초안에 첨부된 대화입니다. 초안에서 첨부를 먼저 빼 주세요.')
+                # Keep the project/room mapping for a later re-import, and keep
+                # submitted excerpts with their original private task receipts.
+                c.execute('DELETE FROM history_chats WHERE owner=? AND id=?', (owner, cid))
+                jobs = c.execute("""SELECT id,result FROM history_jobs WHERE owner=? AND kind='import'
+                    AND instr(result,?)>0""", (owner, cid)).fetchall()
+                candidates = set()
+                for job in jobs:
+                    receipt = json.loads(job['result'])
+                    kept = []
+                    for item in receipt.get('imported', []):
+                        if item['id'] != cid:
+                            kept.append(item)
+                        elif item.get('candidate_id'):
+                            candidates.add(item['candidate_id'])
+                    receipt['imported'] = kept
+                    receipt['message'] = f"남은 대화 {len(kept)}개 · {len(receipt.get('failures', []))}개 확인 필요"
+                    c.execute('UPDATE history_jobs SET result=? WHERE id=? AND owner=?', (dump(receipt),job['id'],owner))
+                self.clear_previews(c, owner, candidates)
+            return {'deleted': True}
+
         @app.post('/api/history/onboarding/complete')
         def complete(user=Depends(actor)):
             with store.db(True) as c:
                 c.execute('INSERT OR REPLACE INTO onboarding VALUES(?,1,?)', (user['id'], time.time()))
             return {'message': '작업실을 시작합니다.'}
+
+    @staticmethod
+    def clear_previews(c, owner, ids):
+        if ids:
+            marks = ','.join('?' for _ in ids)
+            c.execute(f"""UPDATE history_jobs SET result=? WHERE owner=? AND kind='preview'
+                AND json_extract(result,'$.candidate_id') IN ({marks})""",
+                (dump({'message': '미리보기를 닫았습니다.'}), owner, *ids))
+
+    @staticmethod
+    def add_latest(c, owner, rows):
+        if not rows:
+            return
+        by_id = {r['id']: r for r in rows}
+        marks = ','.join('?' for _ in rows)
+        # Extract only the last visible message for the current page. Older
+        # imports work without a schema migration or another PC scan.
+        for cid, text in c.execute(f"""SELECT id, json_extract(body,'$.messages[#-1].text')
+                FROM history_chats WHERE owner=? AND id IN ({marks})
+                AND json_extract(body,'$.messages[#-1].role') IN ('user','assistant')""", (owner,*by_id)):
+            if isinstance(text, str) and text.strip():
+                by_id[cid]['latest_text'] = one_line(text)
 
     @staticmethod
     def with_tags(c, owner, rows):
@@ -397,16 +516,28 @@ class History:
         with self.store.db() as c:
             job = c.execute('SELECT id,kind,status,progress FROM history_jobs WHERE owner=? ORDER BY created DESC LIMIT 1', (owner,)).fetchone()
             projects = c.execute('''SELECT p.*,r.name,(SELECT count(*) FROM history_chats h WHERE h.project_id=p.id AND h.owner=p.owner) chat_count
-                FROM history_projects p JOIN rooms r ON r.id=p.room_id WHERE p.owner=? ORDER BY r.created DESC LIMIT 100''', (owner,)).fetchall()
+                FROM history_projects p JOIN rooms r ON r.id=p.room_id WHERE p.owner=?
+                AND EXISTS (SELECT 1 FROM history_chats h WHERE h.project_id=p.id AND h.owner=p.owner)
+                ORDER BY r.created DESC LIMIT 100''', (owner,)).fetchall()
             completed = c.execute('SELECT version FROM onboarding WHERE owner=?', (owner,)).fetchone()
         return {'job': dict(job) if job else None, 'projects': [dict(r) for r in projects],
                 'onboarding_complete': bool(completed), 'version': 1}
 
+    @staticmethod
+    def require_idle(c, owner):
+        if c.execute("SELECT 1 FROM history_jobs WHERE owner=? AND status='running'", (owner,)).fetchone():
+            raise HTTPException(409, '진행 중인 탐색·가져오기를 완료하거나 중단하세요.')
+
     def start(self, owner, kind, payload):
         jid = uuid4().hex
         with self.store.db(True) as c:
-            if c.execute("SELECT 1 FROM history_jobs WHERE owner=? AND status='running'", (owner,)).fetchone():
-                raise HTTPException(409, '진행 중인 탐색·가져오기를 완료하거나 중단하세요.')
+            self.require_idle(c, owner)
+            # Validate and reserve together. A concurrent hide cannot race the import.
+            if kind in ('preview', 'import'):
+                for cid in (payload if kind=='import' else [payload]):
+                    self.owned(c, 'history_candidates', cid, owner)
+                    if c.execute('SELECT 1 FROM history_hidden WHERE owner=? AND candidate_id=?', (owner,cid)).fetchone():
+                        raise HTTPException(409, '숨긴 대화입니다. 목록에서 먼저 복구하세요.')
             if c.execute("SELECT count(*) FROM history_jobs WHERE status='running'").fetchone()[0]>=4:
                 raise HTTPException(409, '가져오기 작업이 많습니다. 잠시 후 다시 시도하세요.')
             c.execute('INSERT INTO history_jobs(id,owner,kind,status,created) VALUES(?,?,?,\'running\',?)', (jid,owner,kind,time.time()))
@@ -447,6 +578,19 @@ class History:
     def fingerprint(path):
         stat = path.stat()
         return f'{stat.st_size}:{stat.st_mtime_ns}'
+
+    def candidate_line(self, row):
+        try:
+            root = Path(row['root'])
+            if root not in self.roots.get(row['provider'], []):
+                return ''
+            path = self.safe_path(root, row['path'])
+            if self.fingerprint(path) != row['fingerprint']:
+                return ''
+            line = latest_public_line(path, row['provider'])
+            return line if self.fingerprint(path) == row['fingerprint'] else ''
+        except (OSError, ValueError):
+            return ''
 
     def read_candidate(self, cid, owner, jid):
         with self.store.db() as c:
@@ -570,7 +714,7 @@ class History:
                     except (OSError,ValueError,HTTPException):
                         result['failures'].append({'id':cid,'message':'기록이 변경되었거나 읽을 수 없습니다. 다시 탐색하세요.'})
                     with self.store.db(True) as c:
-                        c.execute('UPDATE history_jobs SET progress=?,result=? WHERE id=?', (len(result['imported'])+len(result['failures']),dump(result),jid))
+                        c.execute("UPDATE history_jobs SET progress=?,result=? WHERE id=? AND status='running'", (len(result['imported'])+len(result['failures']),dump(result),jid))
                 result['message'] = f"대화 {len(result['imported'])}개 가져옴 · {len(result['failures'])}개 확인 필요"
             with self.store.db(True) as c:
                 c.execute("UPDATE history_jobs SET status='completed',result=? WHERE id=? AND status='running'", (dump(result),jid))

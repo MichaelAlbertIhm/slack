@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {Button,Loader,TextInput} from '@mantine/core';
-import {IconCheck,IconChevronRight,IconDeviceDesktop,IconFolder,IconSearch,IconX} from '@tabler/icons-react';
+import {IconCheck,IconChevronRight,IconDeviceDesktop,IconEyeOff,IconFolder,IconSearch,IconX} from '@tabler/icons-react';
 import type {HistoryBrowser} from './history';
 import type {Candidate} from './api';
 import './history-import.css';
@@ -27,6 +27,7 @@ export function ImportRecords({history,busy,run,preview,showPreview,change,read,
   const [dismissed,setDismissed]=useState('');
   const [query,setQuery]=useState('');
   const [selectedOnly,setSelectedOnly]=useState(false);
+  const [notice,setNotice]=useState('');
   const [confirmScan,setConfirmScan]=useState(false);
   const list=useRef<HTMLDivElement>(null);
   const listTop=useRef(0);
@@ -37,6 +38,7 @@ export function ImportRecords({history,busy,run,preview,showPreview,change,read,
   const running=job?.status==='running';
   const locked=busy||running||confirmScan;
   const count=history.selected.size;
+  const hidden=history.hidden;
   const stale=history.staleSelection;
   const candidate=history.candidates.find(c=>c.id===preview);
   const selected=history.selected.has(preview);
@@ -49,7 +51,7 @@ export function ImportRecords({history,busy,run,preview,showPreview,change,read,
     groups.get(c.project_path)!.push(c);
   }
   const scan=()=>void run(async()=>{
-    setConfirmScan(false);
+    setConfirmScan(false);setNotice('');
     await history.start('scan');
     setQuery('');setSelectedOnly(false);
     if(list.current)list.current.scrollTop=0;
@@ -60,6 +62,16 @@ export function ImportRecords({history,busy,run,preview,showPreview,change,read,
   const selectFilter=(enabled:boolean)=>{
     setSelectedOnly(enabled);if(list.current)list.current.scrollTop=0;
   };
+  const switchList=()=>void run(async()=>{
+    await history.showHidden(!hidden);
+    setNotice('');setQuery('');selectFilter(false);
+  });
+  const moveSelection=()=>void run(async()=>{
+    await history.changeVisibility();
+    setNotice(hidden?count+'개 복원됨':count+'개 숨김 · PC 원본 유지');
+    setSelectedOnly(false);
+    if(hidden&&!history.hidden)filter('');
+  });
   const open=(id:string)=>{
     listTop.current=list.current?.scrollTop??0;
     openedFrom.current=id;
@@ -116,7 +128,7 @@ export function ImportRecords({history,busy,run,preview,showPreview,change,read,
     </>;
   }
 
-  if(job&&success&&!count&&job.id!==dismissed&&job.status==='completed'&&!job.result.failures?.length){
+  if(job&&success&&!hidden&&!count&&job.id!==dismissed&&job.status==='completed'&&!job.result.failures?.length){
     const imported=job.result.imported??[];
     return <>
       <div className="history-scroll" ref={list}>
@@ -126,6 +138,7 @@ export function ImportRecords({history,busy,run,preview,showPreview,change,read,
           return <button className="history-chat" key={item.id} disabled={busy} onClick={()=>read(item.id)}>
             <span className="history-chat-copy"><strong>{source?.title||'가져온 대화 열기'}</strong>
               <small>{source?provider(source.provider)+' · '+folder(source.project_path):'읽기 전용'}</small>
+              {history.latest&&source?.latest_text&&<span className="history-latest" dir="auto">{source.latest_text}</span>}
             </span>
             <IconChevronRight size={17}/>
           </button>;
@@ -137,7 +150,7 @@ export function ImportRecords({history,busy,run,preview,showPreview,change,read,
       </footer>
     </>;
   }
-  if(!history.candidates.length&&!success){
+  if(!history.candidates.length&&!history.hiddenTotal&&!hidden&&!success){
     return <div className="history-scroll import-start" ref={list}>
       <div className="import-guide">
         <IconDeviceDesktop size={36} stroke={1.6}/>
@@ -154,9 +167,11 @@ export function ImportRecords({history,busy,run,preview,showPreview,change,read,
   return <>
     <div className="import-filters">
       <div className="import-toolbar">
-        <strong>{selectedOnly?'선택한 대화':query.trim()?'검색 결과':'찾은 대화'} {filtered.length}개</strong>
+        <strong>{selectedOnly?'선택한 대화':hidden?'숨긴 기록':query.trim()?'검색 결과':'찾은 대화'} {filtered.length}개</strong>
+        {!count&&(hidden||history.hiddenTotal>0)&&<button disabled={locked} onClick={switchList}>
+          {hidden?'목록으로':'숨김 '+history.hiddenTotal}</button>}
         {selectedOnly?<button onClick={()=>selectFilter(false)}>{query?'검색으로':'전체 목록'}</button>:
-          stale?<small>원본 확인 필요</small>:<button disabled={locked} onClick={()=>count?setConfirmScan(true):scan()}>다시 찾기</button>}
+          hidden?null:stale?<small>원본 확인 필요</small>:<button disabled={locked} onClick={()=>count?setConfirmScan(true):scan()}>다시 찾기</button>}
       </div>
       {confirmScan&&<div className="import-confirm" role="alert">
         <span>다시 찾으면 {count}개 선택이 해제됩니다.</span>
@@ -167,38 +182,44 @@ export function ImportRecords({history,busy,run,preview,showPreview,change,read,
       {history.scanLimited&&<small>탐색 한도 내 최신 기록만 표시됩니다.</small>}
     </div>
     <div className="history-scroll import-list" role="region" aria-label="PC에서 찾은 대화" tabIndex={-1} ref={list}>
-      {(!scanning||running||job?.status!=='completed')&&job?.kind!=='preview'&&status}
+      {job?.kind!=='preview'&&(job?.status!=='completed'||!!job.result.failures?.length)&&status}
       {running&&job?.kind==='preview'&&status}
       {[...groups].map(([path,items])=><section key={path} className="history-candidates" aria-label={path}>
         <details className="import-folder"><summary><IconFolder size={17}/><strong>{folder(path)}</strong><span>{items.length}</span><IconChevronRight size={15}/></summary>
           <div className="history-path">{path}</div>
         </details>
-        {items.map(c=><div className="import-row" key={c.id} data-checked={history.selected.has(c.id)} data-invalid={history.invalidCandidates.has(c.id)}>
+        {items.map(c=><div className="import-row" key={c.id} data-checked={history.selected.has(c.id)} data-invalid={!hidden&&history.invalidCandidates.has(c.id)}>
           <label className="import-check">
-            <input type="checkbox" aria-label={c.title+' 선택'} checked={history.selected.has(c.id)} disabled={locked||(history.invalidCandidates.has(c.id)&&!history.selected.has(c.id))} onChange={e=>change(c.id,e.currentTarget.checked)}/>
+            <input type="checkbox" aria-label={c.title+' 선택'} checked={history.selected.has(c.id)} disabled={locked||(!hidden&&history.invalidCandidates.has(c.id)&&!history.selected.has(c.id))} onChange={e=>change(c.id,e.currentTarget.checked)}/>
             <IconCheck size={16} aria-hidden/>
           </label>
-          <button data-candidate={c.id} disabled={locked||history.invalidCandidates.has(c.id)} aria-label={c.title+' 미리보기'} onClick={()=>open(c.id)}>
-            <span><strong>{c.title}</strong><small>{history.invalidCandidates.has(c.id)?'원본 확인 필요':subtitle(c)}</small></span><IconChevronRight size={16}/>
+          <button data-candidate={c.id} disabled={locked||(!hidden&&history.invalidCandidates.has(c.id))}
+            aria-label={c.title+(hidden?' 복원 선택':' 미리보기')} aria-pressed={hidden?history.selected.has(c.id):undefined}
+            onClick={()=>hidden?change(c.id,!history.selected.has(c.id)):open(c.id)}>
+            <span className="candidate-copy"><strong>{c.title}</strong><small>{!hidden&&history.invalidCandidates.has(c.id)?'원본 확인 필요':subtitle(c)}</small>
+              {history.latest&&c.latest_text&&<span className="history-latest" dir="auto">{c.latest_text}</span>}
+            </span>{!hidden&&<IconChevronRight size={16}/>}
           </button>
         </div>)}
       </section>)}
       {!filtered.length&&<div className="history-empty" role="status">
-        <strong>{selectedOnly?'선택한 대화가 없습니다':'검색에 맞는 대화가 없습니다'}</strong>
-        <button onClick={()=>{filter('');selectFilter(false);}}>전체 보기</button>
+        <strong>{selectedOnly?'선택한 대화가 없습니다':query?'검색에 맞는 대화가 없습니다':hidden?'숨긴 기록이 없습니다':'모든 기록을 숨겼습니다'}</strong>
+        {(query||selectedOnly)&&<button onClick={()=>{filter('');selectFilter(false);}}>전체 보기</button>}
       </div>}
     </div>
     <footer className="history-footer import-actions">
       {count>0&&!running?<>{!selectedOnly&&<button disabled={locked} className="import-count" onClick={()=>selectFilter(true)}>
         선택 보기 · {count}</button>}
-        {stale?<Button className="history-primary" disabled={locked} onClick={()=>setConfirmScan(true)}>다시 찾기</Button>:
+        {hidden?<Button className="history-primary" disabled={locked} onClick={moveSelection}>{count}개 복원</Button>:
+        stale?<Button className="history-primary" disabled={locked} onClick={()=>setConfirmScan(true)}>다시 찾기</Button>:<>
+        <button className="hide-records" disabled={locked} aria-label={count+'개 목록에서 숨기기'} onClick={moveSelection}><IconEyeOff size={15}/>숨기기</button>
         <Button className="history-primary" disabled={locked} onClick={()=>void run(async()=>{
           if(list.current)list.current.scrollTop=0;
           setConfirmScan(false);setQuery('');selectFilter(false);
           await history.start('import');
-        })}>{count}개 가져오기</Button>}</>:
+        })}>{count}개 가져오기</Button></>}</>:
         success?<Button className="history-primary" disabled={busy} onClick={showLibrary}>가져온 기록 보기</Button>:
-        <span className="import-hint">{running?'다른 화면으로 이동해도 계속 진행됩니다.':'제목을 눌러 미리보기 · 최대 30개 선택'}</span>}
+        <span className="import-hint" role="status">{running?'다른 화면으로 이동해도 계속 진행됩니다.':notice||(hidden?'복원할 대화를 선택하세요.':'제목을 눌러 미리보기 · 최대 30개 선택')}</span>}
     </footer>
   </>;
 }

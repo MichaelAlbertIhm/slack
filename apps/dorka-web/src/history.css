@@ -106,6 +106,32 @@ html[data-style=ship] .history-sheet .history-primary {min-height:var(--control)
 }
 .history-handoff .history-destination .library-tag {margin-right:auto}
 .history-reader-title h3 {min-width:0}
+.history-heading .history-toggle {gap:5px;white-space:nowrap;font-size:var(--text-sub);color:#b9cad8;padding:0 4px}
+.history-toggle>span {width:22px;height:12px;border-radius:10px;background:#476076;position:relative}
+.history-toggle>span::after {content:"";position:absolute;width:8px;height:8px;top:2px;left:2px;border-radius:50%;background:#e0e9ef}
+.history-heading .history-toggle[aria-pressed=true] {color:#86e0ca}
+.history-toggle[aria-pressed=true]>span {background:#6fdabe}
+.history-toggle[aria-pressed=true]>span::after {left:12px;background:#103437}
+.history-chat-copy:has(.history-latest),.import-row .candidate-copy:has(.history-latest) {flex-wrap:wrap;row-gap:0}
+.history-chat-copy .history-latest,.import-row button .history-latest {
+  display:block;flex:0 0 100%;width:0;min-width:0;font-size:var(--text-sub);line-height:17px;
+  text-align:start;color:#afc3d7;white-space:nowrap;text-overflow:ellipsis;overflow:hidden
+}
+.history-heading .history-trash {color:#b6c7d8}
+.history-heading .history-trash:hover {color:#ffbaba}
+.history-footer.history-delete {overflow:auto;max-height:50dvh;overflow-wrap:anywhere;color:#e9f1fa;font-size:var(--text-main)}
+.history-delete strong,.history-delete small {font-size:var(--text-sub);color:#c0d2e6}
+.history-delete p {margin:3px 0;color:inherit;white-space:pre-wrap}
+.history-delete>div,.history-removed {display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:6px}
+.history-panel .history-delete .remove-copy {background:#6c3039;color:#ffe3e4;border-radius:5px;padding-inline:12px}
+.history-panel .history-delete .remove-copy:enabled:hover {background:#823640}
+.history-removed {font-size:var(--text-sub);color:#9ce5d6;justify-content:space-between;padding:0 12px}
+.history-panel .import-actions .hide-records {font-size:var(--text-sub);gap:4px;color:#c1d3e1;padding-inline:2px}
+@media(max-width:360px){
+  .history-sheet .history-footer.import-actions {gap:6px;padding-inline:8px}
+  .history-panel .hide-records svg {display:none}
+  .history-heading {gap:4px}
+}
 @media(max-width:355px){
   .history-chat-list .history-chat:has(.library-tag)>svg:first-child {display:none}
   .history-handoff .history-destination:has(.library-tag) {gap:3px}

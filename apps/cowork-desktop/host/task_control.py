@@ -133,9 +133,14 @@ def sent_history(c, flow_id, owner, payload):
     chat_id = data.get('history_chat_id') if isinstance(data, dict) else None
     if not isinstance(chat_id, str) or not chat_id:
         return None
-    row = c.execute("""SELECT a.title,a.provider,a.tag,a.reference FROM history_chats h
-        LEFT JOIN collaboration_history a ON a.collaboration_id=? AND a.owner=h.owner AND a.chat_id=h.id
-        WHERE h.id=? AND h.owner=?""", (flow_id, chat_id, owner)).fetchone()
+    # Deleting the imported copy leaves an already sent, requester-only
+    # excerpt intact. An existing source owned by another user still fails closed.
+    row = c.execute("""SELECT a.title,a.provider,a.tag,a.reference
+        FROM (SELECT ? AS id, ? AS owner) source
+        LEFT JOIN history_chats h ON h.id=source.id
+        LEFT JOIN collaboration_history a ON a.collaboration_id=? AND a.owner=source.owner AND a.chat_id=source.id
+        WHERE h.owner=source.owner OR (h.id IS NULL AND a.reference IS NOT NULL)""",
+        (chat_id, owner, flow_id)).fetchone()
     if not row:
         return None
     return {'archived': True, **dict(row)} if row['reference'] is not None else {'archived': False}

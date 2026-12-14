@@ -20,6 +20,8 @@ export const checks=[
  room('rooms','작업실 찾기와 전환','대화 목록 → 다른 방 → 원래 방으로 돌아오기','방마다 제목·참여자·대화가 바뀜','rooms'),
  history('project','프로젝트와 스레드 찾기','Dorka 프로젝트 #b → 더 보기 → 동명 대화 열기','구분 표시와 원문으로 서로 다른 기록 확인','history'),
  history('history','과거 대화 발췌','기록 선택 → 발췌 확인 → 작업 요청에 첨부','참조만 붙고 공개 본문에 원문이 복사되지 않음','history'),
+ history('latest','최신 한 줄과 숨김','PC 기록 가져오기 → 기록 찾기 → 최신 한 줄 → 한 개 숨기기','제목 아래 최신 발화 표시 · 숨김 목록에서 복원 가능','history'),
+ history('deletecopy','가져온 사본 삭제','대화 상세 → 휴지통 → 사본 삭제','작업실은 남고 PC 기록에서 다시 가져올 수 있음','history'),
  connect('services','계정과 대화 선택','Codex → 계정 확인 → 기존 대화 선택','폴더와 대화 제목 확인 · 키 입력 없음','models'),
  check('연결과 모델','threads')('devicecode','휴대폰에서 Codex 로그인','Codex → 이 기기에서 코드로 로그인 → 예시 코드','인증 후 코드가 사라지고 예시 대화가 열림','models'),
  connect('claudechat','Claude 로그인과 대화','Claude Code → 예시 로그인 → 새 대화 → 모델 선택','배치 후 요청 작성에서 담당자와 모델 확인','models'),

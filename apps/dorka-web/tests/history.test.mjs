@@ -32,6 +32,62 @@ test('uncertain job start recovers the receipt without repeating POST',async()=>
 test('selection is independent of filtered rows and bounded at 30',()=>{
  const {h}=fixture();for(let i=0;i<30;i++)h.choose(String(i),true);assert.throws(()=>h.choose('overflow',true));h.choose('0',false);h.choose('overflow',true);assert.equal(h.selected.size,30);
 });
+test('latest lines are opt-in, shared across lists and never trigger a new scan',async()=>{
+ const {w,h}=fixture(),urls=[];
+ w.api.request=async(method,path)=>{
+  assert.equal(method,'GET');
+  const u=new URL(path,'https://example.test');urls.push(u);
+  const row={id:'row',title:'첫 메시지',...(u.searchParams.get('include_latest')==='true'?{latest_text:'최근 메시지'}:{})};
+  if(u.pathname.endsWith('/p'))return {chats:[row],total:1};
+  if(u.pathname.endsWith('/projects'))return {projects:[],matches:[row],total:0};
+  return {id:'s',kind:'scan',status:'completed',result:{candidates:[row]}};
+ };
+ await h.poll('s');h.choose('row',true);
+ assert.equal(h.candidates[0].latest_text,undefined);
+ await h.toggleLatest('import');
+ assert.equal(h.candidates[0].latest_text,'최근 메시지');assert.equal(h.selected.size,1);
+ await h.projectsPage('첫');await h.project('p');
+ assert.equal(h.matches[0].latest_text,h.chats[0].latest_text);
+ assert.ok(urls.slice(1).every(u=>u.searchParams.get('include_latest')==='true'));
+ await h.toggleLatest('chats');await h.project('p');
+ assert.equal(h.chats[0].latest_text,undefined);
+});
+test('hiding and restoring only use selected ids in their original scan',async()=>{
+ const {w,h}=fixture(),writes=[];
+ let hidden=false;
+ w.api.request=async(method,path,body)=>{
+  if(method==='POST'){
+   assert.equal(path,'/api/history/candidates/visibility');
+   writes.push(body);hidden=body.hidden;return {hidden};
+  }
+  if(path.includes('receipt?'))return {id:'receipt',scan_id:'s',kind:'preview',status:'completed',result:{}};
+  const visible=hidden===path.includes('hidden=true');
+  return {id:'s',kind:'scan',status:'completed',result:{candidates:visible?[{id:'item'}]:[],hidden_total:Number(hidden)}};
+ };
+ await h.poll('receipt');h.choose('item',true);await h.changeVisibility();
+ assert.equal(h.hiddenTotal,1);assert.equal(h.selected.size,0);assert.equal(h.candidates.length,0);
+ await h.showHidden(true);h.choose('item',true);
+ await assert.rejects(h.start('import'),/복원/);
+ await h.changeVisibility();assert.equal(h.hidden,false);assert.equal(h.candidates.length,1);
+ assert.deepEqual(writes,[true,false].map(hidden=>({scan_id:'s',candidate_ids:['item'],hidden})));
+});
+test('delete checks a draft and imported revision, and only drops the copy on success',async()=>{
+ const {w,h}=fixture();const chat=h.chat;chat.imported=144.125;
+ await w.selectRoom('b');w.draft.edit({history_chat_id:chat.id});await w.selectRoom('a');
+ await assert.rejects(h.deleteCopy(chat),/참조/);
+ w.drafts.get('b').edit({history_chat_id:''});
+ h.chats=[chat];h.matches=[chat];h.candidates=[{id:'source'}];
+ h.job={result:{imported:[{id:chat.id,candidate_id:'source'}]}};
+ let changed=true;
+ w.api.request=async(method,path)=>{
+  assert.equal(method,'DELETE');assert.equal(path,'/api/history/chats/chat?imported=144.125');
+  if(changed)throw Error('409');return {deleted:true};
+ };
+ await assert.rejects(h.deleteCopy(chat),/409/);assert.equal(h.chat,chat);
+ changed=false;await h.deleteCopy(chat);assert.equal(h.chat,null);
+ assert.equal(h.chats.length+h.matches.length+h.job.result.imported.length,0);
+ assert.equal(h.candidates.length,1);
+});
 test('search across titles and project-specific pages keep separate cursors',async()=>{
  const {w,h}=fixture(),urls=[];
  w.api.request=async(_,path)=>{
