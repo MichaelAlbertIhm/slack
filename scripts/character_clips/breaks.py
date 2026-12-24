@@ -11,11 +11,12 @@ from .social import pulse
 BREAK = 12.0
 
 
-def drinks(character, looks=1.0):
+def drinks(character, looks=1.0, raise_by=0.0):
     """Register a coffee break: change(pose, t, a, b).
 
     The mug is at the mouth around 1.8 and 8.6 s. a is 1 from 3.8 to 6.9 s and b from
     10.3 to 11.3 s, the free moments in between. The right hand holds the mug.
+    raise_by lifts the mug further for a mouth that sits high in the face.
     """
 
     def register(change):
@@ -23,6 +24,8 @@ def drinks(character, looks=1.0):
             pose = drink(t, looks)
             a = curve(t, [(3.4, 0), (3.8, 1), (6.9, 1), (7.4, 0)], BREAK)
             b = curve(t, [(10.0, 0), (10.3, 1), (11.3, 1), (11.7, 0)], BREAK)
+            sip = sum(curve(t, [(at - 0.4, 0), (at, 1), (at + 0.75, 1), (at + 1.1, 0)], BREAK) for at in (1.8, 8.6))
+            nudge(pose, "hand.right", (0, raise_by * sip, 0.4 * raise_by * sip))
             change(pose, t, a, b)
             return pose
 
@@ -141,7 +144,7 @@ def echo_drink(p, t, a, b):
     nudge(p, "head", (9 * nod, 0, 0))
 
 
-@drinks("index", looks=1.4)
+@drinks("index", looks=1.4, raise_by=0.13)
 def index_drink(p, t, a, b):
     """Sniffs at it, looks for more, and thumps a foot when it is good."""
     both_hands(p, 0.7 + 0.3 * (1 - a))
@@ -206,7 +209,7 @@ def bolt_drink(p, t, a, b):
     nudge(p, "chest", (-5 * b, 0, 0))
 
 
-@drinks("patch", looks=0.4)
+@drinks("patch", looks=0.4, raise_by=0.13)
 def patch_drink(p, t, a, b):
     """Holds it with both paws, and a happy shiver goes from head to toe."""
     both_hands(p)
