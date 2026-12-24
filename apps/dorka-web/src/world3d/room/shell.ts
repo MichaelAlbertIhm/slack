@@ -22,8 +22,9 @@ export function deck(){
   // Flush grilles, hatches and landing marks break up the plain plates between the rooms.
   for(const [x,y] of [[10.5,3],[20.5,6],[10.5,19],[20.5,17],[9,11],[22,11]] as const){
     const at=gridToWorld(x,y);
-    k.decal(1.9,1.1,at.x,at.z,c.hullDark,1);
-    for(let i=0;i<6;i++)k.decal(1.66,.07,at.x,at.z-.42+i*.168,c.trim,2);
+    // One level above the lane, which two of them lie on.
+    k.decal(1.9,1.1,at.x,at.z,c.hullDark,2);
+    for(let i=0;i<6;i++)k.decal(1.66,.07,at.x,at.z-.42+i*.168,c.trim,3);
   }
   for(const [x,y] of [[10.5,6.5],[20.5,3],[10.5,16],[20.5,20]] as const){
     const at=gridToWorld(x,y);
@@ -45,8 +46,8 @@ export function deck(){
   const lane=gridToWorld(0,11).z;
   k.decal(width-6,3.1,0,lane,0x7590b5,1).decal(width-6,.1,0,lane-1.45,c.cream,2).decal(width-6,.1,0,lane+1.45,c.cream,2);
   roomRects.forEach(({id,rect:[l,t,r]})=>{
-    const door=gridToWorld((l+r)/2,t<10?8.6:13.4),side=t<10?-1:1,{accent}=roomTheme[id],from=lane+side*1.45;
-    k.decal(1.5,Math.abs(door.z-from),door.x,(door.z+from)/2,accent,1);
+    const door=gridToWorld((l+r)/2,t<10?8.6:13.4),side=t<10?-1:1,{accent}=roomTheme[id],from=lane+side*1.45,edge=lane+side*1.55;
+    k.decal(1.5,Math.abs(door.z-edge),door.x,(door.z+edge)/2,accent,1);
     for(let i=0;i<3;i++)for(const s of [-1,1])k.at(door.x+s*.2,0,from+side*(.55+i*.55),s*side*.75,()=>k.decal(.62,.13,0,0,c.cream,2));
   });
   k.disc(0,2.3,0,lane,c.hullDark,3).disc(2.05,2.17,0,lane,c.cyan,4,'glow').disc(1.45,1.5,0,lane,c.trim,4);
