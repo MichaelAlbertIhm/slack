@@ -57,11 +57,8 @@
   "talk": {
    "loop": true
   },
-  "rest": {
+  "gossip": {
    "loop": true,
-   "props": [
-    "tablet"
-   ],
    "enter": "rest_in",
    "exit": "rest_out"
   },
@@ -70,6 +67,14 @@
   },
   "rest_out": {
    "loop": false
+  },
+  "rest": {
+   "loop": true,
+   "props": [
+    "tablet"
+   ],
+   "enter": "rest_in",
+   "exit": "rest_out"
   },
   "greet": {
    "loop": false

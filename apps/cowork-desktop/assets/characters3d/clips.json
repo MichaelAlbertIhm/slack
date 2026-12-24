@@ -60,6 +60,11 @@
    "enter": "chat_in",
    "exit": "chat_out"
   },
+  "gossip": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
   "inspect": {
    "loop": true,
    "props": [

@@ -57,7 +57,7 @@
   "talk": {
    "loop": true
   },
-  "rest": {
+  "gossip": {
    "loop": true,
    "enter": "rest_in",
    "exit": "rest_out"
@@ -67,6 +67,11 @@
   },
   "rest_out": {
    "loop": false
+  },
+  "rest": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
   },
   "greet": {
    "loop": false
