@@ -5,7 +5,7 @@ import faces
 import gals
 import rig
 import wardrobe as w
-from forms import ball, both, circle, loop, rotation, strand, wrap
+from forms import ball, both, circle, join, loop, rotation, strand, wrap
 from hair import Scalp, add_hair
 from model import CLOTH, SKIN, Character
 from paint import mix
@@ -30,9 +30,16 @@ def hair(c):
     for a, e in ((66, -30), (90, -48)):
         locks.append(s.lock(a, e, .066, .030, lift=.006, puff=.010))
     # One huge rounded sweep hides her right eye and hooks in at the jaw.
-    locks.append(gals.swoop((-.092, .866, .090), (.286, .192, .216), 33))
+    shape = (-.092, .866, .090), (.286, .192, .216), 33
+    locks.append(gals.swoop(*shape))
+    # Raised locks run along the sweep and shade it; they carry no ink.
+    c.add(join(*[gals.streak(*shape, across, width, depth=.022) for across, width in ((.52, .046), (.02, .054))]),
+          paint, 'head', 'hair_strands_noline')
     locks.append(strand([(-.095, .860, .180), (-.146, .770, .224), (-.176, .690, .216), (-.185, .620, .190), (-.130, .596, .190)],
                         [.080, .134, .124, .070, 0], [.050, .066, .058, .036, 0], (-.02, .76, .02), 16, soften=((0, .8, 0), .5)))
+    # Two points break its lower edge.
+    for path in ([(.010, .860, .270), (-.020, .770, .300), (-.075, .672, .272)], [(-.080, .800, .290), (-.120, .690, .285), (-.110, .575, .236)]):
+        locks.append(strand(path, [.050, .064, 0], [.026, .034, 0], (0, .80, 0), 12, soften=((0, .8, 0), .5)))
     # The short side hangs in one lock with a turned-up tip.
     locks.append(strand([(.120, .985, .110), (.205, .880, .140), (.232, .760, .130), (.215, .655, .140), (.150, .625, .168)],
                         [.030, .056, .058, .038, 0], [.026, .036, .036, .026, 0], (0, .78, 0), 16, soften=((0, .8, 0), .4)))
@@ -42,7 +49,8 @@ def hair(c):
         import rig
         t = rig.ramp(-p[:, 1], -.74, -.52)
         return {'head': 1 - t, 'spring_hair_back': t}
-    add_hair(c, long, paint, fall)
+    # The hair behind the shoulders lies in shade, which sets the sweep off.
+    add_hair(c, long, lambda f: mix('#ecc01a', '#cf9c12', np.clip((f.s - .2) / .7, 0, 1)), fall)
 
 
 def build():

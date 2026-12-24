@@ -25,11 +25,11 @@ def build():
     u = np.linspace(-1, 1, 9)
     canvas.stroke(np.c_[u * .022, .640 - .006 * u ** 2], [.003, .006, .003], '#6a2a20', .003, smile=lambda q: np.c_[q[:, 0], 1.276 - q[:, 1]],
                   mouthOpen=lambda q: np.c_[q[:, 0] * .8, .637 + (q[:, 1] - .637) * 2.4], frown=lambda q: np.c_[q[:, 0], q[:, 1] - .010 * (q[:, 0] / .022) ** 2])
-    edge = gals.hood(c, BROWN, BROWN_DEEP)
+    edge = gals.hood(c, BROWN, BROWN_DEEP, '#8d7fd6')
     # Two fangs stand on the lower edge of the hood, in front of the cheeks.
     for side in (1, -1):
-        at = edge[np.argmin(np.sum((edge - [side * .085, .610, .2]) ** 2, 1))]
-        c.add(strand([at + [side * .004, -.014, .010], at + [side * .003, .012, .016], at + [-side * .004, .046, .016]], [.024, .018, 0], [.018, .014, 0],
+        at = edge[np.argmin(np.sum((edge - [side * .064, .600, .2]) ** 2, 1))]
+        c.add(strand([at + [side * .004, -.014, .010], at + [side * .002, .008, .016], at + [-side * .006, .040, .014]], [.031, .025, 0], [.020, .016, 0],
                      (0, at[1], -.4), 8), WHITE, 'head', CLOTH)
     # One full sweep of white hair juts out past the hood; its lower edge breaks into three points over her right eye.
     fan = [gals.swoop((-.122, .862, .104), (.206, .092, .168), 30)]
