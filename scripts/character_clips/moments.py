@@ -1,17 +1,18 @@
-"""A second moment of its own for every idle, while the figure looks to its right."""
+"""A second moment of its own for every idle, and a clear reaction for quiet listeners."""
 
 from __future__ import annotations
 
+from . import quiet  # noqa: F401  registers the listeners
 from .actions import CLIPS, IDLE
 from .motion import SIDES, curve, nudge, wave
 from .signatures import beats, raised, span
 
 
-def moments(character, start=4.4, end=7.4, ease=0.45):
-    """Add to a registered idle: change(pose, t, k), where k is 1 from start to end."""
+def moments(character, start=4.4, end=7.4, ease=0.45, clip="idle"):
+    """Add to a registered clip of 12 s: change(pose, t, k), where k is 1 from start to end."""
 
     def register(change):
-        spec = CLIPS[f"idle_{character}"]
+        spec = CLIPS[f"{clip}_{character}"]
         before = spec["at"]
 
         def pose_at(t):
@@ -47,8 +48,8 @@ def ari(p, t, k):
 @moments("noah")
 def noah(p, t, k):
     """Waves with the tip of a sleeve."""
-    raised(p, "right", (0.88 + 0.10 * wave(t, 0.4) * k, 0.06, 0.62), k, palm=-80.0)
-    nudge(p, "head", (0, 0, 8 * k))
+    raised(p, "left", (0.78 + 0.12 * wave(t, 0.4) * k, 0.60, 0.44), k, palm=-60.0)
+    nudge(p, "head", (0, 0, -6 * k))
 
 
 @moments("rin")
@@ -162,3 +163,79 @@ def pip(p, t, k):
         nudge(p, f"foot.{side}", (0, 0.16 * max(0.0, s * rock), 0))
     nudge(p, "hips", (0, 0, 5 * rock))
     nudge(p, "head", (0, 0, -7 * rock))
+
+
+# --------------------------------------------------- reactions at the table
+
+
+@moments("sora", 2.4, 5.0, clip="listen")
+def sora_reacts(p, t, k):
+    """And then? An open hand asks for more."""
+    roll = wave(t, 0.7) * k
+    raised(p, "right", (0.72 + 0.10 * roll, 0.06 + 0.08 * wave(t, 0.7, 0.25) * k, 0.76), k, palm=60.0)
+
+
+@moments("ari", 8.5, 11.0, 0.35, clip="listen")
+def ari_reacts(p, t, k):
+    """Wide awake now. Fine by me: both palms up."""
+    for side, _ in SIDES:
+        raised(p, side, (0.84, 0.00, 0.62), k, palm=70.0, elbow=(1, -0.6, -0.4), lift=0.0)
+    nudge(p, "chest", (-7 * k, 0, -7 * k))
+    nudge(p, "head", (-6 * k, 0, 14 * k))
+
+
+@moments("noah", 2.4, 5.2, 0.5, clip="listen")
+def noah_reacts(p, t, k):
+    """May I say something? One sleeve goes up, slowly."""
+    dare = curve(t, [(2.8, 0), (3.6, 1), (4.4, 1), (4.9, 0)], IDLE)
+    raised(p, "left", (0.78, 0.40 + 0.22 * dare, 0.46), k, palm=-60.0)
+    nudge(p, "head", (0, 0, -7 * k))
+
+
+@moments("yuna", 2.8, 5.4, clip="listen")
+def yuna_reacts(p, t, k):
+    """Applauds without a sound."""
+    apart = (0.5 + 0.5 * wave(t, 0.42)) * k
+    for side, _ in SIDES:
+        raised(p, side, (-0.24 + 0.44 * apart, 0.06, 0.84), k, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.05)
+    nudge(p, "chest", (-4 * k, 0, 0))
+
+
+@moments("echo", 8.8, 11.2, 0.2, clip="listen")
+def echo_reacts(p, t, k):
+    """Stored. Both arms confirm it."""
+    beat = max(0.0, wave(t, 0.5)) * k
+    for side, _ in SIDES:
+        raised(p, side, (0.92, 0.00 + 0.22 * beat, 0.54), k, palm=-20.0, elbow=(1, 0, -0.2), lift=0.0)
+
+
+@moments("min", 7.4, 9.0, 0.3, clip="listen")
+def min_reacts(p, t, k):
+    """One question! The pen goes up."""
+    raised(p, "right", (0.72, 0.34, 0.62), k, palm=-40.0)
+    nudge(p, "chest", (-4 * k, 0, 0))
+
+
+@moments("orbit", 7.2, 10.4, 0.6, clip="listen")
+def orbit_reacts(p, t, k):
+    """Draws the orbit of the idea in the air."""
+    raised(p, "right", (0.80 + 0.16 * wave(t, 1.2) * k, 0.06 + 0.18 * wave(t, 1.2, 0.25) * k, 0.68), k, palm=-40.0, lift=0.1)
+
+
+@moments("jin", 5.4, 7.4, 0.35, clip="listen")
+def jin_reacts(p, t, k):
+    """Ah! A finger goes up."""
+    up = curve(t, [(5.6, 0), (5.85, 1.1), (6.0, 1), (6.8, 1), (7.1, 0)], IDLE)
+    raised(p, "right", (0.62, 0.10 + 0.22 * up, 0.72), k, palm=-20.0)
+    nudge(p, "chest", (-6 * up, 0, 0))
+    nudge(p, "head", (-6 * up, 0, -7 * k))
+
+
+@moments("muse", 9.2, 11.4, 0.35, clip="listen")
+def muse_reacts(p, t, k):
+    """This big? Both paws show the size of the profit."""
+    wide = curve(t, [(9.6, 0), (10.1, 1), (10.8, 1), (11.2, 0)], IDLE)
+    for side, _ in SIDES:
+        raised(p, side, (0.20 + 0.70 * wide, 0.02, 0.74), k, palm=0.0, elbow=(1, -0.5, -0.3), lift=0.0)
+    nudge(p, "chest", (-6 * wide, 0, 0))
+    nudge(p, "head", (-6 * wide, 0, 6 * wide))

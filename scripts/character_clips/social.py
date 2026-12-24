@@ -65,7 +65,7 @@ def ari_greet(p, t, k):
 def noah_greet(p, t, k):
     """A flutter of the sleeve, shoulders up, then a quick bow."""
     flutter = wave(t, 0.26) * curve(t, [(0.35, 0), (0.5, 1), (1.1, 1), (1.3, 0)])
-    raised(p, "right", (0.86 + 0.14 * flutter, 0.06, 0.62), k, palm=-80.0, elbow=(1, -0.6, -0.2), lift=0.05)
+    raised(p, "left", (0.78 + 0.14 * flutter, 0.60, 0.44), k, palm=-60.0)
     bow = pulse(t, 1.55, rise=0.25, fall=0.4)
     for side, _ in SIDES:
         nudge(p, f"shoulder.{side}", (0, 0, -9 * k))
