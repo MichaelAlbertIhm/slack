@@ -1,0 +1,45 @@
+{
+ "version": 1,
+ "clips": {
+  "idle": {
+   "loop": true
+  },
+  "walk": {
+   "loop": true,
+   "speed": 1.9
+  },
+  "work": {
+   "loop": true,
+   "props": [
+    "laptop"
+   ]
+  },
+  "talk": {
+   "loop": true
+  },
+  "inspect": {
+   "loop": true,
+   "props": [
+    "tablet"
+   ]
+  },
+  "success": {
+   "loop": false
+  },
+  "blocked": {
+   "loop": true
+  },
+  "wait": {
+   "loop": true
+  },
+  "deliver": {
+   "loop": true,
+   "props": [
+    "parcel"
+   ]
+  },
+  "offline": {
+   "loop": true
+  }
+ }
+}
