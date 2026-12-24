@@ -214,6 +214,13 @@ test('outlines share skeleton and morphs, and skip flat surfaces',()=>{
     assert.equal(shell.morphTargetInfluences,shell.parent.morphTargetInfluences);
   }
   assert.ok(shells.some(s=>s.parent.name==='prop_laptop'));
+  for(const {parent:{geometry},parent} of shells){
+    const whole=geometry.drawRange.count;
+    parent.onBeforeShadow();
+    assert.ok(geometry.drawRange.start+geometry.drawRange.count<=geometry.index.count);
+    parent.onAfterShadow();
+    assert.deepEqual(geometry.drawRange,{start:0,count:whole});
+  }
 });
 test('GLB files load, copies are independent, and failures fall back',async t=>{
   const body=await glb(character()),motion=await glb(clipScene(),clips());

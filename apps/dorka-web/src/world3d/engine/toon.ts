@@ -1,4 +1,5 @@
-import {BackSide,BufferAttribute,Color,Mesh,MeshBasicMaterial,MeshStandardMaterial,MeshToonMaterial,SkinnedMesh} from 'three';
+import {BackSide,BufferAttribute,Color,DoubleSide,Mesh,MeshBasicMaterial,MeshStandardMaterial,MeshToonMaterial,SkinnedMesh} from 'three';
+import {addCoarse,castCoarse} from './lod.ts';
 import type {BufferGeometry,Material,Object3D} from 'three';
 
 const FLAT='flat_',NO_LINE='_noline',INK_NODE='ink';
@@ -92,7 +93,8 @@ function convert(material:Material):Material{
   const options={name:material.name,color:source.color??new Color('#ffffff'),vertexColors:material.vertexColors,
     side:material.side,transparent:material.transparent,opacity:material.opacity};
   if(material.name.startsWith(FLAT))return new MeshBasicMaterial({...options,toneMapped:false});
-  const toon=new MeshToonMaterial({...options,toneMapped:false});
+  // Open shapes such as hoods would let light through if only their backs cast a shadow.
+  const toon=new MeshToonMaterial({...options,toneMapped:false,shadowSide:DoubleSide});
   shade(toon,SURFACES.find(([prefix])=>material.name.startsWith(prefix))![1]);
   return toon;
 }
@@ -117,6 +119,7 @@ export function stylize(root:Object3D){
     // The stage culls whole actors; bind-pose bounds of single meshes are wrong in motion.
     node.frustumCulled=false;
     addInkNormals(node.geometry);
+    addCoarse(node.geometry);
   });
   return [...converted.values()].flatMap(material=>[material,inks.get(material)??[]].flat());
 }
@@ -125,6 +128,7 @@ export function outline(root:Object3D){
   const meshes:Mesh[]=[];
   root.traverse(node=>{if(node instanceof Mesh)meshes.push(node);});
   for(const mesh of meshes){
+    castCoarse(mesh);
     const ink=inks.get([mesh.material].flat()[0]);
     if(!ink)continue;
     const shell=mesh instanceof SkinnedMesh?new SkinnedMesh(mesh.geometry,ink):new Mesh(mesh.geometry,ink);
