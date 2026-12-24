@@ -66,6 +66,12 @@
   "nap_out": {
    "loop": false
   },
+  "inspect": {
+   "loop": true,
+   "props": [
+    "tablet"
+   ]
+  },
   "work": {
    "loop": true,
    "props": [
@@ -79,12 +85,6 @@
   },
   "work_out": {
    "loop": false
-  },
-  "inspect": {
-   "loop": true,
-   "props": [
-    "tablet"
-   ]
   },
   "deliver": {
    "loop": true,

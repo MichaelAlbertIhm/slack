@@ -497,15 +497,18 @@ def explain(p, t):
 
 
 @clip("inspect", 10.0, loose=0.0, props=["tablet"])
-def inspect(t):
-    """Swipes through pages, leans in on a find, looks around, taps to note it."""
+def inspect(t, looks=1.0):
+    """Swipes through pages, leans in on a find, looks around, taps to note it.
+
+    With looks=0 the right hand and the head are free from 5.8 to 8.7 s.
+    """
     p = stand()
     breathe(p, t, 2.5, 0.8)
     drift(p, t, 10.0, 0.8)
     lean(p, curve(t, [(0, 0.8), (3.2, 0.9), (4.0, 0), (5.6, 0), (6.4, -0.8), (9.0, -0.7), (9.7, 0.7)], 10.0))
     find = curve(t, [(3.3, 0), (3.65, 1), (5.4, 1), (5.9, 0)], 10.0)
-    look = curve(t, [(5.8, 0), (6.2, 1), (8.2, 1), (8.6, 0)], 10.0)
-    around = curve(t, [(5.8, 0), (6.3, 30), (7.0, 28), (7.5, -24), (8.1, -22), (8.6, 0)], 10.0)
+    look = looks * curve(t, [(5.8, 0), (6.2, 1), (8.2, 1), (8.6, 0)], 10.0)
+    around = looks * curve(t, [(5.8, 0), (6.3, 30), (7.0, 28), (7.5, -24), (8.1, -22), (8.6, 0)], 10.0)
     read = curve(t, [(0, 8), (0.9, -8), (1.1, 8), (2.0, -8), (2.2, 8), (3.2, -5), (3.7, 0), (8.6, 0), (9.2, 5)], 10.0)
     nudge(p, "chest", (5 + 9 * find - 4 * look, 0.3 * around, 0))
     nudge(p, "head", (9 + 5 * find - 15 * look, read + around, 3 + 8 * find - 3 * look))
