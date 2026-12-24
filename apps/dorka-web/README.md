@@ -104,3 +104,23 @@ membership in one transaction. An uncertain external conversation creation is no
 retried: the provider endpoint has no verified idempotency contract. First-request handoff
 rechecks the binding and preserves existing text and reviewer/moderator choices. The expanded
 HTTP controller test uses a deterministic Codex RPC double as well as the Google identity double.
+
+## 3D workroom
+
+`src/world3d/room/` builds the six-room workroom with three.js. `createWorkroom()` returns the
+scene group, lights, camera rig and effects; the caller owns the renderer, canvas and loop.
+All geometry and shaders are procedural, so no model or texture files are fetched.
+
+- `map.ts` reads the desktop app's `office-world.json`. Rooms, doors, furniture cells and walkable
+  cells are therefore the same in both apps. One cell is 1.6 m, and the default camera direction
+  matches the projection of `office-world.png`.
+- `navigation.ts` is a port of `cowork-desktop/src/navigation.rs`. Change the two together.
+- Reduced motion freezes moving parts, particles and camera easing. Floor rings remain, because
+  they show selection, work and alerts.
+
+```powershell
+node --experimental-strip-types --test tests/world3d/room.test.mjs
+npm run dev   # then open /tests/world3d/room-preview.html
+```
+
+The preview page uses plain capsules in place of characters and is not part of any build.

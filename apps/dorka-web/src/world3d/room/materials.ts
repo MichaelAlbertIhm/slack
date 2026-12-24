@@ -1,0 +1,110 @@
+import * as THREE from 'three';
+
+/** Uniforms shared by every room shader, so one write per frame drives them all. */
+export type RoomUniforms={uTime:{value:number};uActivity:{value:number[]}};
+export const roomUniforms=(rooms:number):RoomUniforms=>({uTime:{value:0},uActivity:{value:new Array<number>(rooms).fill(0)}});
+
+const activity=(rooms:number)=>`
+attribute float room;
+uniform float uActivity[${rooms}];
+float roomActivity(){
+  if(room<-.5)return .5;
+  float level=0.;
+  for(int i=0;i<${rooms};i++)if(abs(room-float(i))<.5)level=uActivity[i];
+  return level;
+}`;
+// Shader includes are only recognised on a line of their own.
+const output='\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
+
+/** Solid parts share three materials; colour lives in the vertices. */
+export const solidMaterials=()=>({
+  matte:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:0}),
+  metal:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.35}),
+  glass:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.12,metalness:.1,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide})
+});
+
+/** Light strips and lamps: brighter when the room is busy. */
+export const glowMaterial=(u:RoomUniforms,rooms:number)=>new THREE.ShaderMaterial({
+  uniforms:u,vertexShader:`${activity(rooms)}
+attribute vec3 color;varying vec3 vColor;
+void main(){vColor=color*(.72+.75*roomActivity());gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 vColor;void main(){gl_FragColor=vec4(vColor,1.);${output}}`
+});
+
+/** Soft quads on the floor: pools of light (additive) or contact shadow (multiplied down). */
+export const poolMaterial=(u:RoomUniforms,rooms:number,kind:'light'|'shadow')=>new THREE.ShaderMaterial({
+  uniforms:u,transparent:true,depthWrite:false,
+  blending:kind==='light'?THREE.AdditiveBlending:THREE.NormalBlending,
+  vertexShader:`${activity(rooms)}
+attribute vec3 color;attribute vec2 uv2d;varying vec3 vColor;varying vec2 vUv;varying float vLevel;
+void main(){vColor=color;vUv=uv2d;vLevel=roomActivity();gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:kind==='light'?`varying vec3 vColor;varying vec2 vUv;varying float vLevel;
+void main(){float d=clamp(1.-length(vUv),0.,1.);gl_FragColor=vec4(vColor*d*d*(3.-2.*d)*(.08+.18*vLevel),1.);
+#include <colorspace_fragment>
+}`:`varying vec2 vUv;
+void main(){vec2 e=smoothstep(1.,.45,abs(vUv));gl_FragColor=vec4(.02,.035,.08,.42*e.x*e.y);}`
+});
+
+/** Procedural displays. kind: 0 code, 1 chart, 2 radar, 3 blueprint, 4 window to space. */
+export const screenMaterial=(u:RoomUniforms,rooms:number)=>new THREE.ShaderMaterial({
+  uniforms:u,vertexShader:`${activity(rooms)}
+attribute vec3 color;attribute vec2 uv2d;attribute vec4 screen;
+varying vec3 vColor;varying vec2 vUv;varying vec4 vScreen;varying float vLevel;
+void main(){vColor=color;vUv=uv2d*.5+.5;vScreen=screen;vLevel=roomActivity();gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 vColor;varying vec2 vUv;varying vec4 vScreen;varying float vLevel;uniform float uTime;
+float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
+void main(){
+  float kind=vScreen.x,seed=vScreen.y,aspect=vScreen.z;vec2 uv=vUv;float t=uTime*(.25+vLevel);
+  vec3 base=mix(vec3(.012,.03,.06),vColor*.13,.6);float ink=0.;
+  if(kind<.5){
+    float rows=8.;float y=uv.y*rows-floor(t*1.6);float row=floor(y);
+    float indent=floor(hash(vec2(row,seed))*3.)*.09+.08;float len=.25+hash(vec2(row,seed+3.))*.5;
+    float word=step(.18,hash(vec2(floor(uv.x*14.*aspect),row+seed)));
+    ink=step(indent,uv.x)*step(uv.x,min(.93,indent+len))*step(.3,fract(y))*step(fract(y),.72)*word;
+  }else if(kind<1.5){
+    float n=floor(6.*aspect);float i=floor(uv.x*n);
+    float h=.2+.6*hash(vec2(i,seed))*(.75+.25*sin(t*2.+i*1.7+seed));
+    ink=step(.1,uv.y)*step(uv.y,.1+h*.85)*step(.2,fract(uv.x*n))*.85;
+  }else if(kind<2.5){
+    vec2 p=(uv-.5)*2.;p.x*=aspect;float r=length(p);float a=atan(p.y,p.x);
+    float ring=smoothstep(.05,0.,abs(fract(r*3.)-.5)-.02)*step(r,.95)*.5;
+    float sweep=pow(fract((a/6.2831853)-t*.25),6.)*step(r,.95);
+    ink=ring+sweep*.8;
+  }else if(kind<3.5){
+    vec2 g=abs(fract(uv*vec2(8.*aspect,8.))-.5);float grid=step(.46,max(g.x,g.y))*.22;
+    vec2 q=vec2(uv.x*aspect,uv.y);float box=0.;
+    for(int i=0;i<4;i++){vec2 c=vec2(hash(vec2(float(i),seed))*.7*aspect+.15*aspect,.2+.6*hash(vec2(seed,float(i))));
+      vec2 d=abs(q-c)-vec2(.16,.09);float e=max(d.x,d.y);box=max(box,step(abs(e),.018));}
+    ink=grid+box*(.7+.3*sin(t*3.));
+  }else{
+    vec2 q=vec2(uv.x*aspect,uv.y);vec2 cell=floor(q*9.);vec2 star=vec2(hash(cell+seed),hash(cell+seed+7.));
+    float s=smoothstep(.09,0.,length(fract(q*9.)-star))*step(.55,hash(cell+seed+2.));
+    base=mix(vec3(.02,.04,.12),vec3(.12,.09,.26),uv.y);
+    gl_FragColor=vec4(base+vec3(s)*(.7+.3*sin(uTime+hash(cell)*20.)),1.);${output}
+    return;
+  }
+  vec2 edge=smoothstep(vec2(0.),vec2(.04),uv)*smoothstep(vec2(0.),vec2(.04),1.-uv);
+  float scan=.93+.07*sin(uv.y*90.);
+  vec3 c=(base+vColor*ink*(.65+.75*vLevel))*scan*mix(.5,1.,edge.x*edge.y);
+  gl_FragColor=vec4(c,1.);${output}
+}`
+});
+
+/** Space behind the deck, drawn in screen space so every camera framing has a full background. */
+export const backdropMaterial=(u:RoomUniforms)=>new THREE.ShaderMaterial({
+  uniforms:u,depthTest:false,depthWrite:false,
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}',
+  fragmentShader:`varying vec2 vUv;uniform float uTime;
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+void main(){
+  vec2 p=gl_FragCoord.xy;vec3 c=mix(vec3(.010,.016,.045),vec3(.022,.045,.095),vUv.y);
+  float cloud=noise(vUv*3.)*.6+noise(vUv*7.+4.)*.3+noise(vUv*15.)*.1;
+  c+=vec3(.032,.02,.07)*smoothstep(.45,.85,cloud)+vec3(.0,.016,.03)*smoothstep(.5,.9,noise(vUv*2.6+9.));
+  for(int i=0;i<2;i++){float size=i==0?46.:97.;vec2 cell=floor(p/size);vec2 at=.15+.7*vec2(hash(cell),hash(cell+3.7));
+    float d=length(fract(p/size)-at)*size;float on=step(i==0?.45:.6,hash(cell+9.1));
+    c+=vec3(.75,.88,1.)*on*smoothstep(i==0?1.3:2.1,0.,d)*(.55+.45*sin(uTime*.8+hash(cell)*40.));}
+  gl_FragColor=vec4(c,1.);${output}
+}`
+});

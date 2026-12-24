@@ -5,3 +5,5 @@ The provisional Sora frames were generated for this project with the image-gener
 The spacecraft background is a rendering of original procedural Blender meshes authored for this project's spacecraft experiment. The source scene has twenty seats and modular equipment. No GPUI toolkit artwork is redistributed.
 
 `apps/cowork-desktop/assets/provenance.json` records source snapshot hashes and clip mapping. The optional `scripts/prepare_cowork.py` importer accepts explicit source paths and does not modify its inputs. The checked-in assets are sufficient for building; the original research directories are not required.
+
+The 3D workroom in `apps/dorka-web/src/world3d/room` is original procedural geometry and shader code written for this project. It uses the MIT-licensed three.js library and no third-party models or textures.
