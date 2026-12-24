@@ -114,23 +114,26 @@ def build(rig):
             node["children"] = children
         nodes.append(node)
 
-    blob, views, accessors, animations = bytearray(), [], [], []
+    blob, accessors, animations, stored = bytearray(), [], [], {}
 
     def store(rows, kind):
+        key = (kind, tuple(rows))
+        if key in stored:  # many tracks share their key times
+            return stored[key]
         flat = [x for row in rows for x in (row if isinstance(row, tuple) else (row,))]
         start = len(blob)
-        accessor = {"bufferView": len(views), "componentType": 5126, "count": len(rows), "type": kind}
+        accessor = {"bufferView": 0, "byteOffset": start, "componentType": 5126, "count": len(rows), "type": kind}
         if kind == "VEC4":  # quaternions as normalized shorts: half the size, exact to 0.01 degrees
             accessor |= {"componentType": 5122, "normalized": True}
             blob.extend(struct.pack(f"<{len(flat)}h", *(round(32767 * x) for x in flat)))
         else:
             blob.extend(struct.pack(f"<{len(flat)}f", *flat))
-        views.append({"buffer": 0, "byteOffset": start, "byteLength": len(blob) - start})
         if kind == "SCALAR":
             accessor |= {"min": [struct.unpack("<f", struct.pack("<f", min(rows)))[0]],
                          "max": [struct.unpack("<f", struct.pack("<f", max(rows)))[0]]}
         accessors.append(accessor)
-        return len(accessors) - 1
+        stored[key] = len(accessors) - 1
+        return stored[key]
 
     for name, spec in CLIPS.items():
         times, moves, turns, _ = bake(rig, name)
@@ -152,7 +155,7 @@ def build(rig):
         "scenes": [{"nodes": [index[n] for n in names if rig.bones[n][0] is None]}],
         "nodes": nodes,
         "buffers": [{"byteLength": len(blob)}],
-        "bufferViews": views,
+        "bufferViews": [{"buffer": 0, "byteLength": len(blob)}],
         "accessors": accessors,
         "animations": animations,
     }, bytes(blob)

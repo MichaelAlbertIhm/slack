@@ -8,9 +8,9 @@
 
 Edit the clip functions rather than the GLB, rebuild, then run `python scripts/test_character_clips.py`.
 
-## Working at a desk
+## Seats
 
-`desk`, with `desk_in` and `desk_out`, is made for furniture of one size. The character stands on the centre of the seat cell, faces the desk and hops onto the chair. In model metres (the room multiplies them by the actor scale, 1.75):
+`desk` (work), `chat` (talking at a table), `rest` (awake on a sofa) and `nap` (asleep on a sofa), each with `_in` and `_out` clips, are made for furniture of one size. The character stands on the centre of the seat cell, faces forward and hops onto the seat. In model metres (the room multiplies them by the actor scale, 1.75):
 
 | Part | Value |
 | --- | --- |
@@ -19,4 +19,4 @@ Edit the clip functions rather than the GLB, rebuild, then run `python scripts/t
 | Desk top | 0.52 high, at most 0.04 thick; near edge 0.42 in front of the cell centre |
 | Keyboard | 0.05 to 0.18 past the near edge |
 
-Keep the space under the desk open: the feet swing there down to 0.12 above the floor.
+`rest` and `nap` lean back on the same seat and need no table; `offline` sleeps on the bare floor. Keep the space under the desk open: the feet swing there down to 0.12 above the floor.

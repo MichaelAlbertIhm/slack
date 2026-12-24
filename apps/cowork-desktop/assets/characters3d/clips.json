@@ -27,14 +27,23 @@
    "enter": "desk_in",
    "exit": "desk_out"
   },
-  "desk_in": {
-   "loop": false
+  "rest": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
   },
-  "desk_out": {
-   "loop": false
+  "nap": {
+   "loop": true,
+   "enter": "nap_in",
+   "exit": "nap_out"
   },
   "talk": {
    "loop": true
+  },
+  "chat": {
+   "loop": true,
+   "enter": "chat_in",
+   "exit": "chat_out"
   },
   "inspect": {
    "loop": true,
@@ -58,7 +67,39 @@
    ]
   },
   "offline": {
-   "loop": true
+   "loop": true,
+   "enter": "offline_in",
+   "exit": "offline_out"
+  },
+  "offline_in": {
+   "loop": false
+  },
+  "offline_out": {
+   "loop": false
+  },
+  "desk_in": {
+   "loop": false
+  },
+  "desk_out": {
+   "loop": false
+  },
+  "chat_in": {
+   "loop": false
+  },
+  "chat_out": {
+   "loop": false
+  },
+  "rest_in": {
+   "loop": false
+  },
+  "rest_out": {
+   "loop": false
+  },
+  "nap_in": {
+   "loop": false
+  },
+  "nap_out": {
+   "loop": false
   },
   "walk_sora": {
    "loop": true,

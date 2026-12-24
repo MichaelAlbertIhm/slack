@@ -100,7 +100,7 @@ class MotionTest(unittest.TestCase):
                             self.assertGreater(sole(places, turns, side, forward)[1], -0.015)
 
     def test_standing_feet_do_not_slide(self):
-        for name in ("idle", "talk", "inspect", "blocked", "offline", "deliver"):
+        for name in ("idle", "talk", "inspect", "blocked", "deliver"):
             for side, _ in clips.SIDES:
                 points = [sole(places, turns, side, RIG.ball) for _, turns, places in frames(name)]
                 for point in points:
