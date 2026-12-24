@@ -32,6 +32,10 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
   backdrop.name='backdrop';backdrop.frustumCulled=false;backdrop.renderOrder=-10;
   group.add(backdrop,deck().build(materials,'deck'));
 
+  // Moving parts sit in their own group, as 'life' does, so a still render can hide both by name.
+  const machines=new THREE.Group();
+  machines.name='machines';
+  group.add(machines);
   const moving:{node:THREE.Group;part:Moving;room:number}[]=[];
   const shells=new Map(roomRects.map(({id,rect})=>[id,roomShell(id,rect)] as const));
   officeMap.furniture.forEach(({asset,cell:[column,row]},index)=>{
@@ -47,7 +51,7 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
       part.build(kit);
       const node=kit.build(materials,`${asset}-${index}-${nodes.length}`);
       node.position.set(...part.at);
-      if(part.parent===undefined){node.position.x+=at.x;node.position.z+=at.z;group.add(node);}
+      if(part.parent===undefined){node.position.x+=at.x;node.position.z+=at.z;machines.add(node);}
       else nodes[part.parent].add(node);
       nodes.push(node);moving.push({node,part,room:roomIndex(id)});
     }
