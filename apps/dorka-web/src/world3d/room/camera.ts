@@ -32,7 +32,7 @@ export class CameraRig{
   focusRoom(id:string){
     const room=roomRects.find(r=>r.id===id);
     if(!room)return;
-    const [left,top,right,bottom]=room.rect,a=gridToWorld(left-.5,top-.5),b=gridToWorld(right+.5,bottom+.5);
+    const [left,top,right,bottom]=room.rect,a=gridToWorld(left,top),b=gridToWorld(right,bottom);
     this.frame(new THREE.Box3(new THREE.Vector3(a.x,0,a.z),new THREE.Vector3(b.x,ACTOR_HEIGHT,b.z)));
   }
   /** Track a moving worker until another framing is chosen. Return null to hold the last position. */
@@ -67,7 +67,7 @@ export class CameraRig{
       const u=corner.dot(this.right),v=corner.dot(this.up);
       left=Math.min(left,u);right=Math.max(right,u);low=Math.min(low,v);high=Math.max(high,v);
     }
-    const half=Math.max((high-low)/2,(right-left)/2/this.aspect)*(this.whole&&this.aspect<1?1:1.05)/this.zoomLevel;
+    const half=Math.max((high-low)/2,(right-left)/2/this.aspect)*(this.whole&&this.aspect>=1?1.05:1.01)/this.zoomLevel;
     const center=new THREE.Vector3().addScaledVector(this.right,(left+right)/2).addScaledVector(this.up,(low+high)/2).add(this.pan);
     return {center,half};
   }
