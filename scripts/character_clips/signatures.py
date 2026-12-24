@@ -890,7 +890,7 @@ def pip_desk(p, t):
 
 
 def chats(character, lift=0.0, swing=0.4, chatter=1.0):
-    """Register a way to talk, at the table and standing: change(pose, t), looping after 12 s."""
+    """Register a way to talk, at the table, standing and on the sofa: change(pose, t), looping after 12 s."""
 
     def register(change):
         def pose_at(t):
@@ -920,8 +920,21 @@ def chats(character, lift=0.0, swing=0.4, chatter=1.0):
                 pose[f"toe.{side}"] = toe
             return pose
 
+        def lounging(t):
+            """And with a neighbour on the sofa. The gaze turns the head, so the clip only leans in."""
+            pose = on_sofa(t)
+            legs = {key: value for key, value in pose.items() if key.startswith(("foot", "toe", "pitch", "knee"))}
+            settled = pose["move"]
+            eager = curve(t, [(0.2, 0), (1.0, 1), (4.0, 0.8), (4.8, 0), (6.6, 0), (7.4, 1), (10.4, 0.8), (11.4, 0)], IDLE)
+            nudge(pose, "spine", (4 * eager, 0, 0))
+            nudge(pose, "chest", (5 * eager, 0, 0))
+            nudge(pose, "head", (-3 - 0.6 * lift - 5 * eager + 2.4 * wave(t, 0.4) * chatter, 0, 0))
+            change(pose, t)
+            return pose | legs | {"move": blend(settled, pose["move"], 0.4)}
+
         clip(f"chat_{character}", IDLE, enter="chat_in", exit="chat_out")(pose_at)
         clip(f"talk_{character}", IDLE)(standing)
+        clip(f"gossip_{character}", IDLE, loose=0.0, enter="rest_in", exit="rest_out")(lounging)
         ways_in_and_out(f"chat_{{}}_{character}", pose_at)
         return change
 

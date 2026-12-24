@@ -522,6 +522,14 @@ def explain(p, t):
     return beats, max(left, right)
 
 
+@clip("gossip", 8.0, loose=0.0, enter="rest_in", exit="rest_out")
+def gossip(t):
+    """Talking to a neighbour on the sofa."""
+    p = on_sofa(t)
+    explain(p, t)
+    return p
+
+
 @clip("inspect", 10.0, loose=0.0, props=["tablet"])
 def inspect(t, looks=1.0, tilt=1.0):
     """Swipes through pages, leans in on a find, looks around, taps to note it.
