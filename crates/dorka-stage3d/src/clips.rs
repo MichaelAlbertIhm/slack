@@ -50,7 +50,7 @@ pub(crate) fn seated(name: &str, share: f32) -> f32 {
     let mut words = name.split('_');
     if !matches!(
         words.next(),
-        Some("desk" | "chat" | "listen" | "rest" | "nap")
+        Some("desk" | "chat" | "listen" | "rest" | "gossip" | "nap")
     ) {
         return 0.;
     }
@@ -167,6 +167,7 @@ impl ClipSet {
             "nap" => "offline",
             "desk" => "work",
             "carry" => "walk",
+            "gossip" => "rest",
             _ => "idle",
         };
         let state = [name, fallback, "idle"]

@@ -50,7 +50,7 @@ impl Face {
             "idle" | "walk" | "rest" => (0.3, 0., 0.),
             "wait" => (0., 0., 0.25),
             "work" | "desk" | "inspect" => (0., 0., 0.12),
-            "talk" | "chat" | "play" => (0.8, 0., 0.),
+            "talk" | "chat" | "gossip" | "play" => (0.8, 0., 0.),
             "listen" => (0.45, 0., 0.),
             "carry" => (0.5, 0., 0.),
             "greet" | "clap" | "deliver" | "success" => (1., 0., 0.),
@@ -58,7 +58,7 @@ impl Face {
             "offline" | "nap" => (0., 0., 0.95),
             _ => (0., 0., 0.),
         };
-        let speaking = !still && matches!(clip, "talk" | "chat" | "deliver");
+        let speaking = !still && matches!(clip, "talk" | "chat" | "gossip" | "deliver");
         let t = self.clock;
         let open = if speaking {
             (0.45 + 0.35 * (t * 17.).sin() + 0.3 * (t * 7.3).sin()).clamp(0., 1.)

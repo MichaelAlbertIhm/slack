@@ -12,7 +12,7 @@ fn sign(clip: &str, time: f32) -> Option<Sign> {
     match clip {
         "blocked" => Some(Sign::Alert),
         "nap" | "offline" => Some(Sign::Sleep),
-        "talk" | "chat" => Some(Sign::Talk((time / 0.35) as usize % 3 + 1)),
+        "talk" | "chat" | "gossip" => Some(Sign::Talk((time / 0.35) as usize % 3 + 1)),
         _ => None,
     }
 }

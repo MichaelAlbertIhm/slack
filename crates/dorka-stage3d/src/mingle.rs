@@ -1,10 +1,17 @@
-//! What people do with each other: they take turns to talk at a table, look at who speaks, and
-//! wave to a passer-by or applaud a success. A port of `mingle` and `listener` in `apps/dorka-web/src/world3d/open.ts`.
+//! What people do with each other: they take turns to talk at a table, tell stories on the sofa,
+//! look at who speaks, and wave to a passer-by or applaud a success. A port of
+//! `apps/dorka-web/src/world3d/social.ts`.
 use crate::{face::Seeded, stage::Placement};
 use std::collections::HashMap;
 
 /// Seconds that one person speaks at a table.
 const TURN: (f32, f32) = (11., 14.);
+/// Seconds of one story on the sofa, how many there are in a row, and seconds of quiet afterwards.
+const STORY: f32 = 12.;
+const STORIES: usize = 3;
+const QUIET: f32 = 30.;
+/// How far a storyteller looks for a listener, in metres.
+const NEIGHBOUR: f32 = 7.;
 /// How near somebody has to pass, and the seconds of a wave and between two of them.
 const REACH: f32 = 3.4;
 const WAVE: f32 = 1.8;
@@ -33,6 +40,8 @@ pub(crate) struct Mingle {
     random: Seeded,
     /// Who speaks in a room, and until when.
     speakers: HashMap<String, (String, f32)>,
+    /// Who tells a story on the sofa, if anyone, until when, and the stories so far.
+    story: (Option<String>, f32, usize),
     /// The last one of every worker.
     signs: HashMap<String, Sign>,
 }
@@ -42,6 +51,7 @@ impl Default for Mingle {
             clock: 0.,
             random: Seeded::new("mingle"),
             speakers: HashMap::new(),
+            story: (None, 20., 0),
             signs: HashMap::new(),
         }
     }
@@ -87,6 +97,8 @@ impl Mingle {
             }
         }
 
+        self.tell_stories(cast);
+
         let place = |p: &Placement| (p.id.clone(), p.x, p.z);
         let walkers: Vec<_> = cast.iter().filter(|p| p.speed > 0.).map(place).collect();
         let heroes: Vec<_> = cast.iter().filter(|p| cheering(&p.id)).map(place).collect();
@@ -127,5 +139,44 @@ impl Mingle {
                 }
             }
         }
+    }
+
+    /// Now and then those who rest on the sofa talk to each other.
+    fn tell_stories(&mut self, cast: &mut [Placement]) {
+        let now = self.clock;
+        let resting = |p: &Placement| p.clip == "rest" && p.speed == 0.;
+        let sofa: Vec<usize> = (0..cast.len()).filter(|&i| resting(&cast[i])).collect();
+        if sofa.len() < 2 {
+            self.story = (None, now + QUIET / 2., 0);
+            return;
+        }
+        let (teller, until, turns) = &self.story;
+        let seat = |id: &String| sofa.iter().position(|&i| cast[i].id == *id);
+        let mut at = teller.as_ref().and_then(seat);
+        if now > *until || teller.is_some() && at.is_none() {
+            let turns = turns + 1;
+            at = (turns <= STORIES).then(|| match at {
+                Some(at) => (at + 1) % sofa.len(),
+                None => (self.random.next() * sofa.len() as f32) as usize % sofa.len(),
+            });
+            self.story = match at {
+                Some(at) => (Some(cast[sofa[at]].id.clone()), now + STORY, turns),
+                None => (None, now + QUIET * (0.7 + self.random.next() * 0.6), 0),
+            };
+        }
+        let Some(teller) = at.map(|at| sofa[at]) else {
+            return;
+        };
+        let (x, z) = (cast[teller].x, cast[teller].z);
+        for &i in sofa.iter().filter(|&&i| i != teller) {
+            cast[i].look = Some((x, z));
+        }
+        let far = |p: &(f32, f32)| (p.0 - x).hypot(p.1 - z);
+        let others = cast.iter().enumerate().filter(|(i, _)| *i != teller);
+        let nearest = others
+            .map(|(_, p)| (p.x, p.z))
+            .min_by(|a, b| far(a).total_cmp(&far(b)));
+        cast[teller].look = nearest.filter(|p| far(p) < NEIGHBOUR);
+        cast[teller].clip = "gossip";
     }
 }

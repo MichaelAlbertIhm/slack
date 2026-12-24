@@ -12,7 +12,7 @@ fn freedom(clip: &str) -> f32 {
         "idle" => 0.7,
         "wait" => 0.8,
         "offline" | "nap" => 0.,
-        "talk" | "chat" => 0.75,
+        "talk" | "chat" | "gossip" => 0.75,
         "rest" => 0.6,
         "deliver" => 0.5,
         "blocked" => 0.35,

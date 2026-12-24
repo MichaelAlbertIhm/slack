@@ -305,6 +305,45 @@ fn people_take_turns_to_talk_and_wave_once_to_a_passer_by() {
 }
 
 #[test]
+fn people_on_the_sofa_tell_stories_in_turn_and_then_rest() {
+    let mut mingle = mingle::Mingle::default();
+    let sofa: Vec<_> = ["a", "b", "c"]
+        .into_iter()
+        .enumerate()
+        .map(|(i, id)| Placement {
+            id: id.into(),
+            room: "lounge".into(),
+            ..worker("rest", i as f32, 0.)
+        })
+        .collect();
+    let (mut tellers, mut quiet) = (vec![], 0);
+    for _ in 0..1000 {
+        let mut cast = sofa.clone();
+        mingle.update(0.1, &mut cast, |_| false, |_| false);
+        let telling: Vec<_> = (0..3).filter(|&i| cast[i].clip == "gossip").collect();
+        let Some(&teller) = telling.first() else {
+            quiet += 1;
+            continue;
+        };
+        assert_eq!(telling.len(), 1);
+        for (i, p) in cast.iter().enumerate() {
+            assert!(p.look.is_some() && (i == teller || p.look == Some((teller as f32, 0.))));
+        }
+        if tellers.last() != Some(&teller) {
+            tellers.push(teller);
+        }
+    }
+    assert!(tellers.len() >= 3 && tellers[0] != tellers[1] && tellers[1] != tellers[2]);
+    assert!((400..=700).contains(&quiet), "{quiet}");
+    // Nobody talks to an empty sofa.
+    for _ in 0..600 {
+        let mut cast = sofa[..1].to_vec();
+        mingle.update(0.1, &mut cast, |_| false, |_| false);
+        assert_eq!(cast[0].clip, "rest");
+    }
+}
+
+#[test]
 fn talking_changes_to_listening_without_standing_up() {
     let clips = library().clips;
     let mut animator = Animator::new("nobody", 0.3);
