@@ -49,12 +49,36 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   const workroom=createWorkroom({reducedMotion:still}),{rig,effects}=workroom;
   const library=new AssetLibrary({characters,clips,manifest:Object.values(manifests)[0]});
   const navigation=new Navigation(),input=new AbortController();
-  let cast=new Map<string,CastMember>(),dust=0,sparkle=0;
+  let cast=new Map<string,CastMember>(),dust=0,sparkle=0,room='';
+  /** The zone each worker was last sent to, and those who must stand up first. */
+  const sent=new Map<string,string>(),held=new Set<string>();
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   const place=(a:NavActor):Placement=>{
     const {x,z,heading,state}=navigation.pose(a),walking=!still&&state==='walking';
     // Workers turn to the viewer when they stop.
     return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?CELL/STEP_SECONDS:0};
+  };
+  const route=()=>{
+    held.clear();
+    navigation.sync(room,[...cast.values()].map(({id,zone})=>{
+      const before=sent.get(id);
+      if(before!==undefined&&before!==zone&&stage.leaving(id)){held.add(id);return {id,zone:before};}
+      sent.set(id,zone);
+      return {id,zone};
+    }));
+  };
+  /** People who talk look at the person next to them. */
+  const listener=(id:string)=>{
+    const clip=cast.get(id)?.clip,self=actor(id);
+    if(!self||clip!=='talk'&&clip!=='deliver')return null;
+    const at=place(self);
+    let best:Placement|null=null,nearest=7;
+    for(const other of navigation.actors){
+      if(other===self)continue;
+      const there=place(other),distance=Math.hypot(there.x-at.x,there.z-at.z);
+      if(distance<nearest){nearest=distance;best=there;}
+    }
+    return best;
   };
   /** Reduced motion shows workers at their destination without the walk. */
   const settle=()=>{for(let i=0;i<400&&navigation.actors.some(a=>a.cell!==a.goal);i++)navigation.tick(STEP_SECONDS/2);};
@@ -75,20 +99,29 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   let stage:Stage;
   try{
     stage=new Stage({canvas,library,portrait,...options,room:workroom,rig,
-      tick:seconds=>{if(!still)navigation.tick(seconds);decorate(seconds);},
+      tick:seconds=>{
+        if([...held].some(id=>!stage.leaving(id)))route();
+        if(!still)navigation.tick(seconds);
+        decorate(seconds);
+      },
+      gaze:listener,
       locate:id=>place(actor(id)!)});
   }catch(error){workroom.dispose();throw error;}
   controls(canvas,rig,input.signal);
   return {
-    sync(room:string,members:readonly CastMember[]){
-      navigation.sync(room,members.map(({id,zone})=>({id,zone})));
-      if(still)settle();
+    sync(roomId:string,members:readonly CastMember[]){
+      if(roomId!==room){sent.clear();room=roomId;}
       for(const {id,clip} of members){
         const before=cast.get(id);
         if(before&&before.clip!=='success'&&clip==='success')effects.success(place(actor(id)!));
       }
-      for(const id of cast.keys())if(!actor(id))effects.clearRing(id);
-      cast=new Map(members.map(member=>[member.id,member]));
+      const next=new Map(members.map(member=>[member.id,member]));
+      for(const id of cast.keys())if(!next.has(id)){effects.clearRing(id);sent.delete(id);}
+      cast=next;
+      // Clips first: whoever has to stand up does so before the walk.
+      stage.sync(members.filter(member=>actor(member.id)));
+      route();
+      if(still)settle();
       // More workers than walkable starting cells cannot be placed; the list still names them.
       stage.sync(members.filter(member=>actor(member.id)));
     },

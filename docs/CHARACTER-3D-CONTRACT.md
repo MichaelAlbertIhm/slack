@@ -66,22 +66,43 @@ root
 {"version":1,"clips":{
   "walk":{"loop":true,"speed":1.9},
   "work":{"loop":true,"props":["laptop"]},
+  "sit":{"loop":false},
+  "stand":{"loop":false},
+  "read":{"loop":true,"enter":"sit","exit":"stand"},
   "success":{"loop":false}
 }}
 ```
 
 `speed` is the ground speed in m/s at playback rate 1, for a 1.6 m character. The actor crosses one 1.6 m cell in 0.48 s, which is 1.9 m/s in unscaled model space.
 
+`enter` and `exit` name one-shots around a loop, such as sitting down and standing up. **[checked]** `enter` ends on the first pose of the loop, which then starts at its first frame. `exit` starts from any point of the loop with a 0.12 s blend. The props of the loop stay visible in both. A worker finishes `exit` before walking away, so keep it under 1 s.
+
+A clip named `<clip>_<character id>`, such as `walk_pip`, replaces `<clip>` for that character. Its `clips.json` entry only needs the fields that differ. Keep `clips.glb` under 1.2 MB. **[checked]**
+
+When a state begins on screen its loop starts at the first frame, so put the readable part first. Only `idle`, and whatever plays when the view opens, start at a random phase.
+
 ## Materials and faces
 
 - Base colour comes from the material `baseColorFactor`, optionally multiplied by vertex colours (`COLOR_0`). **No textures.** **[checked]**
-- The engine replaces materials with a toon ramp and adds the dark outline. Do not model an outline. A material whose name starts with `flat_` is drawn unlit (eyes, screens). One whose name ends with `_noline` gets no outline.
+- The engine replaces materials with cel shading and adds the outline, a dark version of the surface colour. Do not model an outline, and do not paint shadows or highlights into vertex colours: use the plain lit colour.
+- The start of the material name picks the shading:
+
+  | Prefix | For | Shading |
+  | --- | --- | --- |
+  | `face_` | The face | Almost no shade, takes no cast shadow |
+  | `skin_` | Hands, neck, legs | Warm shade |
+  | `hair_` | Hair, brows, fur | Purple shade, highlight band |
+  | `flat_` | Eyes, mouth, screens | Unlit, no outline |
+  | any other | Clothes and props | Cool shade |
+
+  A name that ends with `_noline` gets no outline.
+- The engine turns `neck` and `head` a little on top of every clip: glances, and towards a listener while talking.
 - Optional morph targets, driven by the engine: `blink`, `mouthOpen`, `smile`, `frown`.
 - A mesh node named `prop_<name>` (for example `prop_laptop`) is hidden unless the current clip lists `<name>` in `props`. Parent it to the bone that carries it. In use: `prop_laptop` (work), `prop_tablet` (inspect), `prop_parcel` (deliver).
 
 ## Budgets per character **[checked]**
 
-At most 12,000 triangles, 6 materials and 700 KB. The stage must hold 20 characters on a phone.
+At most 24,000 triangles, 6 materials and 1.2 MB. Use less where it looks the same: the outline and shadow draw each triangle again. The stage must hold 20 characters on a phone.
 
 ## State mapping
 

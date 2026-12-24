@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import {Animator} from '../src/world3d/engine/animator.ts';
 import {resolveClip} from '../src/world3d/engine/contract.ts';
 import {AssetLibrary} from '../src/world3d/engine/library.ts';
+import {Gaze} from '../src/world3d/engine/gaze.ts';
 import {fitClip,readRig} from '../src/world3d/engine/rig.ts';
 import {Springs} from '../src/world3d/engine/springs.ts';
 import {workerStatus} from '../src/world3d/engine/status.ts';
 import {outline,stylize} from '../src/world3d/engine/toon.ts';
 import {character,clipScene,clips,glb,joints,manifest,skeleton} from './world3d/stand-in.mjs';
-import {check,parse} from './world3d/validate-3d-assets.mjs';
+import {check,checkManifest,parse} from './world3d/validate-3d-assets.mjs';
 
 const set=()=>new Map(clips().map(clip=>[clip.name,{clip,info:manifest.clips[clip.name]}]));
 const actor=()=>{const scene=clipScene();return {scene,animator:new Animator(scene,set())};};
@@ -79,6 +80,83 @@ test('reduced motion shows the pose of each state without movement',()=>{
   assert.ok(pose.angleTo(arm.quaternion)<1e-6);
   animator.play('success');
   assert.equal(animator.current,'idle');
+});
+const seated=()=>{
+  const map=set(),scene=clipScene(),{clip}=map.get('success');
+  for(const name of ['sit','stand']){
+    const copy=clip.clone();copy.name=name;
+    map.set(name,{clip:copy,info:{loop:false}});
+  }
+  map.get('work').info={...map.get('work').info,enter:'sit',exit:'stand'};
+  return {scene,animator:new Animator(scene,map,0.5)};
+};
+const until=(animator,name)=>{for(let i=0;i<300;i++){if(animator.current===name)return;animator.update(1/60);}assert.fail(`${name} never came, still ${animator.current}`);};
+test('a state plays its enter clip, its loop from the start, and its exit clip',()=>{
+  const {animator}=seated();
+  animator.play('idle');animator.update(0.5);
+  animator.play('work');
+  assert.equal(animator.current,'sit');
+  assert.deepEqual(animator.props,['laptop']);
+  until(animator,'work');
+  assert.equal(animator.layers.at(-1).action.time,0);
+  animator.update(1);
+  animator.play('talk');
+  assert.equal(animator.current,'stand');
+  assert.equal(animator.leaving,true);
+  assert.deepEqual(animator.props,['laptop']);
+  animator.play('inspect');
+  until(animator,'inspect');
+  assert.equal(animator.leaving,false);
+  assert.deepEqual(animator.props,[]);
+});
+test('a body that already moves skips the exit clip, and changes of mind keep the pose smooth',()=>{
+  const {animator}=seated();
+  animator.play('work');animator.update(0.1);
+  assert.equal(animator.current,'work','a worker already at work does not sit down again');
+  animator.play('idle');
+  assert.equal(animator.leaving,true);
+  animator.play('walk',true);
+  assert.equal(animator.current,'walk');
+  assert.equal(animator.leaving,false);
+
+  const {scene,animator:busy}=seated(),arm=scene.getObjectByName('leftUpperArm'),before=new THREE.Quaternion();
+  busy.play('idle');busy.update(0);
+  let largest=0;
+  for(let frame=0;frame<900;frame++){
+    if(frame%5===0)busy.play(['work','idle','talk','work','success'][frame/5%5],frame%3===0);
+    before.copy(arm.quaternion);busy.update(1/60);
+    largest=Math.max(largest,before.angleTo(arm.quaternion));
+    assert.ok(Math.abs(weights(busy).reduce((a,b)=>a+b,0)-1)<1e-6);
+  }
+  assert.ok(largest<0.5,`pose jumped ${largest} rad in one frame`);
+});
+test('the head turns towards a listener on top of the clip, without drifting',()=>{
+  const {scene,animator}=actor(),head=scene.getObjectByName('head'),gaze=new Gaze(scene,()=>0.5);
+  const facing=new THREE.Vector3(),q=new THREE.Quaternion();
+  const run=target=>{
+    for(let i=0;i<180;i++){gaze.release();animator.update(1/60);gaze.update(1/60,'talk',scene,target);}
+    scene.updateMatrixWorld(true);
+    return facing.set(0,0,1).applyQuaternion(head.getWorldQuaternion(q)).x;
+  };
+  animator.play('talk');
+  assert.ok(run({x:5,z:5})>0.5,'left is +X');
+  assert.ok(run({x:-5,z:5})<-0.5);
+  assert.ok(Math.abs(run({x:0,z:-5}))<0.2,'does not look behind its back');
+});
+test('a signature clip replaces the shared one for its character only',async()=>{
+  const waddle=clips()[1].clone();waddle.name='walk_pip';waddle.duration=0.4;
+  const body=url(await glb(character())),motion=url(await glb(clipScene(),[waddle,...clips()]));
+  const library=new AssetLibrary({characters:{pip:body,sora:body},clips:motion,manifest:{version:1,clips:{...manifest.clips,walk_pip:{loop:true,speed:1.2}}}});
+  const [pip,sora]=await Promise.all([library.character('pip'),library.character('sora')]);
+  assert.equal(pip.clips.get('walk').info.speed,1.2);
+  assert.equal(pip.clips.has('walk_pip'),false);
+  assert.equal(sora.clips.get('walk').info.speed,1.9);
+});
+test('clips.json may only name one-shots around loops',()=>{
+  const names=Object.keys(manifest.clips);
+  assert.deepEqual(checkManifest(manifest,names),[]);
+  const broken={version:1,clips:{...manifest.clips,work:{loop:true,enter:'talk',exit:'nope'}}};
+  assert.deepEqual(checkManifest(broken,names),['enter of work must name a one-shot','exit of work must name a one-shot']);
 });
 test('walk rate follows ground speed',()=>{
   const {animator}=actor();

@@ -1,24 +1,70 @@
-import {BackSide,BufferAttribute,Color,DataTexture,Mesh,MeshBasicMaterial,MeshStandardMaterial,MeshToonMaterial,NearestFilter,RedFormat,SkinnedMesh} from 'three';
+import {BackSide,BufferAttribute,Color,Mesh,MeshBasicMaterial,MeshStandardMaterial,MeshToonMaterial,SkinnedMesh} from 'three';
 import type {BufferGeometry,Material,Object3D} from 'three';
 
-const INK='#17141d';
 const FLAT='flat_',NO_LINE='_noline',INK_NODE='ink';
 
-// Three flat bands of light, like the painted 2D cast.
-const ramp=new DataTexture(new Uint8Array([105,175,255,255]),4,1,RedFormat);
-ramp.minFilter=ramp.magFilter=NearestFilter;
-ramp.needsUpdate=true;
+/**
+ * Cel shading in two tones. The lit tone is the artist's colour, whatever the room lights do;
+ * the shade tone is derived from it. Only the direction and shadow map of the first
+ * directional light are used. Material names choose the variant, see the contract.
+ */
+type Surface={shade:string;saturate:number;edge:[number,number];cast:number;shine:number;rim:number};
+const SURFACES:[prefix:string,surface:Surface][]=[
+  // Faces ignore cast shadows: a fringe would leave the whole face dark.
+  ['face_',{shade:'#f3b8ad',saturate:1.1,edge:[0.16,0.34],cast:0,shine:0,rim:0.1}],
+  ['skin_',{shade:'#e8a59c',saturate:1.1,edge:[0.4,0.5],cast:0.8,shine:0,rim:0.12}],
+  ['hair_',{shade:'#a585b8',saturate:1.15,edge:[0.44,0.5],cast:0.75,shine:0.5,rim:0.2}],
+  ['',{shade:'#a08cbc',saturate:1.12,edge:[0.44,0.5],cast:0.9,shine:0,rim:0.2}]
+];
+const cel=/* glsl */`
+  vec3 celLight=directionalLights[0].direction;
+  float celFacing=dot(normal,celLight)*0.5+0.5;
+  float celLit=smoothstep(CEL_EDGE.x,CEL_EDGE.y,celFacing);
+  #if CEL_CAST > 0
+    celLit*=1.0-float(CEL_CAST)*0.01*(1.0-smoothstep(0.25,0.75,getShadowMask()));
+  #endif
+  vec3 celBase=diffuseColor.rgb;
+  float celGrey=dot(celBase,vec3(0.2126,0.7152,0.0722));
+  vec3 celShade=max(vec3(0.0),mix(vec3(celGrey),celBase,CEL_SATURATE))*celTint;
+  vec3 celView=normalize(vViewPosition);
+  // A light edge on the lit upper side lifts the figure off the floor.
+  float celRim=smoothstep(0.62,0.72,1.0-max(0.0,dot(normal,celView)))*smoothstep(0.1,0.5,normal.y);
+  // Hair shine is a band across the crown that stays put while the camera or head moves a little.
+  float celBand=CEL_SHINE*smoothstep(0.955,0.975,dot(normal,normalize(celLight+celView*1.2)));
+  vec3 outgoingLight=mix(celShade,celBase,celLit)+(celBase*0.7+0.06)*(celRim*CEL_RIM+celBand*celLit);
+`;
+function shade(material:MeshToonMaterial,surface:Surface){
+  const {edge,cast,saturate,shine,rim}=surface,tint={value:new Color(surface.shade)};
+  // Defines are part of three's program key, so each surface kind gets its own program.
+  material.defines={...material.defines,CEL_EDGE:`vec2(${edge.map(v=>v.toFixed(3)).join()})`,CEL_CAST:Math.round(cast*100),
+    CEL_SATURATE:saturate.toFixed(3),CEL_SHINE:shine.toFixed(3),CEL_RIM:rim.toFixed(3)};
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.celTint=tint;
+    const from=shader.fragmentShader.indexOf('#include <lights_toon_fragment>'),to=shader.fragmentShader.indexOf('#include <opaque_fragment>');
+    shader.fragmentShader=(shader.fragmentShader.slice(0,from)+cel+shader.fragmentShader.slice(to))
+      .replace('#include <shadowmap_pars_fragment>','#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\nuniform vec3 celTint;');
+  };
+}
 
 /** Outline thickness in model units, shared by all actors. The stage keeps it visible at every zoom. */
 export const inkWidth={value:0.012};
-const ink=new MeshBasicMaterial({color:INK,side:BackSide});
-ink.onBeforeCompile=shader=>{
-  shader.uniforms.inkWidth=inkWidth;
-  shader.vertexShader=shader.vertexShader
-    .replace('#include <common>','#include <common>\nattribute vec3 inkNormal;\nuniform float inkWidth;')
-    // Before skinning, so the shell follows the pose.
-    .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed += inkNormal * inkWidth;');
-};
+const INK=new Color('#1d1424');
+/** Lines take a dark version of the colour they enclose, as in the painted cast. */
+function inkFor(source:Material&{color?:Color}){
+  const ink=new MeshBasicMaterial({color:source.color??INK,vertexColors:source.vertexColors,side:BackSide,toneMapped:false});
+  ink.onBeforeCompile=shader=>{
+    shader.uniforms.inkWidth=inkWidth;
+    shader.uniforms.inkColor={value:INK};
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nattribute vec3 inkNormal;\nuniform float inkWidth;')
+      // Before skinning, so the shell follows the pose.
+      .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed += inkNormal * inkWidth;');
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>','#include <common>\nuniform vec3 inkColor;')
+      .replace('#include <opaque_fragment>','outgoingLight=mix(inkColor,outgoingLight*outgoingLight*0.35,0.5);\n#include <opaque_fragment>');
+  };
+  return ink;
+}
 
 /** Averages normals over vertices in one place. Without this the shell splits open at hard edges. */
 export function addInkNormals(geometry:BufferGeometry){
@@ -44,14 +90,23 @@ function convert(material:Material):Material{
   const source=material as MeshStandardMaterial;
   const options={name:material.name,color:source.color??new Color('#ffffff'),vertexColors:material.vertexColors,
     side:material.side,transparent:material.transparent,opacity:material.opacity};
-  return material.name.startsWith(FLAT)?new MeshBasicMaterial({...options,toneMapped:false}):new MeshToonMaterial({...options,gradientMap:ramp});
+  if(material.name.startsWith(FLAT))return new MeshBasicMaterial({...options,toneMapped:false});
+  const toon=new MeshToonMaterial({...options,toneMapped:false});
+  shade(toon,SURFACES.find(([prefix])=>material.name.startsWith(prefix))![1]);
+  return toon;
 }
+const inks=new WeakMap<Material,Material>();
 /** Once per loaded character: swaps PBR materials for the toon look and prepares outline normals. */
 export function stylize(root:Object3D){
   const converted=new Map<Material,Material>();
   const swap=(material:Material)=>{
     let next=converted.get(material);
-    if(!next){next=convert(material);converted.set(material,next);material.dispose();}
+    if(!next){
+      next=convert(material);
+      if(!material.name.startsWith(FLAT)&&!material.name.endsWith(NO_LINE))inks.set(next,inkFor(next as MeshToonMaterial));
+      converted.set(material,next);
+      material.dispose();
+    }
     return next;
   };
   root.traverse(node=>{
@@ -62,15 +117,15 @@ export function stylize(root:Object3D){
     node.frustumCulled=false;
     addInkNormals(node.geometry);
   });
-  return [...converted.values()];
+  return [...converted.values()].flatMap(material=>[material,inks.get(material)??[]].flat());
 }
 /** Once per actor: adds an inverted shell that shares geometry, skeleton and morph weights with its mesh. */
 export function outline(root:Object3D){
   const meshes:Mesh[]=[];
   root.traverse(node=>{if(node instanceof Mesh)meshes.push(node);});
   for(const mesh of meshes){
-    const name=(Array.isArray(mesh.material)?mesh.material[0]:mesh.material).name;
-    if(name.startsWith(FLAT)||name.endsWith(NO_LINE))continue;
+    const ink=inks.get([mesh.material].flat()[0]);
+    if(!ink)continue;
     const shell=mesh instanceof SkinnedMesh?new SkinnedMesh(mesh.geometry,ink):new Mesh(mesh.geometry,ink);
     if(shell instanceof SkinnedMesh)shell.bind((mesh as SkinnedMesh).skeleton,(mesh as SkinnedMesh).bindMatrix);
     shell.morphTargetInfluences=mesh.morphTargetInfluences;

@@ -2,6 +2,7 @@ import {Box3,Frustum,Matrix4,Mesh,NeutralToneMapping,PCFShadowMap,Raycaster,Scen
 import type {Camera,Object3D} from 'three';
 import {Actor} from './actor.ts';
 import type {Placement,Portrait} from './actor.ts';
+import type {Ground} from './gaze.ts';
 import {ACTOR_SCALE} from './contract.ts';
 import type {AssetLibrary} from './library.ts';
 import {inkWidth} from './toon.ts';
@@ -16,6 +17,8 @@ export type StageOptions={
   library:AssetLibrary;
   /** Called every frame for every actor, after `tick`. */
   locate:(id:string)=>Placement;
+  /** What an actor looks at. Null leaves it to glance around. */
+  gaze?:(id:string)=>Ground|null;
   /** Advances whatever `locate` reads, such as the navigation grid. */
   tick?:(seconds:number)=>void;
   portrait?:(character:string)=>Portrait;
@@ -108,6 +111,8 @@ export class Stage {
     if(element)this.labels.set(id,element);
     else this.labels.delete(id);
   }
+  /** True while an actor finishes its state on the spot, such as standing up. Keep it in place. */
+  leaving(id:string){return !!this.actors.get(id)?.leaving;}
   setReducedMotion(still:boolean){
     this.still=still;
     for(const actor of this.actors.values())actor.freeze(still);
@@ -118,7 +123,10 @@ export class Stage {
   /** Advances and draws one frame. */
   step(seconds:number){
     this.options.tick?.(seconds);
-    for(const [id,actor] of this.actors)actor.move(this.options.locate(id),seconds);
+    for(const [id,actor] of this.actors){
+      actor.move(this.options.locate(id),seconds);
+      actor.look(this.options.gaze?.(id)??null);
+    }
     this.room.update(seconds);
     const {camera}=this.rig;
     camera.updateMatrixWorld();

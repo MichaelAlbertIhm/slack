@@ -1,8 +1,10 @@
-import {Group,Object3D,SRGBColorSpace,Sprite,SpriteMaterial,TextureLoader} from 'three';
+import {Group,Mesh,Object3D,PlaneGeometry,ShaderMaterial,SRGBColorSpace,Sprite,SpriteMaterial,TextureLoader} from 'three';
 import {Animator} from './animator.ts';
 import {ACTOR_SCALE,NOMINAL_HEIGHT,PROP_PREFIX,SPRING_PREFIX} from './contract.ts';
 import {Face} from './face.ts';
 import type {CharacterModel} from './library.ts';
+import {Gaze} from './gaze.ts';
+import type {Ground} from './gaze.ts';
 import {Springs} from './springs.ts';
 import {outline} from './toon.ts';
 
@@ -10,6 +12,12 @@ import {outline} from './toon.ts';
 export type Placement={x:number;z:number;heading:number;speed:number};
 export type Portrait={url:string;x?:number;y?:number;size?:number};
 const TURN_RATE=11,TELEPORT=1.5;
+
+// A soft dark spot that ties the feet to the floor, whichever way the key light falls.
+const spotShape=new PlaneGeometry(1.15,0.95).rotateX(-Math.PI/2);
+const spotMaterial=new ShaderMaterial({transparent:true,depthWrite:false,
+  vertexShader:'varying vec2 vAt;void main(){vAt=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec2 vAt;void main(){float d=1.-smoothstep(.15,1.,length(vAt));gl_FragColor=vec4(.02,.03,.09,d*.5);}'});
 
 function seeded(text:string){
   let state=2166136261;
@@ -27,10 +35,11 @@ export class Actor {
   height=NOMINAL_HEIGHT*ACTOR_SCALE;
   private clip='idle';
   private speed=0;
+  private target:Ground|null=null;
   private placed=false;
   private still=false;
   private readonly random:()=>number;
-  private body?:{animator:Animator;springs:Springs;face:Face;props:Map<string,Object3D>;scale:number};
+  private body?:{animator:Animator;springs:Springs;face:Face;gaze:Gaze;props:Map<string,Object3D>;scale:number};
   private card?:Sprite;
   private time=0;
 
@@ -38,6 +47,9 @@ export class Actor {
     this.id=id;this.character=character;
     this.random=seeded(id);
     this.group.scale.setScalar(ACTOR_SCALE);
+    const spot=new Mesh(spotShape,spotMaterial);
+    spot.position.y=0.012;spot.renderOrder=3;
+    this.group.add(spot);
   }
   get playing(){return this.body?.animator.current??'';}
   wear(model:CharacterModel){
@@ -49,7 +61,7 @@ export class Actor {
     });
     const face=new Face(model.scene,this.random);
     outline(model.scene);
-    this.body={animator,springs:new Springs(springs),face,props,scale:ACTOR_SCALE*model.height/NOMINAL_HEIGHT};
+    this.body={animator,springs:new Springs(springs),face,props,gaze:new Gaze(model.scene,this.random),scale:ACTOR_SCALE*model.height/NOMINAL_HEIGHT};
     this.height=model.height*ACTOR_SCALE;
     this.group.add(model.scene);
     animator.play(this.wanted());
@@ -69,7 +81,14 @@ export class Actor {
     this.card.scale.setScalar(NOMINAL_HEIGHT);
     this.group.add(this.card);
   }
-  play(clip:string){this.clip=clip;}
+  play(clip:string){
+    this.clip=clip;
+    if(this.speed===0)this.body?.animator.play(clip);
+  }
+  /** Still finishing an exit clip, such as standing up. */
+  get leaving(){return !!this.body?.animator.leaving;}
+  /** A point on the floor to look at, or null to look around freely. */
+  look(at:Ground|null){this.target=at;}
   freeze(still:boolean){this.still=still;this.body?.animator.freeze(still);}
 
   move(to:Placement,seconds:number){
@@ -90,12 +109,14 @@ export class Actor {
     if(!body)return;
     body.animator.setWalkSpeed(this.speed,body.scale);
     const before=body.animator.current;
-    body.animator.play(this.wanted());
+    body.gaze.release();
+    body.animator.play(this.wanted(),this.speed>0);
     body.animator.update(seconds);
     if(before!==body.animator.current)this.showProps();
     if(!visible){body.springs.reset();return;}
     body.face.update(seconds,body.animator.current,this.still);
     if(!this.still){
+      body.gaze.update(seconds,body.animator.current,this.group,this.target);
       this.group.updateMatrixWorld(true);
       body.springs.update(seconds);
     }

@@ -16,12 +16,13 @@ export const SKELETON:ReadonlyMap<string,string>=new Map<string,string>([
 ]);
 export const SPRING_PREFIX='spring_';
 export const PROP_PREFIX='prop_';
-export const LIMITS={bones:48,triangles:12000,materials:6,bytes:700*1024,minHeight:1.3,maxHeight:1.9};
+export const LIMITS={bones:48,triangles:24000,materials:6,bytes:1200*1024,minHeight:1.3,maxHeight:1.9};
 
 export const requiredClips=['idle','walk','work','talk','inspect','blocked','success'] as const;
 export const clipFallback={wait:'idle',deliver:'talk',offline:'idle'} as const;
 export type ClipName=typeof requiredClips[number]|keyof typeof clipFallback;
-export type ClipInfo={loop:boolean;speed?:number;props?:string[]};
+/** `enter` and `exit` name one-shot clips around a loop, such as sitting down and standing up. */
+export type ClipInfo={loop:boolean;speed?:number;props?:string[];enter?:string;exit?:string};
 export type ClipManifest={version:number;clips:Record<string,ClipInfo>};
 
 /** The clip to play for a request: itself, its fallback, then idle. */

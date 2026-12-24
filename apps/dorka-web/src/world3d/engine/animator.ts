@@ -7,7 +7,7 @@ export type ClipSet=Map<string,{clip:AnimationClip;info:ClipInfo}>;
 type Layer={name:string;action:AnimationAction;info:ClipInfo;from:number};
 
 const FADE:Record<string,number>={walk:0.18,success:0.14,blocked:0.32};
-const fadeTime=(from:string,to:string)=>FADE[to]??(from==='walk'?0.2:0.28);
+const fadeTime=(from:string,to:string,linked=false)=>linked?0.12:FADE[to]??(from==='walk'?0.2:0.28);
 const smooth=(t:number)=>t*t*(3-2*t);
 
 /**
@@ -20,6 +20,10 @@ export class Animator {
   /** The clip on screen, after fallbacks and finished one-shots. */
   current='';
   props:readonly string[]=[];
+  /** True while an exit clip plays, so the body should stay where it is. */
+  leaving=false;
+  private state='';
+  private queue:string[]=[];
   private readonly clips:ClipSet;
   private readonly phase:number;
   private layers:Layer[]=[];
@@ -37,13 +41,30 @@ export class Animator {
     this.phase=phase;
   }
 
-  play(name:string){
+  /** `cut` skips an exit clip, for a body that is already being moved. */
+  play(name:string,cut=false){
     if(name===this.requested)return;
-    const first=!this.requested;
+    const first=!this.requested,state=resolveClip(name,key=>this.clips.has(key))!,info=this.clips.get(state)!.info;
     this.requested=name;
-    const clip=resolveClip(name,key=>this.clips.has(key))!;
-    // A worker that finished long ago should not celebrate again when the view opens.
-    this.show(first&&!this.clips.get(clip)!.info.loop?'idle':clip,first);
+    const next=this.optional(info.enter)&&!first&&!this.frozen?[info.enter!,state]:[state];
+    if(first||this.frozen){
+      // A worker that finished long ago should not celebrate again when the view opens.
+      this.show(info.loop?state:'idle',first);
+      return;
+    }
+    if(state===this.state&&!this.leaving)return;
+    if(this.leaving&&!cut){this.queue=next;this.state=state;return;}
+    const exit=this.clips.get(this.state)?.info.exit;
+    if(!cut&&this.current===this.state&&this.optional(exit)){
+      this.leaving=true;
+      this.queue=next;
+      const {props}=this;
+      this.show(exit!,false);
+      this.props=props;
+      this.state=state;
+      return;
+    }
+    this.advance(next,false);
   }
   /** Playback rate of the walk clip, to match the feet to the ground speed. */
   setWalkSpeed(speed:number,scale:number){
@@ -67,7 +88,9 @@ export class Animator {
     }
     for(const layer of this.layers)layer.action.setEffectiveTimeScale(layer.name==='walk'?this.rate:1);
     this.mixer.update(seconds);
-    if(!top.info.loop&&top.action.time>=top.action.getClip().duration-fadeTime(top.name,'idle'))this.show('idle',false);
+    if(top.info.loop)return;
+    const linked=this.queue.length>0,next=linked?this.queue:['idle'];
+    if(top.action.time>=top.action.getClip().duration-fadeTime(top.name,next[0],linked))this.advance(next,linked);
   }
   dispose(){
     this.mixer.stopAllAction();
@@ -75,7 +98,18 @@ export class Animator {
     this.layers=[];
   }
 
-  private show(name:string,immediate:boolean){
+  private optional(name:string|undefined){return !!name&&this.clips.has(name);}
+  private advance([name,...rest]:string[],linked:boolean){
+    const state=rest.at(-1)??name;
+    this.leaving=false;
+    this.queue=rest;
+    this.state=state;
+    this.show(name,false,linked);
+    this.props=this.clips.get(state)!.info.props??[];
+  }
+  /** `linked` joins clips made to follow each other with a short fade. */
+  private show(name:string,immediate:boolean,linked=false){
+    if(immediate||this.frozen){this.leaving=false;this.queue=[];this.state=name;}
     if(name===this.current)return;
     const {clip,info}=this.clips.get(name)!;
     const previous=this.current;
@@ -84,21 +118,22 @@ export class Animator {
     for(const layer of this.layers)layer.from=layer.action.getEffectiveWeight();
     const old=this.layers.findIndex(layer=>layer.name===name);
     let layer:Layer;
-    if(old>=0){
-      // Coming back to a clip that is still fading out: carry on from its present time.
+    if(old>=0&&info.loop){
+      // Coming back to a loop that is still fading out: carry on from its present time.
       layer=this.layers.splice(old,1)[0];
-      if(!info.loop)layer.action.reset().play();
     }else{
-      const action=this.mixer.clipAction(clip).reset();
+      // A one-shot starts over, next to its own fading copy, so the pose does not jump back.
+      const action=this.mixer.clipAction(old>=0?clip.clone():clip).reset();
       action.setLoop(info.loop?LoopRepeat:LoopOnce,info.loop?Infinity:1);
       action.clampWhenFinished=!info.loop;
-      if(info.loop&&name!=='walk')action.time=this.phase*clip.duration;
+      // Other loops open with the part that tells the state.
+      if(immediate||name==='idle'&&!linked)action.time=this.phase*clip.duration;
       action.play();
       layer={name,action,info,from:0};
     }
     this.layers.push(layer);
     this.elapsed=0;
-    this.duration=immediate?0:fadeTime(previous,name);
+    this.duration=immediate?0:fadeTime(previous,name,linked);
     this.weigh(this.duration?0:1);
     if(this.frozen)this.hold();
   }

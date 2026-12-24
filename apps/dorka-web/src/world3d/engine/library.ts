@@ -59,8 +59,13 @@ export class AssetLibrary {
     const [gltf,shared]=await Promise.all([bytes(url).then(data=>this.loader.parseAsync(data,'')),this.sharedClips()]);
     const rig=readRig(gltf.scene);
     const clips:ClipSet=new Map();
-    for(const clip of shared?.clips??[])clips.set(clip.name,{clip:fitClip(clip,shared!.rig,rig),info:clipInfo(this.sources.manifest,clip.name)});
-    for(const clip of gltf.animations)clips.set(clip.name,{clip:fitClip(clip,rig,rig),info:clipInfo(this.sources.manifest,clip.name)});
+    const {manifest}=this.sources,own='_'+id;
+    // A signature version such as walk_pip takes the place of walk, for Pip only.
+    for(const clip of [...shared?.clips??[]].sort((a,b)=>+a.name.endsWith(own)-+b.name.endsWith(own))){
+      const name=clip.name.endsWith(own)?clip.name.slice(0,-own.length):clip.name;
+      clips.set(name,{clip:fitClip(clip,shared!.rig,rig),info:{...clipInfo(manifest,name),...manifest?.clips[clip.name]}});
+    }
+    for(const clip of gltf.animations)clips.set(clip.name,{clip:fitClip(clip,rig,rig),info:clipInfo(manifest,clip.name)});
     if(!clips.has('idle'))throw new Error('No idle clip');
     return {scene:gltf.scene,clips,height:rig.height,materials:stylize(gltf.scene)};
   }
