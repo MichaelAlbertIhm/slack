@@ -140,7 +140,13 @@ impl Desktop {
         let faces: Vec<_> = actors
             .iter()
             .map(|(actor, camera, (x, y))| {
-                let (half, tall) = (0.6 * camera.scale, 2.6 * camera.scale);
+                let member = members.iter().find(|m| m["participant_id"] == actor.id);
+                let character =
+                    member.map_or(String::new(), |m| text(&m["profile"], "character_id"));
+                let (half, tall) = (
+                    0.6 * camera.scale,
+                    self.figure(actor, &character) * camera.scale,
+                );
                 (actor.id.clone(), x - half, y - tall, 2. * half, tall * 0.55)
             })
             .collect();
@@ -153,7 +159,10 @@ impl Desktop {
             let s = status(&tasks, &id, &text(a, "role"), self.online);
             let moving = self.online && actor.cell != actor.next;
             // The figure itself is part of the stage. This is where it can be clicked.
-            let (half, tall) = (0.75 * camera.scale, 2.6 * camera.scale);
+            let (half, tall) = (
+                0.75 * camera.scale,
+                self.figure(actor, &text(a, "character_id")) * camera.scale,
+            );
             stage = stage.child(
                 div()
                     .id(SharedString::from(format!("walker-{id}")))
@@ -189,33 +198,42 @@ impl Desktop {
                 + 18.)
                 .min(240.);
             let w = camera.width;
-            let base_x = x - width / 2.;
-            let base_y = y - tall - 26.;
-            // The nearest place that covers no other label and as few faces as possible.
-            let mut pos = (base_x, base_y);
+            // Over the head, beside it, or under the feet: the best of the places that stay
+            // close, cover no other label and as few faces as possible.
+            let top = y - tall;
+            let beside = 0.55 * camera.scale + width / 2. + 4.;
+            let mut places = vec![(0., top - 26., 0.), (0., y + 6., 14.)];
+            for down in [0.1, 0.35, 0.6] {
+                let at = top + tall * down;
+                places.extend([(beside, at, 18.), (-beside, at, 18.)]);
+            }
+            for shift in [0.3, 0.6] {
+                let cost = 40. * shift;
+                places.extend([
+                    (width * shift, top - 26., cost),
+                    (-width * shift, top - 26., cost),
+                ]);
+            }
+            places.extend([(0., top - 53., 45.), (0., y + 33., 60.)]);
+            let mut pos = (x - width / 2., top - 26.);
             let mut least = f32::MAX;
-            for dy in [0., 26., -26., -52., -78., -104., 52.] {
-                for dx in [0., -width * 0.6, width * 0.6] {
-                    let px = (base_x + dx).clamp(6., (w - width - 6.).max(6.));
-                    let py = (base_y + dy).max(58.);
-                    let labels = label_boxes.iter().filter(|(bx, by, bw)| {
-                        px < bx + bw + 3.
-                            && px + width + 3. > *bx
-                            && py < by + 25.
-                            && py + 25. > *by
-                    });
-                    let faces = faces.iter().filter(|(id, bx, by, bw, bh)| {
-                        px < bx + bw && px + width > *bx && py < by + bh && py + 24. > *by
-                            || *id == actor.id && dy > 0. && dx == 0.
-                    });
-                    let cost = labels.count() as f32 * 1000.
-                        + faces.count() as f32 * 90.
-                        + (px - base_x).abs() * 0.7
-                        + (py - base_y).abs();
-                    if cost < least {
-                        least = cost;
-                        pos = (px, py);
-                    }
+            for (right, at, far) in places {
+                let px = (x + right - width / 2.).clamp(6., (w - width - 6.).max(6.));
+                let py = at.max(58.);
+                let labels = label_boxes.iter().filter(|(bx, by, bw)| {
+                    px < bx + bw + 3. && px + width + 3. > *bx && py < by + 25. && py + 25. > *by
+                });
+                let faces = faces.iter().filter(|(id, bx, by, bw, bh)| {
+                    let over = px < bx + bw && px + width > *bx && py < by + bh && py + 24. > *by;
+                    over && *id != actor.id
+                });
+                let cost = labels.count() as f32 * 200.
+                    + faces.count() as f32 * 50.
+                    + far
+                    + (at - py).abs();
+                if cost < least {
+                    least = cost;
+                    pos = (px, py);
                 }
             }
             label_boxes.push((pos.0, pos.1, width));
@@ -228,7 +246,12 @@ impl Desktop {
                     .top(px(pos.1))
                     .w(px(width))
                     .cursor_pointer()
-                    .child(chip(badge, if moving { 0x8ccee8 } else { s.color }))
+                    .child(
+                        chip(badge, if moving { 0x8ccee8 } else { s.color })
+                            .when(self.selected_agent == badge_id, |d| {
+                                d.border_1().border_color(rgb(0x7cf0d0))
+                            }),
+                    )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.selected_agent = badge_id.clone();
                         cx.notify();
@@ -265,7 +288,7 @@ impl Desktop {
                         div()
                             .flex()
                             .gap_2()
-                            .child(button("world-zoom-out", "−").on_click(cx.listener(
+                            .child(button("world-zoom-out", "-").on_click(cx.listener(
                                 |this, _, _, cx| {
                                     this.zoom_world(0.8, None);
                                     cx.notify();

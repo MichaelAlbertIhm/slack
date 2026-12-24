@@ -147,9 +147,9 @@ impl Desktop {
                 "{} {}",
                 title.into(),
                 if self.disclosure == group {
-                    "▴"
+                    "▲"
                 } else {
-                    "▾"
+                    "▼"
                 }
             ),
         )

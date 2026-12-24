@@ -308,6 +308,19 @@ impl Desktop {
         }
         Some((loaded.library.clone(), id.clone(), clip))
     }
+    /// Metres on the view from the feet of a worker to the top of its head.
+    pub(super) fn figure(&self, actor: &navigation::Actor, character: &str) -> f32 {
+        let height = |l: &Loaded| l.library.height(character);
+        let height = self.world3d.loaded.as_ref().and_then(height);
+        // Heights shrink by the slope of the view; the round head adds a little on top.
+        let standing = height.unwrap_or(1.6) * dorka_stage3d::ACTOR_SCALE * 0.816 + 0.3;
+        // On a chair they are lower, on the floor even more so.
+        match (actor.seated, actor.chair) {
+            (true, Some(_)) => standing - 0.3,
+            (true, None) => standing - 0.65,
+            _ => standing,
+        }
+    }
     /// Head and shoulders of a character with a 3D model.
     pub(super) fn bust(&self, id: &str) -> Option<Arc<RenderImage>> {
         self.world3d.loaded.as_ref()?.busts.get(id).cloned()
@@ -403,7 +416,10 @@ impl Desktop {
             let motion = chair.map_or(state.motion, |_| worker_status::seated(state.motion));
             let heading = self.navigation.heading(actor).filter(|_| self.online);
             let character = text(profile, "character_id");
-            let ring = if self.selected_agent == id {
+            // Furniture would cut the ring of someone on a chair. Their label shows it instead.
+            let ring = if chair.is_some() && arrived {
+                None
+            } else if self.selected_agent == id {
                 Some(Ring::Selected)
             } else if state.clip == "blocked" {
                 Some(Ring::Alert)

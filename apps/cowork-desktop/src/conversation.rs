@@ -360,7 +360,7 @@ impl Desktop {
                         button(
                             SharedString::from(format!("metric-select-{mid}")),
                             if self.chat.metric == mid {
-                                "평가 대상 KPI ✓"
+                                "평가 대상 KPI ●"
                             } else {
                                 "이 KPI 평가"
                             },
@@ -619,7 +619,7 @@ impl Desktop {
                         SharedString::from(format!("toggle-skill-{id}")),
                         format!(
                             "{} {}",
-                            if enabled { "✓" } else { "○" },
+                            if enabled { "●" } else { "○" },
                             text(&skill, "name")
                         ),
                     )
@@ -679,7 +679,7 @@ impl Desktop {
                         SharedString::from(format!("custom-toggle-{i}")),
                         format!(
                             "{} {}",
-                            if enabled { "✓" } else { "○" },
+                            if enabled { "●" } else { "○" },
                             text(custom, "name")
                         ),
                     )
@@ -1063,9 +1063,9 @@ impl Desktop {
                         quiet_button(
                             SharedString::from(format!("expand-{id}")),
                             if expanded {
-                                "▴ 닫기"
+                                "▲ 닫기"
                             } else {
-                                "▸ 상세 · 근거"
+                                "▶ 상세 · 근거"
                             },
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -1304,7 +1304,7 @@ impl Desktop {
                 if !text(&f, "context_text").is_empty() {
                     card = card.child(self.prose(
                         &format!("context-{fid}"),
-                        &format!("참조 맥락 ▸\n{}", text(&f, "context_text")),
+                        &format!("참조 맥락 ▶\n{}", text(&f, "context_text")),
                         cx,
                     ));
                 }

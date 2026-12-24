@@ -143,7 +143,7 @@ impl Desktop {
                     .child(img(sprite).w(px(64.)).h(px(75.)))
                     .child(div().text_size(px(12.)).child(format!(
                         "{}{}",
-                        if selected { "✓ " } else { "" },
+                        if selected { "● " } else { "" },
                         self.portrait_label(&id)
                     )))
                     .on_click(cx.listener(move |this, _, _, cx| {

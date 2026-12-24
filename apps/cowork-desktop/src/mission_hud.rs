@@ -101,7 +101,7 @@ impl Desktop {
                     "mission-tray",
                     format!(
                         "임무 {active}   ·   확인 {alerts}   {}",
-                        if self.chat.mission_open { "▴" } else { "▾" }
+                        if self.chat.mission_open { "▲" } else { "▼" }
                     ),
                 ))
                 .on_click(cx.listener(|this, _, _, cx| {

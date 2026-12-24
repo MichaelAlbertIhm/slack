@@ -1243,9 +1243,9 @@ impl Desktop {
                         button(
                             "profile-details",
                             if self.profile_details {
-                                "외형 · 세부 지침 ▴"
+                                "외형 · 세부 지침 ▲"
                             } else {
-                                "외형 · 세부 지침 ▾"
+                                "외형 · 세부 지침 ▼"
                             },
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
