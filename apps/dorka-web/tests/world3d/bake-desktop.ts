@@ -104,7 +104,7 @@ function shape(mesh:THREE.Mesh){
   return {surface:surface(mesh),vertices,triangles};
 }
 /** The order of `details()`. The app knows the motion of each by its name. */
-const DETAILS=['card','sheet','hand','strand','fireflies-0','fireflies-1'];
+const DETAILS=['card','sheet','hand','strand','globe','fireflies-0','fireflies-1'];
 /** Machines, the robot, the shuttles, lights and screens, as JSON. */
 function moving(){
   const parts:object[]=[],numbers=new Map<THREE.Object3D,number>();
