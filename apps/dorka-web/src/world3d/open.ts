@@ -3,7 +3,12 @@ import {characterImage} from '../characters';
 import {AssetLibrary,Stage} from './engine/index.ts';
 import type {ActorSpec,Placement,Portrait} from './engine/index.ts';
 import type {ClipManifest} from './engine/contract.ts';
-import {seats} from './seats.ts';
+import {CELL,createWorkroom,Navigation,officeMap,STEP_SECONDS} from './room/index.ts';
+import type {NavActor} from './room/index.ts';
+import type {Zone} from './engine/status.ts';
+
+export type CastMember=ActorSpec&{zone:Zone};
+const FACE_CAMERA=Math.PI/4,STEP_DUST=0.24,SPARKLE=0.45;
 
 const models=import.meta.glob<string>('../../../cowork-desktop/assets/characters3d/*.glb',{eager:true,query:'?url',import:'default'});
 const manifests=import.meta.glob<ClipManifest>('../../../cowork-desktop/assets/characters3d/clips.json',{eager:true,import:'default'});
@@ -16,15 +21,88 @@ function portrait(character:string):Portrait{
   // Inset a little, because the hair of a neighbour crosses the tile border.
   return tile===undefined?{url}:{url,x:Number(tile)%2/2+0.012,y:Math.floor(Number(tile)/2)/2+0.012,size:0.476};
 }
-export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)=>void;reducedMotion:boolean}){
+/** Drag to pan, wheel or pinch to zoom. */
+function controls(canvas:HTMLCanvasElement,rig:ReturnType<typeof createWorkroom>['rig'],signal:AbortSignal){
+  const fingers=new Map<number,{x:number;y:number}>();
+  const spread=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a.x-b.x,a.y-b.y);};
+  canvas.addEventListener('pointerdown',e=>{
+    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    canvas.setPointerCapture(e.pointerId);
+  },{signal});
+  canvas.addEventListener('pointermove',e=>{
+    const last=fingers.get(e.pointerId);
+    if(!last)return;
+    const before=fingers.size===2?spread():0;
+    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(before>0)rig.setZoom(rig.zoom*spread()/before);
+    rig.dragBy((e.clientX-last.x)/fingers.size,(e.clientY-last.y)/fingers.size,canvas.clientHeight);
+  },{signal});
+  for(const end of ['pointerup','pointercancel'] as const)canvas.addEventListener(end,e=>{fingers.delete(e.pointerId);},{signal});
+  canvas.addEventListener('wheel',e=>{
+    e.preventDefault();
+    rig.setZoom(rig.zoom*Math.exp(-Math.max(-120,Math.min(120,e.deltaY))*0.0022));
+  },{signal,passive:false});
+}
+
+export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)=>void;reducedMotion:boolean;autoplay?:boolean}){
+  let still=options.reducedMotion;
+  const workroom=createWorkroom({reducedMotion:still}),{rig,effects}=workroom;
   const library=new AssetLibrary({characters,clips,manifest:Object.values(manifests)[0]});
-  let places=new Map<string,Placement>();
-  const stage=new Stage({canvas,library,portrait,...options,locate:id=>places.get(id)!});
+  const navigation=new Navigation(),input=new AbortController();
+  let cast=new Map<string,CastMember>(),dust=0,sparkle=0;
+  const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
+  const place=(a:NavActor):Placement=>{
+    const {x,z,heading,state}=navigation.pose(a),walking=!still&&state==='walking';
+    // Workers turn to the viewer when they stop.
+    return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?CELL/STEP_SECONDS:0};
+  };
+  /** Reduced motion shows workers at their destination without the walk. */
+  const settle=()=>{for(let i=0;i<400&&navigation.actors.some(a=>a.cell!==a.goal);i++)navigation.tick(STEP_SECONDS/2);};
+  const decorate=(seconds:number)=>{
+    const step=(dust+=seconds)>STEP_DUST,spark=(sparkle+=seconds)>SPARKLE,busy=new Set<string>();
+    if(step)dust=0;
+    if(spark)sparkle=0;
+    for(const a of navigation.actors){
+      const at=place(a),clip=cast.get(a.id)?.clip;
+      if(at.speed>0&&step)effects.footstep(at);
+      if(at.speed===0&&clip==='work'){busy.add(a.zone);if(spark)effects.work(at);}
+      if(clip==='blocked')effects.ring(a.id,'alert',at);
+      else if(clip==='work'&&at.speed===0)effects.ring(a.id,'work',at);
+      else effects.clearRing(a.id);
+    }
+    for(const {id} of officeMap.rooms)workroom.setRoomActivity(id,busy.has(id)?1:0);
+  };
+  let stage:Stage;
+  try{
+    stage=new Stage({canvas,library,portrait,...options,room:workroom,rig,
+      tick:seconds=>{if(!still)navigation.tick(seconds);decorate(seconds);},
+      locate:id=>place(actor(id)!)});
+  }catch(error){workroom.dispose();throw error;}
+  controls(canvas,rig,input.signal);
   return {
-    sync(cast:readonly ActorSpec[]){places=seats(cast.map(a=>a.id),canvas.clientWidth/Math.max(1,canvas.clientHeight));stage.sync(cast);},
+    sync(room:string,members:readonly CastMember[]){
+      navigation.sync(room,members.map(({id,zone})=>({id,zone})));
+      if(still)settle();
+      for(const {id,clip} of members){
+        const before=cast.get(id);
+        if(before&&before.clip!=='success'&&clip==='success')effects.success(place(actor(id)!));
+      }
+      for(const id of cast.keys())if(!actor(id))effects.clearRing(id);
+      cast=new Map(members.map(member=>[member.id,member]));
+      // More workers than walkable starting cells cannot be placed; the list still names them.
+      stage.sync(members.filter(member=>actor(member.id)));
+    },
+    /** An empty id shows the whole deck. */
+    focus(zone:string){if(zone)rig.focusRoom(zone);else rig.overview();},
     label:stage.label.bind(stage),
-    setReducedMotion:stage.setReducedMotion.bind(stage),
-    dispose(){stage.dispose();library.dispose();}
+    /** Draws one frame by hand, for captures with `autoplay` off. */
+    step:stage.step.bind(stage),
+    setReducedMotion(value:boolean){
+      still=value;
+      if(still)settle();
+      workroom.setReducedMotion(value);stage.setReducedMotion(value);
+    },
+    dispose(){input.abort();stage.dispose();library.dispose();}
   };
 }
 export type OpenStage=ReturnType<typeof openStage>;

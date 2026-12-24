@@ -77,7 +77,7 @@ root
 - Base colour comes from the material `baseColorFactor`, optionally multiplied by vertex colours (`COLOR_0`). **No textures.** **[checked]**
 - The engine replaces materials with a toon ramp and adds the dark outline. Do not model an outline. A material whose name starts with `flat_` is drawn unlit (eyes, screens). One whose name ends with `_noline` gets no outline.
 - Optional morph targets, driven by the engine: `blink`, `mouthOpen`, `smile`, `frown`.
-- A mesh node named `prop_<name>` (for example `prop_laptop`) is hidden unless the current clip lists `<name>` in `props`. Parent it to the bone that carries it. The models thread owns `prop_laptop`.
+- A mesh node named `prop_<name>` (for example `prop_laptop`) is hidden unless the current clip lists `<name>` in `props`. Parent it to the bone that carries it. In use: `prop_laptop` (work), `prop_tablet` (inspect), `prop_parcel` (deliver).
 
 ## Budgets per character **[checked]**
 
@@ -85,4 +85,4 @@ At most 12,000 triangles, 6 materials and 700 KB. The stage must hold 20 charact
 
 ## State mapping
 
-`worker_status.rs` stays the reference for which status plays which clip. Movement on the grid overrides the status clip with `walk`.
+`worker_status.rs` stays the reference for which status plays which clip; `src/world3d/engine/status.ts` is its web counterpart. Movement on the grid overrides the status clip with `walk`.

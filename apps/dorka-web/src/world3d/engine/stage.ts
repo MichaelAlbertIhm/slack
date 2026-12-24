@@ -1,4 +1,4 @@
-import {Box3,Color,DirectionalLight,Frustum,Group,HemisphereLight,Matrix4,Mesh,MeshToonMaterial,NeutralToneMapping,OrthographicCamera,PCFShadowMap,PlaneGeometry,Raycaster,Scene,Sphere,Timer,Vector2,Vector3,WebGLRenderer} from 'three';
+import {Box3,Frustum,Matrix4,Mesh,NeutralToneMapping,PCFShadowMap,Raycaster,Scene,Sphere,Timer,Vector2,Vector3,WebGLRenderer} from 'three';
 import type {Camera,Object3D} from 'three';
 import {Actor} from './actor.ts';
 import type {Placement,Portrait} from './actor.ts';
@@ -9,8 +9,8 @@ import {inkWidth} from './toon.ts';
 export type ActorSpec={id:string;character:string;clip:string};
 /** The world around the actors. The 3D workroom implements this. */
 export type StageRoom={group:Object3D;update(seconds:number):void;dispose():void};
-/** Owns the camera. `resize` receives CSS pixels. */
-export type CameraRig={camera:Camera;update(seconds:number):void;resize(width:number,height:number):void};
+/** `resize` receives CSS pixels. The room moves the camera in its own `update`. */
+export type CameraRig={camera:Camera;resize(width:number,height:number):void};
 export type StageOptions={
   canvas:HTMLCanvasElement;
   library:AssetLibrary;
@@ -19,55 +19,14 @@ export type StageOptions={
   /** Advances whatever `locate` reads, such as the navigation grid. */
   tick?:(seconds:number)=>void;
   portrait?:(character:string)=>Portrait;
-  room?:StageRoom;
-  camera?:CameraRig;
+  room:StageRoom;
+  rig:CameraRig;
   onSelect?:(id:string)=>void;
   reducedMotion?:boolean;
   /** False leaves the loop stopped; call `step` instead. */
   autoplay?:boolean;
 };
 const SLOW_FRAME=1/28,SLOW_FRAMES=45;
-
-/** A plain floor with light, for use without a workroom. */
-function plainRoom():StageRoom{
-  const group=new Group(),sun=new DirectionalLight('#fff3df',2.6),floor=new Mesh(new PlaneGeometry(200,200),new MeshToonMaterial({color:'#33455a'}));
-  sun.position.set(5,14,9);
-  sun.castShadow=true;
-  sun.shadow.mapSize.set(2048,2048);
-  Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,far:50});
-  sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.03;
-  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;
-  group.add(sun,new HemisphereLight('#cfe4ff','#4a4658',1.7),floor);
-  return {group,update(){},dispose(){floor.geometry.dispose();floor.material.dispose();sun.dispose();}};
-}
-/** Frames all actors from the direction the 2D workroom is drawn from. */
-class FitCamera implements CameraRig {
-  readonly camera=new OrthographicCamera();
-  private readonly actors:Map<string,Actor>;
-  private aspect=1;
-  private readonly center=new Vector3();
-  private half=0;
-  constructor(actors:Map<string,Actor>){this.actors=actors;}
-  resize(width:number,height:number){this.aspect=width/height;}
-  update(seconds:number){
-    const box=new Box3(),point=new Vector3();
-    this.camera.position.set(1,1,1).multiplyScalar(30);
-    this.camera.lookAt(0,0,0);
-    const view=this.camera.quaternion.clone().invert();
-    for(const actor of this.actors.values())for(const y of [0,actor.height+0.7])
-      box.expandByPoint(point.copy(actor.group.position).setY(y).applyQuaternion(view));
-    if(box.isEmpty())box.expandByPoint(point.set(0,0,0));
-    const size=box.getSize(new Vector3()).addScalar(2.4);
-    const half=Math.max(size.y,size.x/this.aspect,4)/2;
-    const target=box.getCenter(new Vector3()).applyQuaternion(this.camera.quaternion);
-    const ease=this.half?1-Math.exp(-3*seconds):1;
-    this.half+=(half-this.half)*ease;
-    this.center.lerp(target,ease);
-    this.camera.position.set(1,1,1).multiplyScalar(30).add(this.center);
-    Object.assign(this.camera,{top:this.half,bottom:-this.half,left:-this.half*this.aspect,right:this.half*this.aspect,near:0.1,far:120});
-    this.camera.updateProjectionMatrix();
-  }
-}
 
 export class Stage {
   readonly renderer:WebGLRenderer;
@@ -100,10 +59,9 @@ export class Stage {
     this.renderer.shadowMap.type=PCFShadowMap;
     this.quality=Math.min(window.devicePixelRatio||1,2);
     this.still=!!options.reducedMotion;
-    this.scene.background=new Color('#1c2a3a');
-    this.room=options.room??plainRoom();
+    this.room=options.room;
     this.scene.add(this.room.group);
-    this.rig=options.camera??new FitCamera(this.actors);
+    this.rig=options.rig;
     const resize=new ResizeObserver(()=>this.measure());
     resize.observe(canvas);
     const visibility=new IntersectionObserver(entries=>{this.onScreen=entries.at(-1)!.isIntersecting;this.schedule();});
@@ -161,8 +119,7 @@ export class Stage {
   step(seconds:number){
     this.options.tick?.(seconds);
     for(const [id,actor] of this.actors)actor.move(this.options.locate(id),seconds);
-    this.room.update(this.still?0:seconds);
-    this.rig.update(seconds);
+    this.room.update(seconds);
     const {camera}=this.rig;
     camera.updateMatrixWorld();
     const frustum=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
