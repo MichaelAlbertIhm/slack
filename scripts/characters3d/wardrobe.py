@@ -2,7 +2,7 @@
 import numpy as np
 
 import rig
-from forms import Body, ball, blend, both, capsule, grid, join, plate, rotation, tube, unit, wrap
+from forms import Body, ball, blend, both, capsule, circle, grid, join, loop, plate, rotation, tube, unit, wrap
 from model import CLOTH, SKIN
 from paint import bands, color
 
@@ -85,7 +85,7 @@ def bare_legs(c, paint, low=.03, radii=(.050, .046, .040, .038), material=SKIN):
 
 
 def shoes(c, paint, sole='#3a2a30', length=.092, width=.058, height=.052, toe=1.0, shaft=0.0, shaft_radius=.055,
-          trim=None, toe_cap=None):
+          trim=None, toe_cap=None, welt=True):
     """Chunky shoes; shaft raises them into boots, trim adds a rolled top."""
     x, y = .078, .010
     form = blend(ball((x + .003, y, .040), (width, height, length * .93), 2.25),
@@ -114,6 +114,10 @@ def shoes(c, paint, sole='#3a2a30', length=.092, width=.058, height=.052, toe=1.
     if trim:
         h = .050 + shaft
         c.add(both(tube([(x, h - .012, -.002), (x, h + .012, -.002)], [shaft_radius + .010] * 2, 22, 4)), trim, rig.leg)
+    elif welt:
+        # A thin welt gives the opening a clean edge where the leg goes in.
+        c.add(both(loop(circle((.0765, .072 + shaft, -.001), shaft_radius - .003, count=20, axis=1), .0065, 6, up=(0, 1, 0))),
+              mixdown(paint, .72), rig.leg)
 
 
 def ring(c, body, y, paint, height=.012, grow=.010, weights=rig.garment, tube_=False):

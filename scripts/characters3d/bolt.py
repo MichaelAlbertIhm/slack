@@ -74,6 +74,6 @@ def build():
     w.forearm(c, BROWN, start=.19, radii=(.044, .046, .046), material='cloth')
     w.mitts(c, BROWN, 1.10, 'cloth')
     w.trousers(c, YELLOW, low=.055, waist=.30, radii=(.068, .066, .066, .066), grow=.010, cuff=YELLOW_DEEP)
-    w.shoes(c, '#847c80', '#5b5458', shaft=.012, shaft_radius=.056, width=.062)
+    w.shoes(c, '#847c80', '#5b5458', shaft=.012, shaft_radius=.056, width=.062, welt=False)
     c.lower_head(.050)
     return c

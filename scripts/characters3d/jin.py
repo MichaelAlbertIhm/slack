@@ -68,7 +68,7 @@ def build():
     w.sleeve(c, CREAM, radii=(.046, .057, .061, .060, .055), end=.255, cuff='#ecd8c0', cuff_radius=.057, cuff_length=.028)
     w.forearm(c, SKINTONE, start=.20)
     w.hands(c, SKINTONE)
-    w.trousers(c, CHAR, low=.030, radii=(.062, .058, .055, .054))
-    w.shoes(c, '#7a4055', '#432231')
+    w.trousers(c, CHAR, low=.072, radii=(.063, .060, .060, .061))
+    w.shoes(c, '#7a4055', '#432231', welt=False)
     c.lower_head(.018)
     return c
