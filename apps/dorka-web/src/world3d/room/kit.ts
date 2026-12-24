@@ -192,6 +192,17 @@ export class Kit{
     }));
     return this;
   }
+  /**
+   * Flat pixel drawing on a floor square of `size` metres around (x, z). It faces the camera and is stretched away
+   * from it, so it looks upright and undistorted. Neighbouring pixels in a row become one strip.
+   */
+  icon(lines:readonly string[],x:number,z:number,size:number,hex:number){
+    const wide=lines[0].length,tall=lines.length*Math.sqrt(3),pixel=size*Math.SQRT2/(wide+tall),step=pixel*Math.sqrt(3);
+    return this.at(x,0,z,Math.PI/4,()=>lines.forEach((line,row)=>{
+      for(const {0:strip,index} of line.matchAll(/#+/g))
+        this.decal(strip.length*pixel,step,(index+(strip.length-wide)/2)*pixel,(row+.5-lines.length/2)*step,hex,1);
+    }));
+  }
   /** Soft quad on the floor. */
   pool(surface:'light'|'shadow',width:number,depth:number,x:number,z:number,hex=0){
     return this.push(new THREE.PlaneGeometry(width,depth),hex,[x,surface==='light'?.034:.03,z],{surface,rotate:[-Math.PI/2,0,0]});
