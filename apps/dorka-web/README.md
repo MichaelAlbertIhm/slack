@@ -119,6 +119,9 @@ All geometry and shaders are procedural, so no model or texture files are fetche
 - `life.ts` holds things that move on their own. Doors light up when `effects.footstep` is called nearby.
 - `Kit.inked` adds dark shells around solid parts, which match the character outlines.
 - `navigation.ts` is a port of `cowork-desktop/src/navigation.rs`. Change the two together.
+- `seats` in the map are the chairs. A worker synced with `seat: true` takes a free chair in its zone and
+  gets `seated` on arrival; without one it stands. Nobody walks across a chair. Desk and chair sizes in
+  `furniture.ts` fit the seated clip, so change them only together with it.
 - Reduced motion freezes moving parts, particles and camera easing. Floor rings remain, because
   they show selection, work and alerts.
 

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import {gridToWorld,officeMap,roomCenter,roomIndex,roomRects,type RoomId} from './map.ts';
+import {gridToWorld,officeMap,roomCenter,roomIndex,roomRects,seats,cellToWorld,type RoomId} from './map.ts';
 import {Kit,type Materials} from './kit.ts';
 import {backdropMaterial,glowMaterial,poolMaterial,roomUniforms,screenMaterial,solidMaterials} from './materials.ts';
-import {furniture,type Moving} from './furniture.ts';
+import {furniture,workplace,type Moving} from './furniture.ts';
 import {deck,roomShell} from './shell.ts';
 import {roomTheme} from './palette.ts';
 import {Effects} from './effects.ts';
@@ -56,6 +56,11 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
       nodes.push(node);moving.push({node,part,room:roomIndex(id)});
     }
   });
+  for(const {room,cell,heading} of seats){
+    const shell=shells.get(room as RoomId)!,at=cellToWorld(cell),{accent,glow}=roomTheme[room as RoomId];
+    shell.inked=true;
+    shell.at(at.x,0,at.z,heading,()=>workplace(shell,accent,glow));
+  }
   for(const [id,kit] of shells)group.add(kit.build(materials,id));
 
   // One clear key light for the toon ramp, a cool sky fill and one soft lamp per room.

@@ -6,6 +6,7 @@ export type OfficeMap={
   columns:number;rows:number;cell_world_size:number;image_size:number[];
   walkable:number[];points:number[][];doors:number[];spawn:number[];inaccessible:number[];
   rooms:{id:string;name:string;cells:number[];label_px:number[]}[];
+  seats:{room:string;cell:number;facing:string}[];
   furniture:{asset:string;cell:number[];blocked:number[][]}[];
 };
 export const officeMap:OfficeMap=source;
@@ -27,6 +28,8 @@ export function worldToCell({x,z}:Ground):number|null{
   const column=Math.round(x/CELL+(officeMap.columns-1)/2),row=Math.round(z/CELL+(officeMap.rows-1)/2);
   return column<0||row<0||column>=officeMap.columns||row>=officeMap.rows?null:row*officeMap.columns+column;
 }
+/** Chairs, with the heading (radians about Y, 0 is +Z) of whoever sits there. Every seat faces a table edge 0.8 m away. */
+export const seats=officeMap.seats.map(({room,cell,facing})=>({room,cell,heading:{S:0,E:Math.PI/2}[facing]??0}));
 export function roomCenter(id:string):Ground{
   const found=roomRects.find(r=>r.id===id);
   if(!found)throw new Error('Unknown room '+id);
