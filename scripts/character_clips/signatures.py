@@ -6,7 +6,7 @@ A character without its own version plays the shared clip.
 from __future__ import annotations
 
 from .actions import (
-    CLIPS, IDLE, WALK, at_desk, blocked, clip, gesture, linger, on_sofa, stretch_up, trot,
+    CLIPS, IDLE, WALK, at_desk, blocked, clip, gesture, linger, on_sofa, stretch_up, trot, ways_in_and_out,
 )
 from .motion import SIDES, blend, curve, hop, layer, nudge, rotate, turn, wave
 
@@ -652,6 +652,7 @@ def desks(character, lift=0.0, swing=0.25):
             return pose
 
         clip(f"desk_{character}", IDLE, loose=0.0, enter="desk_in", exit="desk_out")(pose_at)
+        ways_in_and_out(f"desk_{{}}_{character}", pose_at)
         return change
 
     return register
@@ -874,6 +875,7 @@ def rests(character, lift=0.0, **notes):
             return pose
 
         clip(f"rest_{character}", IDLE, loose=0.0, enter="rest_in", exit="rest_out", **notes)(pose_at)
+        ways_in_and_out(f"rest_{{}}_{character}", pose_at)
         return change
 
     return register
