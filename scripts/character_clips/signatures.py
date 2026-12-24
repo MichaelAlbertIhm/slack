@@ -1275,7 +1275,7 @@ def noah_rest(p, t):
     nudge(p, "head", (-2 * rock, 0, 0))
     look_around(p, t, 14.0)
     k = span(t, 7.0, 9.8, 0.4)
-    raised(p, "left", (0.92 + 0.10 * wave(t, 0.45) * k, 0.10, 0.62), k, palm=-80.0)
+    raised(p, "left", (0.78 + 0.12 * wave(t, 0.45) * k, 0.60, 0.44), k, palm=-60.0)
     nudge(p, "head", (0, 0, -8 * k))
 
 
