@@ -154,24 +154,24 @@ class Rig:
 
 
 def reference_rig():
-    """The 1.6 m, three-heads-tall skeleton that the clips are authored on."""
+    """The joint positions that all Dorka character models share."""
     bones = {
         "root": (None, (0, 0, 0)),
-        "hips": ("root", (0, 0.48, 0)),
-        "spine": ("hips", (0, 0.57, 0)),
-        "chest": ("spine", (0, 0.69, 0)),
-        "neck": ("chest", (0, 0.88, 0)),
-        "head": ("neck", (0, 0.93, 0)),
+        "hips": ("root", (0, 0.351, 0)),
+        "spine": ("hips", (0, 0.429, 0)),
+        "chest": ("spine", (0, 0.533, 0)),
+        "neck": ("chest", (0, 0.689, 0)),
+        "head": ("neck", (0, 0.741, 0)),
     }
     for side, s in SIDES:
         for bone, parent, (x, y) in (
-            ("Shoulder", "chest", (0.05, 0.83)),
-            ("UpperArm", f"{side}Shoulder", (0.16, 0.83)),
-            ("LowerArm", f"{side}UpperArm", (0.32, 0.83)),
-            ("Hand", f"{side}LowerArm", (0.48, 0.83)),
-            ("UpperLeg", "hips", (0.10, 0.455)),
-            ("LowerLeg", f"{side}UpperLeg", (0.10, 0.26)),
-            ("Foot", f"{side}LowerLeg", (0.10, 0.065)),
+            ("Shoulder", "chest", (0.0585, 0.637)),
+            ("UpperArm", f"{side}Shoulder", (0.1365, 0.637)),
+            ("LowerArm", f"{side}UpperArm", (0.2535, 0.637)),
+            ("Hand", f"{side}LowerArm", (0.364, 0.637)),
+            ("UpperLeg", "hips", (0.0936, 0.338)),
+            ("LowerLeg", f"{side}UpperLeg", (0.0936, 0.2145)),
+            ("Foot", f"{side}LowerLeg", (0.0936, 0.091)),
         ):
             bones[side + bone] = (parent, (s * x, y, 0))
     return Rig(bones)
@@ -188,7 +188,7 @@ def stand():
     for side, _ in SIDES:
         pose |= {
             f"shoulder.{side}": (0, 0, 0),
-            f"hand.{side}": (0.24, -0.93, 0.10),
+            f"hand.{side}": (0.42, -0.86, 0.10),
             f"elbow.{side}": (0.5, 0, -1),
             f"wrist.{side}": (0, 0, 0),
             f"palm.{side}": 0.0,
@@ -371,9 +371,9 @@ def idle(t):
 
 # The app moves a character at 1.9 m/s, a trot for legs this short, so there is
 # a brief moment with both feet off the floor.
-WALK = 0.5  # seconds per two steps
-STANCE = 0.45  # share of the cycle that a foot is planted
-STEP = 0.548  # leg lengths ahead of and behind the hips
+WALK = 0.4  # seconds per two steps
+STANCE = 0.36  # share of the cycle that a foot is planted
+STEP = 0.554  # leg lengths ahead of and behind the hips
 
 
 @clip("walk", WALK)
@@ -415,7 +415,7 @@ def work(t):
     p["hips"] = (-6, 0, 0)
     p["spine"] = (10, 0, 0)
     nudge(p, "chest", (8 - 4 * reading, 0, 0))
-    nudge(p, "head", (8 - 7 * reading, curve(t, [(0, -4), (1, 4), (2, -3), (3, 5)], 4.0), 5 * reading))
+    nudge(p, "head", (3 - 5 * reading, curve(t, [(0, -4), (1, 4), (2, -3), (3, 5)], 4.0), 5 * reading))
     for side, phase in (("left", 0.0), ("right", 0.5)):
         tap = max(0.0, wave(t, 1 / 3, phase)) * (1 - reading)
         reach = curve(t, [(0, 0), (0.7, 0.05), (1.4, -0.03), (2.1, 0.03)], 4.0)
@@ -459,7 +459,7 @@ def inspect(t):
     look = curve(t, [(0, 0), (3.0, 0), (3.4, 1), (4.3, 1), (4.7, 0)], 5.0)
     read = curve(t, [(0, 7), (0.9, -7), (1.0, -7), (1.4, 7), (2.4, -7), (2.8, 7)], 5.0)
     nudge(p, "chest", (5, 0, 0))
-    nudge(p, "head", (15 - 21 * look, read * (1 - look) + curve(t, [(3.3, 0), (3.7, 20), (4.3, -14), (4.8, 0)]), 3))
+    nudge(p, "head", (9 - 16 * look, read * (1 - look) + curve(t, [(3.3, 0), (3.7, 20), (4.3, -14), (4.8, 0)]), 3))
     p["hand.left"] = (-0.12, -0.42 + 0.02 * wave(t, 2.5), 0.68)
     p["elbow.left"] = (0.9, -0.8, -0.3)
     p["palm.left"] = -100.0
@@ -516,7 +516,7 @@ def blocked(t):
     ask = curve(t, [(0, 0), (0.4, 1), (2.1, 1), (2.6, 0)], 4.0)
     shake = curve(t, [(2.5, 0), (2.75, 13), (3.0, -13), (3.25, 9), (3.5, 0)]) if t > 2.5 else 0
     droop = curve(t, [(0, 0.4), (0.4, 0), (2.1, 0), (2.6, 1), (3.5, 1)], 4.0)
-    high = (0.74, 0.56, 0.22 + 0.02 * wave(t, 0.5))
+    high = (0.72, 0.50, 0.44 + 0.02 * wave(t, 0.5))
     p["hand.left"] = add(blend(p["hand.left"], high, ask), mul((0.30, 0, 0.25), 2 * ask * (1 - ask)))
     nudge(p, "hand.left", (0.13 * ask * wave(t, 0.5), 0, 0))
     p["elbow.left"] = blend((0.5, 0, -1), (1, -0.4, -0.3), ask)
@@ -533,14 +533,14 @@ def blocked(t):
 
 @clip("wait", 4.0)
 def wait(t):
-    """Queued: hands behind the back, rocking heel to toe."""
+    """Queued: hands folded in front, rocking heel to toe."""
     p = stand()
     breathe(p, t, 2.0, 0.5)
     rock = wave(t, 2.0)
     p["move"] = (0, p["move"][1] + 0.03 * max(rock, 0), 0.05 * rock)
     for side, _ in SIDES:
-        p[f"hand.{side}"] = (-0.30, -0.72, -0.42)
-        p[f"elbow.{side}"] = (1, 0, -0.5)
+        p[f"hand.{side}"] = (-0.42, -0.68, 0.58)
+        p[f"elbow.{side}"] = (1, -0.3, -0.5)
         p[f"pitch.{side}"] = 13 * max(rock, 0) ** 2 - 7 * max(-rock, 0) ** 2
     glance = curve(t, [(0, 0), (0.5, 16), (1.5, 16), (2.0, 0), (2.5, -16), (3.5, -16)], 4.0)
     nudge(p, "head", (-3, glance, glance * 0.3))
@@ -573,9 +573,9 @@ def offline(t):
     nod = curve(t, [(0, 0), (2.6, 1), (2.85, -0.3), (3.3, 0)], 5.0)
     nudge(p, "move", (0, -0.03, 0))
     nudge(p, "spine", (5, 0, 0))
-    nudge(p, "chest", (9 + 2 * nod, 0, 0))
-    nudge(p, "neck", (8, 0, 0))
-    nudge(p, "head", (13 + 9 * nod, 0, 6))
+    nudge(p, "chest", (6 + 2 * nod, 0, 0))
+    nudge(p, "neck", (2, 0, 0))
+    nudge(p, "head", (6 + 7 * nod, 0, 6))
     for side, _ in SIDES:
         nudge(p, f"hand.{side}", (-0.04, 0, 0.16))
         nudge(p, f"shoulder.{side}", (0, 0, 8))

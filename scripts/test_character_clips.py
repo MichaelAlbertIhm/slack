@@ -97,15 +97,16 @@ class MotionTest(unittest.TestCase):
         speed = clips.metadata(RIG)["clips"]["walk"]["speed"]
         for offset, side in ((0.0, "left"), (0.5, "right")):
             planted = []
-            for t, turns, places in frames("walk"):
-                u = (t / clips.WALK + offset) % 1
+            for i in range(100):  # finer than the baked keys
+                u = (i / 100 + offset) % 1
                 if 0.10 < u < clips.STANCE:  # flat, then rolling over the ball
+                    _, turns, places = clips.solve(RIG, clips.walk(i / 100 * clips.WALK))
                     planted.append((u, sole(places, turns, side, RIG.ball)[2]))
             planted.sort()
-            self.assertGreater(len(planted), 3)
-            for (u0, z0), (u1, z1) in zip(planted, planted[1:]):
-                moved = speed * (u1 - u0) * clips.WALK
-                self.assertAlmostEqual(z0 - z1, moved, delta=0.012)
+            first, start = planted[0]
+            for u, z in planted:
+                moved = speed * (u - first) * clips.WALK
+                self.assertAlmostEqual(start - z, moved, delta=0.003)
 
     def test_hands_stay_out_of_the_head(self):
         radius = 0.31
