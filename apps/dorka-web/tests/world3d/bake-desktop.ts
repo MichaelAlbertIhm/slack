@@ -13,6 +13,8 @@ const SPACE=0x0a1226;
 const room=createWorkroom({reducedMotion:true});
 for(const {id} of officeMap.rooms)room.setRoomActivity(id,.7);
 room.update(0);
+// Things that travel would stand frozen in the picture.
+room.group.getObjectByName('life')?.removeFromParent();
 const scene=new THREE.Scene();
 scene.add(room.group);
 const camera=new THREE.OrthographicCamera(left,right,top,bottom,1,220);

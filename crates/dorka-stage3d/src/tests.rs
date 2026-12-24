@@ -155,7 +155,7 @@ fn a_broken_rig_names_every_problem() {
 #[test]
 fn sitting_down_and_standing_up_surround_the_work_loop() {
     let clips = library().clips;
-    let mut animator = Animator::new("sora", 0.3);
+    let mut animator = Animator::new("nobody", 0.3);
     let mut seen: Vec<String> = vec![];
     let mut run = |animator: &mut Animator, name: &str, seconds: f32| {
         animator.play(&clips, name);

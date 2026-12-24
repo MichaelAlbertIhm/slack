@@ -16,6 +16,8 @@ pub fn project([x, y, z]: Vec3) -> Vec3 {
 
 /// Distance of open space, behind everything in the room.
 const EMPTY: f32 = -100.;
+/// What rises less than this toward the viewer counts as floor. It is 14 cm in height.
+const CARPET: f32 = 0.25;
 
 fn cell(share: f32, count: usize) -> (u32, f32) {
     let at = (share * count as f32 - 0.5).clamp(0., (count - 1) as f32);
@@ -45,18 +47,29 @@ impl World {
         };
         let (far, near) = (number("far")?, number("near")?);
         let image = image::open(folder.join("depth.png"))?.to_rgb8();
+        let (top, bottom) = (number("top")?, number("bottom")?);
         let depth = image
-            .pixels()
-            .map(|p| match u16::from_be_bytes([p[0], p[1]]) {
-                0 => EMPTY,
-                v => far + (v - 1) as f32 / 65534. * (near - far),
+            .enumerate_pixels()
+            .map(|(_, y, p)| {
+                let depth = match u16::from_be_bytes([p[0], p[1]]) {
+                    0 => return EMPTY,
+                    v => far + (v - 1) as f32 / 65534. * (near - far),
+                };
+                let up = top - (y as f32 + 0.5) / image.height() as f32 * (top - bottom);
+                let floor = -up * 2f32.sqrt();
+                // Carpets and painted lines must not cut into shadows on the floor.
+                if (depth - floor).abs() < CARPET {
+                    floor
+                } else {
+                    depth
+                }
             })
             .collect();
         let world = Self {
             left: number("left")?,
             right: number("right")?,
-            top: number("top")?,
-            bottom: number("bottom")?,
+            top,
+            bottom,
             width: image.width() as usize,
             height: image.height() as usize,
             depth,

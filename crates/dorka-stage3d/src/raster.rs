@@ -42,7 +42,7 @@ struct Look {
     shine: f32,
     rim: f32,
 }
-const LOOKS: [Look; 4] = [
+const LOOKS: [Look; 5] = [
     // Faces ignore cast shadows: a fringe would leave the whole face dark.
     Look {
         prefix: "face_",
@@ -70,6 +70,15 @@ const LOOKS: [Look; 4] = [
         cast: 0.75,
         shine: 0.5,
         rim: 0.2,
+    },
+    Look {
+        prefix: "fur_",
+        shade: 0xd9b8a8,
+        saturate: 1.05,
+        edge: (0.3, 0.5),
+        cast: 0.,
+        shine: 0.,
+        rim: 0.15,
     },
     Look {
         prefix: "",
