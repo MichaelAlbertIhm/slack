@@ -32,7 +32,7 @@ const SPOT: f32 = 0.92;
 #[derive(Clone)]
 pub struct Library {
     pub clips: Arc<ClipSet>,
-    models: HashMap<String, Arc<Model>>,
+    pub(crate) models: HashMap<String, Arc<Model>>,
 }
 impl Library {
     /// Reads every `<id>.glb` next to `clips.glb`. A broken character is left out and

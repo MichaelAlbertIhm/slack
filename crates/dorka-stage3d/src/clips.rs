@@ -41,6 +41,24 @@ pub struct ClipSet {
     hip_height: f32,
 }
 
+/// How much of the body rests on a chair, 0 to 1, at a share of a clip's duration.
+fn seated(name: &str, share: f32) -> f32 {
+    let mut words = name.split('_');
+    if !matches!(
+        words.next(),
+        Some("desk" | "chat" | "listen" | "rest" | "nap")
+    ) {
+        return 0.;
+    }
+    let share = share.clamp(0., 1.);
+    let eased = share * share * (3. - 2. * share);
+    match words.next() {
+        Some("in") => eased,
+        Some("out") => 1. - eased,
+        _ => 1.,
+    }
+}
+
 impl ClipSet {
     /// Reads `clips.glb` and its `clips.json`.
     pub fn from_glb(bytes: &[u8], manifest: &[u8]) -> Result<Self> {
@@ -124,7 +142,7 @@ impl ClipSet {
     /// A clip named `<state>_<character>` is that character's own version of the state.
     pub(crate) fn resolve(&self, name: &str, character: &str) -> (&str, &str) {
         let fallback = match name {
-            "deliver" | "chat" => "talk",
+            "deliver" | "chat" | "listen" => "talk",
             "nap" => "offline",
             "desk" => "work",
             _ => "idle",
@@ -143,6 +161,7 @@ impl ClipSet {
         let mut turns: HashMap<usize, Quat> = HashMap::new();
         let hips = model.bones["hips"];
         let ratio = model.hip_height / self.hip_height;
+        let rest = pose[hips].t;
         for &(name, time, weight) in layers {
             let clip = &self.clips[name];
             for (bone, track) in &clip.turns {
@@ -157,9 +176,13 @@ impl ClipSet {
             }
             if let Some(track) = &clip.hips {
                 let (from, to, part) = track.at(time);
+                let seated = seated(name, time / clip.duration.max(0.001));
                 for k in 0..3 {
-                    let moved = from[k] + (to[k] - from[k]) * part - self.hips[k];
-                    pose[hips].t[k] += moved * ratio * weight;
+                    let at = from[k] + (to[k] - from[k]) * part;
+                    let scaled = (at - self.hips[k]) * ratio;
+                    // The seat is as high for a short character as for a tall one.
+                    let moved = scaled + (at - rest[k] - scaled) * seated;
+                    pose[hips].t[k] += moved * weight;
                 }
             }
         }

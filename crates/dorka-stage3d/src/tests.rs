@@ -230,3 +230,22 @@ fn the_room_moves_and_reacts_to_people_at_work() {
     assert!(chips.count() > 40);
     assert!(scene("idle", true).motes.is_empty());
 }
+
+#[test]
+fn short_and_tall_characters_sit_at_the_same_height() {
+    let library = library();
+    let hips = |model: &model::Model, clip: &str, time: f32| {
+        library.clips.pose(model, &[(clip, time, 1.)])[model.bones["hips"]].t[1]
+    };
+    for (id, model) in &library.models {
+        for clip in ["desk", "rest"] {
+            let seat = hips(model, clip, 0.);
+            assert!((seat - 0.428).abs() < 0.01, "{id} {clip}: {seat}");
+            // They start on their own feet and end on the seat without a jump.
+            let enter = library.clips.get(clip).enter.clone().unwrap();
+            let end = library.clips.get(&enter).duration;
+            assert!((hips(model, &enter, 0.) - model.hip_height).abs() < 0.01);
+            assert!((hips(model, &enter, end) - seat).abs() < 0.01);
+        }
+    }
+}

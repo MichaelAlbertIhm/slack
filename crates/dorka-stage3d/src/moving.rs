@@ -440,7 +440,7 @@ fn pose(motion: Motion, at: Vec3, t: f32, l: f32) -> Option<Mat4> {
     let lift = |by: f32| [at[0], at[1] + by, at[2]];
     Some(match motion {
         Motion::Rest => turned(at, [0.; 3]),
-        Motion::Gem => turned(lift((t * 1.3).sin() * 0.1), [0., t * (0.4 + l), 0.]),
+        Motion::Gem => turned(lift((t * 1.3).sin() * 0.06), [0., t * (0.4 + l), 0.]),
         Motion::Globe => turned(lift(t.sin() * 0.06), [0., t * (0.25 + l * 0.8), 0.35]),
         Motion::ArmBase => turned(at, [0., 0.25 + (t * (0.5 + l)).sin() * 0.55, 0.]),
         Motion::ArmLower => turned(at, [0., 0., -0.55 + (t * (0.8 + l) + 1.).sin() * 0.16]),
