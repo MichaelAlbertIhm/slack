@@ -20,7 +20,8 @@ const output='\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\
 export const solidMaterials=()=>({
   matte:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:0}),
   metal:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.35}),
-  glass:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.12,metalness:.1,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide})
+  glass:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.12,metalness:.1,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide}),
+  ink:new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})
 });
 
 /** Light strips and lamps: brighter when the room is busy. */

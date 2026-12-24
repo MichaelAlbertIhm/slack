@@ -13,6 +13,7 @@ export function createLife(materials:Materials):Life{
   group.name='life';
 
   const bot=new Kit();
+  bot.inked=true;
   bot.tube(.42,.46,.2,[0,.06,0],c.white,{sides:28}).tube(.3,.36,.09,[0,.26,0],c.steelDark,{sides:28}).tube(.12,.12,.05,[0,.35,0],c.cyan,{surface:'glow'})
     .box([.34,.08,.06],[0,.14,.42],c.dark,{round:.02});
   for(const x of [-.08,.08])bot.box([.06,.05,.02],[x,.155,.455],c.cyan,{surface:'glow',round:0});
@@ -30,6 +31,7 @@ export function createLife(materials:Materials):Life{
 
   const ship=(hull:number,stripe:number)=>{
     const k=new Kit();
+    k.inked=true;
     k.box([1.5,.9,3.4],[0,-.45,0],hull,{round:.35}).box([1.1,.5,1],[0,.25,.75],c.hullDark,{round:.2}).box([1.54,.16,2.6],[0,-.1,-.2],stripe,{round:.05});
     for(const x of [-1,1])k.box([1.1,.12,1.3],[x*1.1,-.2,-.8],stripe,{round:.05}).tube(.26,.3,1.2,[x*1.5,-.65,-1],c.steel,{rotate:[Math.PI/2,0,0]}).ball(.27,[x*1.5,-.05,-1.65],c.cyan,{surface:'glow',detail:1});
     k.box([.7,.4,.06],[0,.05,-1.7],c.cyan,{surface:'glow',round:.02});

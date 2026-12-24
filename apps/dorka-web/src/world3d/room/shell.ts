@@ -64,6 +64,7 @@ export function deck(){
   };
   k.at(0,0,depth/2+.2,0,()=>{rim(width);k.box([5.2,1.25,.1],[-17,-1.88,.14],c.hullDark,{round:.03}).sign('DORKA',[-17,-1.7,.2],.18,c.cyan);}).at(width/2+.2,0,0,Math.PI/2,()=>rim(depth));
 
+  k.inked=true;
   cargo(k);
   return k;
 }
@@ -113,6 +114,7 @@ export function roomShell(id:RoomId,[left,top,right,bottom]:[number,number,numbe
   const middle=gridToWorld((left+right)/2,(top+bottom)/2);
   k.pool('light',(right-left)*CELL*1.15,(bottom-top)*CELL*1.15,middle.x,middle.z,theme.light);
 
+  k.inked=true;
   const line=(from:number,to:number)=>Array.from({length:to-from+1},(_,i)=>from+i);
   const sides:Side[]=[
     {cells:line(left,right).map(x=>[x,top]),turn:0,far:true,tall:top===2},

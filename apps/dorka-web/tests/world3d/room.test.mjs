@@ -7,7 +7,7 @@ import {Kit} from '../../src/world3d/room/kit.ts';
 
 const zones=officeMap.rooms.map(r=>r.id);
 const run=(nav,rounds,check)=>{for(let i=0;i<rounds;i++){for(let n=0;n<5;n++)nav.tick(.1);check?.(i);}};
-const plain=()=>Object.fromEntries(['matte','metal','glass','glow','screen','light','shadow'].map(k=>[k,new THREE.MeshBasicMaterial()]));
+const plain=()=>Object.fromEntries(['matte','metal','glass','glow','screen','light','shadow','ink'].map(k=>[k,new THREE.MeshBasicMaterial()]));
 
 test('grid cells round-trip and room rectangles contain exactly the mapped room cells',()=>{
  for(let cell=0;cell<officeMap.columns*officeMap.rows;cell++)assert.equal(worldToCell(cellToWorld(cell)),cell);
@@ -43,7 +43,7 @@ test('every framing shows its whole target in wide and tall windows',()=>{
 const obstacles=(group,offset,name)=>{
  const cells=officeMap.walkable.map(cell=>({cell,...cellToWorld(cell)}));
  for(const mesh of group.children){
-  if(/:(shadow|light)$/.test(mesh.name))continue;
+  if(/:(shadow|light|ink)$/.test(mesh.name))continue;
   const p=mesh.geometry.getAttribute('position');
   for(let i=0;i<p.count;i++)if(p.getY(i)>.15&&p.getY(i)<2.2)for(const {cell,x,z} of cells)
    assert.ok(Math.hypot(p.getX(i)+offset.x-x,p.getZ(i)+offset.z-z)>.4,`${name} reaches cell ${cell%32},${Math.floor(cell/32)}`);

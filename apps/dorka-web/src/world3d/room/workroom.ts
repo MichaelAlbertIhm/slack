@@ -37,10 +37,13 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
   officeMap.furniture.forEach(({asset,cell:[column,row]},index)=>{
     const id=roomAt(column,row),piece=furniture[asset],at=gridToWorld(column,row),{glow}=roomTheme[id];
     if(!piece)throw new Error('No 3D model for '+asset);
-    shells.get(id)!.at(at.x,0,at.z,0,()=>piece.build(shells.get(id)!,glow));
+    const shell=shells.get(id)!;
+    shell.inked=true;
+    shell.at(at.x,0,at.z,0,()=>piece.build(shell,glow));
     const nodes:THREE.Group[]=[];
     for(const part of piece.moving?.(glow)??[]){
       const kit=new Kit(roomIndex(id));
+      kit.inked=true;
       part.build(kit);
       const node=kit.build(materials,`${asset}-${index}-${nodes.length}`);
       node.position.set(...part.at);
