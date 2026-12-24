@@ -6,7 +6,7 @@ A character without its own version plays the shared clip.
 from __future__ import annotations
 
 from .actions import (
-    CLIPS, IDLE, WALK, at_desk, blocked, clip, gesture, linger, on_sofa, seated, stretch_up, trot, ways_in_and_out,
+    CLIPS, IDLE, WALK, at_desk, clip, gesture, linger, on_sofa, seated, stretch_up, trot, ways_in_and_out,
 )
 from .motion import SIDES, blend, breathe, curve, hop, layer, nudge, rotate, turn, wave
 
@@ -1346,9 +1346,3 @@ def pip_rest(p, t):
         raised(p, side, (0.90, -0.24, 0.10), k, palm=-10.0, elbow=(0.2, -0.6, -1), lift=0.0)
         nudge(p, f"hand.{side}", (0, 0.24 * wave(t, 0.4) * k, 0))
     nudge(p, "head", (-5 * k, 0, 0))
-
-
-# ------------------------------------------- a call for help past a broad head
-
-for _character in ("patch", "pip"):
-    clip(f"blocked_{_character}", 8.0)(lambda t: blocked(t, wide=1.0))

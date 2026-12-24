@@ -1,7 +1,7 @@
 """Bake Dorka's character action clips to mesh-free GLBs.
 
 The clips are functions of time in character_clips/: actions.py and interactions.py
-are shared by everyone, signatures.py and quiet.py hold the ways of single characters.
+are shared by everyone, signatures.py, quiet.py and social.py hold the ways of single characters.
 clips.glb has the shared clips on the reference body. clips/<character id>.glb has the
 clips of one character, solved on that character's own joints: its signature clips
 and every shared clip in which hands or body touch something.
@@ -17,7 +17,7 @@ import multiprocessing
 import struct
 from pathlib import Path
 
-from character_clips import interactions, quiet, signatures  # noqa: F401  register their clips
+from character_clips import interactions, quiet, signatures, social  # noqa: F401  register their clips
 from character_clips.actions import CLIPS, STANCE, STEP, WALK, walk  # noqa: F401
 from character_clips.motion import (
     BODIES, BODIES_FILE, REFERENCE, SIDES, add, blend, character_rig, dot, length, mul, nudge, qmul, rotate, solve, sub, unit,
