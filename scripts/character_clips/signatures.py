@@ -424,7 +424,19 @@ def held(t, start, end, ease=0.24):
     return curve(t, [(start, 0), (start + ease, 1), (end, 1), (end + 0.35, 0)])
 
 
-UP = (0.96, 0.28, 0.50)  # clear of the widest head
+UP = (0.92, 0.62, 0.42)
+BESIDE = (0.96, 0.28, 0.50)  # clear of the widest heads
+
+
+def hooray(p, t, start, end, wave_by=0.0, hand=UP):
+    """Both arms thrown up and wide: the moment of a celebration that reads on a phone."""
+    k = curve(t, [(start, 0), (start + 0.20, 1.06), (start + 0.32, 1), (end, 1), (end + 0.35, 0)])
+    for side, _ in SIDES:
+        raised(p, side, hand, k)
+        nudge(p, f"hand.{side}", (0, wave_by * wave(t, 0.3) * min(k, 1.0), 0))
+        nudge(p, f"shoulder.{side}", (0, 0, -12 * k))
+    nudge(p, "chest", (-7 * k, 0, 0))
+    nudge(p, "head", (-8 * k, 0, 0))
 
 
 @cheers("sora")
@@ -440,30 +452,34 @@ def sora_cheer(p, t):
     nudge(p, "head", (-9 * k + 4 * pump, -8 * k, 9 * k))
 
 
-@cheers("ari")
+@cheers("ari", 3.2)
 def ari_cheer(p, t):
-    """Tries to stay cool, fails: a small fist pump, then looks away."""
-    k = held(t, 0.30, 1.30)
-    raised(p, "right", (0.16, 0.10, 0.80), k, palm=-20.0, elbow=(1, -0.8, -0.4))
-    pump = curve(t, [(0.58, 0), (0.76, 1), (1.20, 0.9), (1.45, 0)])
-    nudge(p, "hand.right", (0, -0.48 * pump, -0.14 * pump))
+    """A leap that gets out by itself, then a cool little fist pump and a look away."""
+    leap(p, t, 0.30, 0.82, 0.66)
+    hooray(p, t, 0.32, 1.05)
+    k = held(t, 1.42, 1.98)
+    raised(p, "right", (0.62, 0.16, 0.70), k, palm=-20.0, elbow=(1, -0.8, -0.4))
+    pump = curve(t, [(1.66, 0), (1.82, 1), (2.06, 0.9), (2.30, 0)])
+    nudge(p, "hand.right", (-0.10 * pump, -0.52 * pump, -0.06 * pump))
     nudge(p, "move", (0, -0.13 * pump, 0))
-    nudge(p, "chest", (10 * pump - 5 * k, -8 * pump, 0))
-    look = held(t, 1.45, 2.15)
-    nudge(p, "head", (7 * pump - 6 * look, 26 * look, -7 * look))
+    look = held(t, 1.90, 2.55)
+    nudge(p, "chest", (8 * pump, -8 * pump, 0))
+    nudge(p, "head", (4 * pump - 6 * look, 26 * look, -7 * look))
 
 
-@cheers("noah")
+@cheers("noah", 3.2)
 def noah_cheer(p, t):
-    """Quick little claps while bouncing on the toes."""
-    k = held(t, 0.15, 2.05, 0.3)
-    clap = wave(t, 0.30) * k
+    """One brave jump, then quick little claps, bouncing on the toes."""
+    leap(p, t, 0.32, 0.80, 0.58)
+    hooray(p, t, 0.30, 1.12, wave_by=0.12)
+    k = held(t, 1.45, 2.40, 0.3)
+    clap = max(0.0, wave(t, 0.30)) * k
     for side, _ in SIDES:
         raised(p, side, (-0.26, -0.06, 0.86), k, palm=-10.0, elbow=(1, -0.5, -0.2), lift=0.1)
-        nudge(p, f"hand.{side}", (0.15 * clap, 0, 0))
-    for start in (0.50, 0.98, 1.46):
-        jump(p, t, start, start + 0.22, 0.17)
-    nudge(p, "head", (-5 * k, 0, 7 * k * wave(t, 0.96)))
+        nudge(p, f"hand.{side}", (0.50 * clap, 0, -0.08 * clap))
+    for start in (1.66, 1.96, 2.26):
+        jump(p, t, start, start + 0.20, 0.17)
+    nudge(p, "head", (-7 * k, 0, 7 * k * wave(t, 0.6) - 8 * held(t, 0.4, 1.1)))
 
 
 @cheers("rin")
@@ -480,33 +496,41 @@ def rin_cheer(p, t):
     spin(p, t, 0.36, 0.98)
 
 
-@cheers("yuna")
+@cheers("yuna", 3.4)
 def yuna_cheer(p, t):
-    """Turns once on the toes and closes with a curtsy."""
-    open_arms = held(t, 0.10, 1.95, 0.32)
+    """Turns once on the toes, opens the arms to the room and closes with a curtsy."""
+    turning = held(t, 0.10, 1.05, 0.32)
     for side, _ in SIDES:
-        raised(p, side, (0.72, -0.42, 0.30), open_arms, palm=0.0, elbow=(0.5, 0, -1), lift=0.1)
+        raised(p, side, (0.72, -0.42, 0.30), turning, palm=0.0, elbow=(0.5, 0, -1), lift=0.1)
     leap(p, t, 0.40, 1.02, 0.34, tuck=0.04)
-    curtsy = curve(t, [(1.20, 0), (1.55, 1), (1.80, 1), (2.15, 0)])
+    hooray(p, t, 1.12, 1.90, wave_by=0.06, hand=BESIDE)
+    curtsy = curve(t, [(1.95, 0), (2.25, 1), (2.50, 1), (2.80, 0)])
+    for side, _ in SIDES:
+        raised(p, side, (0.86, -0.40, 0.34), curtsy, palm=0.0, lift=0.0)
     nudge(p, "move", (0, -0.17 * curtsy, 0))
     nudge(p, "foot.right", (-0.10 * curtsy, 0, -0.34 * curtsy))
     p["pitch.right"] += 20 * curtsy
-    nudge(p, "chest", (12 * curtsy, 0, 0))
-    nudge(p, "head", (10 * curtsy, 0, 7 * curtsy))
+    nudge(p, "chest", (10 * curtsy, 0, 0))
+    nudge(p, "head", (4 * curtsy, 0, 9 * curtsy))
     spin(p, t, 0.40, 1.08)
 
 
-@cheers("kai")
+@cheers("kai", 3.2)
 def kai_cheer(p, t):
-    """Leans back and points at you, twice."""
-    k = held(t, 0.14, 1.95)
-    shot = pulse(t, 0.62, 1.22, fall=0.30)
-    raised(p, "right", (0.12, -0.02, 0.72), k, palm=-30.0)
-    nudge(p, "hand.right", (0, 0.05 * shot, 0.24 * shot))
+    """Punches the air in a leap, pumps both fists, then points at you."""
+    leap(p, t, 0.32, 0.86, 0.72)
+    hooray(p, t, 0.32, 1.50)
+    pump = pulse(t, 1.14, 1.46)
+    for side, _ in SIDES:
+        nudge(p, f"hand.{side}", (-0.06 * pump, -0.36 * pump, 0.08 * pump))
+    nudge(p, "move", (0, -0.08 * pump, 0))
+    k = held(t, 1.72, 2.45)
+    shot = pulse(t, 2.12, fall=0.30)
+    raised(p, "right", (0.42, 0.04, 0.78), k, palm=-30.0)
+    nudge(p, "hand.right", (0.10 * shot, 0.06 * shot, 0.20 * shot))
     nudge(p, "wrist.right", (0, 0, 24 * shot))
-    nudge(p, "chest", (-7 * k - 3 * shot, 7 * k, 0))
-    nudge(p, "head", (-4 * k + 6 * shot, -6 * k, 10 * k))
-    nudge(p, "move", (0, -0.05 * shot, -0.04 * k))
+    nudge(p, "chest", (-6 * k, 7 * k, 0))
+    nudge(p, "head", (-6 * k, -6 * k, 10 * k))
 
 
 @cheers("echo", loose=0.0)
@@ -515,12 +539,12 @@ def echo_cheer(p, t):
     k = held(t, 0.10, 2.05, 0.2)
     swap = curve(t, [(0.45, -1), (0.62, 1), (0.85, 1), (1.02, -1), (1.25, -1), (1.42, 1), (1.65, 1), (1.82, -1)])
     for side, s in SIDES:
-        raised(p, side, (0.62, 0.0, 0.52), k, palm=-20.0, elbow=(1, 0, -0.2), lift=0.0)
-        nudge(p, f"hand.{side}", (0, 0.36 * s * swap * k, 0))
+        raised(p, side, (0.94, -0.10, 0.50), k, palm=-20.0, elbow=(1, 0, -0.2), lift=0.0)
+        nudge(p, f"hand.{side}", (0, 0.50 * s * swap * k, 0))
     beat = pulse(t, 0.53, 0.93, 1.33, 1.73, rise=0.16)
     nudge(p, "move", (0, -0.11 * beat, 0))
-    nudge(p, "head", (0, 0, 11 * swap * k))
-    nudge(p, "chest", (0, 0, -5 * swap * k))
+    nudge(p, "head", (-5 * k, 0, 13 * swap * k))
+    nudge(p, "chest", (0, 0, -9 * swap * k))
 
 
 @cheers("index")
@@ -530,25 +554,27 @@ def index_cheer(p, t):
     top = curve(t, [(1.20, 0), (1.50, 1), (1.95, 1), (2.25, 0)])
     for side, _ in SIDES:
         raised(p, side, (0.02, -0.26, 0.78), k, palm=20.0, elbow=(0.8, -0.8, -0.4))
-        raised(p, side, UP, top)
+        raised(p, side, BESIDE, top)
     for start, end, height in ((0.30, 0.54, 0.22), (0.76, 1.06, 0.38)):
         jump(p, t, start, end, height)
     leap(p, t, 1.30, 1.78, 0.75)
     nudge(p, "head", (-8 * k, 0, 0))
 
 
-@cheers("min")
+@cheers("min", 3.2)
 def min_cheer(p, t):
-    """Yes! Yes! Two fist pumps from the knees."""
-    k = held(t, 0.12, 1.85)
-    pump = pulse(t, 0.62, 1.22, rise=0.16, fall=0.32)
+    """Both arms up in a jump, then yes! yes! two fist pumps from the knees."""
+    leap(p, t, 0.32, 0.76, 0.46)
+    hooray(p, t, 0.30, 0.98, wave_by=0.10)
+    k = held(t, 1.10, 2.36)
+    pump = pulse(t, 1.62, 2.14, rise=0.16, fall=0.32)
     raised(p, "right", (0.62, 0.22, 0.60), k)
     raised(p, "left", (0.10, -0.30, 0.66), k, palm=-10.0)
     nudge(p, "hand.right", (-0.16 * pump, -0.66 * pump, 0.06 * pump))
     nudge(p, "move", (0, -0.17 * pump, 0))
     nudge(p, "hips", (8 * pump, 0, 0))
     nudge(p, "chest", (9 * pump - 6 * k, 10 * pump, 0))
-    nudge(p, "head", (-6 * k + 8 * pump, 0, 5 * k))
+    nudge(p, "head", (-6 * k + 4 * pump, 0, 5 * k))
 
 
 @cheers("orbit", 3.2)
@@ -562,17 +588,20 @@ def orbit_cheer(p, t):
     spin(p, t, 0.50, 1.70)
 
 
-@cheers("jin")
+@cheers("jin", 3.4)
 def jin_cheer(p, t):
-    """Applauds, nodding with approval."""
-    k = held(t, 0.10, 2.0, 0.35)
-    clap = wave(t, 0.36) * k
+    """Applauds with wide hands, then opens both arms to the whole team."""
+    k = held(t, 0.10, 1.40, 0.35)
+    clap = max(0.0, wave(t, 0.36)) * k
     for side, s in SIDES:
-        raised(p, side, (-0.24, -0.20 - 0.05 * s, 0.84), k, palm=0.0, elbow=(1, -0.4, -0.2), lift=0.05)
-        nudge(p, f"hand.{side}", (0.17 * clap, 0, 0))
-    nod = pulse(t, 0.75, 1.30, 1.85, rise=0.24, fall=0.26)
-    nudge(p, "head", (-7 * k + 12 * nod, 6 * k, 4 * k))
-    nudge(p, "chest", (-5 * k + 3 * nod, 0, 0))
+        raised(p, side, (-0.24, -0.12 - 0.05 * s, 0.84), k, palm=0.0, elbow=(1, -0.4, -0.2), lift=0.05)
+        nudge(p, f"hand.{side}", (0.55 * clap, 0, -0.10 * clap))
+    welcome = curve(t, [(1.70, 0), (2.05, 1), (2.60, 1), (3.05, 0)])
+    for side, _ in SIDES:
+        raised(p, side, (0.98, -0.02, 0.52), welcome, palm=70.0, elbow=(1, -0.8, -0.3), lift=0.0)
+    nod = pulse(t, 0.75, 1.30, 2.35, rise=0.24, fall=0.26)
+    nudge(p, "head", (-7 * k - 9 * welcome + 9 * nod, 6 * k, 4 * k + 5 * welcome))
+    nudge(p, "chest", (-5 * k - 7 * welcome + 3 * nod, 0, 0))
 
 
 @cheers("muse", loose=0.4)
@@ -586,7 +615,7 @@ def muse_cheer(p, t):
     nudge(p, "head", (-12 * sneak, glance, 0))
     for side, _ in SIDES:
         raised(p, side, (-0.20, -0.30, 0.80), sneak, palm=0.0, elbow=(0.9, -0.5, -0.4), lift=0.0)
-        raised(p, side, UP, held(t, 1.00, 2.1))
+        raised(p, side, BESIDE, held(t, 1.00, 2.1))
     leap(p, t, 1.10, 1.62, 0.80)
     nudge(p, "head", (-10 * held(t, 1.1, 2.0), 0, 0))
 
@@ -619,7 +648,7 @@ def patch_cheer(p, t):
     nudge(p, "head", (-20 * crouch, 0, -5 * wiggle))
     for side, _ in SIDES:
         raised(p, side, (0.06, -0.46, 0.72), crouch, palm=10.0, lift=0.0)
-        raised(p, side, UP, held(t, 0.82, 2.0))
+        raised(p, side, BESIDE, held(t, 0.82, 2.0))
     leap(p, t, 0.94, 1.46, 0.85)
 
 
