@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import {lampAt} from './lamps.ts';
-import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import {Baker,boxShape,shapeOf,tubeShape,ballShape,type Attribute,type Shape} from './shapes.ts';
 
 export type Surface='matte'|'glass'|'glow'|'screen'|'light'|'gloss'|'shadow'|'ink';
 export type Materials=Record<Surface,THREE.Material>;
@@ -16,36 +15,11 @@ const INK=.014;
 const VIEW=new THREE.Vector3(1,1,1),SUN=new THREE.Vector3(-16,38,20);
 const noRange=(mesh:THREE.Mesh)=>mesh.geometry.setDrawRange(0,0);
 
-/** Keep the triangles that `keep` accepts by their (unnormalised) face normal. */
-function filterFaces(geometry:THREE.BufferGeometry,keep:(normal:THREE.Vector3)=>boolean){
-  const position=geometry.getAttribute('position'),[a,b,c]=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()],chosen:number[]=[];
-  for(let i=0;i<position.count;i+=3){
-    a.fromBufferAttribute(position,i);b.fromBufferAttribute(position,i+1).sub(a);c.fromBufferAttribute(position,i+2).sub(a);
-    if(keep(b.cross(c)))chosen.push(i,i+1,i+2);
-  }
-  const result=new THREE.BufferGeometry();
-  for(const [name,{array,itemSize}] of Object.entries(geometry.attributes) as [string,THREE.BufferAttribute][]){
-    const values=new Float32Array(chosen.length*itemSize);
-    chosen.forEach((from,to)=>{for(let n=0;n<itemSize;n++)values[to*itemSize+n]=array[from*itemSize+n];});
-    result.setAttribute(name,new THREE.BufferAttribute(values,itemSize));
-  }
-  geometry.dispose();
-  return result;
-}
-
-/** A plain stand-in that throws nearly the same shadow, or null for parts too small to matter. */
-function shadowShape(source:THREE.BufferGeometry){
-  source.computeBoundingBox();
-  const {min,max}=source.boundingBox!,size=max.clone().sub(min),middle=max.clone().add(min).multiplyScalar(.5);
-  if(Math.max(size.x,size.y,size.z)<.3)return null;
-  if(/Box/.test(source.type))return new THREE.BoxGeometry(size.x,size.y,size.z).translate(middle.x,middle.y,middle.z).toNonIndexed();
-  if(source instanceof THREE.CylinderGeometry){
-    const {radiusTop,radiusBottom,height}=source.parameters;
-    return new THREE.CylinderGeometry(radiusTop,radiusBottom,height,size.x>.5?12:6).toNonIndexed();
-  }
-  if(source instanceof THREE.IcosahedronGeometry)return new THREE.IcosahedronGeometry(1,size.x>1?1:0).scale(size.x/2,size.y/2,size.z/2);
-  return source.index?source.toNonIndexed():source.clone();
-}
+const flat=['position','uv2d','room','color'] as const;
+/** What each surface's shader reads, and so what gets stored for it. */
+const attributes:Record<Surface,readonly Attribute[]>={matte:['position','normal','room','color'],glass:['position','normal','color'],
+  glow:['position','room','color'],ink:['position','color'],light:flat,shadow:flat,screen:[...flat,'screen'],gloss:[...flat,'screen']};
+const plane=(width:number,height:number)=>shapeOf(new THREE.PlaneGeometry(width,height));
 const kinds:ScreenKind[]=['code','chart','radar','blueprint','space','game','line','plan'];
 
 /**
@@ -53,8 +27,8 @@ const kinds:ScreenKind[]=['code','chart','radar','blueprint','space','game','lin
  * Whole rooms stay at a handful of draw calls because colour is a vertex attribute.
  */
 export class Kit{
-  private readonly parts=new Map<Surface,THREE.BufferGeometry[]>();
-  private readonly casters:THREE.BufferGeometry[]=[];
+  private readonly parts=new Map<Surface,Baker>();
+  private readonly casters=new Baker(['position']);
   private readonly frame=new THREE.Matrix4();
   private readonly room:number;
   private seed=1;
@@ -71,75 +45,53 @@ export class Kit{
     return this;
   }
 
-  private push(source:THREE.BufferGeometry,hex:number,at:Vec3,{surface:wanted='matte',rotate=[0,0,0],outline=true}:Options,screen?:number[]){
+  private push(shape:Shape,hex:number,at:Vec3,{surface:wanted='matte',rotate=[0,0,0],outline=true}:Options,screen?:number[]){
     // Metal is a darker matte: one material fewer, and nothing here reflects anything.
     const surface:Surface=wanted==='metal'?'matte':wanted;
-    if(this.inked&&outline&&surface==='matte')this.shell(source,hex,at,rotate);
+    if(this.inked&&outline&&surface==='matte')this.shell(shape,hex,at,rotate);
     const place=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rotate)).setPosition(...at).premultiply(this.frame);
-    const caster=surface==='matte'?shadowShape(source)?.applyMatrix4(place):null;
-    caster?.computeBoundingBox();
+    const tint=new THREE.Color(hex).multiplyScalar(wanted==='metal'?.72:1);
     // Floors and markings catch shadows and throw none.
-    if(caster&&caster.boundingBox!.max.y>.08){for(const name of ['uv','normal'])caster.deleteAttribute(name);this.casters.push(caster);}
-    const geometry=source.index?source.toNonIndexed():source.clone();
-    source.dispose();
-    geometry.applyMatrix4(place);
-    const count=geometry.getAttribute('position').count,{r,g,b}=new THREE.Color(hex).multiplyScalar(wanted==='metal'?.72:1);
-    const fill=(values:number[])=>new THREE.Float32BufferAttribute(Array.from({length:count},()=>values).flat(),values.length);
-    const flat=surface==='screen'||surface==='gloss'||surface==='light'||surface==='shadow';
-    if(flat){
-      const uv=geometry.getAttribute('uv');
-      geometry.setAttribute('uv2d',new THREE.Float32BufferAttribute(
-        Array.from({length:count},(_,i)=>[uv.getX(i)*2-1,uv.getY(i)*2-1]).flat(),2));
-    }
-    geometry.deleteAttribute('uv');
-    if(flat||surface==='glow'||surface==='ink')geometry.deleteAttribute('normal');
-    if(flat||surface==='glow'||surface==='matte')geometry.setAttribute('room',fill([this.room]));
-    if(screen)geometry.setAttribute('screen',fill(screen));
-    geometry.setAttribute('color',fill([r,g,b]));
-    this.parts.set(surface,[...(this.parts.get(surface)??[]),geometry]);
+    const caster=surface==='matte'&&shape.caster();
+    if(caster)this.casters.add(caster,place,tint,this.room,undefined,.08);
+    let baker=this.parts.get(surface);
+    if(!baker)this.parts.set(surface,baker=new Baker(attributes[surface]));
+    baker.add(shape,place,tint,this.room,screen);
     return this;
   }
 
-  private shell(source:THREE.BufferGeometry,hex:number,at:Vec3,rotate:Vec3){
-    source.computeBoundingBox();
-    const size=source.boundingBox!.getSize(new THREE.Vector3());
+  private shell(shape:Shape,hex:number,at:Vec3,rotate:Vec3){
+    const [x,y,z]=shape.size;
     // Paper-thin and tiny parts would turn into dark blobs.
-    if(Math.min(size.x,size.y,size.z)<.045||Math.max(size.x,size.y,size.z)<.24)return;
-    // Gently rounded boxes get a plain box: twelve triangles, and the corners look the same.
-    const shell=source.userData.plainShell?new THREE.BoxGeometry(size.x,size.y,size.z):source.clone();
-    shell.scale(1+INK*2/size.x,1+INK*2/size.y,1+INK*2/size.z);
+    if(Math.min(x,y,z)<.045||Math.max(x,y,z)<.24)return;
     // A dark shade of the part's own colour, so characters keep the strongest lines.
     const tone=new THREE.Color(hex);
     tone.setRGB(tone.r*tone.r*.35,tone.g*tone.g*.35,tone.b*tone.b*.35);
-    this.push(shell,tone.getHex(),at,{surface:'ink',rotate});
+    this.push(shape.grown(INK),tone.getHex(),at,{surface:'ink',rotate});
   }
 
   /** Box resting on `y`: positions are the centre of its base. */
   box(size:Vec3,at:Vec3,hex:number,options:Options={}){
     // Rounding small parts costs triangles that nobody can see.
     const round=Math.max(...size)<.45?0:Math.min(options.round??.05,Math.min(...size)*.45);
-    const geometry=round>.012?new RoundedBoxGeometry(...size,1,round):new THREE.BoxGeometry(...size);
-    geometry.userData.plainShell=round<=.08;
-    return this.push(geometry,hex,[at[0],at[1]+size[1]/2,at[2]],options);
+    return this.push(boxShape(size,round>.012?round:0),hex,[at[0],at[1]+size[1]/2,at[2]],options);
   }
   /** Upright cylinder or cone resting on `y`. */
   tube(top:number,bottom:number,height:number,at:Vec3,hex:number,options:Options&{sides?:number}={}){
-    return this.push(new THREE.CylinderGeometry(top,bottom,height,options.sides??(Math.max(top,bottom)<.12?10:20)),hex,[at[0],at[1]+height/2,at[2]],options);
+    return this.push(tubeShape(top,bottom,height,options.sides??(Math.max(top,bottom)<.12?10:20)),hex,[at[0],at[1]+height/2,at[2]],options);
   }
   ball(radius:number,at:Vec3,hex:number,options:Options&{squash?:number;detail?:number}={}){
-    const geometry=new THREE.IcosahedronGeometry(radius,options.detail??(radius<.2?1:2));
-    if(options.squash)geometry.scale(1,options.squash,1);
-    return this.push(geometry,hex,at,options);
+    return this.push(ballShape(radius,options.detail??(radius<.2?1:2),options.squash??1),hex,at,options);
   }
   gem(radius:number,at:Vec3,hex:number,options:Options={}){
-    return this.push(new THREE.OctahedronGeometry(radius),hex,at,options);
+    return this.push(shapeOf(new THREE.OctahedronGeometry(radius)),hex,at,options);
   }
   ring(radius:number,thickness:number,at:Vec3,hex:number,options:Options={}){
-    return this.push(new THREE.TorusGeometry(radius,thickness,6,30),hex,at,{rotate:[Math.PI/2,0,0],...options});
+    return this.push(shapeOf(new THREE.TorusGeometry(radius,thickness,6,30)),hex,at,{rotate:[Math.PI/2,0,0],...options});
   }
   /** Lit display facing +Z before rotation. `at` is its centre. */
   screen(width:number,height:number,at:Vec3,hex:number,kind:ScreenKind,rotate:Vec3=[0,0,0]){
-    return this.push(new THREE.PlaneGeometry(width,height),hex,at,{surface:'screen',rotate},
+    return this.push(plane(width,height),hex,at,{surface:'screen',rotate},
       [kinds.indexOf(kind),this.seed++*3.17+this.room*11,width/height,0]);
   }
   /** Pointed leaf that starts at `at`, rises at `lift` radians and droops toward its tip. */
@@ -153,23 +105,23 @@ export class Kit{
     geometry.setAttribute('position',new THREE.Float32BufferAttribute([...top,...top.map((_,i)=>top[i-i%3+2-i%3])].flat(),3));
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(new Array(48).fill(0),2));
     geometry.computeVertexNormals();
-    return this.push(geometry,hex,at,{rotate:[0,turn,0],outline:false});
+    return this.push(shapeOf(geometry),hex,at,{rotate:[0,turn,0],outline:false});
   }
   /** Flat floor marking that workers walk over. */
   decal(width:number,depth:number,x:number,z:number,hex:number,level=0,surface:Surface='matte'){
-    return this.push(new THREE.PlaneGeometry(width,depth),hex,[x,.006+level*.003,z],{surface,rotate:[-Math.PI/2,0,0]});
+    return this.push(plane(width,depth),hex,[x,.006+level*.003,z],{surface,rotate:[-Math.PI/2,0,0]});
   }
   /** Flat compass point from the origin toward +X. */
   blade(length:number,width:number,hex:number,level=0){
     const shape=new THREE.Shape([new THREE.Vector2(.12,0),new THREE.Vector2(length*.5,-width/2),new THREE.Vector2(length,0),new THREE.Vector2(length*.5,width/2)]);
-    return this.push(new THREE.ShapeGeometry(shape),hex,[0,.006+level*.003,0],{rotate:[-Math.PI/2,0,0]});
+    return this.push(shapeOf(new THREE.ShapeGeometry(shape)),hex,[0,.006+level*.003,0],{rotate:[-Math.PI/2,0,0]});
   }
   disc(inner:number,outer:number,x:number,z:number,hex:number,level=0,surface:Surface='matte'){
-    return this.push(new THREE.RingGeometry(inner,outer,56,1),hex,[x,.006+level*.003,z],{surface,rotate:[-Math.PI/2,0,0]});
+    return this.push(shapeOf(new THREE.RingGeometry(inner,outer,56,1)),hex,[x,.006+level*.003,z],{surface,rotate:[-Math.PI/2,0,0]});
   }
   /** Light falling down a wall: an additive quad in front of it, brightest along its middle. */
   wash(width:number,height:number,at:Vec3,hex:number){
-    return this.push(new THREE.PlaneGeometry(width,height),hex,at,{surface:'light'});
+    return this.push(plane(width,height),hex,at,{surface:'light'});
   }
   /**
    * Mirror image on the polished floor of a wall whose face is at local z=`from`, `reach` metres of it from the bottom up.
@@ -181,7 +133,7 @@ export class Kit{
     // Local +X is world +X for the walls along X, and world -Z for the turned ones.
     const side=new THREE.Vector3(1,0,0).transformDirection(this.frame).x>.5?1:-1;
     for(let i=0;i<position.count;i++)position.setX(i,position.getX(i)+side*(reach/2-position.getY(i)));
-    return this.push(geometry,hex,[0,.026,from+reach/2],{surface:'gloss',rotate:[-Math.PI/2,0,0]},[line/reach,length,reach,0]);
+    return this.push(shapeOf(geometry),hex,[0,.026,from+reach/2],{surface:'gloss',rotate:[-Math.PI/2,0,0]},[line/reach,length,reach,0]);
   }
   /** Letters built from small blocks, 3 x 5 per glyph. */
   sign(text:string,at:Vec3,pixel:number,hex:number,surface:Surface='glow'){
@@ -205,56 +157,49 @@ export class Kit{
   }
   /** Soft quad on the floor. */
   pool(surface:'light'|'shadow',width:number,depth:number,x:number,z:number,hex=0){
-    return this.push(new THREE.PlaneGeometry(width,depth),hex,[x,surface==='light'?.034:.03,z],{surface,rotate:[-Math.PI/2,0,0]});
-  }
-
-  private merged(surface:Surface){
-    const parts=this.parts.get(surface)!,geometry=mergeGeometries(parts);
-    if(!geometry)throw new Error('Cannot merge '+surface);
-    parts.forEach(p=>p.dispose());
-    return geometry;
+    return this.push(plane(width,depth),hex,[x,surface==='light'?.034:.03,z],{surface,rotate:[-Math.PI/2,0,0]});
   }
 
   /** One mesh per surface, for things that move. */
   build(materials:Materials,name:string){
     const group=new THREE.Group();
     group.name=name;
-    for(const surface of this.parts.keys()){
-      const geometry=this.merged(surface);
+    for(const [surface,baker] of this.parts){
+      const geometry=baker.geometry();
       if(surface==='matte')lampAt(geometry,this.room,true);
       group.add(makeMesh(geometry,materials,surface,`${name}:${surface}`,surface==='matte'));
     }
-    this.casters.forEach(g=>g.dispose());
     this.clear();
     return group;
   }
-  private clear(){this.parts.clear();this.casters.length=0;}
+  private clear(){this.parts.clear();this.casters.clear();}
 
   /**
    * Bakes things that never move. Hidden faces are dropped, and one mesh of simple stand-ins throws every shadow.
    * Solid parts stay one mesh per kit, so a view of one room skips the others; the small remaining surfaces are shared.
    */
   static assemble(kits:readonly (readonly [string,Kit])[],materials:Materials){
-    const group=new THREE.Group(),shared=new Map<Surface,THREE.BufferGeometry[]>(),casters:THREE.BufferGeometry[]=[];
+    const group=new THREE.Group(),shared=new Map<Surface,Baker>(),casters=new Baker(['position']);
     for(const [name,kit] of kits){
-      for(const surface of kit.parts.keys()){
+      for(const [surface,baker] of kit.parts){
         // Ink shells show their inner side, so there the faces turned away are the visible ones.
-        let geometry=kit.merged(surface);
-        if(surface!=='glass')geometry=filterFaces(geometry,n=>surface==='ink'?n.dot(VIEW)<0:n.dot(VIEW)>0);
-        if(surface==='matte')lampAt(geometry,kit.room,false);
-        if(surface==='matte'||surface==='ink')group.add(makeMesh(geometry,materials,surface,`${name}:${surface}`,false));
-        else shared.set(surface,[...(shared.get(surface)??[]),geometry]);
+        const seen=surface==='glass'?undefined:surface==='ink'?VIEW.clone().negate():VIEW;
+        if(surface==='matte'||surface==='ink'){
+          const geometry=baker.geometry(seen);
+          if(surface==='matte')lampAt(geometry,kit.room,false);
+          group.add(makeMesh(geometry,materials,surface,`${name}:${surface}`,false));
+          continue;
+        }
+        let all=shared.get(surface);
+        if(!all)shared.set(surface,all=new Baker(attributes[surface]));
+        all.append(baker,seen);
       }
-      casters.push(...kit.casters);
+      // three.js draws back faces into the shadow map, so only faces turned away from the light are needed.
+      casters.append(kit.casters,SUN.clone().negate());
       kit.clear();
     }
-    for(const [surface,parts] of shared){
-      group.add(makeMesh(mergeGeometries(parts)!,materials,surface,`room:${surface}`,false));
-      parts.forEach(p=>p.dispose());
-    }
-    // three.js draws back faces into the shadow map, so only faces turned away from the light are needed.
-    const caster=new THREE.Mesh(filterFaces(mergeGeometries(casters)!,n=>n.dot(SUN)<0),materials.matte);
-    casters.forEach(g=>g.dispose());
+    for(const [surface,baker] of shared)group.add(makeMesh(baker.geometry(),materials,surface,`room:${surface}`,false));
+    const caster=new THREE.Mesh(casters.geometry(),materials.matte);
     caster.name='room:caster';caster.castShadow=true;
     // Drawn in the shadow pass alone.
     noRange(caster);
