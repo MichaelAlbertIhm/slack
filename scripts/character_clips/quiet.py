@@ -143,7 +143,7 @@ def min_listen(p, t):
     raised(p, "left", (-0.24, -0.20, 0.84), k, palm=0.0, elbow=(1, -0.5, -0.3), lift=0.0)
     nudge(p, "hand.right", (0.02 * write, 0.02 * abs(write), 0))
     nudge(p, "chest", (5 * k - 6 * up, 0, 0))
-    nudge(p, "head", (9 * k - 13 * up, 5 * along * (1 - up), 5 * up))
+    nudge(p, "head", (1 * k - 7 * up, 5 * along * (1 - up), 5 * up))
 
 
 @listens("orbit", lift=8, swing=0.0, nods=(6.0,))
@@ -442,14 +442,17 @@ def pip_nap(p, t):
 CHECK = 10.0
 
 
-def verdicts(character):
-    """Register a reaction to what the tablet shows: change(pose, t, k), k is 1 from 6.2 to 8.3 s."""
+def verdicts(character, tilt=1.0, aside=0.0):
+    """Register a reaction to what the tablet shows: change(pose, t, k), k is 1 from 6.2 to 8.3 s.
+
+    aside turns the face, for those with one eye under the hair.
+    """
 
     def register(change):
         def pose_at(t):
-            pose = inspect(t, looks=0.0)
+            pose = inspect(t, looks=0.0, tilt=tilt)
             k = curve(t, [(5.8, 0), (6.2, 1), (8.3, 1), (8.7, 0)], CHECK)
-            nudge(pose, "head", (-9 * k, 0, 0))
+            nudge(pose, "head", (-4 * k, aside, 0))
             change(pose, t, k)
             return pose
 
@@ -463,7 +466,7 @@ def ticks(t, *at, rise=0.13, fall=0.18):
     return sum(curve(t, [(a - rise, 0), (a, 1), (a + fall, 0)], CHECK) for a in at)
 
 
-@verdicts("sora")
+@verdicts("sora", tilt=-0.8, aside=-12)
 def sora_inspect(p, t, k):
     """A hand on the hip and a single nod: that will do."""
     raised(p, "right", (0.40, -0.52, 0.10), k, palm=30.0, elbow=(1, 0, -0.5), lift=0.05)
@@ -471,7 +474,7 @@ def sora_inspect(p, t, k):
     nudge(p, "head", (9 * ticks(t, 7.4, rise=0.25, fall=0.35), -8 * k, 9 * k))
 
 
-@verdicts("ari")
+@verdicts("ari", tilt=-0.8, aside=-6)
 def ari_inspect(p, t, k):
     """A long sigh, a shrug, back to it."""
     sigh = curve(t, [(5.9, 0), (6.6, -1), (7.0, -1), (7.8, 1), (8.2, 1), (8.8, 0)], CHECK)
@@ -482,7 +485,7 @@ def ari_inspect(p, t, k):
     nudge(p, "head", (9 * sigh, 0, -10 * k))
 
 
-@verdicts("noah")
+@verdicts("noah", tilt=-0.8, aside=-6)
 def noah_inspect(p, t, k):
     """Alarmed by a number, a hand to the mouth, then relief: it was right all along."""
     fright = curve(t, [(5.8, 0), (6.0, 1), (7.0, 1), (7.4, 0)], CHECK)

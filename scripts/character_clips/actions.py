@@ -504,10 +504,11 @@ def explain(p, t):
 
 
 @clip("inspect", 10.0, loose=0.0, props=["tablet"])
-def inspect(t, looks=1.0):
+def inspect(t, looks=1.0, tilt=1.0):
     """Swipes through pages, leans in on a find, looks around, taps to note it.
 
-    With looks=0 the right hand and the head are free from 5.8 to 8.7 s.
+    With looks=0 the right hand and the head are free from 5.8 to 8.7 s. tilt is how far the head
+    goes to the right on a find; -1 suits a fringe that would fall over the open eye.
     """
     p = stand()
     breathe(p, t, 2.5, 0.8)
@@ -517,10 +518,10 @@ def inspect(t, looks=1.0):
     look = looks * curve(t, [(5.8, 0), (6.2, 1), (8.2, 1), (8.6, 0)], 10.0)
     around = looks * curve(t, [(5.8, 0), (6.3, 30), (7.0, 28), (7.5, -24), (8.1, -22), (8.6, 0)], 10.0)
     read = curve(t, [(0, 8), (0.9, -8), (1.1, 8), (2.0, -8), (2.2, 8), (3.2, -5), (3.7, 0), (8.6, 0), (9.2, 5)], 10.0)
-    nudge(p, "chest", (5 + 9 * find - 4 * look, 0.3 * around, 0))
-    nudge(p, "head", (9 + 5 * find - 15 * look, read + around, 3 + 8 * find - 3 * look))
+    nudge(p, "chest", (3 + 6 * find - 2 * look, 0.3 * around, 0))
+    nudge(p, "head", (1 + 3 * find - 7 * look, read + around, tilt * (3 + 8 * find - 3 * look)))
     nudge(p, "move", (0, -0.03 * find, -0.03 * find))
-    p["hand.left"] = (-0.12, -0.60 + 0.02 * wave(t, 2.5) + 0.10 * find, 0.76)
+    p["hand.left"] = (-0.12, -0.54 + 0.02 * wave(t, 2.5) + 0.10 * find, 0.76)
     p["elbow.left"] = (0.9, -0.8, -0.3)
     p["palm.left"] = -96.0
     p["wrist.left"] = (0, 0, 40)  # flat under the tablet, which tilts towards the face
@@ -645,7 +646,7 @@ def deliver(t):
     nudge(p, "move", (0, -0.09 * dip - 0.02 * give - 0.04 * bob, 0.08 * give - 0.04 * dip))
     nudge(p, "hips", (5 * give + 5 * dip, 0, 0))
     nudge(p, "chest", (8 * give + 5 * dip + 9 * bow, 0, 0))
-    nudge(p, "head", (5 - 9 * give + 6 * dip + 15 * bow, 0, 7 * give * (1 - bow)))
+    nudge(p, "head", (-1 - 7 * give + 5 * dip + 11 * bow, 0, 7 * give * (1 - bow)))
     for side, _ in SIDES:
         p[f"hand.{side}"] = (-0.02, -0.46 + 0.30 * give - 0.10 * dip + 0.12 * bow, 0.60 + 0.38 * give - 0.04 * dip)
         p[f"elbow.{side}"] = (1, -0.7, -0.5)
