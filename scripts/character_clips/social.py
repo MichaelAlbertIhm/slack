@@ -47,7 +47,7 @@ def waves(p, t, k, side="right", hand=(0.88, 0.26, 0.48), reach=0.12, period=0.4
 def sora_greet(p, t, k):
     """Two fingers off the brow and a toss of the hair."""
     flick = curve(t, [(0.7, 0), (0.95, 1), (1.6, 1), (1.9, 0)])
-    raised(p, "right", (0.50 + 0.34 * flick, 0.46 - 0.12 * flick, 0.66), k, palm=-50.0, elbow=(1, -0.4, 0))
+    raised(p, "right", (0.34 + 0.40 * flick, 0.30 - 0.14 * flick, 0.84), k, palm=-50.0, elbow=(1, -0.4, 0))
     nudge(p, "head", (-7 * k, 0, 8 * k - 14 * pulse(t, 1.0, rise=0.2, fall=0.4)))
     nudge(p, "chest", (-4 * k, 0, -3 * k))
 
