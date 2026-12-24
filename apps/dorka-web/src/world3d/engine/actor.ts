@@ -108,6 +108,8 @@ export class Actor {
     this.clip=clip;
     if(this.speed===0)this.body?.animator.play(this.wanted());
   }
+  /** At the top of the jump for a success, or past it. */
+  get leapt(){return this.playing==='success'&&!!this.body?.animator.peaked;}
   /** Still finishing an exit clip, such as standing up. */
   get leaving(){return !!this.body?.animator.leaving;}
   /** A point on the floor to look at, or null to look around freely. */

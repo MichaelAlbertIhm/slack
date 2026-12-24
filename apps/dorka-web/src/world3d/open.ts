@@ -118,8 +118,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       if(at.speed>0&&step)effects.footstep(at);
       if(at.speed===0&&at.at!=='waiting')life.set(a.zone,Math.max(life.get(a.zone)??0,clip==='offline'?0:ACTIVITY[clip??'']??0.3));
       if(at.speed===0&&at.at!=='waiting'&&clip==='work'&&shown[a.id]!=='rest'&&!stage.leaving(a.id)&&spark)effects.work(at);
-      // Confetti belongs to the jump, which may come after standing up and a walk.
-      if(shown[a.id]==='success'&&!cheered.has(a.id)){cheered.add(a.id);effects.success(at);}
+      // Confetti belongs to the top of the jump, which may come after a walk or a climb on the chair.
+      if(stage.leapt(a.id)&&!cheered.has(a.id)){cheered.add(a.id);effects.success(at);}
       else if(shown[a.id]!=='success')cheered.delete(a.id);
       if(clip==='blocked')effects.ring(a.id,'alert',at);
       else if(clip==='work'&&at.speed===0&&!at.at)effects.ring(a.id,'work',at);

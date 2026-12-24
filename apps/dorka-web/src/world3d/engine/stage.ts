@@ -128,6 +128,8 @@ export class Stage {
   }
   /** True while an actor finishes its state on the spot, such as standing up. Keep it in place. */
   leaving(id:string){return !!this.actors.get(id)?.leaving;}
+  /** True from the top of the jump until a success is over. */
+  leapt(id:string){return !!this.actors.get(id)?.leapt;}
   setReducedMotion(still:boolean){
     this.still=still;
     for(const actor of this.actors.values())actor.freeze(still);
