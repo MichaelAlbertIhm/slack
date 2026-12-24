@@ -33,7 +33,7 @@ def hair(c):
                             [.050, .072, .072, .052, 0], [.026, .038, .036, .026, 0], (0, .74, .02), 12, soften=((0, .78, 0), .35)))
     # A deep side parting: one long sweep to her right, a short tuck to her left.
     part = (28, 58)
-    for a, e, width, kick in ((-12, 6, .052, .010), (-29, -12, .058, .040), (-47, -22, .060, .055), (-66, -46, .062, .070), (-86, -56, .064, .085)):
+    for a, e, width, kick in ((-12, 6, .052, .010), (-29, -12, .058, .040), (-45, -18, .056, .050), (-72, -40, .054, .065), (-98, -54, .062, .080)):
         locks.append(s.lock(a, e, width, .034, lift=.014 + .10 * kick, puff=.024, flick=kick, start=part, swirl=-.08, begin=-.10))
     for a, e, width in ((46, -2, .050), (62, -34, .058), (80, -58, .062)):
         locks.append(s.lock(a, e, width, .030, lift=.014, puff=.018, flick=.018, start=part, swirl=.05, begin=-.12))

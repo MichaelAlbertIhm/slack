@@ -9,7 +9,7 @@ from hair import Scalp, add_hair
 from model import Character
 from paint import color, mix
 
-SKINTONE, HAIR, HAIR_DEEP = '#bd7a50', '#5b3a33', '#482c28'
+SKINTONE, HAIR, HAIR_DEEP = '#bd7a50', '#6d463b', '#4f302b'
 TEAL, TEAL_DEEP, CREAM, GOLD, CHAR = '#3f8089', '#2f646d', '#fff0dc', '#f2b23c', '#4a444c'
 
 
@@ -69,6 +69,11 @@ def build():
     w.sleeve(c, w.bands(TEAL, (.13, CREAM), (.33, TEAL)), radii=(.050, .059, .060, .058, .052), borders=(.13, .33), cuff=TEAL_DEEP, cuff_radius=.055)
     w.collar(c, TEAL_DEEP, spread=.076, thick=.018, drop=.478)
     top = w.front_of(jacket, .007)
+    back = w.back_of(jacket, .007)
+    w.badge(c, w.rectangle(0, .425, .094, .0045, .2, 24), TEAL_DEEP, back, .003, side=-1)
+    u = np.linspace(-1, 1, 14)
+    moon = np.r_[np.c_[.050 * u, .345 + .022 * u ** 2], np.c_[.050 * u, .345 - .024 + .046 * u ** 2][::-1]]
+    w.badge(c, moon, GOLD, back, .006, side=-1)
     for side in (1, -1):
         w.badge(c, w.rectangle(side * .084, .335, .027, .026, .3), TEAL_DEEP, top, .006)
     wing = np.array([(0, .012), (.012, .010), (.036, .018), (.030, .004), (.016, -.008), (0, -.014)])

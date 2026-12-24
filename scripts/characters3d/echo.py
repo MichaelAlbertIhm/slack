@@ -30,6 +30,13 @@ def build():
     w.top(c, OLIVE, .222, .508, 0, body=tunic)
     w.ring(c, tunic, .228, OLIVE_DEEP, .009, .005)
     front = w.front_of(tunic, 0)
+    # A small power pack, with a charge light.
+    back = w.back_of(tunic, 0)
+    w.badge(c, w.rectangle(0, .378, .066, .064, .4, 24), GREY, back, .030, side=-1, rings=2)
+    w.badge(c, w.rectangle(0, .398, .042, .026, .4), GLASS, back, .036, side=-1)
+    for x in (-.022, 0, .022):
+        w.badge(c, w.rectangle(x, .398, .0065, .015, .4, 12), MINT, back, .040, side=-1)
+    w.badge(c, w.rectangle(0, .345, .036, .008, .4, 16), ORANGE, back, .036, side=-1)
     for side in (1, -1):
         w.badge(c, w.rectangle(side * .076, .278, .043, .034, .3), OLIVE_DEEP, front, .008)
         w.badge(c, w.rectangle(side * .076, .306, .046, .012, .4), OLIVE_LIGHT, front, .012)

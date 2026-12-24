@@ -6,6 +6,7 @@ rotation come from the action clips, which place the hands around them.
 import numpy as np
 from scipy.spatial import ConvexHull
 
+from forms import tube
 from paint import color
 
 # name: (bone, translation in metres, rotation quaternion)
@@ -13,6 +14,7 @@ SOCKETS = {
     'laptop': ('hips', (0.0, 0.053, 0.239), (0.0523, 0.0, 0.0, 0.9986)),
     'tablet': ('leftHand', (0.083, -0.057, -0.027), (-0.4172, -0.5522, -0.7148, 0.1003)),
     'parcel': ('leftHand', (0.08, -0.131, 0.0), (0.5, 0.5, 0.5, 0.5)),
+    'mug': ('rightHand', (-0.062, -0.062, 0.018), (-0.3162, 0.6325, 0.6325, -0.3162)),
 }
 
 
@@ -58,9 +60,39 @@ def parcel():
             slab((.080, .030, -.1000), (.034, .024, .002), '#ee6f5e', .001)]
 
 
+def turned(profile, rgb, count=20):
+    """A piece turned on a lathe: (radius, height) points from the bottom up the outside."""
+    a = np.linspace(0, 2 * np.pi, count, endpoint=False)
+    v, n, f = [], [], []
+    for (r0, y0), (r1, y1) in zip(profile, profile[1:]):
+        out = np.array([y1 - y0, r0 - r1]) / np.hypot(y1 - y0, r0 - r1)
+        start = len(v) * count
+        for r, y in ((r0, y0), (r1, y1)):
+            v.append(np.c_[r * np.sin(a), np.full(count, y), r * np.cos(a)])
+            n.append(np.c_[out[0] * np.sin(a), np.full(count, out[1]), out[0] * np.cos(a)])
+        i, j = np.arange(count), (np.arange(count) + 1) % count
+        if r0 > 0:
+            f.append(np.c_[i, j, i + count] + start)
+        if r1 > 0:
+            f.append(np.c_[j, j + count, i + count] + start)
+    v = np.vstack(v)
+    return v, np.vstack(n), np.vstack(f), np.tile(color(rgb), (len(v), 1))
+
+
+def mug():
+    around = np.array([-1, 0, 1]) / np.sqrt(2)
+    handle = tube([around * out + [0, y, 0] for out, y in ((.046, .030), (.078, .030), (.086, .000), (.072, -.028), (.044, -.030))],
+                  [.0085] * 5, 8, 10)
+    return [turned([(0, -.056), (.042, -.056), (.046, -.050), (.0495, -.012)], '#fff0dc'),
+            turned([(.0495, -.012), (.0518, .014)], '#ee6f5e'),
+            turned([(.0518, .014), (.0555, .053), (.0535, .056), (.0500, .053), (.0490, .044)], '#fff0dc'),
+            turned([(.0490, .044), (0, .044)], '#6b3f2c'),
+            (handle.v, handle.n, handle.f, np.tile(color('#fff0dc'), (len(handle.v), 1)))]
+
+
 def all_props(material, hand=1.0):
     out = []
-    for build in (laptop, tablet, parcel):
+    for build in (laptop, tablet, parcel, mug):
         v, n, f, rgb = zip(*build())
         starts = np.cumsum([0] + [len(p) for p in v])
         bone, translation, rotation = SOCKETS[build.__name__]

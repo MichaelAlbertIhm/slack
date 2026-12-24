@@ -5,7 +5,7 @@ import faces
 import rig
 import robots
 import wardrobe as w
-from forms import ball, circle, loop, rotation, wrap
+from forms import ball, circle, loop, rotation, tube, wrap
 from model import CLOTH, Character
 
 SHELL, NAVY, NAVY_LIGHT, GLASS, MINT, GOLD = '#fbeadb', '#464a78', '#5e6296', '#1b1d3e', '#b4f5d2', '#f4b63f'
@@ -55,6 +55,12 @@ def build():
     w.badge(c, faces.oval((0, .305), (.021, .021), 20), NAVY_LIGHT, front, .029)
     w.badge(c, faces.oval((0, .305), (.010, .010), 14), MINT, front, .033)
     outer = w.front_of(vest, .007)
+    # The life pack: two gold-capped tanks on a plate.
+    back = w.back_of(vest, .007)
+    w.badge(c, w.rectangle(0, .375, .078, .066, .4, 24), NAVY_LIGHT, back, .016, side=-1)
+    for x in (-.036, .036):
+        tank = tube([(x, .312, -.142), (x, .425, -.136)], [.030, .030], 14, 4, (.72,), dome=.7)
+        c.add(tank, w.bands(SHELL, (.72, GOLD)), 'spine', CLOTH)
     for side in (1, -1):
         w.badge(c, w.rectangle(side * .096, .300, .024, .026, .3), NAVY_LIGHT, outer, .008)
     w.ring(c, vest, .256, NAVY_LIGHT, .008, .010)

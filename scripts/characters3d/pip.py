@@ -40,6 +40,9 @@ def build():
     vest = w.Body([(.250, .146, .122, 0), (.31, .147, .121, 0), (.40, .134, .110, 0), (.465, .115, .096, 0), (.505, .082, .076, 0), (.525, .060, .060, 0)])
     c.add(vest.coat(.262, .506, .006, .014), YELLOW, rig.garment)
     face = w.front_of(vest, .007)
+    back = w.back_of(vest, .007)
+    w.badge(c, w.rectangle(-.030, .318, .050, .036, .4), YELLOW_DEEP, back, .006, side=-1)
+    w.badge(c, w.rectangle(-.030, .345, .053, .010, .4), YELLOW, back, .011, side=-1)
     for side in (1, -1):
         w.badge(c, w.rectangle(side * .078, .312, .038, .024, .3), YELLOW_DEEP, face, .009)
         w.badge(c, w.rectangle(side * .078, .334, .040, .008, .5), YELLOW, face, .013)
