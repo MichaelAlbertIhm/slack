@@ -131,7 +131,11 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       stage.sync(members.filter(member=>actor(member.id)));
     },
     /** An empty id shows the whole deck. */
-    focus(zone:string){if(zone)rig.focusRoom(zone);else rig.overview();},
+    focus(zone:string){
+      if(!zone){rig.overview();return;}
+      // Those on the way in or out would drag the view along.
+      rig.focusRoom(zone,()=>navigation.actors.filter(a=>a.zone===zone&&a.cell===a.goal).map(place));
+    },
     label:stage.label.bind(stage),
     /** Draws one frame by hand, for captures with `autoplay` off. */
     step:stage.step.bind(stage),
