@@ -16,7 +16,7 @@ fn freedom(clip: &str) -> f32 {
         "rest" => 0.6,
         "deliver" => 0.5,
         "blocked" => 0.35,
-        "walk" => 0.25,
+        "walk" | "carry" => 0.25,
         "work" => 0.12,
         "desk" => 0.2,
         "inspect" => 0.1,

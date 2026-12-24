@@ -27,10 +27,10 @@ pub(crate) struct Animator {
 }
 fn fade_time(from: &str, to: &str) -> f32 {
     match to {
-        "walk" => 0.18,
+        "walk" | "carry" => 0.18,
         "success" => 0.14,
         "blocked" => 0.32,
-        _ if from == "walk" => 0.2,
+        _ if matches!(from, "walk" | "carry") => 0.2,
         _ => 0.28,
     }
 }
@@ -113,7 +113,7 @@ impl Animator {
             }
         }
         // Whoever is already walking cannot stand up first.
-        if state != "walk" && !entering {
+        if !matches!(state, "walk" | "carry") && !entering {
             if leaving {
                 self.next = state.to_owned();
                 return;

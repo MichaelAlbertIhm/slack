@@ -118,10 +118,40 @@ fn alarms(folder: &Path) -> anyhow::Result<Vec<Alarm>> {
     list.into_iter().map(read).collect()
 }
 
+/// How dark the world below is at an hour of the day, and how close to sunrise or sunset. The
+/// same as `clock` in `room/workroom.ts`.
+fn daylight(hour: f32) -> (f32, f32) {
+    let smooth = |from: f32, to: f32| {
+        let t = ((hour - from) / (to - from)).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    let near = |at: f32, reach: f32| 1. - (hour - at).abs() / reach;
+    let night = 1. - smooth(5.5, 7.5) * (1. - smooth(17., 19.5));
+    (night, near(6.5, 1.5).max(near(18.2, 1.7)).max(0.))
+}
+/// Hour of the day on this computer's clock.
+#[cfg(windows)]
+fn local_hour() -> f32 {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        /// Year, month, day of the week, day, hour, minute, second, millisecond.
+        fn GetLocalTime(time: *mut [u16; 8]);
+    }
+    let mut time = [0; 8];
+    // SAFETY: the function only fills in the eight numbers of a SYSTEMTIME.
+    unsafe { GetLocalTime(&mut time) };
+    f32::from(time[4]) + f32::from(time[5]) / 60.
+}
+#[cfg(not(windows))]
+fn local_hour() -> f32 {
+    12.
+}
+
 struct Loaded {
     deck: Picture,
     alarms: Vec<Alarm>,
-    space: Arc<RenderImage>,
+    /// The world below the ship by day, at night, and at sunrise and sunset.
+    space: [Arc<RenderImage>; 3],
     /// Metres across and down the deck picture.
     size: (f32, f32),
     /// Middle of the rooms, in metres from the top left of the picture.
@@ -162,7 +192,12 @@ fn load(assets: &Path) -> anyhow::Result<Loaded> {
     let (top, bottom) = (corners[0].1, corners[1].1);
     let (left, right) = (corners[2].0, corners[3].0);
     let deck = Picture::load(&folder.join("deck.png"), 3)?;
-    let space = Picture::load(&folder.join("space.png"), 1)?.at(0.);
+    let sky = |name: &str| anyhow::Ok(Picture::load(&folder.join(name), 1)?.at(0.));
+    let space = [
+        sky("space.png")?,
+        sky("space-night.png")?,
+        sky("space-dusk.png")?,
+    ];
     Ok(Loaded {
         deck,
         alarms: alarms(&folder)?,
@@ -561,7 +596,7 @@ impl Desktop {
                 ("success", Cheer::Now) => "success",
                 ("success", _) => "idle",
                 // Whoever is on the way does not start to work in the corridor.
-                _ if !arrived => "idle",
+                _ if !arrived && !(motion == "deliver" && walk.is_some()) => "idle",
                 _ => motion,
             };
             let modelled = |l: &Loaded| l.modelled.contains(&character);
@@ -801,7 +836,15 @@ impl Desktop {
             } else {
                 CursorStyle::OpenHand
             })
-            .child(place(loaded.space.clone(), 0., 0., cover, cover / 1.6))
+            .children({
+                let (night, dusk) = daylight(local_hour());
+                let layers = loaded.space.iter().zip([1., night, dusk]);
+                layers
+                    .filter(|(_, share)| *share > 0.)
+                    .map(|(image, share)| {
+                        place(image.clone(), 0., 0., cover, cover / 1.6).opacity(share)
+                    })
+            })
             .child(place(
                 loaded.deck.at(deck_w * window.scale_factor()),
                 camera.left,
@@ -1039,6 +1082,13 @@ mod tests {
             changes += (before != world.quality) as usize;
         }
         changes
+    }
+    #[::core::prelude::v1::test]
+    fn the_world_below_is_bright_at_noon_and_dark_at_midnight() {
+        assert_eq!(daylight(12.), (0., 0.));
+        assert_eq!(daylight(0.), (1., 0.));
+        let (night, dusk) = daylight(18.2);
+        assert!(night > 0.3 && night < 0.7 && dusk == 1.);
     }
     #[::core::prelude::v1::test]
     fn the_picture_gets_sharp_again_after_a_slow_moment() {

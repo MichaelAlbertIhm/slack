@@ -166,6 +166,7 @@ impl ClipSet {
             "listen" => "chat",
             "nap" => "offline",
             "desk" => "work",
+            "carry" => "walk",
             _ => "idle",
         };
         let state = [name, fallback, "idle"]

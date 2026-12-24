@@ -606,7 +606,13 @@ impl Body {
     ) -> Vec<(Surface<'_>, Vec<Vec3>)> {
         let model = &self.model;
         let walking = to.speed > 0.;
-        let walk = clips.get(clips.resolve("walk", &to.character).1);
+        // A parcel is in the hands on the way as well.
+        let gait = if to.clip == "deliver" {
+            "carry"
+        } else {
+            "walk"
+        };
+        let walk = clips.get(clips.resolve(gait, &to.character).1);
         let stride = walk.speed * ACTOR_SCALE * model.height / NOMINAL_HEIGHT;
         let rate = if stride > 0. {
             (to.speed / stride).clamp(0.3, 2.5)
@@ -614,7 +620,7 @@ impl Body {
             1.
         };
         self.animator
-            .play(clips, if walking { "walk" } else { to.clip });
+            .play(clips, if walking { gait } else { to.clip });
         self.animator.update(clips, seconds, rate, still);
         self.face
             .update(seconds, self.animator.current(), still, random);

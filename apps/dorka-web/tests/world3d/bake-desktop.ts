@@ -14,7 +14,7 @@ const near=number('near'),far=number('far');
 const width=Math.round((right-left)*ppm),height=Math.round((top-bottom)*ppm);
 const SPACE=0x0a1226;
 
-const room=createWorkroom({reducedMotion:true});
+const room=createWorkroom({reducedMotion:true,hour:12});
 for(const {id} of officeMap.rooms)room.setRoomActivity(id,.7);
 room.update(0);
 // What moves would stand frozen in the picture. The app draws it live from `moving.json`.
@@ -104,7 +104,9 @@ function depth(){
   restore();
   return png(w,h,pixels);
 }
-function space(){
+function space(night=0,dusk=0){
+  const {uniforms}=backdrop.material as THREE.ShaderMaterial;
+  uniforms.uNight.value=night;uniforms.uDusk.value=dusk;
   for(const mesh of meshes)mesh.visible=mesh===backdrop;
   return png(1920,1200,draw(1920,1200,false,SPACE,renderer=>{renderer.toneMapping=THREE.NeutralToneMapping;}));
 }
@@ -171,4 +173,4 @@ function moving(){
   }
   return JSON.stringify({parts,lights,screens})+'\n';
 }
-Object.assign(window,{bake:{deck,depth,space,moving,alarm,rooms:roomRects.map(r=>r.id)}});
+Object.assign(window,{bake:{deck,depth,space,'space-night':()=>space(1),'space-dusk':()=>space(.5,1),moving,alarm,rooms:roomRects.map(r=>r.id)}});

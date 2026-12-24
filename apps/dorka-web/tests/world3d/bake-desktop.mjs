@@ -19,7 +19,7 @@ try{
   await page.goto(server.resolvedUrls.local[0]+'tests/world3d/bake-desktop.html?'+new URLSearchParams(world));
   await page.waitForFunction('window.bake');
   mkdirSync(out,{recursive:true});
-  for(const name of ['deck','depth','space']){
+  for(const name of ['deck','depth','space','space-night','space-dusk']){
     const url=await page.evaluate(key=>window.bake[key](),name);
     writeFileSync(out+name+'.png',Buffer.from(url.split(',')[1],'base64'));
   }
