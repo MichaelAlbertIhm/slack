@@ -30,7 +30,7 @@ ROLES = ['화면 개발', '서버 개발', '자료 조사', '문서 검토', '�
 # What a worker does next and for how many seconds. The room shows each of these differently.
 WORK = ('running', 'working')
 DAY = [
-    [(*WORK, 70), ('running', 'searching', 24), (*WORK, 50), ('running', 'delivering', 16), ('completed', '', 26)],
+    [(*WORK, 50), ('running', 'searching', 24), ('running', 'delivering', 16), (*WORK, 40), ('completed', '', 26)],
     [('queued', '', 14), (*WORK, 90), ('running', 'speaking', 34), (*WORK, 40), ('completed', '', 30)],
     [('running', 'speaking', 40), (*WORK, 80), ('failed', '', 22), (*WORK, 45), ('completed', '', 24)],
 ]
