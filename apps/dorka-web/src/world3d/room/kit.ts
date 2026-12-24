@@ -10,7 +10,7 @@ export type ScreenKind='code'|'chart'|'radar'|'blueprint'|'space';
 // Rows from top to bottom; each number holds three bits.
 const glyphs:Record<string,number[]>={A:[2,5,7,5,5],B:[6,5,6,5,6],C:[3,4,4,4,3],D:[6,5,5,5,6],E:[7,4,6,4,7],K:[5,5,6,5,5],L:[4,4,4,4,7],O:[2,5,5,5,2],P:[6,5,6,4,4],
   Q:[2,5,5,6,3],R:[6,5,6,5,5],S:[3,4,2,1,6],V:[5,5,5,5,2],'<':[1,2,4,2,1],'>':[4,2,1,2,4],'/':[1,1,2,4,4],'+':[0,2,7,2,0],' ':[0,0,0,0,0]};
-const INK=.022,inkColor=0x141a2e;
+const INK=.014;
 const kinds:ScreenKind[]=['code','chart','radar','blueprint','space'];
 
 /**
@@ -36,7 +36,7 @@ export class Kit{
   }
 
   private push(source:THREE.BufferGeometry,hex:number,at:Vec3,{surface='matte',rotate=[0,0,0],outline=true}:Options,screen?:number[]){
-    if(this.inked&&outline&&(surface==='matte'||surface==='metal'))this.shell(source,at,rotate);
+    if(this.inked&&outline&&(surface==='matte'||surface==='metal'))this.shell(source,hex,at,rotate);
     const geometry=source.index?source.toNonIndexed():source.clone();
     source.dispose();
     const local=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rotate)).setPosition(...at);
@@ -58,7 +58,7 @@ export class Kit{
     return this;
   }
 
-  private shell(source:THREE.BufferGeometry,at:Vec3,rotate:Vec3){
+  private shell(source:THREE.BufferGeometry,hex:number,at:Vec3,rotate:Vec3){
     source.computeBoundingBox();
     const size=source.boundingBox!.getSize(new THREE.Vector3());
     // Paper-thin and tiny parts would turn into dark blobs.
@@ -66,22 +66,26 @@ export class Kit{
     // Gently rounded boxes get a plain box: twelve triangles, and the corners look the same.
     const shell=source.userData.plainShell?new THREE.BoxGeometry(size.x,size.y,size.z):source.clone();
     shell.scale(1+INK*2/size.x,1+INK*2/size.y,1+INK*2/size.z);
-    this.push(shell,inkColor,at,{surface:'ink',rotate});
+    // A dark shade of the part's own colour, so characters keep the strongest lines.
+    const tone=new THREE.Color(hex);
+    tone.setRGB(tone.r*tone.r*.35,tone.g*tone.g*.35,tone.b*tone.b*.35);
+    this.push(shell,tone.getHex(),at,{surface:'ink',rotate});
   }
 
   /** Box resting on `y`: positions are the centre of its base. */
   box(size:Vec3,at:Vec3,hex:number,options:Options={}){
-    const round=Math.min(options.round??.05,Math.min(...size)*.45);
+    // Rounding small parts costs triangles that nobody can see.
+    const round=Math.max(...size)<.45?0:Math.min(options.round??.05,Math.min(...size)*.45);
     const geometry=round>.012?new RoundedBoxGeometry(...size,1,round):new THREE.BoxGeometry(...size);
     geometry.userData.plainShell=round<=.08;
     return this.push(geometry,hex,[at[0],at[1]+size[1]/2,at[2]],options);
   }
   /** Upright cylinder or cone resting on `y`. */
   tube(top:number,bottom:number,height:number,at:Vec3,hex:number,options:Options&{sides?:number}={}){
-    return this.push(new THREE.CylinderGeometry(top,bottom,height,options.sides??20),hex,[at[0],at[1]+height/2,at[2]],options);
+    return this.push(new THREE.CylinderGeometry(top,bottom,height,options.sides??(Math.max(top,bottom)<.12?10:20)),hex,[at[0],at[1]+height/2,at[2]],options);
   }
   ball(radius:number,at:Vec3,hex:number,options:Options&{squash?:number;detail?:number}={}){
-    const geometry=new THREE.IcosahedronGeometry(radius,options.detail??2);
+    const geometry=new THREE.IcosahedronGeometry(radius,options.detail??(radius<.2?1:2));
     if(options.squash)geometry.scale(1,options.squash,1);
     return this.push(geometry,hex,at,options);
   }
