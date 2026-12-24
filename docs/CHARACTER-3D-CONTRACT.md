@@ -58,7 +58,7 @@ root
 - `hips` translation is the full local position in the clip file's own skeleton. The engine rescales it by hip height for each character.
 - Looping clips end on their first pose.
 - Required: `idle`, `walk`, `work`, `talk`, `inspect`, `blocked` (loops) and `success` (one-shot, ends in the idle pose). **[checked]**
-- Optional, with fallback: `wait` to `idle`, `deliver` to `talk`, `offline` to `idle`.
+- Optional, with fallback: `wait` to `idle`, `deliver` to `talk`, `offline` to `idle`, `desk` to `work`. `desk` is `work` on a chair: the actor stands on the seat cell, and `enter` and `exit` move the hips onto the chair and back.
 
 `clips.json`, all fields but `loop` optional:
 
