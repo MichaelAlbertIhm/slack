@@ -13,6 +13,8 @@ pub const SPARKS: [u32; 3] = [0x7ff0e6, 0xf4f6f8, 0xffd49a];
 /// Colours of the confetti.
 pub const CONFETTI: [u32; 6] = [0xf2b04a, 0xe06a55, 0x3fb8a8, 0x9bd86a, 0xa493d6, 0xf4f6f8];
 const MOST: usize = 600;
+/// Metres that the light of a finished task reaches across the floor.
+const WAVE: f32 = 11.;
 /// What the room reacts to: points where a foot lands or somebody works, and rooms where a
 /// task was finished.
 #[derive(Default)]
@@ -38,10 +40,11 @@ pub enum Shape {
     /// A soft disc.
     Puff,
     Star,
+    /// Rings of light that lie on the floor. They are `FLAT` times as high as wide.
+    Wave,
     /// A small rectangle, turned by this many radians.
     Chip(f32),
-    /// Has its own colours.
-    /// A sign, mirrored when it stands left of the head.
+    /// A sign, mirrored when it stands left of the head. Has its own colours.
     Sign(Sign, bool),
 }
 /// One particle on the room picture, in metres from its top left corner.
@@ -209,6 +212,21 @@ impl Effects {
         self.spray(
             at,
             Spray {
+                count: 1,
+                shape: Shape::Wave,
+                colors: &SPARKS[2..],
+                size: (WAVE, WAVE),
+                life: (1.5, 1.5),
+                spread: 0.,
+                speed: (0., 0.),
+                lift: (0., 0.),
+                gravity: 0.,
+                height: 0.,
+            },
+        );
+        self.spray(
+            at,
+            Spray {
                 count: 46,
                 shape: Shape::Chip(0.),
                 colors: &CONFETTI,
@@ -249,13 +267,19 @@ impl Effects {
                 let mut at: Vec3 = std::array::from_fn(|n| p.from[n] + p.velocity[n] * gone);
                 at[1] = (at[1] - 0.5 * p.gravity * p.age * p.age).max(0.05);
                 let [right, up, _] = project(at);
-                let puff = p.shape == Shape::Puff;
+                let late = ((1. - share) / 0.4).min(1.);
+                let (size, alpha) = match p.shape {
+                    Shape::Puff => (0.6 + share, 0.5 * late),
+                    // Fast at first, and fading all the way.
+                    Shape::Wave => (1. - (1. - share).powi(2), 0.85 * (1. - share)),
+                    _ => (1. - 0.5 * share, late),
+                };
                 Mote {
                     x: right - world.left,
                     y: world.top - up,
-                    size: p.size * if puff { 0.6 + share } else { 1. - 0.5 * share },
+                    size: p.size * size,
                     color: p.color,
-                    alpha: ((1. - share) / 0.4).min(1.) * if puff { 0.5 } else { 1. },
+                    alpha,
                     shape: match p.shape {
                         Shape::Chip(_) => Shape::Chip(share * 9.),
                         shape => shape,

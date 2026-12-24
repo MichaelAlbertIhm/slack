@@ -22,7 +22,7 @@ mod world;
 
 pub use clips::ClipSet;
 pub use effects::{CONFETTI, Mote, SPARKS, Shape, Sign};
-pub use emote::{CHIP_TURNS, chip, star};
+pub use emote::{CHIP_TURNS, FLAT, chip, star, wave};
 pub use model::Model;
 pub use moving::Moving;
 pub use portrait::{Framing, Picture};

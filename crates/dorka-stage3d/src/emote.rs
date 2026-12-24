@@ -219,6 +219,32 @@ pub fn star(color: u32) -> Picture {
         vec![((short - 0.16 * (1. - long)) * middle, color)]
     })
 }
+/// Height of a circle on the floor for its width, as the camera sees it.
+pub const FLAT: f32 = 0.577;
+/// Two rings of light on the floor, in an sRGB colour.
+pub fn wave(color: u32) -> Picture {
+    let [r, g, b] = channels(color).map(|v| v as u8);
+    let width = 4 * CANVAS;
+    let height = (width as f32 * FLAT) as usize;
+    let mut pixels = Vec::with_capacity(width * height * 4);
+    // Sharp in front, with a soft tail.
+    let front = |r: f32, at: f32| (-((r - at) / if at > r { 0.075 } else { 0.02 }).powi(2)).exp();
+    for y in 0..height {
+        for x in 0..width {
+            let from_middle = |v: usize, size: usize| (v as f32 + 0.5) / size as f32 * 2. - 1.;
+            let far = from_middle(x, width).hypot(from_middle(y, height));
+            let light = (front(far, 0.93) + 0.5 * front(far, 0.7)).min(1.);
+            let edge = ((1. - far) / 0.05).clamp(0., 1.);
+            // The app expects blue first.
+            pixels.extend([b, g, r, (light * edge * 255.) as u8]);
+        }
+    }
+    Picture {
+        width,
+        height,
+        pixels,
+    }
+}
 
 #[cfg(test)]
 mod tests {

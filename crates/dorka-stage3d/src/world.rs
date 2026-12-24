@@ -92,6 +92,12 @@ impl World {
         (right - self.left, self.top - up)
     }
 
+    /// Whether something solid stands between the viewer and a point.
+    pub fn hides(&self, point: Vec3) -> bool {
+        let (x, y) = self.place(point);
+        self.depth_between(self.column(x), self.row(y)) > project(point)[2] + 0.2
+    }
+
     /// Depth map cell left of a position in metres, and the share of the next one.
     pub(crate) fn column(&self, x: f32) -> (u32, f32) {
         cell(x / self.size().0, self.width)

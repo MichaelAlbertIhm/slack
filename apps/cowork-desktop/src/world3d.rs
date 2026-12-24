@@ -171,13 +171,18 @@ struct Loaded {
     signs: HashMap<(Sign, bool), Picture>,
     /// Sparks by colour.
     stars: HashMap<u32, Picture>,
+    /// Light that runs over the floor from a finished task.
+    wave: Option<Picture>,
+    /// Lights in the floor of the main corridor that furniture does not hide.
+    guides: Vec<(f32, f32)>,
     /// Confetti by colour and turn.
     chips: HashMap<(u32, usize), Picture>,
     problems: Vec<String>,
 }
-fn load(assets: &Path) -> anyhow::Result<Loaded> {
+fn load(assets: &Path, mut guides: Vec<(f32, f32)>) -> anyhow::Result<Loaded> {
     let folder = assets.join("world3d");
     let world = World::load(&folder)?;
+    guides.retain(|&(x, z)| !world.hides([x, 0.03, z]));
     let moving = Moving::load(&folder, &world)?;
     let (library, problems) = Library::load(&assets.join("characters3d"))?;
     let modelled: HashSet<String> = library.characters().map(str::to_owned).collect();
@@ -222,6 +227,8 @@ fn load(assets: &Path) -> anyhow::Result<Loaded> {
             .into_iter()
             .filter_map(|c| Some((c, Picture::drawn(dorka_stage3d::star(c), 4)?)))
             .collect(),
+        guides,
+        wave: Picture::drawn(dorka_stage3d::wave(0xfff1d6), 3),
         chips: dorka_stage3d::CONFETTI
             .into_iter()
             .flat_map(|c| (0..CHIP_TURNS).map(move |turn| (c, turn)))
@@ -314,10 +321,11 @@ impl Desktop {
     /// Loads the room in the background, then draws the cast for as long as the app runs.
     pub(super) fn start_workroom3d(&self, cx: &mut Context<Self>) {
         let assets = self.assets.clone();
+        let guides = self.navigation.guide_lights();
         cx.spawn(async move |this, cx| {
             let loaded = cx
                 .background_executor()
-                .spawn(async move { load(&assets) })
+                .spawn(async move { load(&assets, guides) })
                 .await;
             let ready = loaded.is_ok();
             let shown = this.update(cx, |this, cx| {
@@ -911,7 +919,7 @@ impl Desktop {
         if !self.reduced_motion {
             let time = world.beat * 1.6;
             let mut lights = vec![];
-            for (x, z) in self.navigation.guide_lights() {
+            for &(x, z) in &loaded.guides {
                 let way = if z > -1.6 { -1. } else { 1. };
                 let run = (0.5 + 0.5 * (x * 0.45 + way * time).cos()).powi(6);
                 if run > 0.05 {
@@ -932,6 +940,15 @@ impl Desktop {
             );
             stage = stage.child(glow.absolute().size_full());
         }
+        let waves = world.motes.iter().filter(|m| m.shape == Shape::Wave);
+        for (mote, picture) in waves.zip(loaded.wave.iter().cycle()) {
+            let width = mote.size * camera.scale;
+            let height = width * dorka_stage3d::FLAT;
+            let left = camera.left + mote.x * camera.scale - width / 2.;
+            let top = camera.top + mote.y * camera.scale - height / 2.;
+            let image = picture.at(width * window.scale_factor());
+            stage = stage.child(place(image, left, top, width, height).opacity(mote.alpha));
+        }
         for tile in &world.tiles {
             stage = stage.child(place(
                 tile.image.clone(),
@@ -948,6 +965,8 @@ impl Desktop {
         for mote in &world.motes {
             let picture = match mote.shape {
                 Shape::Star => loaded.stars.get(&mote.color),
+                // Drawn above, under the feet.
+                Shape::Wave => None,
                 Shape::Sign(sign, mirrored) => loaded.signs.get(&(sign, mirrored)),
                 Shape::Chip(angle) => {
                     let turn = angle / std::f32::consts::PI * CHIP_TURNS as f32;
