@@ -84,7 +84,7 @@ impl Desktop {
             .absolute()
             .right(px(18.))
             .top(px(if self.disclosure == Disclosure::World {
-                350.
+                400.
             } else {
                 72.
             }))

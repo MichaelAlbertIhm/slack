@@ -454,6 +454,21 @@ impl Desktop {
                     .child(caption("끌어서 둘러보고 휠로 확대합니다. 방 이름을 누르거나 작업자를 두 번 누르면 가까이 보며 따라갑니다. 이 도구를 연 채 작업자를 선택한 뒤 구역 이름을 누르면 이동합니다."))
                     .child(
                         button(
+                            "full-screen",
+                            if self.wide {
+                                "전체 화면 끝내기 · F11"
+                            } else {
+                                "전체 화면으로 보기 · F11"
+                            },
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.disclosure = Disclosure::None;
+                            window.toggle_fullscreen();
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        button(
                             "crew-overview",
                             format!("작업자 {}명 보기", self.navigation.actors.len()),
                         )

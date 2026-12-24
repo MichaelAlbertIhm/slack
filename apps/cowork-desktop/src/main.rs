@@ -350,6 +350,8 @@ struct Desktop {
     assets: PathBuf,
     images: HashMap<String, Arc<RenderImage>>,
     portraits: HashMap<&'static str, Arc<RenderImage>>,
+    /// The workroom alone, on the full screen.
+    wide: bool,
     reduced_motion: bool,
     frame: usize,
     last_frame: Instant,
@@ -558,6 +560,7 @@ impl Desktop {
             assets,
             images,
             portraits,
+            wide: false,
             reduced_motion: false,
             frame: 0,
             last_frame: Instant::now(),
@@ -1744,6 +1747,8 @@ impl Render for Desktop {
                 "Orca 실행 중지는 Orca에서 수행합니다. 결과 수신 재개는 새 요청을 전송하지 않습니다.",
             ));
         }
+        // On the full screen the workroom has all the space.
+        self.wide = self.view == "scene" && window.is_fullscreen();
         let mut root = self.app_shell(center.into_any_element(), right.into_any_element(), cx);
         if self.disclosure == Disclosure::App {
             root = root.child(
