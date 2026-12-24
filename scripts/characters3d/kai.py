@@ -17,18 +17,19 @@ def hair(c):
     for a, e, k in ((112, -30, 1), (138, -38, 1), (164, -42, 1), (190, -42, -1), (216, -38, -1), (244, -30, -1)):
         locks.append(s.lock(a, e, .062, lift=.002, flick=.016, swirl=.06 * k))
     for a, e, k in ((100, 0, 1), (128, -8, -1), (156, -14, 1), (184, -10, 1), (212, -14, -1), (238, -6, 1), (262, 0, -1)):
-        locks.append(s.lock(a, e, .066, .030, lift=.010, puff=.026, flick=.075, swirl=.14 * k))
+        locks.append(s.lock(a, e, .068, .032, lift=.012, puff=.034, flick=.105, swirl=.14 * k))
     for side in (1, -1):
-        locks += [s.lock(side * 84, -22, .048, lift=.006, flick=.020), s.lock(side * 70, -8, .054, .032, lift=.012, puff=.020, flick=.065, swirl=side * .08)]
+        locks += [s.lock(side * 84, -22, .048, lift=.006, flick=.020), s.lock(side * 72, 2, .054, .032, lift=.014, puff=.030, flick=.110, swirl=side * .10),
+                  s.lock(side * 62, -20, .046, .028, lift=.008, puff=.016, flick=.050, swirl=side * -.08)]
     # The fringe sweeps to one side.
-    for a, e, width, k in ((-46, -12, .062, -.10), (-25, -3, .068, -.14), (-3, -9, .066, -.14), (19, 2, .064, .08), (40, -8, .064, .12)):
-        locks.append(s.lock(a, e, width, .030, lift=.014, puff=.026, flick=.012, swirl=k))
+    for a, e, width, k in ((-48, -14, .056, -.10), (-32, 0, .056, -.18), (-14, -11, .062, -.20), (6, 1, .056, -.12), (22, -5, .054, .10), (42, -11, .060, .16)):
+        locks.append(s.lock(a, e, width, .030, lift=.014, puff=.032, flick=.022, swirl=k))
     # Upright tufts at the crown.
-    for x, tip in ((.02, (-.115, 1.165, .010)), (.05, (.150, 1.135, -.040)), (-.03, (-.160, 1.075, -.060))):
+    for x, tip in ((.02, (-.135, 1.180, .010)), (.05, (.150, 1.135, -.040)), (-.03, (-.160, 1.075, -.060))):
         base = np.array([x, 1.045, -.040])
         tip = np.array(tip)
         middle = (base + tip) / 2 + [0, .034, 0]
-        locks.append(curl([base, (base + middle) / 2 + [0, .012, 0], middle, tip], [.036, .042, .032, 0], [.018, .022, .016, 0], (0, .9, 0), 11))
+        locks.append(curl([base, (base + middle) / 2 + [0, .012, 0], middle, tip], [.044, .050, .036, 0], [.022, .026, .018, 0], (0, .9, 0), 11))
     add_hair(c, locks, lambda f: mix(HAIR, TIP, np.clip((f.s - .5) / .5, 0, 1) * .7))
 
 

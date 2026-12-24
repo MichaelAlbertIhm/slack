@@ -26,20 +26,20 @@ def build():
             t = animals.rig.ramp(np.abs(p[:, 0]), .19, .27) if side == 'right' else animals.rig.ramp(-p[:, 1], -.90, -.76)
             return {f'spring_ear_{side}': 1 - t, f'spring_ear_{side}_tip': t}
         return weights
-    # Her left ear hangs beside the face, the right one is folded over the crown.
-    hang = [(.070, .980, -.01), (.130, 1.050, .000), (.220, 1.030, .010), (.284, .910, .018), (.294, .760, .022), (.274, .600, .022)]
-    flop = [(-.070, .980, -.01), (-.092, 1.100, -.004), (-.178, 1.180, .008), (-.278, 1.110, .020), (-.308, .960, .026), (-.292, .800, .028)]
-    k = np.array([.042, .048, .054, .068, .076, 0])
-    narrow = np.array([.042, .044, .042, .050, .074, 0])
-    d = np.array([.024, .028, .030, .030, .026, 0])
+    # The left ear hangs beside the face, the right one is folded over the crown.
+    hang = [(.075, .985, -.01), (.140, 1.035, .000), (.226, 1.000, .010), (.280, .885, .020), (.286, .740, .026), (.264, .575, .026)]
+    flop = [(-.070, .980, -.01), (-.092, 1.100, -.004), (-.178, 1.180, .008), (-.278, 1.110, .020), (-.312, .950, .026), (-.300, .760, .028)]
+    k = np.array([.050, .054, .062, .074, .082, .086, .084])
+    narrow = np.array([.042, .042, .042, .052, .068, .080, .080])
+    d = np.array([.024, .028, .030, .032, .032, .030, .028])
 
     def broad(side):
         return lambda p: np.tile([side * .55, .10, .83], (len(p), 1))
-    c.add(strand(hang, k, d, broad(1), 22), FUR, sway('left'), FUR_BODY)
-    c.add(strand(flop, narrow, d, broad(-1), 22), FUR, sway('right'), FUR_BODY)
+    c.add(strand(hang, k, d, broad(1), 20, round_tip=.13), FUR, sway('left'), FUR_BODY)
+    c.add(strand(flop, narrow, d, broad(-1), 20, round_tip=.13), FUR, sway('right'), FUR_BODY)
     # The flopped ear shows its lining.
     lining = [np.array(p) + [-.010, -.004, .026] for p in flop[2:]]
-    c.add(strand([lining[0] * .5 + lining[1] * .5, *lining[1:-1], lining[-1] + [0, .030, 0]], [0, .046, .054, 0], [.004, .008, .008, 0], broad(-1), 14),
+    c.add(strand([lining[0] * .5 + lining[1] * .5, *lining[1:-1], lining[-1] + [0, .030, 0]], [0, .034, .050, .058, .056], [.004, .008, .010, .010, .008], broad(-1), 14, round_tip=.2),
           PINK, sway('right'), 'fur_patch_noline')
 
     w.neck(c, FUR, FUR_BODY)
