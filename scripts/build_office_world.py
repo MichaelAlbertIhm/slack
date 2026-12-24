@@ -31,10 +31,12 @@ SEATS = {
     'research': [(14, 3, 'S'), (14, 6, 'S')],
     'review': [(25, 4, 'S'), (26, 4, 'S'), (24, 5, 'E')],
     'meeting': [(5, 17, 'E'), (7, 16, 'S'), (5, 18, 'E'), (5, 19, 'E')],
-    'lounge': [(15, 18, 'S'), (16, 18, 'S'), (17, 18, 'S')],
+    'lounge': [(15, 18, 'S'), (16, 18, 'S'), (17, 18, 'S'), (13, 15, 'N')],
     'operations': [(24, 15, 'S'), (27, 15, 'S')],
 }
 
+# Seats that are a place to do something else, standing.
+USES = {(13, 15): 'play'}
 # Leads around the end of the sofa, so that its front is reached from inside the lounge.
 SOFA_AISLE = {(14, 20), (15, 20)}
 # Cells behind tall furniture or in front of a seated worker, seen from the camera.
@@ -42,7 +44,7 @@ SOFA_AISLE = {(14, 20), (15, 20)}
 HIDDEN = [
     (5, 3), (8, 3), (15, 3), (16, 3), (17, 3), (18, 3), (5, 4), (8, 4), (27, 4), (7, 5),
     (16, 5), (17, 5), (27, 5), (7, 6), (15, 6), (16, 6), (24, 6), (25, 6), (27, 6), (28, 6),
-    (7, 7), (8, 7), (15, 7), (26, 7), (14, 15), (25, 15), (26, 15), (28, 15), (8, 16), (28, 16), (8, 17),
+    (7, 7), (8, 7), (15, 7), (26, 7), (14, 15), (14, 16), (25, 15), (26, 15), (28, 15), (8, 16), (28, 16), (8, 17),
     (18, 18), (15, 19), (16, 19), (17, 19), (18, 19), (26, 19), (5, 20), (6, 20), (7, 20), (14, 20), (15, 20), (18, 20),
 ]
 # Planters in the main corridor. Only the 3D room draws them.
@@ -179,7 +181,9 @@ def main():
     seats=[{'room':rid,'cell':y*COLS+x,'facing':facing} for rid,places in SEATS.items() for x,y,facing in places]
     # The sofa has a backrest: its seats open only toward the cell in front.
     for s in seats:
-        if s['room'] == 'lounge': s['front'] = s['cell'] + COLS
+        use = USES.get((s['cell'] % COLS, s['cell'] // COLS))
+        if use: s['use'] = use
+        elif s['room'] == 'lounge': s['front'] = s['cell'] + COLS
     assert all((s['cell']%COLS,s['cell']//COLS) in walk for s in seats)
     data={'columns':COLS,'rows':ROWS,'image_size':[1920,1280], 'cell_world_size':CELL,
           'walkable':[y*COLS+x for x,y in sorted(walk)],

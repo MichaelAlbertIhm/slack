@@ -4,6 +4,7 @@ import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,
 import {furniture,DESK_EDGE,DESK_TOP,SEAT_TOP} from '../../src/world3d/room/furniture.ts';
 import {deck,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
+import {decorate} from '../../src/world3d/room/decor.ts';
 
 const zones=officeMap.rooms.map(r=>r.id);
 const run=(nav,rounds,check)=>{for(let i=0;i<rounds;i++){for(let n=0;n<5;n++)nav.tick(.1);check?.(i);}};
@@ -168,9 +169,10 @@ test('every seat faces a desk edge at the height and distance the seated clips u
  pieces.updateMatrixWorld(true);
  const solid=pieces.children.flatMap(g=>g.children.filter(m=>/:matte$/.test(m.name))),ray=new THREE.Raycaster();
  const top=(x,z)=>{ray.set(new THREE.Vector3(x,3,z),new THREE.Vector3(0,-1,0));return ray.intersectObjects(solid,false)[0]?.point.y??0;};
- for(const {room,cell,heading} of seats){
+ for(const {room,cell,heading,use} of seats){
   const at=cellToWorld(cell),ahead=d=>top(at.x+Math.sin(heading)*d,at.z+Math.cos(heading)*d),name=`seat ${cell%32},${Math.floor(cell/32)}`;
   assert.ok(officeMap.walkable.includes(cell),name);
+  if(use)continue;
   if(room==='lounge'){assert.ok(Math.abs(ahead(.1)-SEAT_TOP)<.02&&Math.abs(ahead(.4)-SEAT_TOP)<.02&&ahead(.8)<.1,name);continue;}
   assert.ok(ahead(DESK_EDGE-.03)<.1,name);
   // Feet hang under the desk.
@@ -206,10 +208,10 @@ test('a crowd that wants every chair at once still settles after changing rooms'
  assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.equal(nav.actors.filter(a=>a.seated).length,seats.length);
 });
 test('sofa seats are entered and left only from the front',()=>{
- const nav=new Navigation(),fronts=new Map(seats.filter(s=>s.room==='lounge').map(s=>[s.cell,s.front]));assert.equal(fronts.size,3);let used=0;
+ const nav=new Navigation(),fronts=new Map(seats.filter(s=>s.front).map(s=>[s.cell,s.front]));assert.equal(fronts.size,3);let used=0;
  const check=()=>{for(const a of nav.actors)if(a.cell!==a.next)for(const [here,there] of [[a.cell,a.next],[a.next,a.cell]])if(fronts.has(here)){assert.equal(there,fronts.get(here));used++;}};
- const ask=zone=>nav.sync('room',Array.from({length:6},(_,i)=>({id:`l-${i}`,zone:i<3?zone:'meeting',seat:true})));
- ask('lounge');run(nav,120,check);assert.equal(nav.actors.filter(a=>a.seated&&a.zone==='lounge').length,3);
+ const ask=zone=>nav.sync('room',Array.from({length:7},(_,i)=>({id:`l-${i}`,zone:i<4?zone:'meeting',seat:true})));
+ ask('lounge');run(nav,120,check);assert.equal(nav.actors.filter(a=>a.seated&&a.zone==='lounge').length,4);
  ask('review');run(nav,120,check);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.ok(used>=6);
 });
 test('standing up inside a room leads to a place nearby',()=>{
@@ -218,4 +220,17 @@ test('standing up inside a room leads to a place nearby',()=>{
   nav.sync('room',[{id:'kai',zone:id}]);const steps=nav.path(from,a.goal,new Set()).length;
   assert.ok(steps<=8,`${id}: ${steps} steps`);assert.equal(steps,Math.min(...nav.standing.get(id).map(c=>nav.path(from,c,new Set()).length)),id);run(nav,20);assert.equal(a.cell,a.goal);
  }
+});
+test('the arcade machine is a place to play, within reach, and used now and then',()=>{
+ const place=seats.find(s=>s.use==='play'),at=cellToWorld(place.cell),kit=new Kit(0);decorate(kit,'lounge',roomRects.find(r=>r.id==='lounge').rect);
+ const group=kit.build(Object.fromEntries(Object.keys(plain()).map(k=>[k,new THREE.MeshBasicMaterial({side:THREE.DoubleSide})])),'decor');group.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(new THREE.Vector3(at.x,3,at.z-.735),new THREE.Vector3(0,-1,0));
+ assert.equal(place.heading,Math.PI);assert.ok(Math.abs(ray.intersectObject(group,true)[0].point.y-1.19)<.05);
+ let playing=0;
+ for(let i=0;i<30;i++){
+  const nav=new Navigation();nav.sync('room',[{id:`p-${i}`,zone:'lounge',seat:true}]);run(nav,60);const a=nav.actors[0];
+  assert.ok(a.seated);assert.equal(a.use,a.cell===place.cell?'play':undefined);playing+=Number(!!a.use);
+  nav.sync('room',[{id:a.id,zone:'lounge'}]);assert.equal(a.use,undefined);
+ }
+ assert.ok(playing>3&&playing<18,`${playing} of 30`);
 });

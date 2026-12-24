@@ -4,8 +4,10 @@
 import {cellToWorld,officeMap,seats,type OfficeMap} from './map.ts';
 
 export const STEP_SECONDS=.48;
-const ROOM_CAPACITY=6;
-export type NavActor={id:string;cell:number;next:number;goal:number;zone:string;waiting:boolean;heading:number;seated:boolean};
+const ROOM_CAPACITY=6,USE_EVERY=3;
+export type NavActor={id:string;cell:number;next:number;goal:number;zone:string;waiting:boolean;heading:number;seated:boolean;
+  /** What the place is for while `seated`, if not a chair: 'play' at the arcade machine. */
+  use?:string};
 /** `seat` asks for a chair in the zone. Without a free one the worker gets a standing place. */
 export type NavRequest={id:string;zone:string;seat?:boolean};
 export type NavPose={x:number;z:number;heading:number;state:'walking'|'waiting'|'arrived'};
@@ -65,20 +67,25 @@ export class Navigation{
     return Math.abs(a%width-b%width)+Math.abs(Math.floor(a/width)-Math.floor(b/width));
   }
 
+  private hash(id:string){return new TextEncoder().encode(id).reduce((h,b)=>BigInt.asUintN(64,h*31n+BigInt(b)),0n);}
+
   private setGoal(id:string,zone:string){
     const actor=this.actors.find(a=>a.id===id);
     if(!actor||!this.map.rooms.some(r=>r.id===zone))return;
     this.aside.delete(id);
     const used=new Set(this.actors.filter(a=>a.id!==id).map(a=>a.goal));
     if(this.sitters.has(id)){
-      const chair=seats.find(s=>s.room===zone&&!used.has(s.cell));
+      const free=seats.filter(s=>s.room===zone&&!used.has(s.cell));
+      // Chairs come first. Now and then someone prefers the other thing to do.
+      const other=(this.hash(id)+BigInt(this.rounds>>6))%BigInt(USE_EVERY)===0n;
+      const chair=free.find(s=>!!s.use===other)??free[0];
       if(chair){this.send(actor,chair.cell);actor.zone=zone;return;}
     }
     // Extra workers use the least occupied office instead of filling doorways or trapping peers.
     const rooms=this.map.rooms.map(room=>({cells:this.standing.get(room.id)!,id:room.id,count:room.cells.filter(c=>used.has(c)).length}))
       .filter(r=>r.count<ROOM_CAPACITY)
       .sort((a,b)=>Number(a.id!==zone)-Number(b.id!==zone)||a.count-b.count);
-    const hash=new TextEncoder().encode(id).reduce((h,b)=>BigInt.asUintN(64,h*31n+BigInt(b)),0n);
+    const hash=this.hash(id);
     const here=this.roomOf(actor.next)?.id;
     for(const {id:room,cells} of rooms){
       const offset=Number(hash%BigInt(cells.length));
@@ -93,6 +100,7 @@ export class Navigation{
   private send(actor:NavActor,goal:number){
     actor.goal=goal;
     actor.seated=this.chairs.has(goal)&&actor.cell===goal&&actor.next===goal;
+    actor.use=actor.seated?this.chairs.get(goal)!.use:undefined;
   }
 
   neighbors(cell:number){
@@ -150,7 +158,7 @@ export class Navigation{
       }
       a.next=next;
       const chair=next===a.cell&&a.cell===a.goal?this.chairs.get(a.cell):undefined;
-      a.seated=!!chair;
+      a.seated=!!chair;a.use=chair?.use;
       if(chair)a.heading=chair.heading;
     }
     if(this.rounds%8===0){

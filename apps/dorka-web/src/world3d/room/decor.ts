@@ -37,11 +37,12 @@ const vending:Prop=(k,glow)=>{
   for(let row=0;row<4;row++)for(let i=0;i<4;i++)k.tube(.07,.07,.24,[-.46+i*.2,.6+row*.38,.84],[c.amber,c.teal,c.leafLight,c.lilac,c.white][(row*2+i)%5],{sides:8});
   k.box([.26,.5,.04],[.46,1.2,.8],c.dark,{round:.02}).box([.18,.1,.02],[.46,1.55,.83],glow,{surface:'glow',round:0}).box([1.15,.16,.03],[0,2.12,.8],c.warm,{surface:'glow',round:.01}).box([.8,.2,.04],[-.16,.2,.8],c.dark);
 };
-const arcade:Prop=(k,glow)=>{
+/** Stands far enough from the wall for the player's cell: the controls are .735 m from its middle. */
+const arcade:Prop=(k,glow)=>k.at(0,0,.105,0,()=>{
   k.pool('shadow',1.7,1.7,0,.42).box([1,1.05,.78],[0,.03,.42],c.violet,{round:.05}).box([1,1.2,.5],[0,1.05,.28],c.violet,{round:.05}).box([1.06,.3,.62],[0,2.05,.32],c.amber,{round:.05})
-    .screen(.8,.62,[0,1.6,.55],glow,'chart',[-.12,0,0]).box([.9,.08,.36],[0,1.08,.62],c.dark,{rotate:[.2,0,0]}).tube(.02,.02,.16,[-.25,1.14,.66],c.steel,{sides:6}).ball(.06,[-.25,1.33,.66],c.red);
+    .screen(.8,.62,[0,1.6,.55],glow,'game',[-.12,0,0]).box([.9,.08,.36],[0,1.08,.62],c.dark,{rotate:[.2,0,0]}).tube(.02,.02,.16,[-.25,1.14,.66],c.steel,{sides:6}).ball(.06,[-.25,1.33,.66],c.red);
   [c.cyan,c.amber,c.leafLight].forEach((hex,i)=>k.tube(.045,.045,.03,[.05+i*.13,1.15,.66],hex,{sides:10,surface:'glow'}));
-};
+});
 const lamp:Prop=(k,glow)=>{k.tube(.24,.3,.06,[0,.02,.42],c.steelDark).tube(.03,.03,1.9,[0,.06,.42],c.steel,{sides:8}).tube(.18,.38,.42,[0,1.9,.42],c.cream).ball(.15,[0,1.93,.42],c.warm,{surface:'glow',detail:1}).pool('light',4.4,4.4,0,.6,glow);};
 const telescope:Prop=k=>{
   k.pool('shadow',1.7,1.5,0,.45);
@@ -106,7 +107,7 @@ const layout:Record<RoomId,[Wall,number,Prop][]>={
     ['west',2.2,frames([c.coralDark,c.amber],[c.hullDark,c.cyan])],['west',5.8,display('chart',3.4)],['west',9.4,shelf],['west',.9,pot(1)],['west',7.9,cooler],['west',9.6,cabinet(c.teal,trophies)],
     ['north',2.2,cabinet(c.teal,refreshments)]],
   lounge:[
-    ['north',1.3,vending],['north',2.8,arcade],['west',1.9,cooler],['west',9.4,lamp],['north',9.2,cabinet(c.wood,trophies)],['north',10.6,pot(1)]],
+    ['north',1.6,arcade],['north',3.05,vending],['west',3.1,cooler],['west',9.4,lamp],['north',9.2,cabinet(c.wood,trophies)],['north',10.6,pot(1)]],
   operations:[
     ['north',2.1,tools],['north',9.3,rack],['north',10.4,rack],['west',2,barrels],['west',9.4,pot(1)]]
 };
