@@ -3,7 +3,7 @@ import {characterImage} from '../characters';
 import {AssetLibrary,Stage} from './engine/index.ts';
 import type {ActorSpec,Placement,Portrait} from './engine/index.ts';
 import type {ClipManifest} from './engine/contract.ts';
-import {CELL,cellToWorld,createWorkroom,Navigation,officeMap,seats,STEP_SECONDS} from './room/index.ts';
+import {cellToWorld,createWorkroom,Navigation,officeMap,seats,STEP_SECONDS} from './room/index.ts';
 import type {NavActor,NavRequest} from './room/index.ts';
 import type {Zone} from './engine/status.ts';
 
@@ -70,11 +70,13 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   const cheered=new Set<string>(),speakers=new Map<string,{id:string;until:number}>(),waves=new Map<string,{to:string;at:number;act:'greet'|'clap'}>();
   let clock=0;
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
+  /** At the goal, with the last step done. */
+  const rests=(a:NavActor)=>a.cell===a.goal&&navigation.pose(a).state!=='walking';
   const place=(a:NavActor):Placement=>{
     let {x,z}=navigation.pose(a),seat:Placement['seat'];
-    const {heading,state}=navigation.pose(a),walking=!still&&state==='walking';
+    const {heading,state,speed}=navigation.pose(a),walking=!still&&state==='walking';
     // A sofa is sat on from the front. The walk ends there and does not go through the cushion.
-    const sofa=sofas.find(s=>s.cell===a.cell||s.cell===a.next);
+    const sofa=sofas.find(s=>s.cell===a.cell||s.cell===a.next||s.cell===a.last);
     if(sofa){
       const middle=cellToWorld(sofa.cell),ahead={x:Math.sin(sofa.heading),z:Math.cos(sofa.heading)};
       const short=SOFA_STEP-((x-middle.x)*ahead.x+(z-middle.z)*ahead.z);
@@ -86,8 +88,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     if(a.seated&&a.use==='play')return {x,z,heading,speed:0,aside:['idle','wait'].includes(cast.get(a.id)?.clip??'')?'play':undefined};
     if(a.seated)return {x,z,heading,speed:0,at:'seated',seat,
       aside:!still&&cast.get(a.id)?.clip==='talk'&&(speakers.get(a.zone)?.id??a.id)!==a.id?'listen':undefined};
-    return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?CELL/STEP_SECONDS:0,at:a.cell===a.goal?undefined:'waiting',
-      aside:!still&&!walking&&a.cell===a.goal?waving(a.id)?.act??(thirsty(a.id)?'drink':undefined):undefined};
+    return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?Math.max(0.2,speed):0,at:rests(a)?undefined:'waiting',
+      aside:!still&&rests(a)?waving(a.id)?.act??(thirsty(a.id)?'drink':undefined):undefined};
   };
   const waving=(id:string)=>{const wave=waves.get(id);return wave&&clock-wave.at<(wave.act==='clap'?CLAP:WAVE).seconds?wave:undefined;};
   /** Now and then an idle worker has a cup of coffee, each at a different time. */
@@ -109,7 +111,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     const heroes=navigation.actors.filter(a=>shown[a.id]==='success');
     if(walkers.length||heroes.length)for(const a of navigation.actors){
       const clip=cast.get(a.id)?.clip,wave=waves.get(a.id);
-      if(a.seated||a.cell!==a.goal||a.next!==a.cell||clip!=='idle'&&clip!=='wait'&&clip!=='inspect')continue;
+      if(a.seated||!rests(a)||clip!=='idle'&&clip!=='wait'&&clip!=='inspect')continue;
       const here=navigation.pose(a),within=(reach:number)=>(b:NavActor)=>{const there=navigation.pose(b);return b!==a&&Math.hypot(there.x-here.x,there.z-here.z)<reach;};
       const hero=heroes.find(within(CLAP.reach));
       if(hero&&wave?.to!==hero.id&&!waving(a.id)){waves.set(a.id,{to:hero.id,at:clock,act:'clap'});continue;}
@@ -149,7 +151,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     return best;
   };
   /** Reduced motion shows workers at their destination without the walk. */
-  const settle=()=>{for(let i=0;i<400&&navigation.actors.some(a=>a.cell!==a.goal);i++)navigation.tick(STEP_SECONDS/2);};
+  const settle=()=>{for(let i=0;i<400&&navigation.actors.some(a=>!rests(a));i++)navigation.tick(STEP_SECONDS/2);};
   const decorate=(seconds:number)=>{
     const step=(dust+=seconds)>STEP_DUST,spark=(sparkle+=seconds)>SPARKLE,life=new Map<string,number>(),shown=stage.playing();
     if(step)dust=0;
@@ -199,7 +201,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     focus(zone:string){
       if(!zone){rig.overview();return;}
       // Those on the way in or out would drag the view along.
-      rig.focusRoom(zone,()=>navigation.actors.filter(a=>a.zone===zone&&a.cell===a.goal).map(place));
+      rig.focusRoom(zone,()=>navigation.actors.filter(a=>a.zone===zone&&rests(a)).map(place));
     },
     label:stage.label.bind(stage),
     /** Draws one frame by hand, for captures with `autoplay` off. */
