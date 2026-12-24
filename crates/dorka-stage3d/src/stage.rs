@@ -14,7 +14,7 @@ use crate::{
     springs::Springs,
     world::{World, project},
 };
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use avatar3d::{Mat4, Vec3};
 use std::{
     collections::{HashMap, HashSet},
@@ -36,7 +36,7 @@ const SPOT: f32 = 0.92;
 pub struct Library {
     pub clips: Arc<ClipSet>,
     pub(crate) models: HashMap<String, Arc<Model>>,
-    /// Clips made for the joints of one character, from `clips/<id>.glb`.
+    /// The clips of characters that bring some made for their own joints, from `clips/<id>.glb`.
     own: HashMap<String, Arc<ClipSet>>,
 }
 impl Library {
@@ -46,14 +46,18 @@ impl Library {
         let read = |name: &str| {
             std::fs::read(folder.join(name)).with_context(|| format!("cannot read {name}"))
         };
-        let clips = |name: &str| -> Result<Arc<ClipSet>> {
+        let clips = |name: &str| -> Result<ClipSet> {
             let (glb, json) = (
                 read(&format!("{name}.glb"))?,
                 read(&format!("{name}.json"))?,
             );
-            Ok(Arc::new(ClipSet::from_glb(&glb, &json)?))
+            ClipSet::from_glb(&glb, &json)
         };
         let shared = clips("clips")?;
+        ensure!(
+            shared.names().any(|n| n == "idle"),
+            "the clip library needs an idle clip"
+        );
         let (mut models, mut own, mut problems) = (HashMap::new(), HashMap::new(), vec![]);
         for entry in std::fs::read_dir(folder)?.flatten() {
             let path = entry.path();
@@ -73,7 +77,7 @@ impl Library {
                     if folder.join(format!("clips/{id}.glb")).exists() {
                         match clips(&format!("clips/{id}")) {
                             Ok(set) => {
-                                own.insert(id.clone(), set);
+                                own.insert(id.clone(), Arc::new(shared.with_own(set, &id)));
                             }
                             Err(error) => problems.push(format!("{id}: {error}")),
                         }
@@ -84,7 +88,7 @@ impl Library {
             }
         }
         let library = Self {
-            clips: shared,
+            clips: Arc::new(shared),
             models,
             own,
         };

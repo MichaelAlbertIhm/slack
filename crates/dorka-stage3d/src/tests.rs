@@ -324,3 +324,18 @@ fn a_sign_follows_the_head_down_to_a_chair() {
     let fall = asleep[0].y - standing[0].y + 0.21;
     assert!(fall > 0.25, "{fall}");
 }
+
+#[test]
+fn clips_of_one_character_replace_the_shared_ones_of_the_same_name() {
+    let library = library();
+    let shared = &library.clips;
+    assert_eq!(shared.resolve("desk", "sora").1, "desk_sora");
+    let own = shared.with_own(shared.only("desk"), "sora");
+    assert_eq!(own.resolve("desk", "sora").1, "desk");
+    assert_eq!(own.resolve("walk", "sora").1, "walk_sora");
+    // They are not fitted to the body, because they already are.
+    let own = shared.with_own(shared.only("walk"), "sora");
+    let model = &library.models["sora"];
+    let hips = |set: &ClipSet| set.pose(model, &[("walk", 0.2, 1.)])[model.bones["hips"]].t[1];
+    assert!(hips(&own) > hips(shared) + 0.02);
+}

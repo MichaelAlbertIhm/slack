@@ -4,8 +4,9 @@ use crate::model::{Local, Model, read_skeleton};
 use anyhow::{Context, Result, ensure};
 use avatar3d::{Quat, Vec3, quat_nlerp, quat_normalize};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
+#[derive(Clone)]
 struct Track<T> {
     times: Vec<f32>,
     values: Vec<T>,
@@ -23,6 +24,7 @@ impl<T: Copy> Track<T> {
         (self.values[next - 1], self.values[next], part)
     }
 }
+#[derive(Clone)]
 pub(crate) struct Clip {
     pub duration: f32,
     pub looped: bool,
@@ -32,11 +34,13 @@ pub(crate) struct Clip {
     /// One-shot clips that lead into this loop and out of it.
     pub enter: Option<String>,
     pub exit: Option<String>,
+    /// Made on the joints of the character that plays it, so it is played as it is.
+    own: bool,
     turns: Vec<(String, Track<Quat>)>,
     hips: Option<Track<Vec3>>,
 }
 pub struct ClipSet {
-    clips: HashMap<String, Clip>,
+    clips: HashMap<String, Arc<Clip>>,
     hips: Vec3,
     hip_height: f32,
 }
@@ -75,6 +79,7 @@ impl ClipSet {
                 duration: 0.,
                 looped: info["loop"].as_bool().unwrap_or(name != "success"),
                 speed: info["speed"].as_f64().unwrap_or(0.) as f32,
+                own: false,
                 props: serde_json::from_value(info["props"].clone()).unwrap_or_default(),
                 enter: info["enter"].as_str().map(str::to_owned),
                 exit: info["exit"].as_str().map(str::to_owned),
@@ -119,17 +124,31 @@ impl ClipSet {
                 );
             }
         }
-        ensure!(
-            clips.contains_key("idle"),
-            "the clip library needs an idle clip"
-        );
         Ok(Self {
-            clips,
+            clips: clips.into_iter().map(|(n, c)| (n, Arc::new(c))).collect(),
             hips: skeleton.nodes[skeleton.bones["hips"]].rest.t,
             hip_height: skeleton.hip_height,
         })
     }
 
+    /// These clips with those made for one character in place of the shared ones.
+    pub(crate) fn with_own(&self, own: Self, character: &str) -> Self {
+        let mut clips = self.clips.clone();
+        for (name, clip) in own.clips {
+            // The state's version for this character gives way as well.
+            clips.remove(&format!("{name}_{character}"));
+            let mut clip = Arc::unwrap_or_clone(clip);
+            clip.own = true;
+            clips.insert(name, Arc::new(clip));
+        }
+        Self { clips, ..*self }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn only(&self, name: &str) -> Self {
+        let clips = HashMap::from([(name.to_owned(), self.clips[name].clone())]);
+        Self { clips, ..*self }
+    }
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.clips.keys().map(String::as_str)
     }
@@ -178,7 +197,11 @@ impl ClipSet {
             }
             if let Some(track) = &clip.hips {
                 let (from, to, part) = track.at(time);
-                let seated = seated(name, time / clip.duration.max(0.001));
+                let seated = if clip.own {
+                    1.
+                } else {
+                    seated(name, time / clip.duration.max(0.001))
+                };
                 for k in 0..3 {
                     let at = from[k] + (to[k] - from[k]) * part;
                     let scaled = (at - self.hips[k]) * ratio;
