@@ -1941,6 +1941,7 @@ fn main() {
             WindowOptions {
                 focus: false,
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_min_size: Some(size(px(800.), px(560.))),
                 titlebar: Some(TitlebarOptions {
                     title: Some("Dorka".into()),
                     ..Default::default()

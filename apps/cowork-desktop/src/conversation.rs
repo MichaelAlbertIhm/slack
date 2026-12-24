@@ -1109,7 +1109,9 @@ impl Desktop {
         let provider = r["engine"].as_str().unwrap_or("로컬 검사");
         let members = self.room.as_ref().map(|r| array(r, "members"));
         let members = members.unwrap_or_default();
-        let worker = members.iter().find(|m| m["participant_id"] == t["agent_id"]);
+        let worker = members
+            .iter()
+            .find(|m| m["participant_id"] == t["agent_id"]);
         let title = text(t, "title");
         let mut card = div()
             .flex_1()
