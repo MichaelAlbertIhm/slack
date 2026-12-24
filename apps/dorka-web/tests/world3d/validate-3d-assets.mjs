@@ -10,12 +10,13 @@ export function parse(data){
   return JSON.parse(data.toString('utf8',20,20+length));
 }
 /** `manifest` is clips.json, `names` the clips in clips.glb. */
-export function checkManifest(manifest,names){
+/** `own` clips belong to one character and only need the entries they replace. */
+export function checkManifest(manifest,names,own=false){
   const problems=[],entries=manifest.clips??{};
   if(manifest.version!==1)problems.push('version must be 1');
-  for(const name of requiredClips)if(!entries[name])problems.push(`missing entry ${name}`);
+  if(!own)for(const name of requiredClips)if(!entries[name])problems.push(`missing entry ${name}`);
   for(const [name,info] of Object.entries(entries)){
-    if(!names.includes(name))problems.push(`${name} is not in clips.glb`);
+    if(!names.includes(name))problems.push(`${name} has no clip`);
     if(typeof info.loop!=='boolean')problems.push(`${name} must say whether it loops`);
     for(const key of ['enter','exit']){
       if(info[key]===undefined)continue;
@@ -25,7 +26,7 @@ export function checkManifest(manifest,names){
   }
   return problems;
 }
-export function check(gltf,{clips=false,bytes=0}={}){
+export function check(gltf,{clips=false,own=false,bytes=0}={}){
   const problems=[],nodes=gltf.nodes??[],parents=new Map();
   nodes.forEach((node,i)=>node.children?.forEach(child=>parents.set(child,i)));
   const find=name=>nodes.findIndex(node=>node.name===name);
@@ -51,7 +52,7 @@ export function check(gltf,{clips=false,bytes=0}={}){
   }
   if(clips){
     const names=(gltf.animations??[]).map(a=>a.name);
-    for(const name of requiredClips)if(!names.includes(name))problems.push(`missing clip ${name}`);
+    if(!own)for(const name of requiredClips)if(!names.includes(name))problems.push(`missing clip ${name}`);
     if(bytes>LIMITS.clipBytes)problems.push(`${bytes} bytes, limit ${LIMITS.clipBytes}`);
     return [...new Set(problems)];
   }
@@ -85,24 +86,25 @@ if(import.meta.main){
   if(!targets.length)targets.push(path.resolve(import.meta.dirname,'../../../cowork-desktop/assets/characters3d'));
   const files=[];
   for(const target of targets)
-    if((await stat(target)).isDirectory())files.push(...(await readdir(target)).filter(f=>f.endsWith('.glb')).map(f=>path.join(target,f)));
+    if((await stat(target)).isDirectory())files.push(...(await readdir(target,{recursive:true})).filter(f=>f.endsWith('.glb')).map(f=>path.join(target,f)));
     else files.push(target);
   let failed=!files.length;
   if(failed)console.error('No GLB files found');
   for(const file of files){
     const data=await readFile(file);
+    const own=path.basename(path.dirname(file))==='clips';
     let problems;
     try{
-      const clips=path.basename(file)==='clips.glb',gltf=parse(data);
-      problems=check(gltf,{clips,bytes:data.length});
+      const clips=own||path.basename(file)==='clips.glb',gltf=parse(data);
+      problems=check(gltf,{clips,own,bytes:data.length});
       if(clips){
         const manifest=JSON.parse(await readFile(file.replace(/glb$/,'json'),'utf8'));
-        problems.push(...checkManifest(manifest,(gltf.animations??[]).map(a=>a.name)).map(problem=>`clips.json: ${problem}`));
+        problems.push(...checkManifest(manifest,(gltf.animations??[]).map(a=>a.name),own).map(problem=>`${path.basename(file,'.glb')}.json: ${problem}`));
       }
     }
     catch(error){problems=[error.message];}
     failed||=problems.length>0;
-    console.log(`${problems.length?'FAIL':'ok  '} ${path.basename(file)}${problems.map(p=>'\n       '+p).join('')}`);
+    console.log(`${problems.length?'FAIL':'ok  '} ${own?'clips/':''}${path.basename(file)}${problems.map(p=>'\n       '+p).join('')}`);
   }
   process.exitCode=failed?1:0;
 }

@@ -3,16 +3,20 @@ import {characterImage} from '../characters';
 import {AssetLibrary,Stage} from './engine/index.ts';
 import type {ActorSpec,Placement,Portrait} from './engine/index.ts';
 import type {ClipManifest} from './engine/contract.ts';
-import {CELL,createWorkroom,Navigation,officeMap,STEP_SECONDS} from './room/index.ts';
+import {CELL,cellToWorld,createWorkroom,Navigation,officeMap,seats,STEP_SECONDS} from './room/index.ts';
 import type {NavActor,NavRequest} from './room/index.ts';
 import type {Zone} from './engine/status.ts';
 
 export type CastMember=ActorSpec&{zone:Zone};
 /** Seconds one person speaks at a table, and how near and how often a wave is given. */
-const TURN=[6,10],WAVE={reach:3.4,seconds:1.8,rest:25};
+const TURN=[6,10],WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4};
+/** Metres from the middle of a sofa seat to the feet of who is about to sit down. */
+const SOFA_STEP=0.75;
 /** How far a room lights up for what goes on in it. */
 const ACTIVITY:Record<string,number>={work:1,talk:0.6,deliver:0.6,inspect:0.6};
 const FACE_CAMERA=Math.PI/4,STEP_DUST=0.24,SPARKLE=0.45;
+
+const sofas=seats.filter(s=>s.front!==undefined);
 
 const models=import.meta.glob<string>('../../../cowork-desktop/assets/characters3d/*.glb',{eager:true,query:'?url',import:'default'});
 const manifests=import.meta.glob<ClipManifest>('../../../cowork-desktop/assets/characters3d/clips.json',{eager:true,import:'default'});
@@ -63,18 +67,27 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   let cast=new Map<string,CastMember>(),dust=0,sparkle=0,room='';
   /** Where each worker was last sent, and those who must stand up first. */
   const sent=new Map<string,NavRequest>(),held=new Set<string>();
-  const cheered=new Set<string>(),speakers=new Map<string,{id:string;until:number}>(),waves=new Map<string,{to:string;at:number}>();
+  const cheered=new Set<string>(),speakers=new Map<string,{id:string;until:number}>(),waves=new Map<string,{to:string;at:number;act:'greet'|'clap'}>();
   let clock=0;
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   const place=(a:NavActor):Placement=>{
-    const {x,z,heading,state}=navigation.pose(a),walking=!still&&state==='walking';
+    let {x,z}=navigation.pose(a),seat:Placement['seat'];
+    const {heading,state}=navigation.pose(a),walking=!still&&state==='walking';
+    // A sofa is sat on from the front. The walk ends there and does not go through the cushion.
+    const sofa=sofas.find(s=>s.cell===a.cell||s.cell===a.next);
+    if(sofa){
+      const middle=cellToWorld(sofa.cell),ahead={x:Math.sin(sofa.heading),z:Math.cos(sofa.heading)};
+      const short=SOFA_STEP-((x-middle.x)*ahead.x+(z-middle.z)*ahead.z);
+      if(short>0){x+=ahead.x*short;z+=ahead.z*short;}
+      seat=middle;
+    }
     // Workers turn to the viewer when they stop.
-    if(a.seated)return {x,z,heading,speed:0,at:'seated',
+    if(a.seated)return {x,z,heading,speed:0,at:'seated',seat,
       aside:!still&&cast.get(a.id)?.clip==='talk'&&(speakers.get(a.zone)?.id??a.id)!==a.id?'listen':undefined};
     return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?CELL/STEP_SECONDS:0,at:a.cell===a.goal?undefined:'waiting',
-      aside:!still&&!walking&&a.cell===a.goal&&waving(a.id)?'greet':undefined};
+      aside:!still&&!walking&&a.cell===a.goal?waving(a.id)?.act:undefined};
   };
-  const waving=(id:string)=>{const wave=waves.get(id);return !!wave&&clock-wave.at<WAVE.seconds;};
+  const waving=(id:string)=>{const wave=waves.get(id);return wave&&clock-wave.at<(wave.act==='clap'?CLAP:WAVE).seconds?wave:undefined;};
   /** People at one table take turns to talk, and those with nothing to do wave to who walks by. */
   const mingle=(seconds:number)=>{
     clock+=seconds;
@@ -85,12 +98,17 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       if(at<0||clock>now!.until)
         speakers.set(zone,{id:table[(at+1)%table.length].id,until:clock+TURN[0]+Math.random()*(TURN[1]-TURN[0])});
     }
-    const walkers=navigation.actors.filter(a=>navigation.pose(a).state==='walking');
-    if(walkers.length)for(const a of navigation.actors){
+    const walkers=navigation.actors.filter(a=>navigation.pose(a).state==='walking'),shown=stage.playing();
+    const heroes=navigation.actors.filter(a=>shown[a.id]==='success');
+    if(walkers.length||heroes.length)for(const a of navigation.actors){
       const clip=cast.get(a.id)?.clip,wave=waves.get(a.id);
-      if(a.seated||a.cell!==a.goal||a.next!==a.cell||clip!=='idle'&&clip!=='wait'||wave&&clock-wave.at<WAVE.rest)continue;
-      const here=navigation.pose(a),near=walkers.find(b=>{const there=navigation.pose(b);return Math.hypot(there.x-here.x,there.z-here.z)<WAVE.reach;});
-      if(near)waves.set(a.id,{to:near.id,at:clock});
+      if(a.seated||a.cell!==a.goal||a.next!==a.cell||clip!=='idle'&&clip!=='wait'&&clip!=='inspect')continue;
+      const here=navigation.pose(a),within=(reach:number)=>(b:NavActor)=>{const there=navigation.pose(b);return b!==a&&Math.hypot(there.x-here.x,there.z-here.z)<reach;};
+      const hero=heroes.find(within(CLAP.reach));
+      if(hero&&wave?.to!==hero.id&&!waving(a.id)){waves.set(a.id,{to:hero.id,at:clock,act:'clap'});continue;}
+      if(clip==='inspect'||wave&&clock-wave.at<WAVE.rest)continue;
+      const near=walkers.find(within(WAVE.reach));
+      if(near)waves.set(a.id,{to:near.id,at:clock,act:'greet'});
     }
   };
   /** Work is done at desks, meetings are held at the table, and breaks are spent on the sofa. */
@@ -111,7 +129,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     const clip=cast.get(id)?.clip,self=actor(id);
     if(!self)return null;
     const speaker=self.seated&&clip==='talk'?speakers.get(self.zone)?.id:undefined;
-    const other=waving(id)?waves.get(id)!.to:speaker!==id?speaker:undefined,seen=other?actor(other):undefined;
+    const other=waving(id)?.to??(speaker!==id?speaker:undefined),seen=other?actor(other):undefined;
     if(seen)return place(seen);
     if(clip!=='talk'&&clip!=='deliver')return null;
     const at=place(self);
