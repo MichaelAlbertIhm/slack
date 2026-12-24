@@ -1028,6 +1028,9 @@ impl Desktop {
             })
             .collect();
         self.navigation.sync(&self.room_id(), &requests);
+        if self.reduced_motion {
+            self.navigation.settle();
+        }
         self.advance_navigation();
         if self.online && self.auth["authenticated"] == true && self.view == "scene" {
             cx.notify();

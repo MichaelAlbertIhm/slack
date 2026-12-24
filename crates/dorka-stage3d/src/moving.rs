@@ -91,30 +91,33 @@ struct Screen {
     seed: f32,
     aspect: f32,
     color: Vec3,
-    /// Corners in view metres: top left, then the steps to the right and down.
-    corner: Vec3,
-    right: Vec3,
-    down: Vec3,
+    patch: Patch,
 }
 /// A patch that flashes and fades: a floor cell in a doorway, or the glow on a desk.
-#[derive(Clone, Copy, Deserialize)]
-pub struct Light {
+#[derive(Deserialize)]
+struct Light {
     /// Middle of the patch in the room, in metres.
-    pub at: Vec3,
+    at: Vec3,
     /// From the middle to two neighbouring edges.
-    pub across: Vec3,
-    pub along: Vec3,
+    across: Vec3,
+    along: Vec3,
     /// sRGB
-    pub color: u32,
+    color: u32,
     /// Round, and gone at the rim.
-    pub round: bool,
+    round: bool,
     /// Where feet or hands set it off.
     spot: [f32; 2],
     /// From 0 to 1.
     #[serde(skip)]
-    pub level: f32,
+    level: f32,
 }
 
+/// A flat parallelogram in view metres: a corner and the steps along its two sides.
+struct Patch {
+    corner: Vec3,
+    right: Vec3,
+    down: Vec3,
+}
 #[derive(Default)]
 pub struct Moving {
     parts: Vec<Part>,
@@ -172,19 +175,13 @@ impl Moving {
         let screens: Vec<Screen> = file
             .screens
             .into_iter()
-            .map(|s| {
-                let [corner, right, down] = s.corners.map(|p| to_view(world, &[p])[0]);
-                let step = |to: Vec3| std::array::from_fn(|n| to[n] - corner[n]);
-                Screen {
-                    room: room(&s.room),
-                    kind: s.kind,
-                    seed: s.seed,
-                    aspect: s.aspect,
-                    color: linear(s.color),
-                    corner,
-                    right: step(right),
-                    down: step(down),
-                }
+            .map(|s| Screen {
+                room: room(&s.room),
+                kind: s.kind,
+                seed: s.seed,
+                aspect: s.aspect,
+                color: linear(s.color),
+                patch: Patch::new(world, s.corners),
             })
             .collect();
         Ok(Self {
@@ -212,11 +209,6 @@ impl Moving {
             }
         }
     }
-    pub(crate) fn lights(&self) -> Vec<Light> {
-        let on = self.lights.iter().filter(|l| l.level > 0.);
-        on.copied().collect()
-    }
-
     /// Moves everything on. `busy` tells which rooms have people at work.
     pub(crate) fn update(&mut self, seconds: f32, busy: impl Fn(&str) -> bool, still: bool) {
         for (level, room) in self.activity.iter_mut().zip(&self.rooms) {
@@ -238,7 +230,8 @@ impl Moving {
         self.turn += 1;
     }
 
-    /// Draws the machines and vehicles, and one share of the screens.
+    /// Draws the lights and screens, then the machines and vehicles. Only one share of the
+    /// screens is new.
     pub(crate) fn draw(
         &mut self,
         world: &World,
@@ -249,11 +242,32 @@ impl Moving {
         let seen = |[left, top, right, bottom]: [f32; 4]| {
             view.is_none_or(|v| left < v[2] && right > v[0] && top < v[3] && bottom > v[1])
         };
-        let mut screens = vec![];
+        let mut flat = vec![];
+        for light in self.lights.iter().filter(|l| l.level > 0.) {
+            let corner = |across: f32, along: f32| -> Vec3 {
+                std::array::from_fn(|n| {
+                    light.at[n] + light.across[n] * across + light.along[n] * along
+                })
+            };
+            let patch = Patch::new(world, [corner(-1., -1.), corner(1., -1.), corner(-1., 1.)]);
+            if !seen(patch.bounds()) {
+                continue;
+            }
+            let [r, g, b] = [16, 8, 0].map(|shift| (light.color >> shift) as u8);
+            let strength = light.level * light.level * 255.;
+            flat.push(patch.draw(world, pixels_per_metre, |u, v| {
+                let share = if light.round {
+                    0.65 * (1. - (u * 2. - 1.).hypot(v * 2. - 1.)).max(0.)
+                } else {
+                    0.5
+                };
+                [b, g, r, (strength * share) as u8]
+            }));
+        }
         // The picture already shows them at rest.
         if !still {
             for (i, screen) in self.screens.iter().enumerate() {
-                if !seen(screen.bounds()) {
+                if !seen(screen.patch.bounds()) {
                     self.drawn[i] = None;
                     continue;
                 }
@@ -265,7 +279,7 @@ impl Moving {
                     let tile = screen.draw(world, pixels_per_metre, self.time, level);
                     *old = Some((pixels_per_metre, tile));
                 }
-                screens.extend(old.as_ref().map(|(_, tile)| tile.clone()));
+                flat.extend(old.as_ref().map(|(_, tile)| tile.clone()));
             }
         }
         let mut places: Vec<Option<Mat4>> = vec![];
@@ -354,7 +368,7 @@ impl Moving {
                 near: if vehicle { f32::MIN } else { at[0] + at[2] },
             });
         }
-        (screens, tiles)
+        (flat, tiles)
     }
 }
 
@@ -426,7 +440,7 @@ fn pose(motion: Motion, at: Vec3, t: f32, l: f32) -> Option<Mat4> {
     let lift = |by: f32| [at[0], at[1] + by, at[2]];
     Some(match motion {
         Motion::Rest => turned(at, [0.; 3]),
-        Motion::Gem => turned(lift((t * 1.3).sin() * 0.12), [0.5, t * (0.4 + l), 0.]),
+        Motion::Gem => turned(lift((t * 1.3).sin() * 0.1), [0., t * (0.4 + l), 0.]),
         Motion::Globe => turned(lift(t.sin() * 0.06), [0., t * (0.25 + l * 0.8), 0.35]),
         Motion::ArmBase => turned(at, [0., 0.25 + (t * (0.5 + l)).sin() * 0.55, 0.]),
         Motion::ArmLower => turned(at, [0., 0., -0.55 + (t * (0.8 + l) + 1.).sin() * 0.16]),
@@ -502,7 +516,17 @@ fn hash(x: f32, y: f32) -> f32 {
 fn step(edge: f32, v: f32) -> f32 {
     if v < edge { 0. } else { 1. }
 }
-impl Screen {
+impl Patch {
+    /// From the top left, top right and bottom left corner in the room.
+    fn new(world: &World, corners: [Vec3; 3]) -> Self {
+        let [corner, right, down] = corners.map(|p| to_view(world, &[p])[0]);
+        let step = |to: Vec3| std::array::from_fn(|n| to[n] - corner[n]);
+        Self {
+            corner,
+            right: step(right),
+            down: step(down),
+        }
+    }
     fn bounds(&self) -> [f32; 4] {
         let mut bounds = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
         for (u, v) in [(0., 0.), (1., 0.), (0., 1.), (1., 1.)] {
@@ -516,7 +540,14 @@ impl Screen {
         }
         bounds
     }
-    fn draw(&self, world: &World, pixels_per_metre: f32, time: f32, level: f32) -> Tile {
+    /// Paints what the room does not hide. `paint` gets the shares of the way right and down
+    /// and returns BGRA.
+    fn draw(
+        &self,
+        world: &World,
+        pixels_per_metre: f32,
+        paint: impl Fn(f32, f32) -> [u8; 4],
+    ) -> Tile {
         let bounds = self.bounds().map(|v| v * pixels_per_metre);
         let (left, top) = (bounds[0].floor() as i32, bounds[1].floor() as i32);
         let width = (bounds[2].ceil() as i32 - left).max(1) as usize;
@@ -533,11 +564,9 @@ impl Screen {
                 continue;
             }
             let toward = self.corner[2] + self.right[2] * u + self.down[2] * v;
-            if world.depth_between(world.column(x), world.row(y)) > toward + 0.12 {
-                continue;
+            if world.depth_between(world.column(x), world.row(y)) <= toward + 0.12 {
+                pixel.copy_from_slice(&paint(u, v));
             }
-            let [r, g, b] = encode_linear(neutral(self.shade(u, 1. - v, time, level)));
-            pixel.copy_from_slice(&[b, g, r, 255]);
         }
         Tile {
             id: String::new(),
@@ -550,6 +579,14 @@ impl Screen {
             seated: false,
             near: f32::MIN,
         }
+    }
+}
+impl Screen {
+    fn draw(&self, world: &World, pixels_per_metre: f32, time: f32, level: f32) -> Tile {
+        self.patch.draw(world, pixels_per_metre, |u, v| {
+            let [r, g, b] = encode_linear(neutral(self.shade(u, 1. - v, time, level)));
+            [b, g, r, 255]
+        })
     }
     /// `screenMaterial` in `room/materials.ts`.
     fn shade(&self, u: f32, v: f32, time: f32, level: f32) -> Vec3 {

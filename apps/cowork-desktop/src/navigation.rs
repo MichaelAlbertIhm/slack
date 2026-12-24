@@ -13,6 +13,9 @@ pub const WALK_SPEED: f32 = CELL / STEP_SECONDS;
 /// Workers per office that still leave room to walk. Extra workers go elsewhere.
 const ROOM_CAPACITY: usize = 6;
 
+/// Rounds after which even a crowd has arrived.
+const LONGEST_WALK: usize = 400;
+
 /// Where a worker should go. `seat` asks for a chair in the zone; without a free one the
 /// worker gets a standing place.
 pub struct Request {
@@ -116,8 +119,11 @@ impl Navigation {
             nav.chair(*c).is_none() && nav.path(nav.spawn[0], *c, &HashSet::new()).is_some()
         };
         nav.open = walkable.into_iter().filter(reachable).collect();
+        // Tall furniture would hide whoever stands there.
+        let hidden = cells(&nav.map["hidden"]);
         for (id, cells) in rooms {
-            let open = cells.iter().copied().filter(|c| nav.open.contains(c));
+            let seen = |c: &usize| nav.open.contains(c) && !hidden.contains(c);
+            let open = cells.iter().copied().filter(seen);
             nav.standing.push(open.collect());
             nav.rooms.push((id, cells.into_iter().collect()));
         }
@@ -144,6 +150,7 @@ impl Navigation {
             self.phase = 0.;
             self.room = room.into();
         }
+        let opening = self.actors.is_empty();
         let known = |id: &str| requests.iter().any(|r| r.id == id);
         self.actors.retain(|a| known(&a.id));
         self.sitters.retain(|id| known(id));
@@ -192,6 +199,20 @@ impl Navigation {
             {
                 self.set_goal(id, &zone);
             }
+        }
+        // The view opens on people at work. They walk only when something changes.
+        if opening {
+            self.settle();
+        }
+    }
+    /// Everyone arrives at once, without the walk.
+    pub fn settle(&mut self) {
+        for _ in 0..LONGEST_WALK {
+            if self.actors.iter().all(|a| a.cell == a.goal || a.rising()) {
+                break;
+            }
+            self.phase = 1.;
+            self.tick(0.);
         }
     }
 
@@ -564,6 +585,8 @@ mod tests {
         nav.sync("room", &[request("a", "research", false)]);
         nav.actors[0].seated = true;
         let start = nav.actors[0].cell;
+        assert_eq!(start, nav.actors[0].goal);
+        nav.move_to("a", "review");
         for _ in 0..20 {
             nav.tick(0.2);
         }

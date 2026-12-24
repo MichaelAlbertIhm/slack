@@ -2,8 +2,8 @@
 //! thread and keeps the camera. `world_view.rs` lays the result out.
 use super::*;
 use dorka_stage3d::{
-    Framing, Library, Light, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape, Shot,
-    Sprite, Stage, World,
+    Framing, Library, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape, Shot, Sprite,
+    Stage, World,
 };
 use std::{cell::Cell, collections::HashSet, path::Path, rc::Rc};
 
@@ -129,7 +129,6 @@ pub struct Workroom3d {
     loaded: Option<Loaded>,
     error: Option<String>,
     tiles: Vec<Shown>,
-    lights: Vec<Light>,
     motes: Vec<Mote>,
     /// Images already replaced. They must be freed from the GPU by the window.
     stale: Vec<Arc<RenderImage>>,
@@ -622,14 +621,6 @@ impl Desktop {
                 deck_w,
                 deck_h,
             ));
-        let lights = world.lights.clone();
-        if !lights.is_empty() {
-            let glow = canvas(
-                |_, _, _| {},
-                move |b, _, w, _| paint_lights(&lights, camera, b.origin, w),
-            );
-            stage = stage.child(glow.absolute().size_full());
-        }
         for tile in &world.tiles {
             stage = stage.child(place(
                 tile.image.clone(),
@@ -698,31 +689,6 @@ fn polygon(corners: &[Point<Pixels>], color: Rgba, window: &mut Window) {
         window.paint_path(path, color);
     }
 }
-/// Doorways that somebody has just walked through, and desks where somebody works.
-fn paint_lights(lights: &[Light], camera: Camera, origin: Point<Pixels>, window: &mut Window) {
-    for light in lights {
-        let at = |across: f32, along: f32| {
-            let place = |n: usize| light.at[n] + light.across[n] * across + light.along[n] * along;
-            let (x, y) = camera.place(place(0), place(1), place(2));
-            origin + point(px(x), px(y))
-        };
-        let strength = light.level * light.level;
-        if light.round {
-            // Discs inside each other, for a soft edge.
-            for size in [1., 0.8, 0.6, 0.4] {
-                let rim: Vec<_> = (0..20)
-                    .map(|i| (i as f32 * std::f32::consts::TAU / 20.).sin_cos())
-                    .map(|(sin, cos)| at(cos * size, sin * size))
-                    .collect();
-                polygon(&rim, tint(light.color, strength * 0.12), window);
-            }
-        } else {
-            let corners = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)];
-            let corners = corners.map(|(x, z)| at(x, z));
-            polygon(&corners, tint(light.color, strength * 0.5), window);
-        }
-    }
-}
 fn paint_motes(motes: &[Mote], camera: Camera, origin: Point<Pixels>, window: &mut Window) {
     for mote in motes {
         let middle = origin
@@ -775,7 +741,6 @@ impl Workroom3d {
         let workers = || tiles.iter().filter(|t| !t.id.is_empty());
         self.workers = workers().count();
         self.three_d = workers().filter(|t| t.three_d).count();
-        self.lights = scene.lights;
         self.motes = scene.motes;
         let fresh = tiles
             .into_iter()

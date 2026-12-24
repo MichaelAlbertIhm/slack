@@ -7,7 +7,7 @@ use crate::{
     face::{Face, Seeded},
     gaze::Gaze,
     model::{Model, globals},
-    moving::{Light, Moving},
+    moving::Moving,
     raster::{Canvas, Paint, Sprite, Surface, cast, to_view},
     springs::Springs,
     world::{World, project},
@@ -117,8 +117,7 @@ pub struct Shot {
 }
 /// Everything that lies over the room picture, from the bottom up.
 pub struct Scene {
-    pub lights: Vec<Light>,
-    /// Screens, machines and characters, furthest first.
+    /// Lights, screens, machines and characters, furthest first.
     pub tiles: Vec<Tile>,
     pub motes: Vec<Mote>,
 }
@@ -213,7 +212,6 @@ impl Stage {
         tiles.sort_by(|a, b| a.near.total_cmp(&b.near));
         all.extend(tiles);
         Scene {
-            lights: self.moving.lights(),
             tiles: all,
             motes: self.effects.motes(&self.world),
         }
