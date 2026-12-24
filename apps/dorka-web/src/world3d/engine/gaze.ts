@@ -12,8 +12,12 @@ const REACH=0.8;
  * LEVEL (radians, negative is up) are kept only in part, so faces stay in view.
  */
 const LEVEL=-0.2,KEPT=0.35,LIFT=0.7;
-/** Those who sit stay for long, so clip and gaze together keep the face at most this far from the camera, in radians. */
-const SHOWN=Math.PI/3;
+/**
+ * Those who sit stay for long, so clip and gaze together keep the face at most SHOWN radians from
+ * the camera: big hair and hats hide a face that turns further. On a chair that itself faces away
+ * the head turns back by up to BACK.
+ */
+const SHOWN=0.65,BACK=0.5;
 const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle));
 const forward=new Vector3(),total=new Quaternion(),turn=new Quaternion(),euler=new Euler(0,0,0,'YXZ');
 
@@ -67,8 +71,7 @@ export class Gaze {
     for(const node of this.spine)total.multiply(node.quaternion);
     const bend=Math.asin(Math.max(-1,Math.min(1,-forward.set(0,0,1).applyQuaternion(total).y)));
     this.shown+=((CHAIR_CLIPS.includes(clip)&&clip!=='nap'?1:0)-this.shown)*(seconds?ease:1);
-    // On a chair that itself faces away, the head only turns no further away than the chair.
-    const chair=wrap(body.rotation.y-FACE_CAMERA),away=wrap(chair+Math.atan2(forward.x,forward.z)+yaw),most=Math.max(SHOWN,Math.abs(chair));
+    const chair=wrap(body.rotation.y-FACE_CAMERA),away=wrap(chair+Math.atan2(forward.x,forward.z)+yaw),most=Math.max(SHOWN,Math.abs(chair)-BACK);
     yaw+=(Math.max(-most,Math.min(most,away))-away)*this.shown;
     // Asleep, the head may hang.
     this.awake+=((clip==='offline'||clip==='nap'?0:1)-this.awake)*(seconds?ease:1);
