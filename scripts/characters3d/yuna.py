@@ -4,7 +4,7 @@ import numpy as np
 import faces
 import rig
 import wardrobe as w
-from forms import both, plate, tube
+from forms import plate, strand
 from hair import Scalp, add_hair
 from model import Character, SKIN
 from paint import mix
@@ -16,10 +16,16 @@ LAVENDER, LAVENDER_DEEP, CREAM, CHAR, TIGHTS, NAVY = '#b79ad0', '#9878b6', '#fff
 def hair(c):
     s = Scalp(center=(0, .815, -.012), radii=(.248, .250, .244), whorl=(150, 74))
     locks = [s.cap(front=34)]
-    for i, a in enumerate((103, 129, 155, 180, 205, 231, 257)):
-        locks.append(s.lock(a, -66 + 5 * (i % 2), .070, .032, lift=.008, flick=.050, swirl=.05 * np.sign(180 - a), belly=.6, count=11))
+    # The long under-layer hangs to the shoulders and turns outwards at the tips.
+    for i, a in enumerate((95, 129, 163, 197, 231, 265)):
+        turn, low = np.radians(a), .490 + .022 * (i % 2)
+        ring = lambda r, y, more=0.0: (r * np.sin(turn + more), y, r * .97 * np.cos(turn + more) - .012)
+        locks.append(strand([ring(.225, .860), ring(.252, .740), ring(.250, .620, .03), ring(.268, .540, .07), ring(.322, low, .13)], [.064, .092, .090, .062, 0],
+                            [.022, .032, .030, .022, 0], (0, .74, -.01), 10, soften=((0, .78, 0), .35)))
     for a in (115, 148, 180, 212, 245):
         locks.append(s.lock(a, -36, .080, .034, lift=.018, puff=.020, flick=.050, swirl=.05, count=11))
+    for a, e in ((-84, -46), (-54, -30)):
+        locks.append(s.lock(a, e, .074, .028, lift=.004, puff=.008, flick=.010, count=11))
     # A deep side parting: one long sweep to her right, a short tuck to her left.
     part = (28, 58)
     for a, e, width in ((-14, 4, .056), (-32, -9, .062), (-50, -28, .062), (-68, -50, .062), (-86, -60, .064)):

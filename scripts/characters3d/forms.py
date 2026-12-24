@@ -152,15 +152,21 @@ _LOCK_ANGLES = np.radians([0, 32, 62, 90, 118, 148, 180, 270])
 _LOCK_DEPTH = np.array([0, .62, .92, 1, .92, .62, 0, -.45])
 
 
-def strand(path, widths, depths, outward, count=14, borders=(), soften=None):
+def strand(path, widths, depths, outward, count=14, borders=(), soften=None, round_tip=0.0):
     """A tapering lock. outward is a point to face away from, or a direction per call.
 
     soften=(center, amount) bends the shading towards a sphere, which keeps toon
-    light calm across many locks.
+    light calm across many locks. round_tip is the share of the length that closes
+    in a half circle instead of a point.
     """
     s = _rings(count, borders)
+    if round_tip:
+        s = np.unique(np.r_[s, 1 - round_tip * np.array([.5, .3, .15, .05, .01])])
     centers = spline(path, at=s)
     w, d = np.maximum(spline(widths, at=s), 0), np.maximum(spline(depths, at=s), 0)
+    if round_tip:
+        close = np.sqrt(np.maximum(1 - (np.maximum(s - 1 + round_tip, 0) / round_tip) ** 2, 0))
+        w, d = w * close, d * close
     along = unit(np.gradient(centers, axis=0))
     out = outward(centers) if callable(outward) else centers - np.asarray(outward, float)
     out = unit(out - np.sum(out * along, 1, keepdims=True) * along)

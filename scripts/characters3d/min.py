@@ -16,7 +16,7 @@ TEAL, TEAL_DEEP, CREAM, GOLD, CHAR = '#3f8089', '#2f646d', '#fff0dc', '#f2b23c',
 def hair(c):
     """Round curls packed over the scalp, larger towards the top."""
     s = Scalp(center=(0, .825, -.022), radii=(.226, .226, .216))
-    forms = [s.cap(front=36, side=6, back=-26)]
+    curls = []
     rng = np.random.default_rng(7)
     rows = [(84, 1, 0, .100), (58, 5, 20, .100), (32, 9, 0, .088), (8, 9, 26, .082), (-12, 11, 0, .074), (-30, 10, 18, .066)]
     for elevation, count, turn, size in rows:
@@ -28,11 +28,23 @@ def hair(c):
             d = s.direction(azimuth, elevation + rng.uniform(-3, 3))
             at = s.surface(d[None], np.array([.012]))[0]
             r = size * rng.uniform(.92, 1.08)
-            forms.append(wrap(ball(at, (r, r * .88, r)), at, 13, 7, .2))
+            curls.append((at, np.array([r, r * .88, r])))
     # Loose curls over the forehead.
     for x, y, r in ((-.150, .885, .060), (-.085, .918, .062), (-.012, .905, .058), (.060, .930, .060), (.128, .905, .058), (.185, .850, .050)):
         z = .235 - 1.9 * x * x - .35 * max(y - .88, 0)
-        forms.append(wrap(ball((x, y, z - .030), (r, r * .82, r * .72)), (x, y, z - .030), 13, 8, .2))
+        curls.append((np.array([x, y, z - .030]), np.array([r, r * .82, r * .72])))
+    shapes = [ball(at, radii) for at, radii in curls]
+    skull = ball(s.center, s.radii)
+    forms = [s.cap(front=36, side=6, back=-26)]
+    for i, (at, radii) in enumerate(curls):
+        form = wrap(shapes[i], at, 15, 10, .2)
+        # Leave out what is buried in the head or in the neighbouring curls.
+        others = np.min([skull(form.v)] + [shape(form.v) for k, shape in enumerate(shapes) if k != i], axis=0)
+        form.f = form.f[~np.all(others[form.f] < -.010, axis=1)]
+        used, form.f = np.unique(form.f, return_inverse=True)
+        form.f = form.f.reshape(-1, 3)
+        form.v, form.n, form.s, form.a = form.v[used], form.n[used], form.s[used], form.a[used]
+        forms.append(form)
     add_hair(c, forms, lambda f: mix(HAIR, HAIR_DEEP, np.clip((.86 - f.v[:, 1]) / .20, 0, .8)))
 
 
@@ -46,8 +58,8 @@ def build():
     hair(c)
     w.neck(c, SKINTONE)
     w.top(c, CREAM)
-    w.trousers(c, CHAR, low=.040, radii=(.064, .060, .057, .056), cuff='#5b545e')
-    w.shoes(c, '#f4e6d6', '#fffaf2', toe_cap='#ffffff', trim=None)
+    w.trousers(c, CHAR, low=.076, radii=(.064, .061, .060, .059), cuff='#5b545e')
+    w.shoes(c, '#f4e6d6', '#fffaf2', toe_cap='#ffffff', welt=False)
     w.hands(c, SKINTONE)
     jacket = w.Body([(.250, .138, .112, 0), (.31, .143, .114, 0), (.40, .133, .105, 0), (.465, .114, .092, 0), (.505, .080, .072, 0), (.522, .060, .060, 0)])
     c.add(jacket.coat(.272, .508, .012, .014), TEAL, rig.garment)

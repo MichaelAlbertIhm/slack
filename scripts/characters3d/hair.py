@@ -54,6 +54,8 @@ class Scalp:
         k = np.linspace(0, 1, 9)
         shape = np.where(k < belly, .42 + .58 * np.sin(k / belly * np.pi / 2),
                          1 - np.maximum((k - belly) / (1 - belly), 0) ** 2.3)
+        # Pinched shut at the root, so that no open end shows at the whorl.
+        shape[0] = .05
         return strand(path, width * shape, depth * np.minimum(shape * 1.15, 1), self.center, count,
                       soften=(self.center, soft))
 

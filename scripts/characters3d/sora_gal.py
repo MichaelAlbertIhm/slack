@@ -9,7 +9,7 @@ from hair import Scalp, add_hair
 from model import CLOTH, SKIN, Character
 from paint import mix
 
-SKINTONE, BLOND, GOLD, GREEN, GREEN_DEEP, WHITE = '#e8955a', '#fbd92c', '#d9a514', '#27a344', '#157a33', '#fbfaff'
+SKINTONE, BLOND, GOLD, GREEN, GREEN_DEEP, WHITE = '#e8955a', '#ffdf1f', '#dba90f', '#27a344', '#157a33', '#fbfaff'
 
 
 def hair(c):
@@ -25,6 +25,9 @@ def hair(c):
                            [.050, .078, .078, .056, 0], [.026, .040, .040, .028, 0], (0, .60, .10), 16, soften=((0, .60, 0), .3)))
     for a in (112, 146, 180, 214, 248):
         locks.append(s.lock(a, -36, .074, .032, lift=.012, puff=.016))
+    # The side behind the short lock is covered down to the jaw.
+    for a, e in ((66, -30), (90, -48)):
+        locks.append(s.lock(a, e, .066, .030, lift=.006, puff=.010))
     # One huge rounded sweep hides her right eye and hooks in at the jaw.
     locks.append(gals.swoop((-.084, .876, .084), (.272, .182, .210), 35))
     locks.append(strand([(-.150, .860, .150), (-.225, .770, .165), (-.250, .680, .165), (-.215, .610, .170), (-.160, .600, .176)],

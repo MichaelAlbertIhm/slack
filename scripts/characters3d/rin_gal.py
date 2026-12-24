@@ -42,17 +42,37 @@ def build():
     # Her curls: fat S-shaped locks with hooked ends.
     s = Scalp(center=(0, .805, -.012), radii=(.248, .240, .244))
     paint = lambda f: mix(GREEN, GREEN_DEEP, np.clip((f.s - .4) / .6, 0, 1) * .8)
-    locks = [s.cap(front=30, side=-8, back=-40)] + [s.lock(a, -48, .072, .034, lift=.010, puff=.014, start=(a, 0)) for a in (118, 150, 180, 210, 242)]
-    add_hair(c, locks, paint)
-    curls = []
-    for (x, y, z), size, turn in (((.205, .800, .040), 1.0, 1), ((.200, .690, -.010), 1.15, 1), ((.150, .620, -.120), 1.1, 1), ((.235, .860, -.060), .85, 1)):
-        p = np.array([[0, .060, 0], [.050, .040, .01], [.086, -.020, .012], [.074, -.082, .008], [.108, -.128, .0], [.158, -.112, -.004], [.156, -.072, -.004]]) * size
-        curls.append(strand(p + [x, y, z], np.array([.030, .050, .056, .054, .044, .028, 0]) * size, np.array([.022, .036, .040, .038, .030, .020, 0]) * size,
-                            (x * .4, y - .02, z - .10), 19, soften=((0, .72, 0), .2)))
-    add_hair(c, [both(k) for k in curls], paint, lambda p: {'spring_hair_left': (p[:, 0] > 0) * 1.0, 'spring_hair_right': (p[:, 0] <= 0) * 1.0})
-    back = [strand([(x * .8, .750, -.190), (x * 1.1, .620, -.215), (x * 1.3 + .020, .500, -.190), (x * 1.5 - .010, .400, -.175)], [.060, .078, .062, 0],
-                   [.034, .042, .034, 0], (0, .6, .1), 13) for x in (-.130, -.045, .045, .130)]
-    add_hair(c, back, paint)
+    curls = [s.cap(front=30, side=-8, back=-44)]
+
+    def curl(azimuth, profile, width, depth, sway, count):
+        """A lock drawn as (distance from the axis, height), then turned around the head."""
+        r, y = np.array(profile).T
+        turn = np.radians(azimuth) + np.radians(sway) * np.sin(np.linspace(0, 2 * np.pi, len(r)))
+        path = np.c_[r * np.sin(turn), y, r * np.cos(turn) - .012]
+        swell = np.array([.62, .92, 1.05, .96, 1, .82, .52, 0])
+        across = np.array([np.cos(np.radians(azimuth)), 0, -np.sin(np.radians(azimuth))])
+
+        def outside(p):
+            # Turning with the path keeps the hooks round.
+            return np.cross(np.gradient(p, axis=0), across)
+        return strand(path, width * swell, depth * swell, outside, count, soften=((0, .74, 0), .25))
+    # Long waves all around, each ending in a hook that turns outwards and up.
+    long = np.array([(.222, .775), (.272, .725), (.268, .665), (.300, .590), (.292, .515), (.322, .455), (.375, .452), (.388, .490)])
+    for azimuth, drop, width, sway in ((66, .045, .058, 5), (93, -.020, .070, -6), (122, .015, .074, 6), (152, -.045, .078, -5)):
+        for side in (1, -1):
+            curls.append(curl(side * azimuth, long + np.outer(np.r_[0, np.ones(7)], [0, drop]), width, .046, side * sway, 20))
+    curls.append(curl(180, long - [0, .010], .084, .046, 5, 20))
+    # Short curls that flip up under the brim.
+    short = np.array([(.225, .765), (.286, .745), (.325, .715), (.362, .712), (.392, .742), (.396, .785), (.374, .815), (.350, .812)])
+    for azimuth, lift in ((78, 0.0), (108, .024)):
+        for side in (1, -1):
+            curls.append(curl(side * azimuth, short + [0, lift - .02], .050, .036, 0, 16))
+
+    def swing(p):
+        free = rig.ramp(-p[:, 1], -.76, -.62) * np.clip(np.abs(p[:, 0]) / .12, 0, 1)
+        left = p[:, 0] > 0
+        return {'head': 1 - free, 'spring_hair_left': free * left, 'spring_hair_right': free * ~left}
+    add_hair(c, curls, paint, swing)
 
     # The cap: a red dome, a fat white lip and four teeth.
     tilt = rotation((0, 0, 1), -7) @ rotation((1, 0, 0), -4)

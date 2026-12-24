@@ -36,10 +36,13 @@ def build():
         c.add(wrap(ball(at, (.0095, .0095, .007)), at, 8, 6, .05), STEEL, 'head')
     # Helmet seams, side bolts and the lamp on top.
     middle = np.array([0, .780, 0])
-    for turn in (38, -38):
+    for turn in (38, -38, 148, -148):
         a = np.linspace(.32, np.pi - .32, 18)
         path = np.c_[np.sin(np.radians(turn)) * .236 * np.sin(a) * 1.0, .780 + .220 * np.cos(a), -np.cos(np.radians(turn)) * .228 * np.sin(a)]
         c.add(tube(path, [.0055, .0055], 6, 20), YELLOW_DEEP, 'head')
+    for x, y in ((.178, .872), (.186, .690), (.075, .945)):
+        at = np.array([x, y, float(canvas.depth(np.array([[x, y]]))[0])])
+        c.add(both(wrap(ball(at, (.0105, .0105, .0105)), at, 8, 6, .05)), YELLOW_DEEP, 'head')
     c.add(loop(circle(middle + [0, -.165, 0], .176, .170, 36, axis=1), .013, 8, up=(0, 1, 0)), YELLOW_DEEP, 'head')
     c.add(both(tube([(.205, .775, -.01), (.246, .775, -.01)], [.066, .060], 24, 4, dome=.10)), YELLOW_DEEP, 'head')
     c.add(both(tube([(.246, .775, -.01), (.268, .775, -.01)], [.040, .036], 18, 4, dome=.25)), STEEL, 'head')
@@ -71,6 +74,6 @@ def build():
     w.forearm(c, BROWN, start=.19, radii=(.044, .046, .046), material='cloth')
     w.mitts(c, BROWN, 1.10, 'cloth')
     w.trousers(c, YELLOW, low=.055, waist=.30, radii=(.068, .066, .066, .066), grow=.010, cuff=YELLOW_DEEP)
-    w.shoes(c, '#847c80', '#5b5458', shaft=.012, shaft_radius=.056, width=.062)
+    w.shoes(c, '#847c80', '#5b5458', shaft=.012, shaft_radius=.056, width=.062, welt=False)
     c.lower_head(.050)
     return c
