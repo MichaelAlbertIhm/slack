@@ -176,7 +176,7 @@ test('the head turns towards a listener on top of the clip, without drifting',()
   assert.ok(Math.abs(run({x:0,z:-5}))<0.2,'does not look behind its back');
   // The camera stands at +X+Z, 45 degrees to the left of this body.
   const seated=Math.atan2(run({x:-5,z:1},'gossip'),facing.z);
-  assert.ok(Math.abs(seated-Math.PI/4)<Math.PI/3+0.1,`a seated face is ${seated-Math.PI/4} rad off the camera`);
+  assert.ok(Math.abs(seated-Math.PI/4)<0.75,`a seated face is ${seated-Math.PI/4} rad off the camera`);
 });
 test('a signature clip replaces the shared one for its character only',async()=>{
   const waddle=clips()[1].clone();waddle.name='walk_pip';waddle.duration=0.4;
