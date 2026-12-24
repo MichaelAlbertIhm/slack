@@ -5,7 +5,7 @@ import faces
 import gals
 import rig
 import wardrobe as w
-from forms import ball, both, loop, strand, tube, wrap
+from forms import ball, both, join, loop, strand, tube, wrap
 from hair import add_hair
 from model import CLOTH, Character
 from paint import mix
@@ -34,7 +34,9 @@ def build():
                    (0, .78, 0), 14, soften=((0, .8, 0), .5)),
             strand([(-.020, .930, .200), (-.030, .830, .245), (-.070, .745, .236)], [.060, .058, 0], [.030, .030, 0], (0, .8, 0), 11, soften=((0, .8, 0), .5)),
             strand([(.188, .745, .140), (.170, .692, .176), (.122, .672, .210)], [.030, .030, 0], [.018, .018, 0], (0, .78, 0), 9)]
-    add_hair(c, [sweep, *strands, *ends], paint)
+    add_hair(c, [sweep, *ends], paint)
+    # The strands shade like hair but carry no ink, which would look like cracks.
+    c.add(join(*strands), paint, 'head', 'hair_strands_noline')
     flick = [strand([(-.190, .730, .080), (-.255, .690, .085), (-.315, .690 + d, .080), (-.350, .735 + d, .070)], [.040, .044, .030, 0], [.022, .024, .018, 0],
                     (-.2, .80, 0), 11) for d in (.010, -.040)]
     add_hair(c, flick, TEAL_DEEP, 'spring_hair_side')

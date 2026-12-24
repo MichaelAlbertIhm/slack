@@ -29,7 +29,7 @@ def hair(c):
     for a, e in ((66, -30), (90, -48)):
         locks.append(s.lock(a, e, .066, .030, lift=.006, puff=.010))
     # One huge rounded sweep hides her right eye and hooks in at the jaw.
-    locks.append(gals.swoop((-.084, .876, .084), (.272, .182, .210), 35))
+    locks.append(gals.swoop((-.084, .888, .084), (.272, .182, .210), 35))
     locks.append(strand([(-.150, .860, .150), (-.225, .770, .165), (-.250, .680, .165), (-.215, .610, .170), (-.160, .600, .176)],
                         [.060, .092, .080, .044, 0], [.050, .066, .058, .034, 0], (-.02, .76, .02), 16, soften=((0, .8, 0), .5)))
     # The short side hangs in one lock with a turned-up tip.

@@ -40,10 +40,7 @@ def hair(c):
         form = wrap(shapes[i], at, 15, 10, .2)
         # Leave out what is buried in the head or in the neighbouring curls.
         others = np.min([skull(form.v)] + [shape(form.v) for k, shape in enumerate(shapes) if k != i], axis=0)
-        form.f = form.f[~np.all(others[form.f] < -.010, axis=1)]
-        used, form.f = np.unique(form.f, return_inverse=True)
-        form.f = form.f.reshape(-1, 3)
-        form.v, form.n, form.s, form.a = form.v[used], form.n[used], form.s[used], form.a[used]
+        form.keep(~np.all(others[form.f] < -.010, axis=1))
         forms.append(form)
     add_hair(c, forms, lambda f: mix(HAIR, HAIR_DEEP, np.clip((.86 - f.v[:, 1]) / .20, 0, .8)))
 

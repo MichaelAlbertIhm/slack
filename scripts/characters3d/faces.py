@@ -116,7 +116,12 @@ def human_head(c, skin, blush='#ff9d8c', ears=False):
             rgb = mix(rgb, blush, .5 * np.exp(-d) * (z > 0))
         # A touch of occlusion under the chin.
         return rgb * (1 - .16 * np.clip((.610 - form.v[:, 1]) / .05, 0, 1))[:, None]
-    c.add(wrap(lump, (0, .76, 0), 40, 28), paint, 'head', FACE)
+    skull = wrap(lump, (0, .76, 0), 40, 28)
+    # Every human wears hair or a hood, so the crown and the back of the skull are never seen.
+    x, y, z = skull.v.T
+    hidden = (y > .965) | ((z < -.06) & (y > .785))
+    skull.keep(~np.all(hidden[skull.f], axis=1))
+    c.add(skull, paint, 'head', FACE)
     if ears:
         ear = ball((.222, .705, -.012), (.020, .042, .030))
         c.add(both(wrap(ear, (.222, .705, -.012), 16, 12, .1)), paint, 'head', FACE)
@@ -146,24 +151,26 @@ def dot_eyes(face, center=(.095, .715), half=(.022, .034), rgb='#2b1a1c', shine=
 
 
 def animal_mouth(face, y=.655, width=.026, line='#5a3230', inside='#8c2a33', tongue='#f08a80', always_open=0.0, stem=.016):
-    """The soft double curve under a nose. It opens into a small laugh."""
+    """The soft double curve under a nose. It opens into a small laugh.
+    Drawn large, because the whole figure is often less than a hundred pixels tall."""
+    width *= 1.4
     def curve(side, count=9):
         u = np.linspace(0, 1, count)
-        return np.c_[side * width * u, y - .010 * np.sin(np.pi * u) + .005 * u]
+        return np.c_[side * width * u, y - .014 * np.sin(np.pi * u) + .007 * u]
 
     def corners(amount):
         return lambda q: q + np.c_[np.zeros(len(q)), amount * np.clip(np.abs(q[:, 0]) / width, 0, 1) ** 1.5]
     a = np.linspace(np.pi, 2 * np.pi, 13)
-    drop = .030
+    drop = .040
     hole = np.vstack([np.c_[width * .74 * np.cos(a), y - .002 + drop * np.sin(a)],
                       np.c_[np.linspace(width * .74, -width * .74, 7)[1:-1], np.full(5, y - .003)]])
 
     def closed(q):
         return np.c_[q[:, 0], y - .004 + (q[:, 1] - y + .004) * max(always_open, .02)]
-    for points, rgb, lift in ((hole, inside, .0014), (oval((0, y - .021), (width * .44, .0088), 14), tongue, .0024)):
+    for points, rgb, lift in ((hole, inside, .0014), (oval((0, y - .028), (width * .44, .0115), 14), tongue, .0024)):
         face.blob(points, rgb, lift, 2, rest=closed, mouthOpen=lambda q: q, smile=closed, frown=closed)
     for side in (1, -1):
-        face.stroke(curve(side), [.005, .0055, .003], line, .0036, smile=corners(.007), frown=corners(-.010))
+        face.stroke(curve(side), [.0065, .0075, .0045], line, .0036, smile=corners(.007), frown=corners(-.010))
     if stem:
         face.stroke(np.c_[np.zeros(4), np.linspace(y + stem, y, 4)], [.004, .005], line, .0036)
 
