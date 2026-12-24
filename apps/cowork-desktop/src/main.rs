@@ -261,6 +261,8 @@ struct Desktop {
     navigation: navigation::Navigation,
     last_navigation: Instant,
     world_zoom: f32,
+    /// Which of its places the name of each worker stands in.
+    name_places: HashMap<String, usize>,
     world3d: world3d::Workroom3d,
     document: Option<String>,
     tx: mpsc::SyncSender<Command>,
@@ -427,6 +429,7 @@ impl Desktop {
             navigation: navigation::Navigation::new(),
             last_navigation: Instant::now(),
             world_zoom: 1.0,
+            name_places: HashMap::new(),
             world3d: Default::default(),
             collaboration_smoke: std::env::args().any(|a| a == "--collaboration-smoke"),
             workroom_smoke: std::env::args().any(|a| a == "--workroom-smoke"),

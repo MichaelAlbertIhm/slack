@@ -242,7 +242,11 @@ impl Desktop {
             places.extend([(0., top - 53., 45.), (0., y + 33., 60.)]);
             let mut pos = (x - width / 2., top - 26.);
             let mut least = f32::MAX;
-            for (right, at, far) in places {
+            // The place in use needs a clear reason to change, or names would hop about as
+            // people walk by.
+            let now = self.name_places.get(&actor.id).copied();
+            let mut chosen = 0;
+            for (number, (right, at, far)) in places.into_iter().enumerate() {
                 let px = (x + right - width / 2.).clamp(6., (w - width - 6.).max(6.));
                 let py = at.max(58.);
                 let labels = label_boxes.iter().filter(|(bx, by, bw)| {
@@ -255,12 +259,15 @@ impl Desktop {
                 let cost = labels.count() as f32 * 200.
                     + faces.count() as f32 * 50.
                     + far
-                    + (at - py).abs();
+                    + (at - py).abs()
+                    - if now == Some(number) { 30. } else { 0. };
                 if cost < least {
                     least = cost;
+                    chosen = number;
                     pos = (px, py);
                 }
             }
+            self.name_places.insert(actor.id.clone(), chosen);
             label_boxes.push((pos.0, pos.1, width));
             let badge_id = actor.id.clone();
             stage = stage.child(
