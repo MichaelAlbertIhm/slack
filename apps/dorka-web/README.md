@@ -114,6 +114,8 @@ All geometry and shaders are procedural, so no model or texture files are fetche
 - `map.ts` reads the desktop app's `office-world.json`. Rooms, doors, furniture cells and walkable
   cells are therefore the same in both apps. One cell is 1.6 m, and the default camera direction
   matches the projection of `office-world.png`.
+- `furniture.ts` holds the pieces the map places. `decor.ts` holds each room's own props, wall pieces
+  and floor markings. The test checks that neither reaches into a walkable cell.
 - `navigation.ts` is a port of `cowork-desktop/src/navigation.rs`. Change the two together.
 - Reduced motion freezes moving parts, particles and camera easing. Floor rings remain, because
   they show selection, work and alerts.

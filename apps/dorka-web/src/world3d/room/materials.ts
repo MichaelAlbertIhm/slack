@@ -39,10 +39,10 @@ export const poolMaterial=(u:RoomUniforms,rooms:number,kind:'light'|'shadow')=>n
 attribute vec3 color;attribute vec2 uv2d;varying vec3 vColor;varying vec2 vUv;varying float vLevel;
 void main(){vColor=color;vUv=uv2d;vLevel=roomActivity();gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:kind==='light'?`varying vec3 vColor;varying vec2 vUv;varying float vLevel;
-void main(){float d=clamp(1.-length(vUv),0.,1.);gl_FragColor=vec4(vColor*d*d*(3.-2.*d)*(.08+.18*vLevel),1.);
+void main(){float d=clamp(1.-length(vUv),0.,1.);gl_FragColor=vec4(vColor*d*d*(3.-2.*d)*(.07+.1*vLevel),1.);
 #include <colorspace_fragment>
 }`:`varying vec2 vUv;
-void main(){vec2 e=smoothstep(1.,.45,abs(vUv));gl_FragColor=vec4(.02,.035,.08,.42*e.x*e.y);}`
+void main(){vec2 e=smoothstep(1.,.3,abs(vUv));gl_FragColor=vec4(.02,.035,.08,.42*e.x*e.y);}`
 });
 
 /** Procedural displays. kind: 0 code, 1 chart, 2 radar, 3 blueprint, 4 window to space. */
@@ -105,6 +105,18 @@ void main(){
   for(int i=0;i<2;i++){float size=i==0?46.:97.;vec2 cell=floor(p/size);vec2 at=.15+.7*vec2(hash(cell),hash(cell+3.7));
     float d=length(fract(p/size)-at)*size;float on=step(i==0?.45:.6,hash(cell+9.1));
     c+=vec3(.75,.88,1.)*on*smoothstep(i==0?1.3:2.1,0.,d)*(.55+.45*sin(uTime*.8+hash(cell)*40.));}
+  // A ringed planet, placed by screen height so it stays round in any window.
+  float aspect=dFdy(vUv.y)/dFdx(vUv.x);vec2 q=vec2((vUv.x-.87)*aspect,vUv.y-.83);float size=.13;
+  vec2 tilt=mat2(.92,-.39,.39,.92)*q;float d=length(q)/size;
+  float ringRadius=length(vec2(tilt.x,tilt.y*3.6))/size,band=smoothstep(1.35,1.42,ringRadius)*smoothstep(2.1,2.,ringRadius)*(.55+.45*sin(ringRadius*38.));
+  vec3 ringColor=vec3(.42,.36,.55)*band*.55;
+  if(d<1.){
+    vec3 n=vec3(q/size,sqrt(1.-d*d));float light=smoothstep(-.25,.9,dot(n,normalize(vec3(-.6,.55,.5))));
+    float stripe=noise(vec2(tilt.x*5.,tilt.y*46.))*.5+.5*sin(tilt.y*75.+noise(tilt*22.)*2.);
+    vec3 body=mix(vec3(.34,.16,.36),vec3(.85,.42,.36),smoothstep(-.6,.9,stripe));
+    c=body*light*.8+vec3(.25,.4,.7)*pow(d,6.)*light*.5;
+    if(tilt.y<0.)c=mix(c,ringColor*2.,band*.8);
+  }else c+=ringColor+vec3(.12,.16,.32)*smoothstep(1.25,1.,d)*.5;
   gl_FragColor=vec4(c,1.);${output}
 }`
 });
