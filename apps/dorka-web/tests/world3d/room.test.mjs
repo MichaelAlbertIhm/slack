@@ -79,6 +79,19 @@ test('reduced motion freezes moving parts and bursts but keeps state rings and r
  assert.deepEqual(pose(),before);room.dispose();
 });
 
+test('a door lights up when someone walks past it and fades again',()=>{
+ const room=createWorkroom(),doors=room.group.getObjectByName('doors'),light=()=>Math.max(...doors.instanceColor.array);
+ assert.equal(light(),0);
+ room.effects.footstep(cellToWorld(officeMap.doors[0]));room.update(.05);assert.ok(light()>.3);
+ for(let i=0;i<30;i++)room.update(.05);assert.equal(light(),0);
+ room.effects.footstep({x:0,z:0});room.update(.05);assert.equal(light(),0);room.dispose();
+});
+test('the cleaning robot keeps to cells no worker can enter',()=>{
+ const room=createWorkroom(),robot=room.group.getObjectByName('robot'),walkable=new Set(officeMap.walkable);
+ for(let i=0;i<1600;i++){room.update(.1);assert.ok(!walkable.has(worldToCell(robot.position)));}
+ room.dispose();
+});
+
 // The same scenarios as the Rust tests in navigation.rs.
 test('crowded office routes without wall crossings, swaps or collisions',()=>{
  const nav=new Navigation(),requests=Array.from({length:30},(_,i)=>({id:`worker-${i}`,zone:zones[i%6]}));
