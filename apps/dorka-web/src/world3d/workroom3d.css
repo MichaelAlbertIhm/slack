@@ -22,4 +22,6 @@
   .workroom3d-modal .mantine-Modal-body {flex:1;min-height:0;padding:0!important}
   .workroom3d {height:100%;border-radius:0}
   .workroom3d-labels button {min-height:32px}
+  /* In a full room only problems are spelled out. A dot in the state's colour stands for the rest. */
+  .workroom3d-labels[data-crowded]:not([data-list]) button:not([data-urgent]) span {width:8px;height:8px;border-radius:4px;overflow:hidden;text-indent:20px;background:currentColor}
 }
