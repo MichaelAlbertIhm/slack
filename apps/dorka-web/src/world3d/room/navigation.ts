@@ -72,6 +72,12 @@ export class Navigation{
 
   private hash(id:string){return new TextEncoder().encode(id).reduce((h,b)=>BigInt.asUintN(64,h*31n+BigInt(b)),0n);}
 
+  /** Whether someone at one of the cells stands in front of the other, as the camera looks along the diagonal. */
+  private covers(a:number,b:number){
+    const width=this.map.columns,dx=a%width-b%width,dy=Math.floor(a/width)-Math.floor(b/width);
+    return Math.abs(dx-dy)<=1&&Math.abs(dx+dy)<=3;
+  }
+
   private setGoal(id:string,zone:string){
     const actor=this.actors.find(a=>a.id===id);
     if(!actor||!this.map.rooms.some(r=>r.id===zone))return;
@@ -95,7 +101,9 @@ export class Navigation{
       // Whoever is already in the room takes the nearest place; arrivals spread out by their id.
       const steps=(c:number)=>this.path(actor.next,c,new Set())?.length??Infinity;
       const order=room===here?cells.map(c=>({c,far:steps(c)})).sort((a,b)=>a.far-b.far||a.c-b.c).map(x=>x.c):[...cells.slice(offset),...cells.slice(0,offset)];
-      const goal=order.find(c=>[...used].every(g=>this.distance(c,g)>=2));
+      const free=order.filter(c=>[...used].every(g=>this.distance(c,g)>=2));
+      // A few more steps are worth it when nobody hides behind anybody.
+      const goal=free.find(c=>![...used].some(g=>this.covers(c,g)))??free[0];
       if(goal!==undefined){this.send(actor,goal);actor.zone=zone;return;}
     }
   }

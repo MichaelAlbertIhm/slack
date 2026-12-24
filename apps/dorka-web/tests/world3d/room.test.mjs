@@ -268,3 +268,12 @@ test('the world below follows the time of day',()=>{
  assert.deepEqual(at(12),[0,0]);assert.deepEqual(at(0),[1,0]);assert.deepEqual(at(23.9),[1,0]);
  for(const h of [6.5,18.2]){const [night,dusk]=at(h);assert.ok(night>.2&&night<.8&&dusk===1);}
 });
+test('whoever stands up takes a place where nobody hides them',()=>{
+ for(const [zone,count] of [['development',4],['review',3],['research',2],['meeting',4]])for(let who=0;who<count;who++){
+  const nav=new Navigation(),cast=Array.from({length:count},(_,i)=>({id:`${zone}-${i}`,zone,seat:true}));nav.sync('room',cast);run(nav,120);
+  nav.sync('room',cast.map((r,i)=>i===who?{...r,seat:false}:r));run(nav,60);
+  const at=nav.actors.map(a=>{assert.equal(a.cell,a.goal);return cellToWorld(a.cell);}),me=at[who];
+  // On the screen: metres to the side, and metres towards the viewer.
+  at.forEach((o,i)=>{if(i===who)return;const side=Math.abs(o.x-me.x-(o.z-me.z))/Math.SQRT2,near=Math.abs(o.x-me.x+o.z-me.z)/Math.SQRT2;assert.ok(side>1.2||near>3.5,`${zone} ${who} behind ${i}: ${side} ${near}`);});
+ }
+});

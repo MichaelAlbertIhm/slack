@@ -11,7 +11,7 @@ export const roomUniforms=(rooms:number):RoomUniforms=>({uTime:{value:0},uActivi
 const red=new THREE.Color(c.red).toArray().map(v=>v.toFixed(3)).join();
 const activity=(rooms:number)=>`
 attribute float room;
-uniform float uActivity[${rooms}];
+uniform float uActivity[${rooms}];uniform float uNight;
 float roomActivity(){
   if(room<-.5)return .5;
   float level=0.;
@@ -41,7 +41,7 @@ ${activity(rooms)}
 attribute vec3 lamp;varying vec3 vLamp;varying vec4 vFloor;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
 float alarm=roomAlarm();
-vLamp=mix(lamp*(9.+7.*roomActivity()),${RED}*1.1,alarm*.6);
+vLamp=mix(lamp*(9.+7.*roomActivity())*(1.+.55*uNight),${RED}*1.1,alarm*.6);
 vec4 floorAt=modelMatrix*vec4(position,1.);vFloor=vec4(floorAt.xyz,step(.9,normal.y)*step(floorAt.y,.03));`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
 varying vec4 vFloor;varying vec3 vLamp;

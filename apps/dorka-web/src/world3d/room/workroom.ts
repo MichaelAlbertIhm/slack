@@ -91,7 +91,9 @@ export function createWorkroom({quality='high',reducedMotion=false,hour}:Workroo
   key.shadow.mapSize.setScalar(quality==='high'?2048:1024);
   Object.assign(key.shadow.camera,{left:-34,right:34,top:30,bottom:-30,near:1,far:90});
   key.shadow.bias=-.0006;key.shadow.normalBias=.04;
-  group.add(key,key.target,new THREE.HemisphereLight(0xbcd4ff,0x3a3550,1.35));
+  const sky=new THREE.HemisphereLight(0xbcd4ff,0x3a3550,1.35);
+  group.add(key,key.target,sky);
+  const morning=new THREE.Color(0xfff1dc),evening=new THREE.Color(0xc9d4ff),sunset=new THREE.Color(0xffc48c);
 
   const effects=new Effects(reducedMotion),rig=new CameraRig(reducedMotion);
   const life=createLife(materials);
@@ -110,7 +112,10 @@ export function createWorkroom({quality='high',reducedMotion=false,hour}:Workroo
   const clock=()=>{
     const now=new Date(),h=hour??now.getHours()+now.getMinutes()/60,{smoothstep}=THREE.MathUtils;
     uniforms.uNight.value=1-smoothstep(h,5.5,7.5)*(1-smoothstep(h,17,19.5));
-    uniforms.uDusk.value=Math.max(0,1-Math.abs(h-6.5)/1.5,1-Math.abs(h-18.2)/1.7);
+    const dusk=uniforms.uDusk.value=Math.max(0,1-Math.abs(h-6.5)/1.5,1-Math.abs(h-18.2)/1.7),night=uniforms.uNight.value;
+    // The deck dims a little at night, and the lamps of the rooms take over (see materials.ts).
+    key.intensity=2.5-.85*night;sky.intensity=1.35-.3*night;
+    key.color.copy(morning).lerp(evening,night).lerp(sunset,dusk*.55);
   };
   clock();
   let minute=0;
