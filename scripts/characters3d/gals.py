@@ -48,6 +48,18 @@ def streak(center, radii, degrees, across, width, reach=(.80, -.92), depth=.020,
     return form.turned(turn).moved(np.asarray(center, float))
 
 
+def side_streak(center, radii, degrees, across, width, depth=.036, start=84, end=-62, power=2.4):
+    """A raised lock over the outer side of a swoop, from the crown down; across is -1..1 from back to front."""
+    t = np.radians(np.linspace(start, end, 11))
+    d = np.c_[-np.cos(t), np.sin(t), np.full(11, 0.0)]
+    d /= np.sum(np.abs(d) ** power, 1, keepdims=True) ** (1 / power)
+    z = across * np.linspace(.75, 1.1, 11)
+    path = np.c_[d[:, :2] * (1 - np.abs(z) ** power)[:, None] ** (1 / power), z] * (np.asarray(radii) - .002)
+    form = strand(path, width * np.array([.05, .55, .85, 1, 1, 1, .95, .85, .65, .4, 0]), depth * np.array([.2, .7, 1, 1, 1, 1, 1, .9, .7, .5, 0]), (0, 0, 0), 15,
+                  soften=((0, 0, 0), .4))
+    return form.turned(rotation((0, 0, 1), degrees)).moved(np.asarray(center, float))
+
+
 def smirk(face, y=.640, line='#7a2f2a'):
     u = np.linspace(0, 1, 11)
     points = np.c_[-.020 + .056 * u, y - .004 + .020 * u ** 2.2]

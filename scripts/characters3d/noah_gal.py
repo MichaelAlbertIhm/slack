@@ -30,14 +30,14 @@ def build():
     paint = lambda f: mix(TEAL, TEAL_DEEP, np.clip((f.s - .5) / .5, 0, 1) * .6)
     shape = ((-.088, .868, .086), (.206, .150, .186), 38)
     sweep = gals.swoop(*shape)
-    strands = [gals.streak(*shape, across, width) for across, width in ((.72, .034), (.30, .040), (-.14, .040), (-.56, .036))]
+    strands = [gals.streak(*shape, across, width, depth=.034) for across, width in ((.56, .040), (-.04, .046), (-.58, .038))]
+    strands += [gals.side_streak(*shape, across, .036, .030) for across in (.42, .02)]
     ends = [strand([(-.100, .860, .180), (-.165, .760, .205), (-.178, .670, .195), (-.150, .605, .185)], [.060, .076, .054, 0], [.036, .048, .036, 0],
                    (0, .78, 0), 14, soften=((0, .8, 0), .5)),
             strand([(-.020, .930, .200), (-.030, .830, .245), (-.070, .745, .236)], [.060, .058, 0], [.030, .030, 0], (0, .8, 0), 11, soften=((0, .8, 0), .5)),
             strand([(.188, .745, .140), (.170, .692, .176), (.122, .672, .210)], [.030, .030, 0], [.018, .018, 0], (0, .78, 0), 9)]
     add_hair(c, [sweep, *ends], paint)
-    # The strands shade like hair but carry no ink, which would look like cracks.
-    c.add(join(*strands), paint, 'head', 'hair_strands_noline')
+    c.add(join(*strands), paint, 'head', 'hair_strands')
     flick = [strand([(-.190, .730, .080), (-.255, .690, .085), (-.315, .690 + d, .080), (-.350, .735 + d, .070)], [.040, .044, .030, 0], [.022, .024, .018, 0],
                     (-.2, .80, 0), 11) for d in (.010, -.040)]
     add_hair(c, flick, TEAL_DEEP, 'spring_hair_side')

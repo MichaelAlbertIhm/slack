@@ -66,13 +66,14 @@ def build():
         return strand(path, width * swell, depth * swell, outside, count, soften=((0, .74, 0), .25))
     # Long waves all around, each ending in a hook that turns outwards and up.
     long = np.array([(.215, .790), (.300, .728), (.278, .645), (.350, .560), (.300, .458), (.350, .366), (.428, .356), (.446, .420)])
-    for azimuth, drop, width, sway in ((64, .060, .074, 5), (92, -.010, .094, -6), (122, -.045, .100, 6), (152, -.075, .104, -5)):
+    for azimuth, reach, width, sway in ((66, .56, .070, 5), (96, .66, .088, -6), (126, .92, .100, 6), (154, 1.14, .104, -5)):
         for side in (1, -1):
-            curls.append(curl(side * azimuth, long + np.outer(np.r_[0, np.ones(7)], [0, drop]), width, .066, side * sway, 20))
+            # The locks beside the face stop at the shoulder, so the dress and the arms show from the side.
+            curls.append(curl(side * azimuth, long * [1, reach] + [0, .790 * (1 - reach)], width, .066, side * sway, 20))
     curls.append(curl(180, long - [0, .060], .104, .062, 5, 20))
     # Slim locks lie over the gaps and hook outwards at different heights.
     slim = np.array([(.240, .770), (.316, .712), (.318, .640), (.352, .572), (.366, .512), (.410, .490), (.446, .514), (.440, .558)])
-    for azimuth, drop, sway in ((52, .010, 4), (78, -.060, -5), (107, .035, 5), (137, -.050, -5)):
+    for azimuth, drop, sway in ((54, .070, 4), (81, .030, -5), (110, .030, 5), (139, -.060, -5)):
         for side in (1, -1):
             curls.append(curl(side * azimuth, slim + np.outer(np.r_[0, np.linspace(.4, 1, 7)], [0, drop]), .044, .040, side * sway, 16))
     # Short curls that flip up under the brim.

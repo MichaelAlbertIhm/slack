@@ -32,9 +32,10 @@ def hair(c):
     # One huge rounded sweep hides her right eye and hooks in at the jaw.
     shape = (-.092, .866, .090), (.286, .192, .216), 33
     locks.append(gals.swoop(*shape))
-    # Raised locks run along the sweep and shade it; they carry no ink.
-    c.add(join(*[gals.streak(*shape, across, width, depth=.022) for across, width in ((.52, .046), (.02, .054))]),
-          paint, 'head', 'hair_strands_noline')
+    # Raised locks run along the sweep and shade it; deep enough to be drawn as strands.
+    c.add(join(*[gals.streak(*shape, across, width, depth=.040) for across, width in ((.50, .050), (-.10, .062))],
+               *[gals.side_streak(*shape, across, width) for across, width in ((.30, .050), (-.22, .056))]),
+          paint, 'head', 'hair_strands')
     locks.append(strand([(-.095, .860, .180), (-.146, .770, .224), (-.176, .690, .216), (-.185, .620, .190), (-.130, .596, .190)],
                         [.080, .134, .124, .070, 0], [.050, .066, .058, .036, 0], (-.02, .76, .02), 16, soften=((0, .8, 0), .5)))
     # Two points break its lower edge.
