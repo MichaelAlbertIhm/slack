@@ -907,6 +907,31 @@ impl Desktop {
                 stage = stage.child(place(image, left, top, width, height).opacity(level * beat));
             }
         }
+        // Pulses run along the guide lights, one way on each side of the corridor.
+        if !self.reduced_motion {
+            let time = world.beat * 1.6;
+            let mut lights = vec![];
+            for (x, z) in self.navigation.guide_lights() {
+                let way = if z > -1.6 { -1. } else { 1. };
+                let run = (0.5 + 0.5 * (x * 0.45 + way * time).cos()).powi(6);
+                if run > 0.05 {
+                    let [right, up, _] = dorka_stage3d::project([x, 0.03, z]);
+                    lights.push(Mote {
+                        x: right - loaded.corner.0,
+                        y: loaded.corner.1 - up,
+                        size: 0.7,
+                        color: 0x7ff0ff,
+                        alpha: run,
+                        shape: Shape::Puff,
+                    });
+                }
+            }
+            let glow = canvas(
+                |_, _, _| {},
+                move |b, _, w, _| paint_puffs(&lights, camera, b.origin, w),
+            );
+            stage = stage.child(glow.absolute().size_full());
+        }
         for tile in &world.tiles {
             stage = stage.child(place(
                 tile.image.clone(),

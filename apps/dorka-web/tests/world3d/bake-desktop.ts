@@ -14,8 +14,15 @@ const near=number('near'),far=number('far');
 const width=Math.round((right-left)*ppm),height=Math.round((top-bottom)*ppm);
 const SPACE=0x0a1226;
 
+/** Leaves out the pulses along the guide lights, which the app draws itself. */
+function steady(group:THREE.Group){
+  const {material}=group.getObjectByName('room:glow') as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>,pulse='.62+1.1*run';
+  if(!material.vertexShader.includes(pulse))throw new Error('The guide lights have changed');
+  material.vertexShader=material.vertexShader.replace(pulse,'.8');
+}
 const room=createWorkroom({reducedMotion:true,hour:12});
 for(const {id} of officeMap.rooms)room.setRoomActivity(id,.7);
+steady(room.group);
 room.update(0);
 // What moves would stand frozen in the picture. The app draws it live from `moving.json`.
 const life=room.group.getObjectByName('life')!,machines=room.group.getObjectByName('machines')!;
@@ -79,6 +86,7 @@ const SHADE=4;
 function shade(hour:number){
   const day=scene.children[0],other=createWorkroom({reducedMotion:true,hour});
   for(const {id} of officeMap.rooms)other.setRoomActivity(id,.7);
+  steady(other.group);
   other.update(0);
   for(const name of ['life','machines','backdrop'])other.group.getObjectByName(name)!.removeFromParent();
   for(const mesh of meshes)mesh.visible=mesh!==backdrop;

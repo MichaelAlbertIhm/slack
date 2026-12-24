@@ -661,6 +661,23 @@ impl Navigation {
         ((a.0 + b.0) / 2., a.1 - CELL / 2.)
     }
 
+    /// The lights in the floor along the main corridor, as in `room/shell.ts`.
+    pub fn guide_lights(&self) -> Vec<(f32, f32)> {
+        let columns = self.map["columns"].as_u64().unwrap() as usize;
+        let doors = self.map["doors"].as_array().unwrap();
+        let mut lights = vec![];
+        // The row, the doors beside it, and how far the lights are from the middle of the row.
+        for (row, beside, off) in [(8, 8, 0.12), (11, 12, -0.12)] {
+            for x in 1..columns - 1 {
+                let door = doors.contains(&json!(beside * columns + x));
+                if !door && ![10, 11, 20, 21].contains(&x) {
+                    let (x, z) = self.cell_centre(row * columns + x);
+                    lights.push((x, z + CELL / 2. + off));
+                }
+            }
+        }
+        lights
+    }
     fn cell_centre(&self, cell: usize) -> (f32, f32) {
         let columns = self.map["columns"].as_u64().unwrap() as usize;
         let rows = self.map["rows"].as_u64().unwrap() as usize;
