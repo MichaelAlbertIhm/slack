@@ -3,7 +3,7 @@ use worker_status::{chip, status};
 
 /// Zoom that fills the window with one room, and with one worker.
 const ROOM_ZOOM: f32 = 2.1;
-const WORKER_ZOOM: f32 = 3.2;
+pub(super) const WORKER_ZOOM: f32 = 3.2;
 
 impl Desktop {
     pub(super) fn agent_cards(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -79,6 +79,112 @@ impl Desktop {
             cards = cards.child(card);
         }
         cards.into_any_element()
+    }
+
+    /// Picture, name and state of the selected worker, and the way to stay with them.
+    fn worker_card(&self, a: &Value, badges: Div, cx: &mut Context<Self>) -> Div {
+        let follows = self.follows();
+        div()
+            .flex()
+            .gap_3()
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .rounded_md()
+                    .bg(rgb(0x2b444c))
+                    .child(self.face(a, 64.)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().min_w_0().truncate().child(text(a, "name")))
+                            .child(
+                                div()
+                                    .id("worker-follow")
+                                    .flex_shrink_0()
+                                    .px_2()
+                                    .rounded_md()
+                                    .cursor_pointer()
+                                    .text_size(px(11.))
+                                    .bg(rgb(if follows { 0x7cf0d0 } else { 0x2b444c }))
+                                    .text_color(rgb(if follows { 0x10302a } else { 0xd0e9e2 }))
+                                    .child(if follows {
+                                        "따라가는 중"
+                                    } else {
+                                        "따라가기"
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        let on = !this.follows();
+                                        let zoom = this.world_zoom.max(ROOM_ZOOM);
+                                        this.follow_worker(on.then_some(zoom));
+                                        cx.notify();
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(11.))
+                            .text_color(rgb(0xa9c0c4))
+                            .child(text(a, "role")),
+                    )
+                    .child(badges),
+            )
+    }
+    /// Head and shoulders of a worker, this wide.
+    fn face(&self, a: &Value, width: f32) -> Img {
+        img(self.portrait_image(&text(a, "character_id"), "idle", false))
+            .w(px(width))
+            .h(px(width * 7. / 6.))
+    }
+    /// Everyone in the room, with what they do. A click goes to them.
+    pub(super) fn crew_list(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let tasks = self.tasks();
+        let room = self.room.as_ref();
+        let mut members = room.map(|r| array(r, "members")).unwrap_or_default();
+        members.retain(|m| m["kind"] == "agent");
+        members.sort_by_key(|m| text(&m["profile"], "name"));
+        let rows = members.iter().map(|member| {
+            let a = &member["profile"];
+            let id = text(a, "id");
+            let s = status(&tasks, &id, &text(a, "role"), self.online);
+            let dot = div().size(px(7.)).rounded_full().bg(rgb(s.color));
+            div()
+                .id(SharedString::from(format!("crew-{id}")))
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .gap_2()
+                .px_2()
+                .py(px(2.))
+                .rounded_md()
+                .cursor_pointer()
+                .hover(|d| d.bg(rgb(theme::current().selected)))
+                .when(self.selected_agent == id, |d| {
+                    d.bg(rgb(theme::current().selected))
+                })
+                .child(self.face(a, 30.))
+                .child(div().flex_1().min_w_0().truncate().child(text(a, "name")))
+                .child(caption(s.label))
+                .child(dot)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.selected_agent = id.clone();
+                    this.view = "scene".into();
+                    this.follow_worker(Some(ROOM_ZOOM));
+                    cx.notify();
+                }))
+        });
+        let list = div().id("crew-list").flex().flex_col().children(rows);
+        list.flex_1().min_h_0().overflow_y_scroll()
     }
 
     pub(super) fn scene(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -177,7 +283,6 @@ impl Desktop {
             };
             let a = &member["profile"];
             let id = actor.id.clone();
-            let ground = self.navigation.ground(actor);
             let s = status(&tasks, &id, &text(a, "role"), self.online);
             let moving = self.online && actor.walking();
             // The figure itself is part of the stage. This is where it can be clicked.
@@ -197,7 +302,7 @@ impl Desktop {
                     .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                         this.selected_agent = id.clone();
                         if event.click_count() == 2 {
-                            this.focus_world(Some((ground, WORKER_ZOOM)));
+                            this.follow_worker(Some(WORKER_ZOOM));
                         }
                         cx.notify();
                     })),
@@ -280,6 +385,7 @@ impl Desktop {
                     .cursor_pointer()
                     .child(
                         chip(badge, if moving { 0x8ccee8 } else { s.color })
+                            .text_center()
                             .when(self.selected_agent == badge_id, |d| {
                                 d.border_1().border_color(rgb(0x7cf0d0))
                             }),
@@ -345,7 +451,7 @@ impl Desktop {
                                 },
                             ))),
                     )
-                    .child(caption("끌어서 둘러보고 휠로 확대합니다. 방 이름을 누르거나 작업자를 두 번 누르면 가까이 봅니다. 이 도구를 연 채 작업자를 선택한 뒤 구역 이름을 누르면 이동합니다."))
+                    .child(caption("끌어서 둘러보고 휠로 확대합니다. 방 이름을 누르거나 작업자를 두 번 누르면 가까이 보며 따라갑니다. 이 도구를 연 채 작업자를 선택한 뒤 구역 이름을 누르면 이동합니다."))
                     .child(
                         button(
                             "crew-overview",
@@ -427,6 +533,12 @@ impl Desktop {
             if self.online && actor.is_some_and(|p| p.walking()) {
                 badges = badges.child(chip("이동 중", 0x8ccee8));
             }
+            let busy = |t: &&Value| {
+                let state = t["state"].as_str().unwrap_or("");
+                t["agent_id"] == a["id"]
+                    && !matches!(state, "completed" | "failed" | "canceled" | "detached")
+            };
+            let task = tasks.iter().find(busy);
             let info = div()
                 .absolute()
                 .left(px(20.))
@@ -439,8 +551,15 @@ impl Desktop {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(text(&a, "name"))
-                .child(badges)
+                .occlude()
+                .child(self.worker_card(&a, badges, cx))
+                .children(task.map(|t| {
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgb(0xa9c0c4))
+                        .truncate()
+                        .child(text(t, "title"))
+                }))
                 .child(self.worker_actions(cx));
             stage = stage.child(info);
         }
@@ -451,7 +570,10 @@ impl Desktop {
                     .bottom(px(12.))
                     .left(px(20.))
                     .right(px(20.))
-                    .child(chip(self.notice.clone(), 0xc2d0d5)),
+                    .flex()
+                    .when(!self.notice.is_empty(), |d| {
+                        d.child(chip(self.notice.clone(), 0xc2d0d5))
+                    }),
             )
             .into_any_element()
     }

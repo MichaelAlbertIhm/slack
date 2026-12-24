@@ -88,10 +88,10 @@ impl Desktop {
             } else {
                 72.
             }))
-            .w(px(278.))
-            .p_3()
+            .when(self.chat.mission_open, |d| {
+                d.w(px(278.)).p_3().bg(rgba(0x14272bef))
+            })
             .rounded_lg()
-            .bg(rgba(0x14272bef))
             .text_color(rgb(0xeaf4ef))
             .flex()
             .flex_col()

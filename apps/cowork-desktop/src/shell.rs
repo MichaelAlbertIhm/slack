@@ -13,6 +13,10 @@ impl Desktop {
             .as_ref()
             .map(|r| text(&r["room"], "name"))
             .unwrap_or_else(|| "Dorka".into());
+        let members = self.room.as_ref().map(|r| array(r, "members"));
+        let agents = |m: &Vec<Value>| m.iter().filter(|m| m["kind"] == "agent").count();
+        let crew = members.as_ref().map_or(0, agents);
+        let rooms = array(&self.catalog, "rooms").len();
         let sidebar = div()
             .w(px(theme::current().sidebar_width))
             .flex_shrink_0()
@@ -66,13 +70,34 @@ impl Desktop {
             )
             .child(
                 div()
-                    .flex_1()
-                    .min_h_0()
+                    .map(|d| match crew {
+                        0 => d.flex_1().min_h_0(),
+                        // The rest of the height is for the crew.
+                        _ => d.h(px(rooms.clamp(1, 5) as f32 * 38.)).flex_shrink_0(),
+                    })
                     .px_2()
                     .flex()
                     .flex_col()
                     .child(self.room_list(cx)),
             )
+            .when(crew > 0, |d| {
+                d.child(
+                    div()
+                        .px_4()
+                        .pt_3()
+                        .pb_1()
+                        .child(caption(format!("팀원 {crew}명"))),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .px_2()
+                        .flex()
+                        .flex_col()
+                        .child(self.crew_list(cx)),
+                )
+            })
             .when(self.disclosure == Disclosure::Workspace, |d| {
                 d.child(
                     div()

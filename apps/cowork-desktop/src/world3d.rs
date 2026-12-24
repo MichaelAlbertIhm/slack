@@ -255,6 +255,8 @@ pub struct Workroom3d {
     beat: f32,
     /// Pan and zoom that the view is on its way to, and the time of the last step.
     glide: Option<((f32, f32), f32, Instant)>,
+    /// The view stays with the selected worker, at this zoom.
+    follow: Option<f32>,
     /// Images already replaced. They must be freed from the GPU by the window.
     stale: Vec<Arc<RenderImage>>,
     sprites: HashMap<String, Sprite>,
@@ -720,22 +722,39 @@ impl Desktop {
 
     /// Moves the view to a point on the floor. `None` shows all rooms.
     pub(super) fn focus_world(&mut self, target: Option<((f32, f32), f32)>) {
-        let Some(loaded) = &self.world3d.loaded else {
-            return;
-        };
+        self.world3d.follow = None;
         let (pan, zoom) = match target {
             None => ((0., 0.), 1.),
-            Some(((x, z), zoom)) => {
-                // A little above the floor, where the people are.
-                let [right, up, _] = dorka_stage3d::project([x, 1., z]);
-                let at = (right - loaded.corner.0, loaded.corner.1 - up);
-                ((at.0 - loaded.middle.0, at.1 - loaded.middle.1), zoom)
-            }
+            Some((at, zoom)) => match self.world3d.aim(at) {
+                Some(pan) => (pan, zoom),
+                None => return,
+            },
         };
         self.world3d.glide = Some((pan, zoom, Instant::now()));
     }
+    /// Keeps the view on the selected worker, until someone drags it away or asks for another
+    /// view.
+    pub(super) fn follow_worker(&mut self, zoom: Option<f32>) {
+        self.world3d.follow = zoom;
+        self.world3d.glide = None;
+    }
+    pub(super) fn follows(&self) -> bool {
+        self.world3d.follow.is_some()
+    }
     /// One step of the way to the place of `focus_world`.
     fn glide(&mut self) {
+        if let Some(zoom) = self.world3d.follow {
+            let actors = &self.navigation.actors;
+            let actor = actors.iter().find(|a| a.id == self.selected_agent);
+            let at = actor.map(|a| self.navigation.ground(a));
+            match at.and_then(|at| self.world3d.aim(at)) {
+                Some(pan) => {
+                    let last = self.world3d.glide.map_or_else(Instant::now, |g| g.2);
+                    self.world3d.glide = Some((pan, zoom, last));
+                }
+                None => self.world3d.follow = None,
+            }
+        }
         let Some((pan, zoom, last)) = self.world3d.glide else {
             return;
         };
@@ -754,6 +773,10 @@ impl Desktop {
     }
     /// Changes the zoom and keeps the point under `at` in place, in window pixels.
     pub(super) fn zoom_world(&mut self, factor: f32, at: Option<Point<Pixels>>) {
+        if let Some(zoom) = &mut self.world3d.follow {
+            *zoom = (*zoom * factor).clamp(ZOOM.0, ZOOM.1);
+            return;
+        }
         self.world3d.glide = None;
         let old = self.world_zoom;
         self.world_zoom = (old * factor).clamp(ZOOM.0, ZOOM.1);
@@ -950,6 +973,7 @@ impl Desktop {
                 let moved = event.position - from;
                 this.world3d.drag = Some(event.position);
                 this.world3d.glide = None;
+                this.world3d.follow = None;
                 this.world3d.pan.0 -= f32::from(moved.x) / scale;
                 this.world3d.pan.1 -= f32::from(moved.y) / scale;
                 cx.notify();
@@ -997,6 +1021,14 @@ fn paint_puffs(puffs: &[Mote], camera: Camera, origin: Point<Pixels>, window: &m
 }
 
 impl Workroom3d {
+    /// The pan that has a point of the floor in the middle of the view.
+    fn aim(&self, (x, z): (f32, f32)) -> Option<(f32, f32)> {
+        let loaded = self.loaded.as_ref()?;
+        // A little above the floor, where the people are.
+        let [right, up, _] = dorka_stage3d::project([x, 1., z]);
+        let at = (right - loaded.corner.0, loaded.corner.1 - up);
+        Some((at.0 - loaded.middle.0, at.1 - loaded.middle.1))
+    }
     /// Middle and size of the signs beside heads, in window pixels.
     pub fn signs(&self, camera: Camera) -> impl Iterator<Item = (f32, f32, f32)> + '_ {
         let signs = |m: &&Mote| matches!(m.shape, Shape::Sign(..));
