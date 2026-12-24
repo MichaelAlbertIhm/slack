@@ -16,7 +16,7 @@ def build():
     c = Character('rin', [('spring_hair_left', 'head', (.200, .790, -.04)), ('spring_hair_right', 'head', (-.200, .790, -.04))])
     canvas = faces.human_head(c, SKINTONE)
     # Wide pale shades sit where the cap shadows her eyes.
-    lens = np.array([(.012, .792), (.160, .796), (.166, .718), (.114, .690), (.052, .694), (.014, .730)])
+    lens = np.array([(.012, .796), (.166, .800), (.174, .712), (.118, .678), (.052, .682), (.014, .726)])
     lens = np.vstack([np.linspace(a, b, 5)[:-1] for a, b in zip(lens, np.roll(lens, -1, 0))])
     for side in (1, -1):
         shape = lens * [side, 1]
@@ -35,8 +35,9 @@ def build():
     # A wide laughing mouth with a lilac tongue.
     hole = faces.spline([(-.030, .650), (.004, .646), (.040, .656), (.034, .622), (.012, .596), (-.012, .618), (-.030, .650)], 25)[:-1]
     tongue = faces.spline([(-.006, .618), (.012, .624), (.026, .616), (.012, .599), (-.006, .618)], 17)[:-1]
+    hole, tongue = (np.array([.005, .650]) + (p - [.005, .650]) * [1.32, 1.18] for p in (hole, tongue))
     for shape, rgb, lift in ((hole + (hole - hole.mean(0)) * .16, '#2a1a22', .0014), (hole, '#5a1735', .0024), (tongue, '#c78be0', .0034)):
-        canvas.blob(shape, rgb, lift, 2, mouthOpen=lambda q: np.c_[q[:, 0], .652 + (q[:, 1] - .652) * 1.35], smile=lambda q: np.c_[.005 + (q[:, 0] - .005) * 1.2, q[:, 1]],
+        canvas.blob(shape, rgb, lift, 2, mouthOpen=lambda q: np.c_[q[:, 0], .652 + (q[:, 1] - .652) * 1.25], smile=lambda q: np.c_[.005 + (q[:, 0] - .005) * 1.2, q[:, 1]],
                     frown=lambda q: np.c_[q[:, 0], .636 + (q[:, 1] - .636) * .25 - .006 * ((q[:, 0] - .005) / .035) ** 2])
 
     # Her curls: fat S-shaped locks with hooked ends.
@@ -75,12 +76,12 @@ def build():
     add_hair(c, curls, paint, swing)
 
     # The cap: a red dome, a fat white lip and four teeth.
-    tilt = rotation((0, 0, 1), -7) @ rotation((1, 0, 0), -4)
-    middle = np.array([0, .806, -.004])
+    tilt = rotation((0, 0, 1), -7) @ rotation((1, 0, 0), -12)
+    middle = np.array([0, .822, -.004])
     size3 = np.array([.284, .284, .280])
     dome = ball(middle, size3)
     c.add(wrap(dome, middle, 44, 14, low=6).turned(tilt, middle), RED, 'head', CLOTH)
-    lip = loop(circle((0, .816, -.004), .286, .282, 44, axis=1), .036, 12, up=(0, 1, 0))
+    lip = loop(circle((0, .832, -.004), .286, .282, 44, axis=1), .036, 12, up=(0, 1, 0))
     c.add(lip.turned(tilt, middle), WHITE, 'head', CLOTH)
     for azimuth, elevation, size in ((4, 58, .072), (-52, 38, .062), (58, 36, .064), (112, 44, .070), (-112, 42, .068), (180, 46, .078)):
         d = np.array([np.sin(np.radians(azimuth)) * np.cos(np.radians(elevation)), np.sin(np.radians(elevation)), np.cos(np.radians(azimuth)) * np.cos(np.radians(elevation))])
@@ -97,7 +98,7 @@ def build():
         c.add(spot.turned(tilt, middle), WHITE, 'head', 'cloth_noline')
     for azimuth in (-58, -20, 20, 58):
         a = np.radians(azimuth)
-        base = np.array([.276 * np.sin(a), .806, .276 * np.cos(a)])
+        base = np.array([.276 * np.sin(a), .822, .276 * np.cos(a)])
         tooth = strand([base, base + [0, -.022, .004], base + [0, -.066, -.004]], [.036, .030, 0], [.013, .012, 0], (0, .80, 0), 8)
         c.add(tooth.turned(tilt, middle), WHITE, 'head', CLOTH)
 

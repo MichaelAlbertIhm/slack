@@ -18,7 +18,7 @@ def build():
     canvas = faces.human_head(c, MASK, blush=None)
     # The mask: tall hollow eyes and a small round mouth.
     for side in (1, -1):
-        eye = faces.oval((side * .092, .722), (.045, .066), 30) @ np.array([[.99, .12 * side], [-.12 * side, .99]]) + [.0, .0]
+        eye = faces.oval((side * .092, .722), (.045, .066), 30) @ np.array([[.99, .12 * side], [-.12 * side, .99]])
         eye = eye - eye.mean(0) + [side * .092, .722]
         canvas.blob(eye, BLACK, .003, 3, blink=lambda q: np.c_[q[:, 0], .706 + (q[:, 1] - .706) * .12],
                     smile=lambda q: np.c_[q[:, 0], np.maximum(q[:, 1], .686 - .5 * (np.abs(q[:, 0]) - .092) ** 2 / .045)],
@@ -27,12 +27,14 @@ def build():
                 smile=lambda q: np.c_[q[:, 0] * 1.35, .632 + (q[:, 1] - .632) * .8], frown=lambda q: np.c_[q[:, 0] * .8, q[:, 1] - .004])
     gals.hood(c, RED, RED_DEEP)
     paint = lambda f: mix(TEAL, TEAL_DEEP, np.clip((f.s - .5) / .5, 0, 1) * .6)
-    sweep = gals.swoop((-.088, .868, .086), (.206, .150, .186), 38)
+    shape = ((-.088, .868, .086), (.206, .150, .186), 38)
+    sweep = gals.swoop(*shape)
+    strands = [gals.streak(*shape, across, width) for across, width in ((.72, .034), (.30, .040), (-.14, .040), (-.56, .036))]
     ends = [strand([(-.100, .860, .180), (-.165, .760, .205), (-.178, .670, .195), (-.150, .605, .185)], [.060, .076, .054, 0], [.036, .048, .036, 0],
                    (0, .78, 0), 14, soften=((0, .8, 0), .5)),
             strand([(-.020, .930, .200), (-.030, .830, .245), (-.070, .745, .236)], [.060, .058, 0], [.030, .030, 0], (0, .8, 0), 11, soften=((0, .8, 0), .5)),
             strand([(.188, .745, .140), (.170, .692, .176), (.122, .672, .210)], [.030, .030, 0], [.018, .018, 0], (0, .78, 0), 9)]
-    add_hair(c, [sweep, *ends], paint)
+    add_hair(c, [sweep, *strands, *ends], paint)
     flick = [strand([(-.190, .730, .080), (-.255, .690, .085), (-.315, .690 + d, .080), (-.350, .735 + d, .070)], [.040, .044, .030, 0], [.022, .024, .018, 0],
                     (-.2, .80, 0), 11) for d in (.010, -.040)]
     add_hair(c, flick, TEAL_DEEP, 'spring_hair_side')

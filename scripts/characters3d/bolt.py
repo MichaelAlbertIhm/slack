@@ -27,10 +27,24 @@ def build():
 
     def shut(q):
         return np.c_[q[:, 0], .775 + (q[:, 1] - .775) * .12]
-    lens.blob(faces.oval((0, .770), (.044, .050), 28), '#1d6f74', .002, 3, blink=shut, smile=lambda q: np.c_[q[:, 0] * 1.05, np.maximum(q[:, 1], .748)],
-              frown=lambda q: np.c_[q[:, 0], np.minimum(q[:, 1], .788)])
+    lens.blob(faces.oval((0, .770), (.044, .050), 28), '#1d6f74', .002, 3, blink=shut)
     lens.blob(faces.oval((-.024, .802), (.019, .021), 18), '#ffffff', .004, 2, blink=shut)
     lens.blob(faces.oval((.022, .748), (.009, .010), 12), '#c9fbf2', .004, 1, blink=shut)
+    # Two metal lids slide over the glass. At rest they are folded away behind the ring.
+    disc = faces.oval((0, .775), (.071, .071), 36)
+
+    def lid(edge, sign):
+        def move(q):
+            rim = np.sqrt(np.maximum(.071 ** 2 - q[:, 0] ** 2, 0))
+            level = np.clip(edge(q[:, 0]), -rim, rim)
+            t = (q[:, 1] - .775 + rim) / np.maximum(2 * rim, 1e-6)
+            return np.c_[q[:, 0], .775 + (level + (rim - level) * t if sign > 0 else -rim + (level + rim) * t)]
+        return move
+
+    def away(sign):
+        return lid(lambda x: np.full(len(x), sign), sign)
+    lens.blob(disc, YELLOW_DEEP, .006, 3, rest=away(1), blink=lid(lambda x: -.012 - 3 * x ** 2, 1), frown=lid(lambda x: .022 + .30 * x, 1), smile=away(1))
+    lens.blob(disc, YELLOW_DEEP, .006, 3, rest=away(-1), blink=lid(lambda x: -.016 - 3 * x ** 2, -1), smile=lid(lambda x: -.018 - 5 * x ** 2, -1), frown=away(-1))
     for a in np.linspace(0, 2 * np.pi, 8, endpoint=False) + .39:
         at = eye + np.array([np.cos(a) * .124, np.sin(a) * .124, .018])
         c.add(wrap(ball(at, (.0095, .0095, .007)), at, 8, 6, .05), STEEL, 'head')
