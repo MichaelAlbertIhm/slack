@@ -48,6 +48,111 @@
   },
   "offline": {
    "loop": true
+  },
+  "walk_sora": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_sora": {
+   "loop": true
+  },
+  "walk_ari": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_ari": {
+   "loop": true
+  },
+  "walk_noah": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_noah": {
+   "loop": true
+  },
+  "walk_rin": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_rin": {
+   "loop": true
+  },
+  "walk_patch": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_patch": {
+   "loop": true
+  },
+  "walk_kai": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_kai": {
+   "loop": true
+  },
+  "walk_echo": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_echo": {
+   "loop": true
+  },
+  "walk_yuna": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_yuna": {
+   "loop": true
+  },
+  "walk_index": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_index": {
+   "loop": true
+  },
+  "walk_min": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_min": {
+   "loop": true
+  },
+  "walk_orbit": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_orbit": {
+   "loop": true
+  },
+  "walk_jin": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_jin": {
+   "loop": true
+  },
+  "walk_muse": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_muse": {
+   "loop": true
+  },
+  "walk_bolt": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_bolt": {
+   "loop": true
+  },
+  "walk_pip": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "idle_pip": {
+   "loop": true
   }
  }
 }
