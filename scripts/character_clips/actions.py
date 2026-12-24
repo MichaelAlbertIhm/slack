@@ -109,8 +109,11 @@ def walk(t):
 
 
 @clip("work", 12.0, loose=0.0, props=["laptop"], enter="work_in", exit="work_out")
-def work(t):
-    """Types in bursts, reads, thinks with a hand at the chin, gets it, types on."""
+def work(t, own=False):
+    """Types in bursts, reads, thinks with a hand at the chin, gets it, types on.
+
+    With own=True the thinking is left out and the hands are free from 4.7 to 9.3 s.
+    """
     p = stand()
     breathe(p, t, 4.0, 0.8)
     drift(p, t, 12.0, 0.7)
@@ -120,6 +123,10 @@ def work(t):
     think = curve(t, [(4.6, 0), (5.2, 1), (7.0, 1), (7.4, 0)], 12.0)
     idea = curve(t, [(7.0, 0), (7.3, 1), (7.75, 0)], 12.0)
     rush = curve(t, [(8.0, 0), (8.5, 1), (10.6, 1), (11.1, 0)], 12.0)
+    if own:
+        think = idea = 0.0
+        typing = curve(t, [(0, 1), (3.2, 1), (3.5, 0), (9.4, 0), (9.65, 1), (11.99, 1)], 12.0)
+        rush = curve(t, [(9.5, 0), (9.9, 1), (10.6, 1), (11.1, 0)], 12.0)
     final = curve(t, [(11.0, 0), (11.12, 1), (11.3, 0)], 12.0)
 
     p["hips"] = (-6, 0, 0)

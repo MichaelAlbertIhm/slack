@@ -22,6 +22,20 @@
   "desk_out": {
    "loop": false
   },
+  "work": {
+   "loop": true,
+   "props": [
+    "laptop"
+   ],
+   "enter": "work_in",
+   "exit": "work_out"
+  },
+  "work_in": {
+   "loop": false
+  },
+  "work_out": {
+   "loop": false
+  },
   "chat": {
    "loop": true,
    "enter": "chat_in",
@@ -92,20 +106,6 @@
   },
   "wait": {
    "loop": true
-  },
-  "work": {
-   "loop": true,
-   "props": [
-    "laptop"
-   ],
-   "enter": "work_in",
-   "exit": "work_out"
-  },
-  "work_in": {
-   "loop": false
-  },
-  "work_out": {
-   "loop": false
   },
   "high_five": {
    "loop": false,
