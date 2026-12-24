@@ -31,6 +31,10 @@ def hair(c):
     for side, low in ((1, .455), (-1, .430)):
         locks.append(strand([(side * .205, .880, .035), (side * .262, .760, .040), (side * .254, .640, .046), (side * .276, .530, .050), (side * .336, low, .055)],
                             [.050, .072, .072, .052, 0], [.026, .038, .036, .026, 0], (0, .74, .02), 12, soften=((0, .78, 0), .35)))
+        # Slimmer strands on top part the wave into three.
+        for z, out, tip in ((.082, .024, .030), (.008, .032, -.030)):
+            locks.append(strand([(side * .225, .840, z), (side * (.276 + out), .735, z + .008), (side * (.272 + out), .630, z), (side * (.290 + out), .545, z + .5 * tip), (side * (.318 + out), low + .010 - .4 * z, z + tip)],
+                                [.012, .036, .040, .030, 0], [.012, .026, .028, .020, 0], (0, .74, .02), 12, soften=((0, .78, 0), .25)))
     # A deep side parting: one long sweep to her right, a short tuck to her left.
     part = (28, 58)
     for a, e, width, kick in ((-12, 6, .052, .010), (-29, -12, .058, .040), (-45, -18, .056, .050), (-72, -40, .054, .065), (-98, -54, .062, .080)):
