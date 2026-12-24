@@ -14,6 +14,7 @@ SKINTONE, RED, WHITE, GREEN, GREEN_DEEP, LENS = '#ffcfae', '#ea2229', '#fbf9ff',
 
 def build():
     c = Character('rin', [('spring_hair_left', 'head', (.200, .790, -.04)), ('spring_hair_right', 'head', (-.200, .790, -.04))])
+    c.build = rig.Build(head=1.06, width=1.04, torso=.96, sleeve=1.0, arm=.94, hand=1.05, leg=.74, thigh=1.04, foot=.88)
     canvas = faces.human_head(c, SKINTONE)
     # Wide pale shades sit where the cap shadows her eyes.
     lens = np.array([(.012, .796), (.166, .800), (.174, .712), (.118, .678), (.052, .682), (.014, .726)])
@@ -58,16 +59,16 @@ def build():
             return np.cross(np.gradient(p, axis=0), across)
         return strand(path, width * swell, depth * swell, outside, count, soften=((0, .74, 0), .25))
     # Long waves all around, each ending in a hook that turns outwards and up.
-    long = np.array([(.222, .775), (.272, .725), (.268, .665), (.300, .590), (.292, .515), (.322, .455), (.375, .452), (.388, .490)])
-    for azimuth, drop, width, sway in ((66, .045, .058, 5), (93, -.020, .070, -6), (122, .015, .074, 6), (152, -.045, .078, -5)):
+    long = np.array([(.215, .790), (.284, .725), (.286, .645), (.326, .555), (.306, .455), (.336, .368), (.404, .352), (.428, .404)])
+    for azimuth, drop, width, sway in ((64, .060, .074, 5), (92, -.010, .094, -6), (122, -.045, .100, 6), (152, -.075, .104, -5)):
         for side in (1, -1):
-            curls.append(curl(side * azimuth, long + np.outer(np.r_[0, np.ones(7)], [0, drop]), width, .046, side * sway, 20))
-    curls.append(curl(180, long - [0, .010], .084, .046, 5, 20))
+            curls.append(curl(side * azimuth, long + np.outer(np.r_[0, np.ones(7)], [0, drop]), width, .066, side * sway, 20))
+    curls.append(curl(180, long - [0, .060], .104, .062, 5, 20))
     # Short curls that flip up under the brim.
-    short = np.array([(.225, .765), (.286, .745), (.325, .715), (.362, .712), (.392, .742), (.396, .785), (.374, .815), (.350, .812)])
-    for azimuth, lift in ((78, 0.0), (108, .024)):
+    short = np.array([(.225, .790), (.300, .770), (.344, .736), (.388, .736), (.420, .774), (.418, .824), (.388, .852), (.358, .846)])
+    for azimuth, lift in ((78, 0.0), (112, -.050)):
         for side in (1, -1):
-            curls.append(curl(side * azimuth, short + [0, lift - .02], .050, .036, 0, 16))
+            curls.append(curl(side * azimuth, short + [0, lift - .02], .072, .052, 0, 16))
 
     def swing(p):
         free = rig.ramp(-p[:, 1], -.76, -.62) * np.clip(np.abs(p[:, 0]) / .12, 0, 1)

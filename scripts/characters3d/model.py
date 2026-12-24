@@ -1,4 +1,7 @@
 """Collects forms and face decals into one exportable character."""
+import ctypes
+
+from meshoptimizer import simplifier
 import numpy as np
 
 import glb
@@ -12,6 +15,17 @@ FACE, SKIN, HAIR, CLOTH, DRAWN = 'face_skin', 'skin_body', 'hair_main', 'cloth',
 # Animals: soft fur, and flat markings on it that carry no outline of their own.
 PATCH = 'fur_patch_noline'
 FUR_BODY = 'fur_body'
+# Badges, buttons and rivets below this size keep every triangle.
+SMALL = .08
+# How much a joint's hold on the skin counts when triangles are dropped.
+BEND = .4
+
+# The Python package leaves this call undeclared, so sizes and the float would be passed wrongly.
+_size, _pointer = ctypes.c_size_t, ctypes.c_void_p
+simplifier.lib.meshopt_simplifyWithAttributes.argtypes = [
+    _pointer, _pointer, _size, _pointer, _size, _size, _pointer, _size, _pointer, _size, _pointer, _size,
+    ctypes.c_float, ctypes.c_uint, _pointer]
+simplifier.lib.meshopt_simplifyWithAttributes.restype = _size
 
 
 class Character:
@@ -19,6 +33,7 @@ class Character:
         self.name, self.parts, self.decals = name, [], []
         self.joints = rig.skeleton(springs)
         self.names = [j[0] for j in self.joints]
+        self.build = rig.Build()
 
     def add(self, form, paint, weights, material=CLOTH):
         """paint is a hex colour or a function form -> linear RGB per vertex.
@@ -52,6 +67,7 @@ class Character:
                 position=np.vstack([p[1].v for p in parts]), normal=np.vstack([p[1].n for p in parts]),
                 color=np.vstack([p[2] for p in parts]), joints=np.vstack([p[3][0] for p in parts]),
                 weights=np.vstack([p[3][1] for p in parts]),
+                fixed=np.concatenate([np.full(len(p[1].v), np.ptp(p[1].v, 0).max() < SMALL, np.uint8) for p in parts]),
                 faces=np.vstack([p[1].f + s for p, s in zip(parts, start)])))
         if self.decals:
             out.append(self._drawn())
@@ -69,15 +85,55 @@ class Character:
             morphs={m: np.vstack([d['morphs'].get(m, np.zeros_like(d['position'])) for d in self.decals])
                     for m in morphs})
 
+    def _proportion(self, mesh, placed):
+        """Carry a mesh from the plain skeleton to this character's own proportions."""
+        old, size, new = (np.array([placed[n][k] for n in self.names]) for k in range(3))
+        j, w = mesh['joints'], mesh['weights'][..., None] / 255
+        p = mesh['position'][:, None]
+        mesh['position'] = np.sum(w * (new[j] + size[j] * (p - old[j])), 1)
+        stretch = np.sum(w * size[j], 1)
+        mesh['normal'] = unit(mesh['normal'] / stretch)
+        mesh['morphs'] = {k: d * stretch for k, d in mesh.get('morphs', {}).items()}
+
     def write(self, path):
         meshes = self.meshes()
+        placed = self.build.place(self.joints)
         for mesh in meshes:
+            self._proportion(mesh, placed)
             mesh['position'] = (mesh['position'] - [0, rig.FLOOR, 0]) * rig.SCALE
             mesh['morphs'] = {k: d * rig.SCALE for k, d in mesh.get('morphs', {}).items()}
-        joints = [(j, parent, (np.array(at) - [0, rig.FLOOR, 0]) * rig.SCALE) for j, parent, at in self.joints]
-        meshes += props.all_props(CLOTH)
+        joints = [(j, parent, (np.array(at) - [0, rig.FLOOR, 0]) * rig.SCALE) for j, parent, _ in self.joints for at in [placed[j][2]]]
+        meshes += props.all_props(CLOTH, self.build.scale('leftHand'))
+        for mesh in meshes:
+            slim(mesh)
         glb.write(path, self.name, joints, meshes)
         return sum(len(m['faces']) for m in meshes)
+
+
+def slim(mesh):
+    """Drop the triangles that nobody would miss: the shape moves by at most 2 mm, hair by 3.
+    Drawn features, faces and stacked markings stay whole, or they would poke through each other."""
+    name = mesh['material']
+    if not name.startswith(('flat_', 'face_')) and not name.endswith('_noline'):
+        faces, out = mesh['faces'].astype(np.uint32).ravel(), np.zeros(mesh['faces'].size, np.uint32)
+        # What must stay smooth besides the shape: light, colour and the hold of each joint.
+        looks, value = [mesh['normal'], mesh['color']], [.4] * 3 + [.8] * 3
+        for joint in np.unique(mesh.get('joints', [])):
+            hold = np.sum((mesh['joints'] == joint) * mesh['weights'] / 255, 1, keepdims=True)
+            if hold.any() and len(looks) < 28:      # the simplifier takes 32 numbers per point
+                looks.append(hold)
+                value.append(BEND)
+        looks = np.ascontiguousarray(np.hstack(looks), np.float32)
+        count = simplifier.simplify_with_attributes(
+            out, faces, np.ascontiguousarray(mesh['position'], np.float32), looks, np.array(value, np.float32),
+            target_index_count=0, target_error=.003 if name.startswith('hair_') else .002, options=4, vertex_lock=mesh.get('fixed'))     # 4: the error is in metres
+        mesh['faces'] = out[:count].reshape(-1, 3)
+    used, faces = np.unique(mesh['faces'], return_inverse=True)
+    mesh['faces'] = faces.reshape(-1, 3)
+    for key in ('position', 'normal', 'color', 'joints', 'weights', 'fixed'):
+        if key in mesh:
+            mesh[key] = mesh[key][used]
+    mesh['morphs'] = {k: d[used] for k, d in mesh.get('morphs', {}).items()}
 
 
 class FaceCanvas:

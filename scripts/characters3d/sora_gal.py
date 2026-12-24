@@ -3,6 +3,7 @@ import numpy as np
 
 import faces
 import gals
+import rig
 import wardrobe as w
 from forms import ball, both, circle, loop, rotation, strand, wrap
 from hair import Scalp, add_hair
@@ -29,9 +30,9 @@ def hair(c):
     for a, e in ((66, -30), (90, -48)):
         locks.append(s.lock(a, e, .066, .030, lift=.006, puff=.010))
     # One huge rounded sweep hides her right eye and hooks in at the jaw.
-    locks.append(gals.swoop((-.084, .888, .084), (.272, .182, .210), 35))
-    locks.append(strand([(-.150, .860, .150), (-.225, .770, .165), (-.250, .680, .165), (-.215, .610, .170), (-.160, .600, .176)],
-                        [.060, .092, .080, .044, 0], [.050, .066, .058, .034, 0], (-.02, .76, .02), 16, soften=((0, .8, 0), .5)))
+    locks.append(gals.swoop((-.092, .866, .090), (.286, .192, .216), 33))
+    locks.append(strand([(-.095, .860, .180), (-.146, .770, .224), (-.176, .690, .216), (-.185, .620, .190), (-.130, .596, .190)],
+                        [.080, .134, .124, .070, 0], [.050, .066, .058, .036, 0], (-.02, .76, .02), 16, soften=((0, .8, 0), .5)))
     # The short side hangs in one lock with a turned-up tip.
     locks.append(strand([(.120, .985, .110), (.205, .880, .140), (.232, .760, .130), (.215, .655, .140), (.150, .625, .168)],
                         [.030, .056, .058, .038, 0], [.026, .036, .036, .026, 0], (0, .78, 0), 16, soften=((0, .8, 0), .4)))
@@ -46,15 +47,16 @@ def hair(c):
 
 def build():
     c = Character('sora', [('spring_hair_back', 'head', (0, .720, -.200))])
+    c.build = rig.Build(head=1.06, width=1.10, torso=.90, sleeve=1.10, arm=.92, hand=1.28, leg=.70, thigh=1.12, foot=1.08)
     canvas = faces.human_head(c, SKINTONE, blush='#e06a4a')
     faces.human_eyes(canvas, ('#0f6b2a', '#1f9a3f', '#5fd46a'), '#241612', half=(.047, .055), lash_weight=1.25, lid_drop=.10)
     gals.smirk(canvas)
     hair(c)
     # The crest: a white shell rim with green scales inside.
     turn = rotation((0, 0, 1), -24) @ rotation((1, 0, 0), -10)
-    at = np.array([.120, 1.075, -.070])
-    c.add(wrap(ball((0, 0, 0), (.140, .165, .046), 2.2), (0, 0, 0), 32, 18, .3).turned(turn).moved(at), WHITE, 'head', CLOTH)
-    c.add(wrap(ball((0, -.012, .012), (.096, .118, .046), 2.1), (0, -.012, .012), 30, 16, .3).turned(turn).moved(at), GREEN, 'head', CLOTH)
+    at = np.array([.130, 1.080, -.070])
+    c.add(wrap(ball((0, 0, 0), (.158, .190, .050), 2.2), (0, 0, 0), 32, 18, .3).turned(turn).moved(at), WHITE, 'head', CLOTH)
+    c.add(wrap(ball((0, -.012, .012), (.110, .138, .050), 2.1), (0, -.012, .012), 30, 16, .3).turned(turn).moved(at), GREEN, 'head', CLOTH)
     ridge = strand([(0, .100, .046), (.004, .040, .060), (0, -.060, .056)], [.004, .006, .004], [.003, .005, .003], (0, 0, -.2), 7)
     c.add(ridge.turned(turn).moved(at), GREEN_DEEP, 'head', CLOTH)
 

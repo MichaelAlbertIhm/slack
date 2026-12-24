@@ -15,17 +15,21 @@ LAVENDER, LAVENDER_DEEP, CREAM, CHAR, TIGHTS, NAVY = '#b79ad0', '#9878b6', '#fff
 
 def hair(c):
     s = Scalp(center=(0, .815, -.012), radii=(.248, .250, .244), whorl=(150, 74))
-    locks = [s.cap(front=34)]
+    locks = [s.cap(front=34, grow=.010)]
     # The long under-layer hangs to the shoulders and turns outwards at the tips.
-    for i, a in enumerate((95, 129, 163, 197, 231, 265)):
-        turn, low = np.radians(a), .490 + .022 * (i % 2)
+    for i, a in enumerate((82, 112, 146, 180, 214, 248, 278)):
+        turn, low = np.radians(a), .400 + .040 * (i % 2)
         ring = lambda r, y, more=0.0: (r * np.sin(turn + more), y, r * .97 * np.cos(turn + more) - .012)
-        locks.append(strand([ring(.225, .860), ring(.252, .740), ring(.250, .620, .03), ring(.268, .540, .07), ring(.322, low, .13)], [.064, .092, .090, .062, 0],
-                            [.022, .032, .030, .022, 0], (0, .74, -.01), 10, soften=((0, .78, 0), .35)))
-    for a in (115, 148, 180, 212, 245):
-        locks.append(s.lock(a, -36, .080, .034, lift=.018, puff=.020, flick=.050, swirl=.05, count=11))
+        locks.append(strand([ring(.195, .900), ring(.272, .740), ring(.270, .610, .05), ring(.296, .500, -.03), ring(.372, low, .10)], [.030, .094, .102, .074, 0],
+                            [.010, .040, .042, .032, 0], (0, .74, -.01), 12, soften=((0, .78, 0), .35)))
+    for a, k in ((112, .03), (146, .06), (180, .08), (214, -.06), (248, -.03)):
+        locks.append(s.lock(a, -36, .084, .036, lift=.016, puff=.020, flick=.090, swirl=k, count=11))
     for a, e in ((-84, -46), (-54, -30)):
         locks.append(s.lock(a, e, .074, .028, lift=.004, puff=.008, flick=.010, count=11))
+    # Loose waves in front of the shoulders, with tips that kick out.
+    for side, low in ((1, .455), (-1, .430)):
+        locks.append(strand([(side * .205, .880, .075), (side * .262, .760, .100), (side * .246, .640, .112), (side * .270, .530, .110), (side * .340, low, .105)],
+                            [.050, .072, .072, .052, 0], [.026, .038, .036, .026, 0], (0, .74, .02), 12, soften=((0, .78, 0), .35)))
     # A deep side parting: one long sweep to her right, a short tuck to her left.
     part = (28, 58)
     for a, e, width in ((-14, 4, .056), (-32, -9, .062), (-50, -28, .062), (-68, -50, .062), (-86, -60, .064)):
@@ -37,6 +41,7 @@ def hair(c):
 
 def build():
     c = Character('yuna')
+    c.build = rig.Build(head=1.06, width=.98, torso=.88, sleeve=1.0, arm=.92, hand=1.05, leg=.78, foot=.96)
     canvas = faces.human_head(c, SKINTONE, ears=True)
     faces.human_eyes(canvas, ('#3a2350', '#6d4c96', '#c3a0e6'), '#3a2834')
     faces.brows(canvas, '#a78fa4')

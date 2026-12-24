@@ -58,13 +58,13 @@ def parcel():
             slab((.080, .030, -.1000), (.034, .024, .002), '#ee6f5e', .001)]
 
 
-def all_props(material):
+def all_props(material, hand=1.0):
     out = []
     for build in (laptop, tablet, parcel):
         v, n, f, rgb = zip(*build())
         starts = np.cumsum([0] + [len(p) for p in v])
         bone, translation, rotation = SOCKETS[build.__name__]
-        out.append(dict(name='prop_' + build.__name__, bone=bone, translation=translation, rotation=rotation,
+        out.append(dict(name='prop_' + build.__name__, bone=bone, translation=tuple(np.array(translation) * hand), rotation=rotation,
                         position=np.vstack(v), normal=np.vstack(n), color=np.vstack(rgb),
                         faces=np.vstack([p + s for p, s in zip(f, starts)]), material=material))
     return out
