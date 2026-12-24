@@ -10,6 +10,8 @@ from model import FUR_BODY, Character
 
 FUR, PINK, NAVY, NAVY_DEEP, GOLD, CREAM = '#fff0d6', '#ff9e8e', '#3f4672', '#2e3356', '#f0b440', '#fff4e2'
 LEATHER, SHORTS = '#a8623a', '#57505c'
+# The ears are a shade warmer than the head, so that the hanging one stands off the cheek.
+EAR = '#fae3c3'
 
 
 def build():
@@ -18,10 +20,10 @@ def build():
                   + animals.tail_joints([(0, .29, -.08), (0, .30, -.12), (0, .31, -.16)]))
     c.build = rig.Build(head=1.08, width=1.02, torso=.92, sleeve=1.05, arm=.92, hand=1.10, leg=.64, thigh=1.05, foot=.96)
     canvas = animals.head(c, FUR, (.226, .218, .212), (.196, .118, .172), cheek=((.128, .678, .080), (.076, .066, .085), .06))
-    faces.dot_eyes(canvas, (.084, .748), (.026, .043))
-    faces.cheeks(canvas, '#ffc0ac', (.142, .682), (.022, .013))
-    animals.nose(c, canvas, .700, (.013, .009, .009), '#ff8f80')
-    faces.animal_mouth(canvas, .676, .026, always_open=.9, stem=.014)
+    faces.dot_eyes(canvas, (.084, .774), (.027, .045))
+    faces.cheeks(canvas, '#ffc0ac', (.142, .704), (.023, .014))
+    animals.nose(c, canvas, .724, (.013, .009, .009), '#ff8f80')
+    faces.animal_mouth(canvas, .700, .028, always_open=.9, stem=.014)
 
     def sway(side):
         def weights(p):
@@ -29,7 +31,7 @@ def build():
             return {f'spring_ear_{side}': 1 - t, f'spring_ear_{side}_tip': t}
         return weights
     # The left ear hangs beside the face, the right one is folded over the crown.
-    hang = [(.060, .965, -.01), (.130, 1.012, .004), (.208, .975, .020), (.256, .865, .034), (.266, .725, .040), (.262, .560, .040)]
+    hang = [(.060, .965, .000), (.130, 1.020, .024), (.212, .985, .048), (.262, .868, .066), (.274, .725, .072), (.268, .560, .066)]
     flop = [(-.040, .960, -.03), (-.050, 1.060, -.010), (-.118, 1.120, .050), (-.205, 1.075, .120), (-.262, .960, .150), (-.290, .840, .140)]
     k = np.array([.060, .068, .076, .074, .082, .086, .084])
     narrow = np.array([.060, .066, .074, .082, .088, .090, .084])
@@ -37,8 +39,8 @@ def build():
 
     def broad(side):
         return lambda p: np.tile([side * .55, .10, .83], (len(p), 1))
-    c.add(strand(hang, k, d, broad(1), 20, round_tip=.13), FUR, sway('left'), FUR_BODY)
-    c.add(strand(flop, narrow, d, broad(-1), 20, round_tip=.13), FUR, sway('right'), FUR_BODY)
+    c.add(strand(hang, k, d, broad(1), 20, round_tip=.13), EAR, sway('left'), FUR_BODY)
+    c.add(strand(flop, narrow, d, broad(-1), 20, round_tip=.13), EAR, sway('right'), FUR_BODY)
     # The flopped ear shows its lining.
     lining = [np.array(p) + [-.010, -.004, .034] for p in flop[2:]]
     c.add(strand([lining[0] * .5 + lining[1] * .5, *lining[1:-1], lining[-1] + [0, .030, 0]], [0, .034, .050, .058, .056], [.004, .008, .010, .010, .008], broad(-1), 14, round_tip=.2),

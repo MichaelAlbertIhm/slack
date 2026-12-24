@@ -16,16 +16,16 @@ TAIL = [(0, .285, -.075), (.02, .265, -.150), (.07, .300, -.205), (.105, .375, -
 def build():
     c = Character('patch', animals.ear_joints(.135, .945) + animals.tail_joints(TAIL))
     c.build = rig.Build(head=1.08, width=1.06, torso=.90, sleeve=1.12, arm=.90, hand=1.18, leg=.68, thigh=1.10, foot=1.02)
-    canvas = animals.head(c, FUR, (.254, .222, .215), (.216, .110, .175), cheek=((.165, .690, .070), (.092, .076, .085), .06))
+    canvas = animals.head(c, FUR, (.254, .222, .215), (.216, .110, .175), cheek=((.178, .692, .066), (.096, .078, .086), .06))
     animals.add_ears(c, *animals.pointed_ear((.138, .900, -.005), (.218, 1.120, -.012), .130, point=1.4), FUR, PINK)
-    faces.dot_eyes(canvas, (.090, .750), (.026, .043))
-    animals.nose(c, canvas, .708, (.013, .009, .010), '#e2765e')
-    faces.animal_mouth(canvas, .686, .030, stem=.014)
+    faces.dot_eyes(canvas, (.090, .774), (.027, .046))
+    animals.nose(c, canvas, .730, (.013, .009, .010), '#e2765e')
+    faces.animal_mouth(canvas, .708, .031, stem=.014)
     for side in (1, -1):
-        for y0, y1 in ((.708, .716), (.682, .676)):
+        for y0, y1 in ((.732, .742), (.704, .700)):
             canvas.stroke(spline([(side * .150, y0), (side * .204, y1)], 5), [.005, .0045, .002], '#4a2b22', .003)
     # The seam runs from the crown to between the eyes.
-    for i in range(7):
+    for i in range(6):
         y = .985 - i * .030
         x = .010 - .012 * np.sin(i * .5)
         canvas.stroke(spline([(x, y), (x - .002, y - .016)], 4), [.006, .006], STITCH, .002)

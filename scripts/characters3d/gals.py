@@ -2,14 +2,17 @@
 import numpy as np
 
 from faces import oval
-from forms import ball, grid, join, loop, rotation, strand, tube, wrap
+from forms import ball, blend, grid, join, loop, rotation, strand, tube, wrap
 from model import CLOTH
 
 
-def hood(c, paint, lining, inside=None, center=(0, .790, -.014), radii=(.272, .276, .290), opening=47):
+def hood(c, paint, lining, inside=None, center=(0, .790, -.014), radii=(.272, .276, .290), opening=47, flare=(), tail=None):
     """A cloth hood around the head with a rolled edge. opening is in degrees from the front."""
     center = np.asarray(center, float)
     lump = ball(center, radii, 2.1)
+    if flare or tail:
+        lump = blend(lump, *[(ball((side * x, y, z), size), .09) for side in (1, -1) for (x, y, z), size in flare], *([tail] if tail else []))
+    # flare pushes the cloth out beside the jaw; tail is a blended (shape, softness) point.
     form = wrap(lump, center, 44, 24, low=-90, high=90 - opening, axis=2)
     c.add(form, paint, 'head', CLOTH)
     edge = form.v.reshape(24, 44, 3)[-1]

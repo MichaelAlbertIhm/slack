@@ -25,7 +25,7 @@ def build():
     u = np.linspace(-1, 1, 9)
     canvas.stroke(np.c_[u * .022, .640 - .006 * u ** 2], [.003, .006, .003], '#6a2a20', .003, smile=lambda q: np.c_[q[:, 0], 1.276 - q[:, 1]],
                   mouthOpen=lambda q: np.c_[q[:, 0] * .8, .637 + (q[:, 1] - .637) * 2.4], frown=lambda q: np.c_[q[:, 0], q[:, 1] - .010 * (q[:, 0] / .022) ** 2])
-    edge = gals.hood(c, BROWN, BROWN_DEEP, '#8d7fd6')
+    edge = gals.hood(c, BROWN, BROWN_DEEP, '#8d7fd6', flare=(((.205, .640, .020), (.110, .085, .120)),))
     # Two fangs stand on the lower edge of the hood, in front of the cheeks.
     for side in (1, -1):
         at = edge[np.argmin(np.sum((edge - [side * .064, .600, .2]) ** 2, 1))]
