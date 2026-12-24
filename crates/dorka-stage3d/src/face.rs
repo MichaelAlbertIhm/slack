@@ -49,7 +49,7 @@ impl Face {
         let (happy, sad, lids) = match clip {
             "idle" | "walk" => (0.3, 0., 0.),
             "wait" => (0., 0., 0.25),
-            "work" | "inspect" => (0., 0., 0.12),
+            "work" | "desk" | "inspect" => (0., 0., 0.12),
             "talk" => (0.8, 0., 0.),
             "deliver" | "success" => (1., 0., 0.),
             "blocked" => (0., 1., 0.),

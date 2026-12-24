@@ -195,7 +195,9 @@ impl Stage {
             }
         }
         let busy = |room: &str| {
-            let works = |p: &Placement| p.clip == "work" && p.speed == 0. && p.room == room;
+            let works = |p: &Placement| {
+                matches!(p.clip, "work" | "desk") && p.speed == 0. && p.room == room
+            };
             placements.iter().any(works)
         };
         self.moving.update(seconds, busy, still);

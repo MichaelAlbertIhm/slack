@@ -123,7 +123,11 @@ impl ClipSet {
     /// The state and clip to play for a request: the state itself, its fallback, then idle.
     /// A clip named `<state>_<character>` is that character's own version of the state.
     pub(crate) fn resolve(&self, name: &str, character: &str) -> (&str, &str) {
-        let fallback = if name == "deliver" { "talk" } else { "idle" };
+        let fallback = match name {
+            "deliver" => "talk",
+            "desk" => "work",
+            _ => "idle",
+        };
         let state = [name, fallback, "idle"]
             .into_iter()
             .find_map(|n| self.clips.get_key_value(n))

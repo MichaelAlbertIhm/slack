@@ -43,8 +43,11 @@ impl Springs {
                 let child = model.springs.iter().copied().find(|&c| {
                     model.nodes[c].parent == Some(node) && length(model.nodes[c].rest.t) > 1e-4
                 });
-                // A chain end has no child to aim at: it continues in the direction it was attached.
-                let mut axis = model.nodes[child.unwrap_or(node)].rest.t;
+                // A chain end has no child to aim at: it points to the middle of what it carries.
+                let mut axis = match (child, model.tails.get(&node)) {
+                    (None, Some(&tail)) => tail,
+                    _ => model.nodes[child.unwrap_or(node)].rest.t,
+                };
                 if length(axis) < 1e-4 {
                     axis = [0., -0.1, 0.];
                 }

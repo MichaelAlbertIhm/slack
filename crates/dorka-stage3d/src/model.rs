@@ -75,6 +75,8 @@ pub struct Model {
     pub(crate) meshes: Vec<Mesh>,
     pub(crate) bones: HashMap<String, usize>,
     pub(crate) springs: Vec<usize>,
+    /// Where the weight of a spring joint lies, from the joint itself.
+    pub(crate) tails: HashMap<usize, Vec3>,
     pub(crate) hip_height: f32,
     /// Metres from the floor to the highest point of the rest pose.
     pub height: f32,
@@ -327,9 +329,11 @@ impl Model {
             meshes,
             bones,
             springs,
+            tails: HashMap::new(),
             hip_height,
             height: 0.,
         };
+        model.tails = model.weigh();
         let world = globals(&model.nodes, &model.order, &model.rest(), &Mat4::IDENTITY);
         model.height = model
             .meshes
@@ -340,6 +344,30 @@ impl Model {
         Ok(model)
     }
 
+    /// The middle of the vertices that every spring joint carries. A pigtail tied high on
+    /// the head still hangs down, and must swing from there.
+    fn weigh(&self) -> HashMap<usize, Vec3> {
+        let mut sums: HashMap<usize, (Vec3, f32)> = HashMap::new();
+        for mesh in &self.meshes {
+            let Some(skin) = mesh.skin.map(|s| &self.skins[s]) else {
+                continue;
+            };
+            for (i, &p) in mesh.position.iter().enumerate() {
+                for (&joint, &weight) in mesh.joints[i].iter().zip(&mesh.weights[i]) {
+                    let node = skin.joints[joint as usize];
+                    if weight > 0. && self.springs.contains(&node) {
+                        let local = skin.inverse_bind[joint as usize].point(p);
+                        let (sum, total) = sums.entry(node).or_default();
+                        *sum = add(*sum, scale(local, weight));
+                        *total += weight;
+                    }
+                }
+            }
+        }
+        sums.into_iter()
+            .map(|(node, (sum, total))| (node, scale(sum, 1. / total)))
+            .collect()
+    }
     pub(crate) fn rest(&self) -> Vec<Local> {
         self.nodes.iter().map(|n| n.rest).collect()
     }

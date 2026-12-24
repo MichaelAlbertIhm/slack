@@ -131,7 +131,7 @@ impl Effects {
                     },
                 );
             }
-            if p.speed == 0. && p.clip == "work" && spark {
+            if p.speed == 0. && matches!(p.clip, "work" | "desk") && spark {
                 self.spray(
                     at,
                     Spray {
