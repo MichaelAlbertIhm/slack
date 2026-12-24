@@ -66,6 +66,54 @@ pub(crate) struct Mesh {
     pub two_sided: bool,
     /// Shown only while a clip uses this prop.
     pub prop: Option<String>,
+    /// The same with fewer triangles, for small figures.
+    pub small: Option<Box<Mesh>>,
+}
+impl Mesh {
+    /// A copy that has only these triangles and their vertices.
+    fn only(&self, triangles: &[[u32; 3]]) -> Self {
+        let mut numbers = HashMap::new();
+        let mut kept: Vec<usize> = vec![];
+        let mut number = |i: u32| {
+            *numbers.entry(i).or_insert_with(|| {
+                kept.push(i as usize);
+                kept.len() as u32 - 1
+            })
+        };
+        let triangles = triangles.iter().map(|t| t.map(&mut number)).collect();
+        fn pick<T: Copy>(all: &[T], kept: &[usize]) -> Vec<T> {
+            // Joints and weights are missing without a skin.
+            kept.iter().filter_map(|&i| all.get(i).copied()).collect()
+        }
+        Self {
+            position: pick(&self.position, &kept),
+            normal: pick(&self.normal, &kept),
+            ink: pick(&self.ink, &kept),
+            color: pick(&self.color, &kept),
+            joints: pick(&self.joints, &kept),
+            weights: pick(&self.weights, &kept),
+            triangles,
+            morphs: std::array::from_fn(|n| self.morphs[n].as_ref().map(|m| pick(m, &kept))),
+            prop: self.prop.clone(),
+            small: None,
+            ..*self
+        }
+    }
+}
+/// The index list for small sizes that a primitive names in `extras.coarse`.
+fn coarse(gltf: &gltf::Document, primitive: &gltf::Primitive, blob: &[u8]) -> Option<Vec<u32>> {
+    use gltf::accessor::{DataType, Iter};
+    let raw = primitive.extras().as_ref()?;
+    let extras: serde_json::Value = serde_json::from_str(raw.get()).ok()?;
+    let number = extras["coarse"].as_u64()? as usize;
+    let accessor = gltf.accessors().nth(number)?;
+    let kind = accessor.data_type();
+    let data = |_: gltf::Buffer| Some(blob);
+    match kind {
+        DataType::U16 => Some(Iter::<u16>::new(accessor, data)?.map(u32::from).collect()),
+        DataType::U32 => Some(Iter::<u32>::new(accessor, data)?.collect()),
+        _ => None,
+    }
 }
 pub struct Model {
     pub(crate) nodes: Vec<Node>,
@@ -289,7 +337,8 @@ impl Model {
                 );
                 let label = material.name().unwrap_or("");
                 let flat = label.starts_with("flat_");
-                meshes.push(Mesh {
+                let mut mesh = Mesh {
+                    small: None,
                     node: node.index(),
                     skin,
                     ink: ink_normals(&position, &normal),
@@ -311,7 +360,15 @@ impl Model {
                         .name()
                         .and_then(|n| n.strip_prefix("prop_"))
                         .map(str::to_owned),
-                });
+                };
+                let fits = |list: &Vec<u32>| {
+                    list.len() % 3 == 0 && list.iter().all(|&i| (i as usize) < count)
+                };
+                if let Some(list) = coarse(&gltf.document, &primitive, blob).filter(fits) {
+                    let list: Vec<_> = list.chunks_exact(3).map(|t| [t[0], t[1], t[2]]).collect();
+                    mesh.small = Some(Box::new(mesh.only(&list)));
+                }
+                meshes.push(mesh);
             }
         }
         ensure!(!meshes.is_empty(), "the model has no triangle meshes");

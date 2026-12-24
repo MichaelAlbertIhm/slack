@@ -23,6 +23,8 @@ use std::{
 };
 
 const LAG: f32 = 0.08;
+/// Below this height in pixels a character is drawn with fewer triangles.
+const SMALL: f32 = 150.;
 const TURN_RATE: f32 = 11.;
 const TELEPORT: f32 = 1.5;
 /// Metres on the view plane that a character and its shadow may extend from its feet.
@@ -652,12 +654,14 @@ impl Body {
             model.height * ACTOR_SCALE + world[head].0[3][1] - model.head_height * ACTOR_SCALE;
         // 2 cm on the floor, but never thinner than about one pixel.
         let ink = (1.1 / pixels_per_metre).clamp(0.02, 0.05) / ACTOR_SCALE;
+        let small = pixels_per_metre * NOMINAL_HEIGHT * ACTOR_SCALE < SMALL;
         let props = &self.animator.clip(clips).props;
         let mut out = vec![];
         for mesh in &model.meshes {
             if mesh.prop.as_ref().is_some_and(|p| !props.contains(p)) {
                 continue;
             }
+            let mesh = mesh.small.as_deref().filter(|_| small).unwrap_or(mesh);
             let (points, normals, shell) = model.deform(mesh, &world, &self.face.weights, ink);
             let surface = |paint, normals| Surface {
                 points: vec![],
