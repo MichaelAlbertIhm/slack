@@ -3,10 +3,10 @@ import type {AnimationClip,Group,Material} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import type {ClipSet} from './animator.ts';
-import {clipInfo} from './contract.ts';
+import {CHAIR_CLIPS,clipInfo} from './contract.ts';
 import type {ClipManifest} from './contract.ts';
 import {fitClip,readRig} from './rig.ts';
-import type {Rig} from './rig.ts';
+import type {Chair,Rig} from './rig.ts';
 import {weighSprings} from './springs.ts';
 import {stylize} from './toon.ts';
 
@@ -61,11 +61,17 @@ export class AssetLibrary {
     const rig=readRig(gltf.scene);
     weighSprings(gltf.scene);
     const clips:ClipSet=new Map();
-    const {manifest}=this.sources,own='_'+id;
+    const {manifest}=this.sources,own='_'+id,chairs=new Map<string,Chair>();
+    for(const name of CHAIR_CLIPS){
+      const {enter,exit}=clipInfo(manifest,name);
+      chairs.set(name,'on');
+      if(enter)chairs.set(enter,'down');
+      if(exit)chairs.set(exit,'off');
+    }
     // A signature version such as walk_pip takes the place of walk, for Pip only.
     for(const clip of [...shared?.clips??[]].sort((a,b)=>+a.name.endsWith(own)-+b.name.endsWith(own))){
       const name=clip.name.endsWith(own)?clip.name.slice(0,-own.length):clip.name;
-      clips.set(name,{clip:fitClip(clip,shared!.rig,rig),info:{...clipInfo(manifest,name),...manifest?.clips[clip.name]}});
+      clips.set(name,{clip:fitClip(clip,shared!.rig,rig,chairs.get(name)),info:{...clipInfo(manifest,name),...manifest?.clips[clip.name]}});
     }
     for(const clip of gltf.animations)clips.set(clip.name,{clip:fitClip(clip,rig,rig),info:clipInfo(manifest,clip.name)});
     if(!clips.has('idle'))throw new Error('No idle clip');

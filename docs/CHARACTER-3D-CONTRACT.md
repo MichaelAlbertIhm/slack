@@ -77,6 +77,8 @@ root
 
 `enter` and `exit` name one-shots around a loop, such as sitting down and standing up. **[checked]** `enter` ends on the first pose of the loop, which then starts at its first frame. `exit` starts from any point of the loop with a 0.12 s blend. The props of the loop stay visible in both. A worker finishes `exit` before walking away, so keep it under 1 s. Two loops with the same `enter` and the same `exit`, such as `chat` and `listen`, fade straight into each other.
 
+The engine scales the hips' movement to each character's hip height, except on furniture: `desk`, `chat`, `listen`, `rest` and `nap` keep the hips exactly where the clip has them, and their `enter` and `exit` blend between the two.
+
 A clip named `<clip>_<character id>`, such as `walk_pip`, replaces `<clip>` for that character. Its `clips.json` entry only needs the fields that differ. Keep `clips.glb` under 1,500 KiB. **[checked]**
 
 When a state begins on screen its loop starts at the first frame, so put the readable part first. Only `idle`, and whatever plays when the view opens, start at a random phase.

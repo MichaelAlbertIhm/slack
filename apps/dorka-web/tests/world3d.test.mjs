@@ -190,6 +190,15 @@ test('clips fit bodies of another size, and foreign tracks are dropped',()=>{
   assert.ok(!fitted.tracks.some(t=>t.name.startsWith('spring_')));
   assert.ok(Math.abs(clip.tracks.find(t=>t.name==='hips.position').values[1]-joints.hips[1])<1e-6,'the shared clip is untouched');
 });
+test('short characters still sit on top of the chair',()=>{
+  const rig=hip=>({hipHeight:hip,bones:new Map([['hips',{position:new THREE.Vector3(0,hip,0)}]])});
+  const clip=new THREE.AnimationClip('sit',2,[new THREE.VectorKeyframeTrack('hips.position',[0,1,2],[0,0.4,0, 0,0.5,0.1, 0,0.44,0.2])]);
+  const ends=chair=>{const v=fitClip(clip,rig(0.4),rig(0.2),chair).tracks[0].values;return [v[1],v[2],v[7],v[8]].map(n=>+n.toFixed(3));};
+  assert.deepEqual(ends(),[0.2,0,0.22,0.1]);
+  assert.deepEqual(ends('on'),[0.4,0,0.44,0.2]);
+  assert.deepEqual(ends('down'),[0.2,0,0.44,0.2]);
+  assert.deepEqual(ends('off'),[0.4,0,0.22,0.1]);
+});
 test('a broken rig names every problem',()=>{
   const scene=clipScene();
   scene.getObjectByName('leftHand').removeFromParent();

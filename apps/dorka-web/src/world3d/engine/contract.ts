@@ -23,6 +23,8 @@ export const clipFallback={wait:'idle',deliver:'talk',offline:'idle',desk:'work'
 export type ClipName=typeof requiredClips[number]|keyof typeof clipFallback;
 /** What a state looks like on a chair. Other states stand up. */
 export const SEATED:Readonly<Record<string,ClipName>>={work:'desk',talk:'chat',idle:'rest',wait:'rest',offline:'nap'};
+/** Clips on a chair or sofa, whose `enter` and `exit` sit down and stand up. */
+export const CHAIR_CLIPS:readonly string[]=['desk','chat','listen','rest','nap'];
 /** `enter` and `exit` name one-shot clips around a loop, such as sitting down and standing up. */
 export type ClipInfo={loop:boolean;speed?:number;props?:string[];enter?:string;exit?:string};
 export type ClipManifest={version:number;clips:Record<string,ClipInfo>};

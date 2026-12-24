@@ -1,4 +1,4 @@
-import {Box3,Vector3} from 'three';
+import {Box3,MathUtils,Vector3} from 'three';
 import type {AnimationClip,KeyframeTrack,Object3D} from 'three';
 import {SKELETON,SPRING_PREFIX} from './contract.ts';
 
@@ -31,11 +31,15 @@ export function readRig(scene:Object3D):Rig{
   return {root:scene,bones,springs,hipHeight,height:new Box3().setFromObject(scene).max.y};
 }
 
+export type Chair='on'|'down'|'off';
+
 /**
  * Fits a shared clip to one character. Rest rotations are identical by contract, so only the
  * hips translation depends on body size. Tracks outside the contract are dropped.
+ * Furniture has one size for all, so `chair` keeps the hips where the clip has them: throughout
+ * for a clip `on` a chair, and from or up to the seat for getting `off` and sitting `down`.
  */
-export function fitClip(clip:AnimationClip,source:Rig,target:Rig):AnimationClip{
+export function fitClip(clip:AnimationClip,source:Rig,target:Rig,chair?:Chair):AnimationClip{
   const fitted=clip.clone(),ratio=target.hipHeight/source.hipHeight;
   const from=source.bones.get('hips')!.position,to=target.bones.get('hips')!.position;
   const tracks:KeyframeTrack[]=[];
@@ -44,11 +48,14 @@ export function fitClip(clip:AnimationClip,source:Rig,target:Rig):AnimationClip{
     if(!SKELETON.has(node))continue;
     if(property==='quaternion'){tracks.push(track);continue;}
     if(node!=='hips'||property!=='position')continue;
-    const values=track.values;
+    const {values,times}=track,start=times[0],length=times.at(-1)!-start||1;
     for(let i=0;i<values.length;i+=3){
-      values[i]=to.x+(values[i]-from.x)*ratio;
-      values[i+1]=to.y+(values[i+1]-from.y)*ratio;
-      values[i+2]=to.z+(values[i+2]-from.z)*ratio;
+      const [x,y,z]=values.subarray(i,i+3),passed=(times[i/3]-start)/length;
+      // The change of height happens mid-way, while the feet are off the floor.
+      const seated=chair==='on'?1:chair?MathUtils.smoothstep(chair==='down'?passed:1-passed,0.25,0.75):0;
+      values[i]=MathUtils.lerp(to.x+(x-from.x)*ratio,x,seated);
+      values[i+1]=MathUtils.lerp(to.y+(y-from.y)*ratio,y,seated);
+      values[i+2]=MathUtils.lerp(to.z+(z-from.z)*ratio,z,seated);
     }
     tracks.push(track);
   }
