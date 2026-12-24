@@ -105,7 +105,7 @@ def build():
 
     w.neck(c, SKINTONE)
     w.top(c, SKINTONE, .40, .512, .0, material=SKIN)
-    dress = w.Body([(.195, .160, .130, 0), (.25, .144, .116, 0), (.33, .120, .096, 0), (.40, .116, .094, 0), (.462, .104, .086, 0)])
+    dress = w.Body([(.195, .160, .130, 0), (.25, .144, .116, 0), (.33, .108, .090, 0), (.40, .117, .098, 0), (.462, .104, .086, 0)])
     w.top(c, RED, .204, .456, 0, body=dress)
     w.ring(c, dress, .206, WHITE, .009, .004)
     w.ring(c, dress, .335, '#b9141f', .009, .004)
@@ -119,6 +119,6 @@ def build():
     w.hands(c, SKINTONE)
     w.trousers(c, '#b9141f', low=.228, waist=.27, radii=(.053, .053, .053, .053), grow=-.010)
     w.bare_legs(c, SKINTONE)
-    w.shoes(c, RED, '#8f0f18', shaft=.0, shaft_radius=.050)
+    w.pumps(c, RED, SKINTONE, '#8f0f18')
     c.lower_head(.010)
     return c

@@ -21,3 +21,5 @@ All pieces are sculpted on one plain skeleton. `c.build = rig.Build(head=..., wi
 ## Triangles
 
 The last step of `model.py` (`slim`) drops triangles that move the surface by at most 2 mm (hair 3 mm). It respects light, colour and joint weights, and leaves faces, flat markings and pieces under 8 cm alone.
+
+Each primitive also names a second index list over the same points, `extras.coarse`: 3,400 to 7,600 triangles per character, meant for figures under about 150 pixels and for shadows. The proportions are repeated in `asset.extras.proportions` for the clip tools.

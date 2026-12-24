@@ -73,6 +73,8 @@ def write(path, name, joints, meshes, extras=None):
         kind = 'H' if len(mesh['position']) < 65535 else 'I'
         primitive = {'attributes': attributes, 'material': material,
                      'indices': buffer.put(mesh['faces'].ravel(), kind, 34963)}
+        if 'coarse' in mesh:
+            primitive['extras'] = {'coarse': buffer.put(mesh['coarse'].ravel(), kind, 34963)}
         entry = {'name': mesh['name'], 'primitives': [primitive]}
         if mesh.get('morphs'):
             primitive['targets'] = [{'POSITION': buffer.put(d, 'f', 34962, bounds=True)}
