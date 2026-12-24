@@ -45,7 +45,7 @@ def build():
     canvas = faces.human_head(c, SKINTONE, ears=True)
     faces.human_eyes(canvas, ('#3a2350', '#6d4c96', '#c3a0e6'), '#3a2834')
     faces.brows(canvas, '#a78fa4')
-    faces.human_mouth(canvas, width=.022)
+    faces.human_mouth(canvas, width=.023, always_open=.65)
     hair(c)
     # The clip sits on the hair above her left eye.
     turn = w.rotation((0, 1, 0), 34) @ w.rotation((1, 0, 0), -14)

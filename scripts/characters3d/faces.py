@@ -79,7 +79,8 @@ def brows(face, rgb, center=(.094, .802), width=.030, thickness=.008):
         face.stroke(line, [thickness * .7, thickness, .002], rgb, .0030, frown=worry, smile=lift)
 
 
-def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631, width=.020):
+def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631, width=.020, always_open=0.0):
+    """always_open shows part of the laugh at rest."""
     def bend(amount, grow=1.0):
         return lambda q: np.c_[q[:, 0] * grow, q[:, 1] + amount * ((q[:, 0] / width) ** 2 - .35)]
 
@@ -92,13 +93,16 @@ def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631
     def closed(q):
         return np.c_[q[:, 0] * .9, y + .003 * (q[:, 0] / width) ** 2]
 
+    def resting(q):
+        return closed(q) + (q - closed(q)) * always_open
+
     a = np.linspace(0, np.pi, 11)
     hole = np.vstack([np.c_[width * 1.12 * np.cos(a), y + .008 - .030 * np.sin(a) ** .8],
                       np.c_[np.linspace(-width, width, 7)[1:-1], np.full(5, y + .009)]])
     lick = oval((0, y - .013), (width * .62, .0085), 14)
     for points, rgb, height in ((hole, inside, .0014), (lick, tongue, .0022)):
-        face.blob(points, rgb, height, 2, rest=closed, mouthOpen=lambda q: q,
-                  smile=lambda q: smile(closed(q)), frown=lambda q: frown(closed(q)))
+        face.blob(points, rgb, height, 2, rest=resting, mouthOpen=lambda q: q,
+                  smile=lambda q: smile(resting(q)), frown=lambda q: frown(closed(q)))
     face.stroke(lip, [.0015, .0045, .0045, .0015], line, .0030, mouthOpen=opened, smile=smile, frown=frown)
 
 

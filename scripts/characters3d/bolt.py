@@ -17,10 +17,10 @@ def build():
     canvas = robots.helmet(c, YELLOW, (.236, .218, .226), (0, .780, 0), 2.1)
     eye = np.array([0, .775, .205])
     # The porthole: brass collar, steel ring and a glass dome.
-    c.add(tube([eye - [0, 0, .060], eye + [0, 0, .012]], [.140, .132], 40, 4, dome=.05), BROWN, 'head')
-    c.add(loop(circle(eye + [0, 0, .016], .112, count=40), .014, 10), BROWN, 'head')
-    c.add(loop(circle(eye + [0, 0, .022], .086, count=36), .0125, 10), STEEL, 'head')
-    glass = ball(eye + [0, 0, .006], (.080, .080, .036))
+    c.add(tube([eye - [0, 0, .060], eye + [0, 0, .012]], [.156, .148], 40, 4, dome=.05), BROWN, 'head')
+    c.add(loop(circle(eye + [0, 0, .016], .126, count=40), .016, 10), BROWN, 'head')
+    c.add(loop(circle(eye + [0, 0, .022], .096, count=36), .0135, 10), STEEL, 'head')
+    glass = ball(eye + [0, 0, .006], (.090, .090, .038))
     c.add(wrap(glass, eye + [0, 0, .006], 32, 18, .15, axis=2), GLASS, 'head', 'flat_glass')
     # Reflections double as the eye's expression.
     lens = faces.FaceCanvas(c, glass)
@@ -28,15 +28,15 @@ def build():
 
     def shut(q):
         return np.c_[q[:, 0], .775 + (q[:, 1] - .775) * .12]
-    lens.blob(faces.oval((0, .770), (.044, .050), 28), '#1d6f74', .002, 3, blink=shut)
-    lens.blob(faces.oval((-.024, .802), (.019, .021), 18), '#ffffff', .004, 2, blink=shut)
+    lens.blob(faces.oval((0, .770), (.050, .057), 28), '#1d6f74', .002, 3, blink=shut)
+    lens.blob(faces.oval((-.027, .806), (.022, .024), 18), '#ffffff', .004, 2, blink=shut)
     lens.blob(faces.oval((.022, .748), (.009, .010), 12), '#c9fbf2', .004, 1, blink=shut)
     # Two metal lids slide over the glass. At rest they are folded away behind the ring.
-    disc = faces.oval((0, .775), (.071, .071), 36)
+    disc = faces.oval((0, .775), (.0845, .0845), 36)
 
     def lid(edge, sign):
         def move(q):
-            rim = np.sqrt(np.maximum(.071 ** 2 - q[:, 0] ** 2, 0))
+            rim = np.sqrt(np.maximum(.0845 ** 2 - q[:, 0] ** 2, 0))
             level = np.clip(edge(q[:, 0]), -rim, rim)
             t = (q[:, 1] - .775 + rim) / np.maximum(2 * rim, 1e-6)
             return np.c_[q[:, 0], .775 + (level + (rim - level) * t if sign > 0 else -rim + (level + rim) * t)]
@@ -47,7 +47,7 @@ def build():
     lens.blob(disc, YELLOW_DEEP, .006, 3, rest=away(1), blink=lid(lambda x: -.012 - 3 * x ** 2, 1), frown=lid(lambda x: .022 + .30 * x, 1), smile=away(1))
     lens.blob(disc, YELLOW_DEEP, .006, 3, rest=away(-1), blink=lid(lambda x: -.016 - 3 * x ** 2, -1), smile=lid(lambda x: -.018 - 5 * x ** 2, -1), frown=away(-1))
     for a in np.linspace(0, 2 * np.pi, 8, endpoint=False) + .39:
-        at = eye + np.array([np.cos(a) * .124, np.sin(a) * .124, .018])
+        at = eye + np.array([np.cos(a) * .139, np.sin(a) * .139, .018])
         c.add(wrap(ball(at, (.0095, .0095, .007)), at, 8, 6, .05), STEEL, 'head')
     # Helmet seams, side bolts and the lamp on top.
     middle = np.array([0, .780, 0])

@@ -21,7 +21,7 @@ def build():
     faces.dot_eyes(canvas, (.084, .748), (.026, .043))
     faces.cheeks(canvas, '#ffc0ac', (.142, .682), (.022, .013))
     animals.nose(c, canvas, .700, (.013, .009, .009), '#ff8f80')
-    faces.animal_mouth(canvas, .676, .026, always_open=.45, stem=.014)
+    faces.animal_mouth(canvas, .676, .026, always_open=.9, stem=.014)
 
     def sway(side):
         def weights(p):
