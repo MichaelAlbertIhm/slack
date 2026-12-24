@@ -60,7 +60,7 @@ root
 - `hips` translation is the full local position in the clip file's own skeleton. The engine rescales it by hip height for each character.
 - Looping clips end on their first pose.
 - Required: `idle`, `walk`, `work`, `talk`, `inspect`, `blocked` (loops) and `success` (one-shot, ends in the idle pose). **[checked]**
-- Optional, with fallback: `wait` to `idle`, `deliver` to `talk`, `offline` to `idle`, `desk` to `work`, `chat` to `talk`, `rest` to `idle`, `nap` to `offline`. `desk`, `chat`, `rest` and `nap` are those states on a chair or sofa: the actor stands on the seat cell, and `enter` and `exit` move the hips onto the chair and back.
+- Optional, with fallback: `wait` to `idle`, `deliver` to `talk`, `offline` to `idle`, `desk` to `work`, `chat` to `talk`, `rest` to `idle`, `nap` to `offline`, `listen` to `chat`, `greet` to `idle`. The stage chooses the last two itself: at a table one person talks for 6 to 10 seconds while the others `listen`, and a standing idle worker gives a one-shot `greet` to someone who walks by. `desk`, `chat`, `rest` and `nap` are those states on a chair or sofa: the actor stands on the seat cell, and `enter` and `exit` move the hips onto the chair and back.
 
 `clips.json`, all fields but `loop` optional:
 
@@ -77,11 +77,15 @@ root
 
 `speed` is the ground speed in m/s at playback rate 1, for a 1.6 m character. The actor crosses one 1.6 m cell in 0.48 s, which is 1.9 m/s in unscaled model space.
 
-`enter` and `exit` name one-shots around a loop, such as sitting down and standing up. **[checked]** `enter` ends on the first pose of the loop, which then starts at its first frame. `exit` starts from any point of the loop with a 0.12 s blend. The props of the loop stay visible in both. A worker finishes `exit` before walking away, so keep it under 1 s.
+`enter` and `exit` name one-shots around a loop, such as sitting down and standing up. **[checked]** `enter` ends on the first pose of the loop, which then starts at its first frame. `exit` starts from any point of the loop with a 0.12 s blend. The props of the loop stay visible in both. A worker finishes `exit` before walking away, so keep it under 1 s. Two loops with the same `enter` and the same `exit`, such as `chat` and `listen`, fade straight into each other.
 
-A clip named `<clip>_<character id>`, such as `walk_pip`, replaces `<clip>` for that character. Its `clips.json` entry only needs the fields that differ. Keep `clips.glb` under 1.2 MB. **[checked]**
+The engine scales the hips' movement to each character's hip height, except on furniture: `desk`, `chat`, `listen`, `rest` and `nap` keep the hips exactly where the clip has them, and their `enter` and `exit` blend between the two.
+
+A clip named `<clip>_<character id>`, such as `walk_pip`, replaces `<clip>` for that character. Its `clips.json` entry only needs the fields that differ. Keep `clips.glb` under 1,500 KiB. **[checked]**
 
 When a state begins on screen its loop starts at the first frame, so put the readable part first. Only `idle`, and whatever plays when the view opens, start at a random phase.
+
+Clips that must meet furniture or a prop exactly go in `clips/<character id>.glb` with their entries in `clips/<character id>.json`, solved on that character's own joints and under plain names such as `desk`. They replace the shared clips of the same name and are played unscaled. Aim for 200 KB each.
 
 ## Materials and faces
 

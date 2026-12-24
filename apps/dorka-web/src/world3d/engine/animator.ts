@@ -54,7 +54,13 @@ export class Animator {
     }
     if(state===this.state&&!this.leaving)return;
     if(this.leaving&&!cut){this.queue=next;this.state=state;return;}
-    const exit=this.clips.get(this.state)?.info.exit;
+    const from=this.clips.get(this.state)?.info,exit=from?.exit;
+    if(info.enter&&info.enter===from?.enter&&info.exit===exit&&!this.leaving){
+      // Talking and listening share a chair: change over without standing up.
+      if(this.current===this.state)this.advance([state],false);
+      else{this.queue=[...this.queue.slice(0,-1),state];this.state=state;this.props=info.props??[];}
+      return;
+    }
     if(!cut&&this.current===this.state&&this.optional(exit)){
       this.leaving=true;
       this.queue=next;

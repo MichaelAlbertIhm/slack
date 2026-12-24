@@ -1,6 +1,7 @@
-import {Group,Mesh,Object3D,PlaneGeometry,ShaderMaterial,SRGBColorSpace,Sprite,SpriteMaterial,TextureLoader} from 'three';
+import {Group,Mesh,Object3D,PlaneGeometry,ShaderMaterial,SRGBColorSpace,Sprite,SpriteMaterial,TextureLoader,Vector3} from 'three';
 import {Animator} from './animator.ts';
 import {ACTOR_SCALE,SEATED,NOMINAL_HEIGHT,PROP_PREFIX,SPRING_PREFIX} from './contract.ts';
+import {Emote} from './emote.ts';
 import {Face} from './face.ts';
 import type {CharacterModel} from './library.ts';
 import {Gaze} from './gaze.ts';
@@ -11,8 +12,11 @@ import {outline} from './toon.ts';
 /** Where an actor is. `heading` is a rotation about Y; 0 faces +Z. `speed` is in m/s, 0 when standing. */
 export type Placement={x:number;z:number;heading:number;speed:number;
   /** `waiting` has not reached its place yet and `seated` is on a chair. */
-  at?:'waiting'|'seated'};
+  at?:'waiting'|'seated';
+  /** `listen` leaves the talking at a table to someone else, and `greet` waves to a passer-by. */
+  aside?:'listen'|'greet'};
 export type Portrait={url:string;x?:number;y?:number;size?:number};
+const at=new Vector3();
 const TURN_RATE=11,TELEPORT=1.5;
 
 // A soft dark spot that ties the feet to the floor, whichever way the key light falls.
@@ -38,12 +42,16 @@ export class Actor {
   private clip='idle';
   private speed=0;
   private at:Placement['at'];
+  private aside:Placement['aside'];
   private target:Ground|null=null;
   private placed=false;
   private still=false;
   private readonly random:()=>number;
   private body?:{animator:Animator;springs:Springs;face:Face;gaze:Gaze;props:Map<string,Object3D>;scale:number};
   private card?:Sprite;
+  private readonly emote=new Emote();
+  private head?:Object3D;
+  private standing=0;
   private time=0;
 
   constructor(id:string,character:string){
@@ -52,7 +60,7 @@ export class Actor {
     this.group.scale.setScalar(ACTOR_SCALE);
     const spot=new Mesh(spotShape,spotMaterial);
     spot.position.y=0.012;spot.renderOrder=3;
-    this.group.add(spot);
+    this.group.add(spot,this.emote.sprite);
   }
   get playing(){return this.body?.animator.current??'';}
   wear(model:CharacterModel){
@@ -66,6 +74,8 @@ export class Actor {
     outline(model.scene);
     this.body={animator,springs:new Springs(springs),face,props,gaze:new Gaze(model.scene,this.random),scale:ACTOR_SCALE*model.height/NOMINAL_HEIGHT};
     this.height=model.height*ACTOR_SCALE;
+    this.head=model.scene.getObjectByName('head');
+    this.standing=this.head?this.head.getWorldPosition(new Vector3()).y:0;
     this.group.add(model.scene);
     animator.play(this.wanted());
     animator.freeze(this.still);
@@ -103,6 +113,7 @@ export class Actor {
     if(jump)this.body?.springs.reset();
     this.speed=to.speed;
     this.at=to.at;
+    this.aside=to.aside;
     this.placed=true;
   }
   /** Skip `animate` for actors off screen, but keep one-shots advancing with `visible` false. */
@@ -121,6 +132,9 @@ export class Actor {
     body.face.update(seconds,body.animator.current,this.still);
     // Reduced motion keeps the raised head, but nothing that moves.
     body.gaze.update(this.still?0:seconds,body.animator.current,this.group,this.still?null:this.target);
+    // The sign follows the head down when its owner sits or nods off.
+    const drop=this.head?this.standing*ACTOR_SCALE-this.head.getWorldPosition(at).y:0;
+    this.emote.update(seconds,body.animator.current,this.group,this.height-drop,this.still);
     if(!this.still){
       this.group.updateMatrixWorld(true);
       body.springs.update(seconds);
@@ -136,6 +150,7 @@ export class Actor {
   private wanted(){
     if(this.speed>0)return 'walk';
     if(this.at==='waiting')return 'idle';
+    if(this.aside)return this.aside;
     return this.at==='seated'?SEATED[this.clip]??this.clip:this.clip;
   }
   private showProps(){

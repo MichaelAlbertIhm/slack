@@ -3,14 +3,16 @@ import type {AnimationClip,Group,Material} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import type {ClipSet} from './animator.ts';
-import {clipInfo} from './contract.ts';
+import {CHAIR_CLIPS,clipInfo} from './contract.ts';
 import type {ClipManifest} from './contract.ts';
 import {fitClip,readRig} from './rig.ts';
-import type {Rig} from './rig.ts';
+import type {Chair,Rig} from './rig.ts';
 import {weighSprings} from './springs.ts';
 import {stylize} from './toon.ts';
 
-export type AssetSources={characters:Record<string,string>;clips?:string;manifest?:ClipManifest};
+/** `own` holds clips made on one character's joints. They replace the shared clips of the same name. */
+export type AssetSources={characters:Record<string,string>;clips?:string;manifest?:ClipManifest;
+  own?:Record<string,{clips:string;manifest:ClipManifest}>};
 type Template={scene:Group;clips:ClipSet;height:number;materials:Material[]};
 export type CharacterModel={scene:Group;clips:ClipSet;height:number};
 
@@ -57,19 +59,34 @@ export class AssetLibrary {
   private async load(id:string):Promise<Template|null>{
     const url=Object.hasOwn(this.sources.characters,id)?this.sources.characters[id]:undefined;
     if(!url)return null;
-    const [gltf,shared]=await Promise.all([bytes(url).then(data=>this.loader.parseAsync(data,'')),this.sharedClips()]);
+    const [gltf,shared,own]=await Promise.all([bytes(url).then(data=>this.loader.parseAsync(data,'')),this.sharedClips(),this.ownClips(id)]);
     const rig=readRig(gltf.scene);
     weighSprings(gltf.scene);
     const clips:ClipSet=new Map();
-    const {manifest}=this.sources,own='_'+id;
-    // A signature version such as walk_pip takes the place of walk, for Pip only.
-    for(const clip of [...shared?.clips??[]].sort((a,b)=>+a.name.endsWith(own)-+b.name.endsWith(own))){
-      const name=clip.name.endsWith(own)?clip.name.slice(0,-own.length):clip.name;
-      clips.set(name,{clip:fitClip(clip,shared!.rig,rig),info:{...clipInfo(manifest,name),...manifest?.clips[clip.name]}});
+    const {manifest}=this.sources,suffix='_'+id,chairs=new Map<string,Chair>();
+    for(const name of CHAIR_CLIPS){
+      const {enter,exit}=clipInfo(manifest,name);
+      chairs.set(name,'on');
+      if(enter)chairs.set(enter,'down');
+      if(exit)chairs.set(exit,'off');
     }
+    // A signature version such as walk_pip takes the place of walk, for Pip only.
+    for(const clip of [...shared?.clips??[]].sort((a,b)=>+a.name.endsWith(suffix)-+b.name.endsWith(suffix))){
+      const name=clip.name.endsWith(suffix)?clip.name.slice(0,-suffix.length):clip.name;
+      clips.set(name,{clip:fitClip(clip,shared!.rig,rig,chairs.get(name)),info:{...clipInfo(manifest,name),...manifest?.clips[clip.name]}});
+    }
+    // These already know the body and the furniture, so they are used as they are.
+    for(const clip of own?.clips??[])
+      clips.set(clip.name,{clip:fitClip(clip,rig,rig),info:{...clipInfo(manifest,clip.name),...own!.manifest.clips[clip.name]}});
     for(const clip of gltf.animations)clips.set(clip.name,{clip:fitClip(clip,rig,rig),info:clipInfo(manifest,clip.name)});
     if(!clips.has('idle'))throw new Error('No idle clip');
     return {scene:gltf.scene,clips,height:rig.height,materials:stylize(gltf.scene)};
+  }
+  private async ownClips(id:string){
+    const {own}=this.sources;
+    if(!own||!Object.hasOwn(own,id))return null;
+    try{return {clips:(await this.loader.parseAsync(await bytes(own[id].clips),'')).animations,manifest:own[id].manifest};}
+    catch(error){console.warn(`Clips of "${id}" are not available.`,error);return null;}
   }
   private sharedClips(){
     const url=this.sources.clips;
