@@ -9,7 +9,7 @@ use crate::{
 use anyhow::{Context, Result};
 use avatar3d::{Mat4, Vec3, add, normalize, scale};
 use serde::Deserialize;
-use std::{f32::consts::PI, path::Path};
+use std::{f32::consts::PI, path::Path, sync::Arc};
 
 /// Activity of a room that the picture was baked with.
 const BAKED: f32 = 0.7;
@@ -361,7 +361,7 @@ impl Moving {
                 top,
                 width,
                 height,
-                pixels,
+                pixels: Arc::new(pixels),
                 three_d: true,
                 seated: false,
                 // Shuttles pass behind everything.
@@ -574,7 +574,7 @@ impl Patch {
             top,
             width,
             height,
-            pixels,
+            pixels: Arc::new(pixels),
             three_d: false,
             seated: false,
             near: f32::MIN,

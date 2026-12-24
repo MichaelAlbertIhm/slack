@@ -12,8 +12,9 @@ const FRAME: Duration = Duration::from_millis(33);
 const BACKGROUND_FRAME: Duration = Duration::from_millis(66);
 /// The rooms and corridors with their walls, in metres. Zoom 1 fits this in the window.
 const ROOMS: ([f32; 2], f32) = ([22.4, 16.], 3.3);
-/// Share of the full resolution to draw workers at, from best to fastest.
-const QUALITY: [f32; 4] = [1., 0.8, 0.65, 0.5];
+/// Share of the full resolution to draw workers at, and the frames for each new picture of
+/// those who stand or sit, from best to fastest.
+const QUALITY: [(f32, usize); 5] = [(1., 1), (1., 2), (0.8, 2), (0.65, 2), (0.5, 2)];
 /// Milliseconds per frame above and below which the quality changes.
 const PACE: (f32, f32) = (42., 16.);
 /// Pixels of the pictures in lists, shown at up to 84 x 96 points.
@@ -122,6 +123,8 @@ struct Shown {
     top: f32,
     width: f32,
     height: f32,
+    /// What the stage drew, to recognize it in the next frame.
+    pixels: Arc<Vec<u8>>,
     image: Arc<RenderImage>,
 }
 #[derive(Default)]
@@ -350,7 +353,8 @@ impl Desktop {
         let cast = self.placements();
         let world = &mut self.world3d;
         let still = self.reduced_motion || !self.online;
-        let density = world.density * QUALITY[if still { 0 } else { world.quality }];
+        let (share, rest) = QUALITY[if still { 0 } else { world.quality }];
+        let density = world.density * share;
         let view = world.view;
         if still
             && world.drawn.as_ref().is_some_and(|(old, shot)| {
@@ -372,6 +376,7 @@ impl Desktop {
             pixels_per_metre: density,
             view: Some(view),
             still,
+            rest,
         };
         Some((stage, seconds, cast, shot))
     }
@@ -742,20 +747,30 @@ impl Workroom3d {
         self.workers = workers().count();
         self.three_d = workers().filter(|t| t.three_d).count();
         self.motes = scene.motes;
-        let fresh = tiles
-            .into_iter()
-            .filter_map(|t| {
-                let image = image::RgbaImage::from_raw(t.width as u32, t.height as u32, t.pixels)?;
-                Some(Shown {
-                    left: t.left as f32 / density,
-                    top: t.top as f32 / density,
-                    width: t.width as f32 / density,
-                    height: t.height as f32 / density,
-                    image: render_image(image),
-                })
-            })
-            .collect();
-        let old = std::mem::replace(&mut self.tiles, fresh);
+        let mut old = std::mem::take(&mut self.tiles);
+        for t in tiles {
+            // Pictures that did not change are already on the graphics card.
+            let known = old.iter().position(|s| Arc::ptr_eq(&s.pixels, &t.pixels));
+            let image = match known {
+                Some(at) => old.swap_remove(at).image,
+                None => {
+                    let pixels = t.pixels.to_vec();
+                    let (width, height) = (t.width as u32, t.height as u32);
+                    let Some(image) = image::RgbaImage::from_raw(width, height, pixels) else {
+                        continue;
+                    };
+                    render_image(image)
+                }
+            };
+            self.tiles.push(Shown {
+                left: t.left as f32 / density,
+                top: t.top as f32 / density,
+                width: t.width as f32 / density,
+                height: t.height as f32 / density,
+                pixels: t.pixels,
+                image,
+            });
+        }
         self.stale.extend(old.into_iter().map(|t| t.image));
         self.drawn = Some(drawn);
         self.frames += 1;
@@ -774,7 +789,7 @@ impl Workroom3d {
     pub fn evidence(&self) -> Value {
         json!({"ready":self.loaded.is_some(),"error":self.error,"frames":self.frames,"workers":self.workers,
             "workers_3d":self.three_d,"slowest_frame_ms":self.slowest_ms,
-            "frame_ms":self.pace,"quality":QUALITY[self.quality],
+            "frame_ms":self.pace,"quality":QUALITY[self.quality].0,
             "problems":self.loaded.as_ref().map(|l|l.problems.clone())})
     }
 }

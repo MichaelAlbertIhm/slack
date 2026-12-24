@@ -52,6 +52,7 @@ fn main() -> anyhow::Result<()> {
                 pixels_per_metre: pixels_per_metre * scale,
                 view: None,
                 still: false,
+                rest: 1,
             };
             tiles = stage.scene(1. / 30., &cast, shot).tiles;
         }
@@ -78,7 +79,7 @@ fn main() -> anyhow::Result<()> {
             0,
         );
         for tile in tiles {
-            let mut pixels = tile.pixels;
+            let mut pixels = tile.pixels.to_vec();
             pixels.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
             let image = RgbaImage::from_raw(tile.width as u32, tile.height as u32, pixels).unwrap();
             imageops::overlay(&mut picture, &image, tile.left as i64, tile.top as i64);

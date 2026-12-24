@@ -114,6 +114,8 @@ pub struct Shot {
     pub view: Option<[f32; 4]>,
     /// Without motion.
     pub still: bool,
+    /// Draw workers who stand or sit only once in this many frames.
+    pub rest: usize,
 }
 /// Everything that lies over the room picture, from the bottom up.
 pub struct Scene {
@@ -131,7 +133,7 @@ pub struct Tile {
     pub width: usize,
     pub height: usize,
     /// Straight-alpha BGRA.
-    pub pixels: Vec<u8>,
+    pub pixels: Arc<Vec<u8>>,
     pub three_d: bool,
     /// Sits or stands up, and must do so before walking away.
     pub seated: bool,
@@ -155,6 +157,9 @@ pub(crate) struct Actor {
     at: (f32, f32),
     heading: f32,
     placed: bool,
+    /// Seconds since the last drawing, and that drawing with its place and scale.
+    waited: f32,
+    drawn: Option<(Placement, f32, Tile)>,
 }
 
 pub struct Stage {
@@ -163,6 +168,8 @@ pub struct Stage {
     actors: HashMap<String, Actor>,
     moving: Moving,
     effects: Effects,
+    rest: usize,
+    turn: usize,
 }
 impl Stage {
     pub fn new(world: World, library: Library) -> Self {
@@ -172,6 +179,8 @@ impl Stage {
             actors: HashMap::new(),
             moving: Moving::default(),
             effects: Effects::default(),
+            rest: 1,
+            turn: 0,
         }
     }
     /// Adds the machines, vehicles, screens and door lights of the room.
@@ -185,7 +194,10 @@ impl Stage {
             pixels_per_metre,
             view,
             still,
+            rest,
         } = shot;
+        self.rest = rest;
+        self.turn += 1;
         if still {
             self.effects.clear();
         } else {
@@ -268,15 +280,20 @@ impl Stage {
             .map_or(1, |n| n.get())
             .clamp(1, 8);
         let clips: &ClipSet = &self.library.clips;
+        let (turn, rest) = (self.turn, self.rest.max(1));
+        let due = |number: usize| still || (number + turn) % rest == 0;
         // Everyone takes the next worker when done, because 3D ones cost more than pictures.
-        let queue = Mutex::new(jobs.iter_mut());
+        let queue = Mutex::new(jobs.iter_mut().enumerate());
         let next = || queue.lock().unwrap_or_else(|e| e.into_inner()).next();
         std::thread::scope(|scope| {
             for _ in 0..threads.min(placements.len()) {
                 scope.spawn(|| {
-                    while let Some((placement, actor, tile)) = next() {
-                        *tile =
-                            actor.draw(world, clips, placement, seconds, pixels_per_metre, still);
+                    while let Some((number, (placement, actor, tile))) = next() {
+                        *tile = if due(number) {
+                            actor.draw(world, clips, placement, seconds, pixels_per_metre, still)
+                        } else {
+                            actor.rest(world, clips, placement, seconds, pixels_per_metre, still)
+                        };
                     }
                 });
             }
@@ -332,6 +349,8 @@ impl Actor {
             at: (0., 0.),
             heading: 0.,
             placed: false,
+            waited: 0.,
+            drawn: None,
         }
     }
 
@@ -363,6 +382,25 @@ impl Actor {
         )
     }
 
+    /// The last drawing once more, if the worker still does the same in the same place.
+    fn rest(
+        &mut self,
+        world: &World,
+        clips: &ClipSet,
+        to: &Placement,
+        seconds: f32,
+        pixels_per_metre: f32,
+        still: bool,
+    ) -> Option<Tile> {
+        let same = |(at, scale, _): &&(Placement, f32, Tile)| {
+            at == to && *scale == pixels_per_metre && to.speed == 0.
+        };
+        if let Some((_, _, tile)) = self.drawn.as_ref().filter(same) {
+            self.waited += seconds;
+            return Some(tile.clone());
+        }
+        self.draw(world, clips, to, seconds, pixels_per_metre, still)
+    }
     fn draw(
         &mut self,
         world: &World,
@@ -372,6 +410,7 @@ impl Actor {
         pixels_per_metre: f32,
         still: bool,
     ) -> Option<Tile> {
+        let seconds = seconds + std::mem::take(&mut self.waited);
         let jump = !self.placed || (to.x - self.at.0).hypot(to.z - self.at.1) > TELEPORT;
         let turn = to.heading - self.heading;
         let turn = turn.sin().atan2(turn.cos());
@@ -450,17 +489,19 @@ impl Actor {
                 canvas.finish(None)
             }
         };
-        Some(Tile {
+        let tile = Tile {
             id: to.id.clone(),
             left,
             top,
             width,
             height,
-            pixels,
+            pixels: Arc::new(pixels),
             three_d: self.body.is_some(),
             seated: self.body.as_ref().is_some_and(|b| b.animator.seated(clips)),
             near: to.x + to.z,
-        })
+        };
+        self.drawn = Some((to.clone(), pixels_per_metre, tile.clone()));
+        Some(tile)
     }
 }
 

@@ -1,5 +1,8 @@
 use super::{animator::Animator, *};
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 fn assets() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/cowork-desktop/assets")
@@ -208,9 +211,11 @@ fn the_room_moves_and_reacts_to_people_at_work() {
         pixels_per_metre: 20.,
         view: None,
         still,
+        rest: 1,
     };
     let mut scene = |clip, still| stage.scene(0.1, &[worker(clip, 0., 0.)], shot(still));
-    let pixels = |s: Scene| -> Vec<Vec<u8>> { s.tiles.into_iter().map(|t| t.pixels).collect() };
+    let pixels =
+        |s: Scene| -> Vec<Arc<Vec<u8>>> { s.tiles.into_iter().map(|t| t.pixels).collect() };
     let still = pixels(scene("idle", true));
     assert!(still.len() >= 6, "{} machines", still.len());
     assert_eq!(still, pixels(scene("idle", true)));

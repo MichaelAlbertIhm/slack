@@ -50,7 +50,7 @@ fn main() -> anyhow::Result<()> {
                 (row * 2 + i / half) as i64 * CELL.1 as i64 + 290,
             );
             for tile in tiles {
-                let mut pixels = tile.pixels;
+                let mut pixels = tile.pixels.to_vec();
                 pixels.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
                 let image =
                     RgbaImage::from_raw(tile.width as u32, tile.height as u32, pixels).unwrap();
