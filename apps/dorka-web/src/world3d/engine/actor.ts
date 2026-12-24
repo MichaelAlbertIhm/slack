@@ -20,6 +20,8 @@ export type Placement={x:number;z:number;heading:number;speed:number;
   seat?:{x:number;z:number}};
 export type Portrait={url:string;x?:number;y?:number;size?:number};
 const at=new Vector3();
+/** Seconds in which a character pops up once its model is there. */
+const GROW=0.35;
 const TURN_RATE=11,TELEPORT=1.5;
 
 // A soft dark spot that ties the feet to the floor, whichever way the key light falls.
@@ -56,12 +58,15 @@ export class Actor {
   /** Metres from the floor to the top of the head, also when seated. */
   top=NOMINAL_HEIGHT*ACTOR_SCALE;
   private head?:Object3D;
+  private model?:Object3D;
   private standing=0;
   private small?:boolean;
   private cheered=false;
   /** The clip whose props are out. */
   private shown='';
   private time=0;
+  /** 0 to 1 while a model that has just been loaded pops up. */
+  private grown=0;
 
   constructor(id:string,character:string){
     this.id=id;this.character=character;
@@ -86,6 +91,7 @@ export class Actor {
     this.head=model.scene.getObjectByName('head');
     this.standing=this.head?this.head.getWorldPosition(new Vector3()).y:0;
     this.group.add(model.scene);
+    this.model=model.scene;
     animator.play(this.wanted());
     animator.freeze(this.still);
     animator.update(0);
@@ -135,6 +141,7 @@ export class Actor {
     if(this.card)this.card.position.y=this.speed>0&&!this.still?Math.abs(Math.sin(this.time*9))*0.06:0;
     const body=this.body;
     if(!body)return;
+    if(this.grown<1)this.grow(seconds);
     body.animator.setWalkSpeed(this.speed,body.scale);
     body.gaze.release();
     body.animator.play(this.wanted(),this.speed>0);
@@ -175,6 +182,12 @@ export class Actor {
     if(this.at==='waiting'||this.cheered&&this.clip==='success')return 'idle';
     if(this.aside&&(this.aside!=='drink'||this.body?.props.has('mug')))return this.aside;
     return this.at==='seated'?SEATED[this.clip]??this.clip:this.clip;
+  }
+  private grow(seconds:number){
+    this.grown=this.still?1:Math.min(1,this.grown+seconds/GROW);
+    // Ends a little past full size and settles.
+    const left=this.grown-1;
+    this.model!.scale.setScalar(Math.max(0.01,1+2.7*left**3+1.7*left**2));
   }
   private showProps(){
     const {props,animator}=this.body!;

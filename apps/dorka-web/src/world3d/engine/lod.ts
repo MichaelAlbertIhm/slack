@@ -18,26 +18,28 @@ const coarse=new WeakMap<BufferGeometry,Range>(),far=new WeakMap<BufferGeometry,
  */
 export function addCoarse(geometry:BufferGeometry){
   if(coarse.has(geometry))return;
-  const position=geometry.getAttribute('position');
-  const index=geometry.index?Array.from(geometry.index.array):Array.from({length:position.count},(_,i)=>i);
-  const cells=new Map<number,number>(),merged:number[]=[],corners:number[]=[],seen=new Set<string>();
-  for(let i=0;i<position.count;i++){
-    const key=gridKey(position,i,CELL);
-    if(!cells.has(key))cells.set(key,i);
-    merged.push(cells.get(key)!);
+  const position=geometry.getAttribute('position'),{count}=position;
+  const index=geometry.index?.array??Uint32Array.from({length:count},(_,i)=>i);
+  const cells=new Map<number,number>(),merged=new Uint32Array(count),corners:number[]=[],seen=new Set<number>();
+  for(let i=0;i<count;i++){
+    const key=gridKey(position,i,CELL),first=cells.get(key);
+    if(first===undefined)cells.set(key,i);
+    merged[i]=first??i;
   }
   for(let i=0;i<index.length;i+=3){
     const a=merged[index[i]],b=merged[index[i+1]],c=merged[index[i+2]];
     if(a===b||b===c||c===a)continue;
-    const low=Math.min(a,b,c),high=Math.max(a,b,c),key=`${low},${a+b+c-low-high},${high}`;
+    // Exact for up to 131,072 vertices, five times what a model may have.
+    const low=Math.min(a,b,c),high=Math.max(a,b,c),key=(low*0x20000+(a+b+c-low-high))*0x20000+high;
     if(seen.has(key))continue;
     seen.add(key);
     corners.push(a,b,c);
   }
   // A model may bring its own version for small sizes. Unlike the merged cells it looks right on screen.
-  const small=geometry.userData.small as BufferAttribute|undefined,own=small?Array.from(small.array):[];
-  const all=index.concat(corners,own);
-  geometry.setIndex(new BufferAttribute(position.count>65535?new Uint32Array(all):new Uint16Array(all),1));
+  const own=(geometry.userData.small as BufferAttribute|undefined)?.array??[];
+  const all=new (count>65535?Uint32Array:Uint16Array)(index.length+corners.length+own.length);
+  all.set(index);all.set(corners,index.length);all.set(own,index.length+corners.length);
+  geometry.setIndex(new BufferAttribute(all,1));
   geometry.setDrawRange(0,index.length);
   coarse.set(geometry,{start:index.length,count:corners.length});
   if(own.length)far.set(geometry,{near:geometry.drawRange,far:{start:index.length+corners.length,count:own.length}});
