@@ -395,6 +395,7 @@ impl Moving {
                 pixels: Arc::new(pixels),
                 three_d: true,
                 seated: false,
+                cheering: false,
                 // Shuttles pass behind everything.
                 near: if vehicle { f32::MIN } else { at[0] + at[2] },
             });
@@ -625,6 +626,7 @@ impl Patch {
             pixels: Arc::new(pixels),
             three_d: false,
             seated: false,
+            cheering: false,
             near: f32::MIN,
         }
     }

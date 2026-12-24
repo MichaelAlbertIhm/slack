@@ -167,6 +167,8 @@ pub struct Tile {
     pub three_d: bool,
     /// Sits or stands up, and must do so before walking away.
     pub seated: bool,
+    /// Celebrates a finished task.
+    pub cheering: bool,
     /// Place in the drawing order.
     pub near: f32,
 }
@@ -238,7 +240,8 @@ impl Stage {
             self.effects.clear();
         } else {
             self.mingle.update(seconds, &mut cast);
-            let events = self.effects.update(seconds, placements);
+            let cheering = |id: &str| self.actors.get(id).is_some_and(Actor::cheering);
+            let events = self.effects.update(seconds, placements, cheering);
             self.moving.react(&events);
         }
         let life = |room: &str| {
@@ -404,6 +407,10 @@ impl Actor {
         }
     }
 
+    fn cheering(&self) -> bool {
+        let current = |b: &Body| b.animator.current() == "success";
+        self.placed && self.body.as_ref().is_some_and(current)
+    }
     /// The sign beside the head, for whoever is in view.
     fn sign(&mut self, world: &World, seconds: f32, still: bool) -> Option<Mote> {
         let body = self.body.as_mut().filter(|_| self.placed)?;
@@ -568,6 +575,7 @@ impl Actor {
             pixels: Arc::new(pixels),
             three_d: self.body.is_some(),
             seated: self.body.as_ref().is_some_and(|b| b.animator.seated(clips)),
+            cheering: self.cheering(),
             near: to.x + to.z,
         };
         self.drawn = Some((asked.clone(), pixels_per_metre, tile.clone()));

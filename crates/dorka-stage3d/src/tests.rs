@@ -224,6 +224,8 @@ fn the_room_moves_and_reacts_to_people_at_work() {
     let first = pixels(scene("idle", false));
     assert!(first.len() > still.len() + 10);
     assert_ne!(first, pixels(scene("idle", false)));
+    // Confetti follows the jump by a frame.
+    scene("success", false);
     let finished = scene("success", false).motes;
     let chips = finished
         .iter()

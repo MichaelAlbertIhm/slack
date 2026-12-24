@@ -6,7 +6,7 @@ use crate::{
     world::{World, project},
 };
 use avatar3d::Vec3;
-use std::{collections::HashMap, f32::consts::TAU};
+use std::{collections::HashSet, f32::consts::TAU};
 
 /// Colours of the stars: the first two over desks, the last two for a finished task.
 pub const SPARKS: [u32; 3] = [0x7ff0e6, 0xf4f6f8, 0xffd49a];
@@ -81,8 +81,8 @@ pub(crate) struct Effects {
     particles: Vec<Particle>,
     random: Seeded,
     clocks: [f32; 3],
-    /// The clip of every worker in the last frame.
-    clips: HashMap<String, &'static str>,
+    /// Who celebrated in the last frame.
+    cheered: HashSet<String>,
 }
 impl Default for Effects {
     fn default() -> Self {
@@ -90,7 +90,7 @@ impl Default for Effects {
             particles: vec![],
             random: Seeded::new("effects"),
             clocks: [0.; 3],
-            clips: HashMap::new(),
+            cheered: HashSet::new(),
         }
     }
 }
@@ -116,7 +116,13 @@ impl Effects {
     }
 
     /// Moves the particles on and adds new ones.
-    pub fn update(&mut self, seconds: f32, cast: &[Placement]) -> Events {
+    /// Confetti belongs to the jump, which may come after standing up.
+    pub fn update(
+        &mut self,
+        seconds: f32,
+        cast: &[Placement],
+        cheering: impl Fn(&str) -> bool,
+    ) -> Events {
         for p in &mut self.particles {
             p.age += seconds;
         }
@@ -169,13 +175,14 @@ impl Effects {
                     },
                 );
             }
-            let before = self.clips.insert(p.id.clone(), p.clip);
-            if p.clip == "success" && before.is_some_and(|b| b != "success") {
+            if !cheering(&p.id) {
+                self.cheered.remove(&p.id);
+            } else if self.cheered.insert(p.id.clone()) {
                 self.success(at);
                 events.finished.push(p.room.clone());
             }
         }
-        self.clips.retain(|id, _| cast.iter().any(|p| &p.id == id));
+        self.cheered.retain(|id| cast.iter().any(|p| &p.id == id));
         if steam {
             self.spray(
                 STEAM,

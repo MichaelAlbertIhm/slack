@@ -34,11 +34,23 @@ pub struct Actor {
     pub chair: Option<f32>,
     /// The figure sits, on a chair or on the floor. It must stand up before it can leave, see `rising`.
     pub seated: bool,
+    /// A finished task is celebrated on the spot, before the walk.
+    pub cheer: Cheer,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Cheer {
+    /// Still has something to finish.
+    #[default]
+    Ahead,
+    Now,
+    Done,
 }
 impl Actor {
-    /// Wants to be elsewhere, but still has to stand up.
+    /// Wants to be elsewhere, but still has to stand up or to celebrate.
     pub fn rising(&self) -> bool {
-        self.seated && self.cell == self.next && self.cell != self.goal
+        (self.seated || self.cheer == Cheer::Now)
+            && self.cell == self.next
+            && self.cell != self.goal
     }
 }
 
@@ -191,6 +203,7 @@ impl Navigation {
                         waiting: false,
                         chair: None,
                         seated: false,
+                        cheer: Cheer::Done,
                     });
                 }
             }
@@ -211,6 +224,18 @@ impl Navigation {
         // The view opens on people at work. They walk only when something changes.
         if opening {
             self.settle();
+        }
+    }
+    /// Tells whether a worker's task is finished. `shown` is false while nobody would see the
+    /// celebration. Whoever is new here has celebrated before.
+    pub fn finish(&mut self, id: &str, finished: bool, shown: bool) {
+        if let Some(a) = self.actors.iter_mut().find(|a| a.id == id) {
+            a.cheer = match (finished, a.cheer) {
+                (false, _) => Cheer::Ahead,
+                (true, Cheer::Ahead) if shown => Cheer::Now,
+                (true, Cheer::Ahead) => Cheer::Done,
+                (true, cheer) => cheer,
+            };
         }
     }
     /// Everyone arrives at once, without the walk.
@@ -362,7 +387,7 @@ impl Navigation {
             reserved.insert(next);
             let chair = self.chair(next);
             let a = &mut self.actors[i];
-            a.waiting = next == a.cell && a.cell != a.goal && !a.seated;
+            a.waiting = next == a.cell && a.cell != a.goal && !a.rising();
             if a.waiting {
                 self.waits += 1
             }
@@ -702,6 +727,29 @@ mod tests {
                 .iter()
                 .all(|a| a.chair.is_none() && a.cell == a.goal)
         );
+    }
+
+    #[test]
+    fn a_finished_task_is_celebrated_once_before_the_walk() {
+        let mut nav = Navigation::new();
+        let ask = |zone: &str| vec![request("a".into(), zone, false)];
+        nav.sync("room", &ask("review"));
+        nav.finish("a", true, true);
+        assert_eq!(nav.actors[0].cheer, Cheer::Done, "finished before we came");
+        nav.finish("a", false, true);
+        nav.finish("a", true, true);
+        nav.sync("room", &ask("lounge"));
+        let start = nav.actors[0].cell;
+        for _ in 0..20 {
+            nav.tick(0.2);
+        }
+        assert!(nav.actors[0].cell == start && !nav.actors[0].waiting);
+        nav.actors[0].cheer = Cheer::Done;
+        for _ in 0..600 {
+            nav.finish("a", true, true);
+            nav.tick(0.2);
+        }
+        assert!(nav.actors[0].cell == nav.actors[0].goal && nav.actors[0].cell != start);
     }
 
     #[test]

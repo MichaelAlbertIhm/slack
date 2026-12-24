@@ -1009,7 +1009,7 @@ impl Desktop {
             self.online = false;
             cx.notify();
         }
-        let requests: Vec<_> = self
+        let (requests, finished): (Vec<_>, Vec<_>) = self
             .room
             .as_ref()
             .map(|r| array(r, "members"))
@@ -1020,14 +1020,22 @@ impl Desktop {
                 let a = &m["profile"];
                 let id = text(a, "id");
                 let s = worker_status::status(&self.tasks(), &id, &text(a, "role"), self.online);
-                navigation::Request {
+                let request = navigation::Request {
                     id,
                     zone: s.zone.into(),
                     seat: s.sits(),
-                }
+                };
+                (request, s.motion == "success")
             })
-            .collect();
+            .unzip();
         self.navigation.sync(&self.room_id(), &requests);
+        // Without a connection nobody knows, and coming back is no reason to celebrate again.
+        if self.online {
+            let shown = self.view == "scene" && self.world3d.ready() && !self.reduced_motion;
+            for (request, finished) in requests.iter().zip(finished) {
+                self.navigation.finish(&request.id, finished, shown);
+            }
+        }
         if self.reduced_motion {
             self.navigation.settle();
         }

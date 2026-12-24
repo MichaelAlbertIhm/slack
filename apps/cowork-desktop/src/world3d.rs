@@ -1,6 +1,7 @@
 //! The 3D workroom: loads the baked room, runs the character stage off the UI
 //! thread and keeps the camera. `world_view.rs` lays the result out.
 use super::*;
+use crate::navigation::Cheer;
 use dorka_stage3d::{
     Framing, Library, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape, Shot, Sign,
     Sprite, Stage, World,
@@ -238,7 +239,13 @@ impl Desktop {
                     let spent = begun.elapsed();
                     let applied = this.update(cx, |this, cx| {
                         this.navigation.actors.iter_mut().for_each(|a| {
-                            a.seated = scene.tiles.iter().any(|t| t.seated && t.id == a.id);
+                            let tile = scene.tiles.iter().find(|t| t.id == a.id);
+                            a.seated = tile.is_some_and(|t| t.seated);
+                            let asked = cast.iter().any(|p| p.id == a.id && p.clip == "success");
+                            let over = tile.is_none_or(|t| !t.seated && !t.cheering);
+                            if a.cheer == Cheer::Now && asked && over {
+                                a.cheer = Cheer::Done;
+                            }
                         });
                         this.world3d.show(scene, (cast, shot), spent);
                         cx.notify();
@@ -376,10 +383,12 @@ impl Desktop {
     fn next_frame(&mut self, _: &mut Context<Self>) -> Option<Job> {
         if self.view != "scene" || self.world3d.density <= 0. {
             // Nobody sees them stand up.
-            self.navigation
-                .actors
-                .iter_mut()
-                .for_each(|a| a.seated = false);
+            self.navigation.actors.iter_mut().for_each(|a| {
+                a.seated = false;
+                if a.cheer == Cheer::Now {
+                    a.cheer = Cheer::Done;
+                }
+            });
             self.world3d.last = None;
             return None;
         }
@@ -449,6 +458,13 @@ impl Desktop {
             } else {
                 None
             };
+            let playing = match (motion, actor.cheer) {
+                ("success", Cheer::Now) => "success",
+                ("success", _) => "idle",
+                // Whoever is on the way does not start to work in the corridor.
+                _ if !arrived => "idle",
+                _ => motion,
+            };
             let modelled = |l: &Loaded| l.modelled.contains(&character);
             let modelled = self.world3d.loaded.as_ref().is_some_and(modelled);
             let sprite = if modelled {
@@ -464,8 +480,7 @@ impl Desktop {
             cast.push(Placement {
                 id,
                 character,
-                // Whoever is on the way does not start to work in the corridor.
-                clip: if arrived { motion } else { "idle" },
+                clip: playing,
                 x,
                 z,
                 // Workers turn to their desk, or else to the viewer, when they stop.
@@ -887,6 +902,9 @@ impl Workroom3d {
             self.quality -= 1;
             self.pace = (PACE.0 + PACE.1) / 2.;
         }
+    }
+    pub fn ready(&self) -> bool {
+        self.loaded.is_some()
     }
     pub fn evidence(&self) -> Value {
         json!({"ready":self.loaded.is_some(),"error":self.error,"frames":self.frames,"workers":self.workers,
