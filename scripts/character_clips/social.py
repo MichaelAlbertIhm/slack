@@ -1,9 +1,9 @@
-"""How every character greets, applauds, asks for help and hands over a parcel."""
+"""How every character greets, applauds, waits, asks for help and hands over a parcel."""
 
 from __future__ import annotations
 
 from .actions import CLIPS, clip, deliver, gesture
-from .motion import SIDES, breathe, curve, drift, hop, layer, nudge, stand, wave
+from .motion import SIDES, breathe, curve, drift, hop, layer, lean, nudge, stand, wave
 from .signatures import ELBOW_IN, MUFF, arms, raised
 
 
@@ -715,3 +715,222 @@ def pip_deliver(p, t, give, bow):
     nudge(p, "hips", (0, 0, 2 * rock))
     nudge(p, "chest", (-11 * bow, 0, -2 * rock))
     nudge(p, "head", (-14 * bow, 0, -4 * rock))
+
+
+# ----------------------------------------------------------- waiting for a turn
+
+QUEUE = 8.0
+
+
+def queues(character, side=0.7):
+    """Register a way to wait: change(pose, t), looping after 8 s; side is the leg that rests."""
+
+    def register(change):
+        def pose_at(t):
+            pose = stand()
+            breathe(pose, t, 2.0, 0.6)
+            drift(pose, t, QUEUE)
+            lean(pose, side * curve(t, [(0, 1), (3.4, 1), (4.2, -1), (7.2, -1), (7.9, 1)], QUEUE))
+            change(pose, t)
+            return pose
+
+        clip(f"wait_{character}", QUEUE, loose=0.4)(pose_at)
+        return change
+
+    return register
+
+
+def during(t, start, end, ease=0.35):
+    return curve(t, [(start, 0), (start + ease, 1), (end - ease, 1), (end, 0)], QUEUE)
+
+
+def taps(p, side, t, start, end, period=0.4):
+    """The toes tap while the heel stays down."""
+    p[f"pitch.{side}"] -= 14 * max(0.0, wave(t, period)) * during(t, start, end, 0.15)
+
+
+def glances(p, t, *keys):
+    yaw = curve(t, list(keys), QUEUE)
+    nudge(p, "chest", (0, 0.3 * yaw, 0))
+    nudge(p, "head", (0, yaw, 0.25 * yaw))
+
+
+@queues("sora", side=1.0)
+def sora_wait(p, t):
+    """Folded arms, tapping foot. She does not queue."""
+    raised(p, "left", (-0.62, -0.06, 0.62), 1.0, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.0)
+    raised(p, "right", (-0.58, -0.20, 0.74), 1.0, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.0)
+    taps(p, "right", t, 0.4, 3.0)
+    glances(p, t, (0.4, 0), (0.9, 20), (3.0, 18), (3.8, 0), (4.6, -18), (6.4, -16), (7.2, 0))
+    nudge(p, "chest", (-5, 0, 0))
+    nudge(p, "head", (-3, 0, 0))
+
+
+@queues("ari", side=1.0)
+def ari_wait(p, t):
+    """Hands in the pocket; kicks at a stone that is not there."""
+    arms(p, 1.0, **MUFF)
+    kick = curve(t, [(1.6, 0), (2.0, -0.5), (2.25, 1), (2.8, 0)], QUEUE)
+    nudge(p, "foot.right", (0, 0.05 * abs(kick), 0.12 * kick))
+    nudge(p, "chest", (6, 0, 0))
+    nudge(p, "head", (5 * during(t, 1.2, 3.4), 0, -7))
+    glances(p, t, (3.8, 0), (4.4, -22), (6.4, -20), (7.1, 0))
+
+
+@queues("noah", side=0.3)
+def noah_wait(p, t):
+    """Heels together, sleeves twisted, makes room for everybody."""
+    twist = wave(t, 1.0)
+    for side, s in SIDES:
+        p[f"hand.{side}"] = (-0.30, -0.44 + 0.05 * s * twist, 0.66)
+        p[f"elbow.{side}"] = (1, -0.3, -0.5)
+        nudge(p, f"shoulder.{side}", (0, 0, -5 - 6 * during(t, 4.4, 6.4)))
+    nudge(p, "chest", (4 + 7 * during(t, 4.4, 6.4), 0, 0))
+    glances(p, t, (0.6, 0), (1.0, 18), (1.8, 16), (2.2, -18), (3.2, -16), (3.8, 0))
+    nudge(p, "head", (4 + 5 * during(t, 4.4, 6.4), 0, 0))
+
+
+@queues("rin", side=1.0)
+def rin_wait(p, t):
+    """Dances to the tune in her head."""
+    sway = wave(t, 1.0)
+    for side, s in SIDES:
+        p[f"hand.{side}"] = (0.34, -0.36 + 0.14 * s * sway, 0.60)
+        p[f"elbow.{side}"] = (1, -0.5, -0.4)
+        p[f"pitch.{side}"] += 10 * max(0.0, s * sway)
+    nudge(p, "hips", (0, 0, 4 * sway))
+    nudge(p, "chest", (0, 0, -8 * sway))
+    nudge(p, "head", (-4, 0, 9 * sway))
+
+
+@queues("yuna", side=0.5)
+def yuna_wait(p, t):
+    """Hands folded, rocks gently from heel to toe and hums."""
+    rock = wave(t, 2.0)
+    p["hand.left"], p["hand.right"] = (-0.24, -0.58, 0.60), (-0.30, -0.52, 0.76)
+    for side, _ in SIDES:
+        p[f"elbow.{side}"] = (1, -0.3, -0.5)
+        p[f"pitch.{side}"] += 11 * max(rock, 0)
+    nudge(p, "move", (0, 0.03 * max(rock, 0), 0.03 * rock))
+    nudge(p, "head", (0, 0, 9 * wave(t, 4.0)))
+
+
+@queues("kai", side=0.9)
+def kai_wait(p, t):
+    """Loosens up like before a match: neck, shoulders, arms across."""
+    swing = curve(t, [(0.4, 0), (0.9, 1), (1.4, 0), (1.9, 1), (2.4, 0), (2.9, 1), (3.4, 0)], QUEUE)
+    for side, _ in SIDES:
+        raised(p, side, (-0.40 + 1.36 * swing, -0.14, 0.86 - 0.50 * swing), during(t, 0.2, 3.7), palm=-40.0, elbow=(1, -0.3, -0.3), lift=0.0)
+    roll = curve(t, [(4.4, 0), (4.9, 17), (5.5, 14), (6.1, -17), (6.8, -14), (7.4, 0)], QUEUE)
+    nudge(p, "head", (0, 0, roll))
+    nudge(p, "chest", (-5 * swing * during(t, 0.2, 3.7), 0, -0.3 * roll))
+
+
+@queues("echo", side=0.0)
+def echo_wait(p, t):
+    """Stands by. Counts. The head moves one notch per second."""
+    notch = curve(t, [(k + d, v) for k, v in ((0, 0), (1, 10), (2, 20), (3, 10), (4, 0), (5, -10), (6, -20), (7, -10)) for d in (0.0, 0.88)], QUEUE)
+    nudge(p, "head", (0, notch, 0))
+    nudge(p, "head", (8 * pulse(t, 3.94, 7.6, rise=0.08, fall=0.1, period=QUEUE), 0, 0))
+
+
+@queues("index", side=0.4)
+def index_wait(p, t):
+    """Soon? Now? Cranes the neck on tiptoe, thumps with a foot."""
+    up = during(t, 0.4, 3.4)
+    nudge(p, "move", (0, 0.035 * up, 0))
+    for side, _ in SIDES:
+        p[f"pitch.{side}"] += 14 * up
+        p[f"hand.{side}"] = (-0.10, -0.24, 0.74)
+        p[f"elbow.{side}"] = (0.9, -0.5, -0.5)
+    glances(p, t, (0.6, 0), (1.0, 24), (1.8, 22), (2.2, -24), (3.0, -22), (3.5, 0))
+    taps(p, "left", t, 4.4, 7.0, 0.24)
+    nudge(p, "head", (-6 * up, 0, 7 * during(t, 4.4, 7.0)))
+
+
+@queues("min", side=0.8)
+def min_wait(p, t):
+    """Hands behind the back, reads whatever hangs on the wall."""
+    for side, _ in SIDES:
+        p[f"hand.{side}"] = (-0.14, -0.58, -0.58)
+        p[f"elbow.{side}"] = (1, 0.1, -0.8)
+    read = curve(t, [(0.4, 0), (1.0, 20), (2.2, 6), (2.5, 20), (3.7, 6), (4.6, -16), (6.8, -14), (7.6, 0)], QUEUE)
+    closer = during(t, 0.8, 3.8, 0.5)
+    nudge(p, "chest", (6 * closer, 0.3 * read, 0))
+    nudge(p, "head", (-7 * closer, read, 4 * closer))
+
+
+@queues("orbit", side=0.2)
+def orbit_wait(p, t):
+    """The arms float up on their own and have to be called back."""
+    up = curve(t, [(0.4, 0), (4.6, 1), (5.2, 1), (5.9, 0)], QUEUE)
+    for side, _ in SIDES:
+        raised(p, side, (0.90, 0.04, 0.30), up, palm=-20.0, elbow=(0.4, -0.5, -1), lift=0.0)
+    noticed = curve(t, [(4.6, 0), (4.9, 1), (5.6, 1), (6.2, 0)], QUEUE)
+    nudge(p, "head", (-9 * up * (1 - noticed) + 8 * noticed, 22 * noticed, 6 * wave(t, 8.0)))
+    nudge(p, "chest", (-3 * up, 0, 0))
+
+
+@queues("jin", side=0.5)
+def jin_wait(p, t):
+    """Hands behind the back, rocking on the heels; he has seen longer queues."""
+    rock = wave(t, 4.0)
+    for side, _ in SIDES:
+        p[f"hand.{side}"] = (-0.14, -0.58, -0.58)
+        p[f"elbow.{side}"] = (1, 0.1, -0.8)
+        p[f"pitch.{side}"] += 9 * max(rock, 0)
+    nudge(p, "move", (0, 0.022 * max(rock, 0), 0.025 * rock))
+    nudge(p, "chest", (-4 - 2 * rock, 0, 0))
+    nudge(p, "head", (7 * pulse(t, 5.4, 5.9, rise=0.2, fall=0.3, period=QUEUE), 9 * wave(t, 8.0), 0))
+
+
+@queues("muse", side=0.9)
+def muse_wait(p, t):
+    """Counts the people in front, plans a short cut."""
+    count = pulse(t, 0.9, 1.5, 2.1, 2.7, rise=0.16, fall=0.2, period=QUEUE)
+    k = during(t, 0.3, 3.3)
+    raised(p, "right", (0.24 + 0.05 * wave(t, 2.4) * k, -0.02 + 0.14 * count, 0.86), k, palm=-60.0, elbow=(1, -0.6, -0.2))
+    rub = wave(t, 0.4) * during(t, 4.2, 7.2)
+    for side, s in SIDES:
+        raised(p, side, (-0.34, -0.20 + 0.05 * rub * s, 0.76), during(t, 4.0, 7.4), palm=0.0, elbow=(0.9, -0.5, -0.4), lift=0.0)
+    glances(p, t, (4.2, 0), (4.5, 24), (5.3, 22), (5.7, -24), (6.6, -22), (7.1, 0))
+    nudge(p, "chest", (6 * during(t, 4.0, 7.4), 0, 0))
+
+
+@queues("bolt", side=0.2)
+def bolt_wait(p, t):
+    """Stands like a lighthouse; the helmet sweeps once around."""
+    for side, _ in SIDES:
+        p[f"hand.{side}"] = (0.16, -0.66, 0.24)
+        p[f"elbow.{side}"] = (1, 0, -0.35)
+        p[f"palm.{side}"] = 30.0
+    sweep = curve(t, [(0.6, 0), (2.0, 32), (2.6, 32), (5.2, -32), (5.8, -32), (7.4, 0)], QUEUE)
+    nudge(p, "chest", (-5, 0.3 * sweep, 0))
+    nudge(p, "head", (0, sweep, 0))
+
+
+@queues("patch", side=0.7)
+def patch_wait(p, t):
+    """Washes a paw; there is always time for that."""
+    k = during(t, 0.5, 4.4, 0.5)
+    lick = wave(t, 0.6) * during(t, 1.0, 4.0)
+    raised(p, "right", (0.02, 0.06 + 0.10 * lick, 0.96), k, palm=40.0, elbow=(1, -0.8, -0.1), lift=0.1)
+    nudge(p, "head", (6 * k + 5 * lick, -8 * k, 9 * k))
+    yawn = curve(t, [(5.0, 0), (5.7, 1), (6.4, 1), (7.0, 0)], QUEUE)
+    nudge(p, "chest", (-7 * yawn, 0, 0))
+    nudge(p, "head", (-10 * yawn, 0, 5 * yawn))
+    for side, _ in SIDES:
+        nudge(p, f"shoulder.{side}", (0, 0, -12 * yawn))
+
+
+@queues("pip", side=0.0)
+def pip_wait(p, t):
+    """Shuffles from foot to foot, flippers half out."""
+    rock = wave(t, 0.8)
+    for side, s in SIDES:
+        raised(p, side, (0.72, -0.56, 0.20), 1.0, palm=-10.0, elbow=(0.2, -0.6, -1), lift=0.0)
+        nudge(p, f"foot.{side}", (0, 0.045 * max(0.0, -s * rock), 0))
+    nudge(p, "move", (0.03 * rock, 0, 0))
+    nudge(p, "hips", (0, 0, -3 * rock))
+    nudge(p, "chest", (0, 0, 5 * rock))
+    nudge(p, "head", (0, 14 * wave(t, 8.0), -3 * rock))

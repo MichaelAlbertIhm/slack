@@ -33,6 +33,9 @@
   "chat_out": {
    "loop": false
   },
+  "talk": {
+   "loop": true
+  },
   "rest": {
    "loop": true,
    "props": [
@@ -86,6 +89,9 @@
    "props": [
     "parcel"
    ]
+  },
+  "wait": {
+   "loop": true
   },
   "work": {
    "loop": true,

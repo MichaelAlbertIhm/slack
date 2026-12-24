@@ -8,7 +8,7 @@ from __future__ import annotations
 from .actions import (
     CLIPS, IDLE, WALK, at_desk, clip, gesture, linger, on_sofa, seated, stretch_up, trot, ways_in_and_out,
 )
-from .motion import SIDES, blend, breathe, curve, hop, layer, nudge, rotate, turn, wave
+from .motion import SIDES, blend, breathe, curve, drift, hop, layer, lean, nudge, rotate, stand, turn, wave
 
 
 def walks(character, **manner):
@@ -873,7 +873,7 @@ def pip_desk(p, t):
 
 
 def chats(character, lift=0.0, swing=0.4, chatter=1.0):
-    """Register a way to talk at the table: change(pose, t), looping after 12 s."""
+    """Register a way to talk, at the table and standing: change(pose, t), looping after 12 s."""
 
     def register(change):
         def pose_at(t):
@@ -887,7 +887,24 @@ def chats(character, lift=0.0, swing=0.4, chatter=1.0):
             change(pose, t)
             return pose
 
+        def standing(t):
+            """The same way of talking without a table: the weight shifts from leg to leg."""
+            pose = stand()
+            breathe(pose, t, 2.0, 0.8)
+            drift(pose, t, IDLE)
+            lean(pose, curve(t, [(0, 0), (0.8, 0.8), (4.4, 0.8), (5.4, -0.8), (9.6, -0.8), (10.8, 0)], IDLE))
+            settled, feet = pose["move"], {side: pose[f"toe.{side}"] for side, _ in SIDES}
+            turned = curve(t, [(0.2, 0), (1.0, 14), (4.0, 12), (5.0, -14), (8.8, -12), (10.0, 0)], IDLE)
+            nudge(pose, "chest", (-3, 0.5 * turned, 0))
+            nudge(pose, "head", (-0.5 * lift + 2.4 * wave(t, 0.4) * chatter, turned, -0.3 * turned))
+            change(pose, t)
+            pose["move"] = blend(settled, pose["move"], 0.25)  # there is no seat to bounce on
+            for side, toe in feet.items():
+                pose[f"toe.{side}"] = toe
+            return pose
+
         clip(f"chat_{character}", IDLE, enter="chat_in", exit="chat_out")(pose_at)
+        clip(f"talk_{character}", IDLE)(standing)
         ways_in_and_out(f"chat_{{}}_{character}", pose_at)
         return change
 
