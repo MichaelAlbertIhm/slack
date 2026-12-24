@@ -2,6 +2,7 @@ import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CameraRig} from '../../src/world3d/room/index.ts';
 import {furniture} from '../../src/world3d/room/furniture.ts';
+import {roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
 
 const zones=officeMap.rooms.map(r=>r.id);
@@ -38,22 +39,22 @@ test('every framing shows its whole target in wide and tall windows',()=>{
   rig.follow(()=>({x:5,z:5}));rig.update(.016);assert.ok(rig.project({x:5,z:5},w,h).visible);
  }
 });
-test('furniture leaves room for a worker on every walkable cell',()=>{
- const body=.4;
+// Floor markings are walkable; only parts between ankle and head can collide.
+const obstacles=(group,offset,name)=>{
+ const cells=officeMap.walkable.map(cell=>({cell,...cellToWorld(cell)}));
+ for(const mesh of group.children){
+  if(/:(shadow|light)$/.test(mesh.name))continue;
+  const p=mesh.geometry.getAttribute('position');
+  for(let i=0;i<p.count;i++)if(p.getY(i)>.15&&p.getY(i)<2.2)for(const {cell,x,z} of cells)
+   assert.ok(Math.hypot(p.getX(i)+offset.x-x,p.getZ(i)+offset.z-z)>.4,`${name} reaches cell ${cell%32},${Math.floor(cell/32)}`);
+ }
+};
+test('furniture, walls and decor leave room for a worker on every walkable cell',()=>{
  for(const {asset,cell} of officeMap.furniture){
   const kit=new Kit(0);furniture[asset].build(kit,0xffffff);
-  const group=kit.build(plain(),asset),at=gridToWorld(...cell);
-  // Floor decals and rugs are walkable; only parts between ankle and head can collide.
-  for(const mesh of group.children){
-   if(/:(shadow|light)$/.test(mesh.name))continue;
-   const p=mesh.geometry.getAttribute('position');
-   for(const walk of officeMap.walkable){
-    const {x,z}=cellToWorld(walk);
-    for(let i=0;i<p.count;i++)if(p.getY(i)>.15&&p.getY(i)<2.2)
-     assert.ok(Math.hypot(p.getX(i)+at.x-x,p.getZ(i)+at.z-z)>body,`${asset} reaches cell ${walk%32},${Math.floor(walk/32)}`);
-   }
-  }
+  obstacles(kit.build(plain(),asset),gridToWorld(...cell),asset);
  }
+ for(const {id,rect} of roomRects)obstacles(roomShell(id,rect).build(plain(),id),{x:0,z:0},id);
 });
 test('the workroom builds without a browser, shares few draw calls and disposes its geometry',()=>{
  const room=createWorkroom({reducedMotion:false});let meshes=0,triangles=0,disposed=0;

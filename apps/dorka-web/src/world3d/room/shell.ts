@@ -1,7 +1,8 @@
 import {CELL,gridToWorld,officeMap,roomIndex,roomRects,type RoomId} from './map.ts';
 import {Kit} from './kit.ts';
 import {color as c,roomTheme} from './palette.ts';
-import {plant} from './furniture.ts';
+import {greenery} from './furniture.ts';
+import {decorate} from './decor.ts';
 
 const {columns,rows}=officeMap;
 const LOW=.93,TALL=3.3,THICK=.2;
@@ -26,6 +27,17 @@ export function deck(){
   }
   k.pool('light',width*1.05,11,0,gridToWorld(0,11).z,0x5f86c8);
 
+  // Painted lanes lead from the main corridor to each door in that room's colour.
+  const lane=gridToWorld(0,11).z;
+  k.decal(width-6,3.1,0,lane,0x6a84a8,1).decal(width-6,.1,0,lane-1.45,c.cream,2).decal(width-6,.1,0,lane+1.45,c.cream,2);
+  roomRects.forEach(({id,rect:[l,t,r]})=>{
+    const door=gridToWorld((l+r)/2,t<10?8.6:13.4),side=t<10?-1:1,{accent}=roomTheme[id],from=lane+side*1.45;
+    k.decal(1.5,Math.abs(door.z-from),door.x,(door.z+from)/2,accent,1);
+    for(let i=0;i<3;i++)for(const s of [-1,1])k.at(door.x+s*.2,0,from+side*(.55+i*.55),s*side*.75,()=>k.decal(.62,.13,0,0,c.cream,2));
+  });
+  k.disc(0,2.3,0,lane,c.hullDark,3).disc(2.05,2.17,0,lane,c.cyan,4,'glow').disc(1.45,1.5,0,lane,c.trim,4);
+  for(let i=0;i<4;i++)k.at(0,0,lane,i*Math.PI/2,()=>k.leaf(2.1,.95,[0,.03,0],0,.02,i%2?c.amber:c.cream));
+
   // Rear hull on the two far sides, with windows to space. It stands behind every walkable cell.
   const north=-depth/2-.1,west=-width/2-.1,height=4.6;
   const hullWall=(length:number)=>{
@@ -39,7 +51,7 @@ export function deck(){
     }
     k.box([.36,height-.2,.62],[length/2,-.05,.06],c.hullLight,{round:.08});
   };
-  k.at(0,0,north,0,()=>hullWall(width)).at(west,0,0,Math.PI/2,()=>hullWall(depth));
+  k.at(0,0,north,0,()=>{hullWall(width);}).at(west,0,0,Math.PI/2,()=>hullWall(depth));
 
   // The two near sides show the ship's edge.
   const rim=(length:number)=>{
@@ -50,7 +62,7 @@ export function deck(){
       if(i%3===0)for(const dx of [-.6,0,.6])k.box([.34,.1,.05],[x+dx,-1.32,.13],c.amber,{surface:'glow',round:0});
     }
   };
-  k.at(0,0,depth/2+.2,0,()=>rim(width)).at(width/2+.2,0,0,Math.PI/2,()=>rim(depth));
+  k.at(0,0,depth/2+.2,0,()=>{rim(width);k.box([5.2,1.25,.1],[-17,-1.88,.14],c.hullDark,{round:.03}).sign('DORKA',[-17,-1.7,.2],.18,c.cyan);}).at(width/2+.2,0,0,Math.PI/2,()=>rim(depth));
 
   cargo(k);
   return k;
@@ -66,7 +78,7 @@ function cargo(k:Kit){
   const planter=(x:number,y:number)=>{
     const at=gridToWorld(x,y);
     k.pool('shadow',1.8,1.8,at.x,at.z).tube(.46,.36,.55,[at.x,0,at.z],c.cream);
-    plant(k,at.x,.5,at.z,.85);
+    k.tube(.4,.4,.03,[at.x,.53,at.z],c.soil);greenery(k,at.x,.52,at.z,1.05,Math.round(x*3+y));
   };
   for(const [x,y] of [[2.2,.7],[8.8,.7],[13,.7],[18.7,.7],[23,.7],[29.6,.7],[.7,3],[.7,7.4],[.7,15],[.7,20.6]])planter(x,y);
   crate(4.4,.75,c.orange);crate(5.2,.7,c.teal,.8);crate(15,.75,c.violet);crate(15.9,.7,c.amber,.8);crate(26,.75,c.teal);crate(27,.7,c.coral,.85);
@@ -116,6 +128,7 @@ export function roomShell(id:RoomId,[left,top,right,bottom]:[number,number,numbe
       run=[];
     }
   }
+  decorate(k,id,[left,top,right,bottom]);
   return k;
 }
 
@@ -129,6 +142,7 @@ function wall(k:Kit,run:[number,number][],side:Side,accent:number,glow:number){
   const height=side.tall?TALL:LOW;
   // Turning +90° about Y maps local +X to world -Z, so a vertical run is offset the other way.
   k.at(center.x+(vertical?0:shift),0,center.z+(vertical?shift:0),side.turn,()=>{
+    k.pool('shadow',length+1,1.9,0,0);
     k.box([length+.06,.12,THICK+.08],[0,0,0],c.steelDark,{round:.02}).box([length,height-.18,THICK],[0,.1,0],side.tall?c.wall:c.wallShade,{round:.02})
       .box([length+.05,.12,THICK+.07],[0,height-.1,0],accent,{round:.03});
     if(side.tall)dressing(k,length,accent,glow);
@@ -146,17 +160,8 @@ function wall(k:Kit,run:[number,number][],side:Side,accent:number,glow:number){
   }
 }
 
-/** Wall panels on the tall walls. They stay within 0.25 m of the wall. */
+/** Skirting and a light strip that washes down the wall. Each room hangs its own pieces in decor.ts. */
 function dressing(k:Kit,length:number,accent:number,glow:number){
-  const bays=Math.max(2,Math.round(length/2.8)),bay=length/bays;
   k.box([length-.3,.5,.05],[0,.14,.11],accent,{round:.02}).box([length-.5,.06,.08],[0,2.98,.13],glow,{surface:'glow',round:0});
-  for(let i=0;i<bays;i++){
-    const x=-length/2+bay*(i+.5);
-    if(i%2===0)k.box([bay*.66,1.25,.08],[x,1.35,.12],c.dark,{round:.03}).screen(bay*.66-.14,1.11,[x,1.975,.168],glow,i%4?'blueprint':'code');
-    else{
-      k.box([bay*.6,.07,.26],[x,1.5,.2],c.wood,{round:.02}).box([bay*.6,.07,.26],[x,2.2,.2],c.wood,{round:.02});
-      [c.coral,c.cream,c.teal,c.amber,c.lilac].forEach((hex,n)=>k.box([.1,.36+n%2*.08,.16],[x-.45+n*.13,1.57,.2],hex,{round:.01}));
-      k.tube(.1,.08,.16,[x+.45,1.57,.21],c.cream,{sides:12}).ball(.15,[x+.45,1.84,.21],c.leaf).box([.4,.3,.05],[x-.2,2.27,.2],accent,{round:.02}).ball(.12,[x+.4,2.39,.2],c.amber);
-    }
-  }
+  k.wash(length*1.1,2.6,[0,2.85,.105],glow);
 }

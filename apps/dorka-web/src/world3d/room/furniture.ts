@@ -5,7 +5,7 @@ import {color as c} from './palette.ts';
 export type Moving={build:(kit:Kit)=>void;at:[number,number,number];parent?:number;pose:(part:{rotation:{x:number;y:number;z:number};position:{y:number}},time:number,level:number)=>void};
 type Piece={build:(kit:Kit,glow:number)=>void;moving?:(glow:number)=>Moving[]};
 
-function plant(k:Kit,x:number,y:number,z:number,size:number){
+export function plant(k:Kit,x:number,y:number,z:number,size:number){
   k.at(x,y,z,x*7+z,()=>{
     for(let i=0;i<6;i++){
       const a=i*1.05,r=size*.32;
@@ -13,6 +13,18 @@ function plant(k:Kit,x:number,y:number,z:number,size:number){
     }
     k.ball(size*.34,[0,size*.95,0],c.leafLight,{squash:.85,detail:1});
   });
+}
+/** Broad-leaved pot plant. `kind` picks the silhouette. */
+export function greenery(k:Kit,x:number,y:number,z:number,size:number,kind=0){
+  const tones=[c.leaf,c.leafLight,c.leafDark];
+  if(kind%3===2){plant(k,x,y,z,size*.8);return;}
+  const tall=kind%3===1,count=tall?11:14;
+  for(let i=0;i<count;i++){
+    const turn=i*2.4+x,ring=i/count;
+    if(tall)k.leaf(size*(1.5-ring*.5),size*.2,[x,y,z],turn,1.45-ring*.55,tones[i%3]);
+    else k.leaf(size*(.75+ring*.45),size*.5,[x,y+size*(.75-ring*.6),z],turn,1.05-ring*.6,tones[i%3]);
+  }
+  if(!tall)k.tube(.03,.04,size*.75,[x,y,z],c.woodDark,{sides:6});
 }
 const mug=(k:Kit,x:number,y:number,z:number,hex:number)=>k.tube(.075,.065,.16,[x,y,z],hex,{sides:12});
 
@@ -152,4 +164,4 @@ export const furniture:Record<string,Piece>={
     },pose:(p,t,l)=>{p.position.y=1.15+Math.sin(t*1.7)*.12+l*.35;p.rotation.y=Math.sin(t*.5)*.6;p.rotation.z=Math.sin(t*1.1)*.05;}}
   ]}
 };
-export {plant};
+
