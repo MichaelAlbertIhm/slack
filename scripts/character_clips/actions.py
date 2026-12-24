@@ -265,29 +265,44 @@ def seated(t, swing=0.0):
     return p
 
 
-@clip("desk", 12.0, loose=0.0, enter="desk_in", exit="desk_out")
-def desk(t):
-    """Types, leans in to read, thinks with swinging feet, stretches, types on."""
-    think = curve(t, [(4.4, 0), (5.0, 1), (6.6, 1), (7.0, 0)], 12.0)
-    stretch = curve(t, [(7.3, 0), (8.0, 1), (8.6, 1), (9.2, 0)], 12.0)
+def at_desk(t, swing=0.25):
+    """Types, leans in to read, types on. From 4.7 to 9.3 s the hands are free."""
     typing = curve(t, [(0, 1), (2.8, 1), (3.1, 0), (9.4, 0), (9.65, 1), (11.99, 1)], 12.0)
     read = curve(t, [(2.9, 0), (3.3, 1), (4.2, 1), (4.7, 0)], 12.0)
     final = curve(t, [(11.0, 0), (11.12, 1), (11.3, 0)], 12.0)
-    p = seated(t, 0.25 + 0.75 * think - 0.25 * stretch)
+    p = seated(t, swing)
     breathe(p, t, 4.0, 0.8)
     scan = curve(t, [(0, -4), (0.9, 5), (1.7, -4), (2.6, 5), (3.2, -9), (3.7, 8), (4.3, -5), (5.0, 0), (9.2, 0), (9.9, 5), (10.7, -4), (11.4, 3)], 12.0)
-    nudge(p, "chest", (5 * read - 5 * think - 13 * stretch, 0.3 * scan + 6 * think, -4 * think))
-    nudge(p, "spine", (3 * read - 4 * think - 7 * stretch, 0, 0))
-    nudge(p, "head", (3 * read - 4 * think - 9 * stretch + 1.3 * wave(t, 0.5) * typing + 6 * final, scan + 12 * think, 9 * think - 3 * read + 5 * stretch))
+    nudge(p, "chest", (5 * read, 0.3 * scan, 0))
+    nudge(p, "spine", (3 * read, 0, 0))
+    nudge(p, "head", (3 * read + 1.3 * wave(t, 0.5) * typing + 6 * final, scan, -3 * read))
     for side, phase in (("left", 0.0), ("right", 0.5)):
         tap = max(0.0, wave(t, 0.25, phase)) * typing
         reach = curve(t, [(0, 0.02), (0.7, 0.09), (1.3, -0.04), (2.1, 0.06), (2.9, 0), (9.7, 0.08), (10.3, -0.04), (11.0, 0.08), (11.6, 0)], 12.0)
         nudge(p, f"hand.{side}", (reach if side == "left" else -reach, 0.10 * tap, 0))
         nudge(p, f"wrist.{side}", (0, 0, -22 * tap))
-        p[f"hand.{side}"] = gesture(p[f"hand.{side}"], (0.94, 0.36, 0.36), stretch, 0.30)
-        layer(p, stretch, **{f"elbow_{side}": (1, -0.6, -0.3), f"palm_{side}": -60.0})
-        nudge(p, f"shoulder.{side}", (0, 0, -14 * stretch))
     nudge(p, "hand.right", (0, 0.36 * final, 0))
+    return p
+
+
+def stretch_up(p, amount):
+    """Both arms up and out, chest open."""
+    for side, _ in SIDES:
+        p[f"hand.{side}"] = gesture(p[f"hand.{side}"], (0.94, 0.36, 0.36), amount, 0.30)
+        layer(p, amount, **{f"elbow_{side}": (1, -0.6, -0.3), f"palm_{side}": -60.0})
+        nudge(p, f"shoulder.{side}", (0, 0, -14 * amount))
+
+
+@clip("desk", 12.0, loose=0.0, enter="desk_in", exit="desk_out")
+def desk(t):
+    """Types, thinks with a hand at the chin and swinging feet, stretches, types on."""
+    think = curve(t, [(4.4, 0), (5.0, 1), (6.6, 1), (7.0, 0)], 12.0)
+    stretch = curve(t, [(7.3, 0), (8.0, 1), (8.6, 1), (9.2, 0)], 12.0)
+    p = at_desk(t, 0.25 + 0.75 * think - 0.25 * stretch)
+    nudge(p, "chest", (-5 * think - 13 * stretch, 6 * think, -4 * think))
+    nudge(p, "spine", (-4 * think - 7 * stretch, 0, 0))
+    nudge(p, "head", (-4 * think - 9 * stretch, 12 * think, 9 * think + 5 * stretch))
+    stretch_up(p, stretch)
     layer(p, think, hand_right=(-0.44, 0.24, 0.70), elbow_right=(0.6, -1, -0.1), wrist_right=(0, 0, -25), palm_right=-50.0)
     return p
 
@@ -348,31 +363,41 @@ def hop_off(t, sitting):
     return p
 
 
-@clip("rest", 12.0, loose=0.0, enter="rest_in", exit="rest_out")
-def rest(t):
-    """Back on the sofa with the legs out: looks around, kicks, stretches, nods along."""
-    kick = curve(t, [(0.2, 0), (0.8, 1), (3.6, 1), (4.2, 0), (9.6, 0), (10.0, 0.7), (11.4, 0.7), (11.9, 0)], 12.0)
-    stretch = curve(t, [(6.0, 0), (6.8, 1), (7.6, 1), (8.3, 0)], 12.0)
-    look = curve(t, [(0.6, 0), (1.1, 24), (2.4, 21), (2.9, -20), (4.4, -23), (5.0, 0), (8.6, 0), (9.0, 13), (11.0, 12), (11.6, 0)], 12.0)
-    nod = curve(t, [(9.5, 0), (9.7, 1), (9.95, 0), (10.15, 0.8), (10.4, 0)], 12.0)
+def on_sofa(t, kick=0.0):
+    """Leaning back with the legs out on the seat, hands beside them."""
     p = stand()
     breathe(p, t, 4.0, 1.2)
     nudge(p, "move", (0, 0.14, 0.12))
     p["hips"] = (-12, 0, 0)
-    p["spine"] = (-3 - 3 * stretch, 0, 0)
-    nudge(p, "chest", (4 - 7 * stretch, 0.25 * look, 0))
-    nudge(p, "head", (6 - 8 * stretch + 9 * nod, look, 0.25 * look + 6 * stretch))
+    p["spine"] = (-3, 0, 0)
+    nudge(p, "chest", (4, 0, 0))
+    nudge(p, "head", (2, 0, 0))
     for side, phase in (("left", 0.0), ("right", 0.5)):
         swing = wave(t, 0.8, phase) * kick
-        p[f"foot.{side}"] = (0.06, 1.03 + 0.07 * swing + 0.05 * stretch, 1.05 - 0.02 * abs(swing))
-        p[f"pitch.{side}"] = -58.0 - 7 * swing + 24 * stretch
+        p[f"foot.{side}"] = (0.06, 1.03 + 0.07 * swing, 1.05 - 0.02 * abs(swing))
+        p[f"pitch.{side}"] = -58.0 - 7 * swing
         p[f"toe.{side}"] = 14.0
         p[f"knee.{side}"] = (1, -0.2, 0)
-        rested = (0.12, -0.80, 0.42)
-        p[f"hand.{side}"] = gesture(rested, (0.94, 0.36, 0.36), stretch, 0.30)
-        p[f"elbow.{side}"] = blend((1, 0, -0.8), (1, -0.6, -0.3), stretch)
-        p[f"palm.{side}"] = -60.0 * stretch
-        nudge(p, f"shoulder.{side}", (0, 0, -14 * stretch))
+        p[f"hand.{side}"] = (0.16, -0.78, 0.40)
+        p[f"elbow.{side}"] = (1, 0, -0.8)
+    return p
+
+
+@clip("rest", 12.0, loose=0.0, enter="rest_in", exit="rest_out")
+def rest(t):
+    """Looks around, kicks, stretches, nods along."""
+    kick = curve(t, [(0.2, 0), (0.8, 1), (3.6, 1), (4.2, 0), (9.6, 0), (10.0, 0.7), (11.4, 0.7), (11.9, 0)], 12.0)
+    stretch = curve(t, [(6.0, 0), (6.8, 1), (7.6, 1), (8.3, 0)], 12.0)
+    look = curve(t, [(0.6, 0), (1.1, 24), (2.4, 21), (2.9, -20), (4.4, -23), (5.0, 0), (8.6, 0), (9.0, 13), (11.0, 12), (11.6, 0)], 12.0)
+    nod = curve(t, [(9.5, 0), (9.7, 1), (9.95, 0), (10.15, 0.8), (10.4, 0)], 12.0)
+    p = on_sofa(t, kick)
+    nudge(p, "spine", (-3 * stretch, 0, 0))
+    nudge(p, "chest", (-7 * stretch, 0.25 * look, 0))
+    nudge(p, "head", (-8 * stretch + 9 * nod, look, 0.25 * look + 6 * stretch))
+    stretch_up(p, stretch)
+    for side, _ in SIDES:
+        nudge(p, f"foot.{side}", (0, 0.05 * stretch, 0))
+        p[f"pitch.{side}"] += 24 * stretch
     return p
 
 
@@ -403,6 +428,38 @@ def talk(t):
     lean(p, curve(t, [(0, 0.2), (0.6, 0.9), (2.2, 0.8), (2.9, -0.9), (4.6, -0.8), (5.3, 0), (7.4, 0)], 8.0))
     beats, reach = explain(p, t)
     nudge(p, "move", (0, -0.03 * beats, 0.02 * reach))
+    return p
+
+
+@clip("listen", 8.0, enter="chat_in", exit="chat_out")
+def listen(t):
+    """At the table while somebody else talks: nods, tilts the head, leans in."""
+    p = seated(t, 0.35)
+    breathe(p, t, 4.0, 1.0)
+    close = curve(t, [(2.6, 0), (3.3, 1), (5.4, 1), (6.2, 0)], 8.0)
+    tilt = curve(t, [(0.2, 0), (0.9, 1), (2.5, 1), (3.2, -0.7), (5.6, -0.7), (6.3, 0)], 8.0)
+    nods = sum(k * curve(t, [(at - 0.16, 0), (at, 1), (at + 0.22, 0)], 8.0) for at, k in ((1.3, 1), (1.75, 0.7), (4.4, 1), (6.7, 0.8), (7.15, 0.6)))
+    nudge(p, "chest", (-7 + 7 * close, 0, 0))
+    nudge(p, "head", (8 * nods + 2 - 5 * close, 6 * tilt, 8 * tilt))
+    p["hand.left"], p["hand.right"] = (-0.22, -0.26, 0.86), (-0.30, -0.20, 0.96)  # folded on the table
+    return p
+
+
+@clip("greet", 2.0, loop=False)
+def greet(t):
+    """A quick wave to somebody passing by."""
+    p = idle(0.0)
+    k = curve(t, [(0.08, 0), (0.40, 1), (1.45, 1), (1.85, 0)])
+    side_wave = wave(t, 0.36) * curve(t, [(0.35, 0), (0.5, 1), (1.35, 1), (1.5, 0)])
+    p["hand.right"] = gesture(p["hand.right"], (0.88 + 0.12 * side_wave, 0.30, 0.48), k, 0.3)
+    layer(p, k, elbow_right=(1, -0.5, -0.3), palm_right=-80.0)
+    nudge(p, "wrist.right", (0, 0, 16 * wave(t, 0.36, 0.15) * k))
+    nudge(p, "chest", (-3 * k, 0, 5 * k))
+    nudge(p, "head", (-4 * k, 0, -9 * k))
+    up = curve(t, [(0.15, 0), (0.40, 1), (0.62, 0)])
+    nudge(p, "move", (0, 0.03 * up, 0))
+    for side, _ in SIDES:
+        p[f"pitch.{side}"] += 10 * up
     return p
 
 
