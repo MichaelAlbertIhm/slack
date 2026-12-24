@@ -212,3 +212,10 @@ test('sofa seats are entered and left only from the front',()=>{
  ask('lounge');run(nav,120,check);assert.equal(nav.actors.filter(a=>a.seated&&a.zone==='lounge').length,3);
  ask('review');run(nav,120,check);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.ok(used>=6);
 });
+test('standing up inside a room leads to a place nearby',()=>{
+ for(const id of zones.filter(z=>seats.some(s=>s.room===z))){
+  const nav=new Navigation();nav.sync('room',[{id:'kai',zone:id,seat:true}]);run(nav,120);const a=nav.actors[0],from=a.cell;assert.ok(a.seated);
+  nav.sync('room',[{id:'kai',zone:id}]);const steps=nav.path(from,a.goal,new Set()).length;
+  assert.ok(steps<=8,`${id}: ${steps} steps`);assert.equal(steps,Math.min(...nav.standing.get(id).map(c=>nav.path(from,c,new Set()).length)),id);run(nav,20);assert.equal(a.cell,a.goal);
+ }
+});

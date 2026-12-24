@@ -79,9 +79,13 @@ export class Navigation{
       .filter(r=>r.count<ROOM_CAPACITY)
       .sort((a,b)=>Number(a.id!==zone)-Number(b.id!==zone)||a.count-b.count);
     const hash=new TextEncoder().encode(id).reduce((h,b)=>BigInt.asUintN(64,h*31n+BigInt(b)),0n);
-    for(const {cells} of rooms){
+    const here=this.roomOf(actor.next)?.id;
+    for(const {id:room,cells} of rooms){
       const offset=Number(hash%BigInt(cells.length));
-      const goal=[...cells.slice(offset),...cells.slice(0,offset)].find(c=>[...used].every(g=>this.distance(c,g)>=2));
+      // Whoever is already in the room takes the nearest place; arrivals spread out by their id.
+      const steps=(c:number)=>this.path(actor.next,c,new Set())?.length??Infinity;
+      const order=room===here?cells.map(c=>({c,far:steps(c)})).sort((a,b)=>a.far-b.far||a.c-b.c).map(x=>x.c):[...cells.slice(offset),...cells.slice(0,offset)];
+      const goal=order.find(c=>[...used].every(g=>this.distance(c,g)>=2));
       if(goal!==undefined){this.send(actor,goal);actor.zone=zone;return;}
     }
   }
