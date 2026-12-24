@@ -9,7 +9,7 @@ from hair import Scalp, add_hair
 from model import Character, SKIN
 from paint import mix
 
-SKINTONE, HAIR, TIP = '#ffd4b4', '#ebe0ea', '#b09abf'
+SKINTONE, HAIR, TIP = '#ffd4b4', '#f2e9ea', '#bfaebf'
 LAVENDER, LAVENDER_DEEP, CREAM, CHAR, TIGHTS, NAVY = '#b79ad0', '#9878b6', '#fff0dc', '#4c4350', '#7a5648', '#2f3358'
 
 
@@ -41,7 +41,7 @@ def hair(c):
         locks.append(s.lock(a, e, width, .034, lift=.014 + .10 * kick, puff=.024, flick=kick, start=part, swirl=-.08, begin=-.10))
     for a, e, width in ((46, -2, .050), (62, -34, .058), (80, -58, .062)):
         locks.append(s.lock(a, e, width, .030, lift=.014, puff=.018, flick=.018, start=part, swirl=.05, begin=-.12))
-    add_hair(c, locks, lambda f: mix(HAIR, TIP, np.clip(np.maximum((f.s - .35) / .65, (.30 - f.a) / .40), 0, 1) * .85))
+    add_hair(c, locks, lambda f: mix(HAIR, TIP, np.clip(np.maximum((f.s - .50) / .50, (.18 - f.a) / .40), 0, 1) * .80))
 
 
 def build():
