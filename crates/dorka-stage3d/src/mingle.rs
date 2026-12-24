@@ -4,7 +4,7 @@ use crate::{face::Seeded, stage::Placement};
 use std::collections::HashMap;
 
 /// Seconds that one person speaks at a table.
-const TURN: (f32, f32) = (6., 10.);
+const TURN: (f32, f32) = (11., 14.);
 /// How near somebody has to pass, and the seconds of a wave and between two of them.
 const REACH: f32 = 3.4;
 const WAVE: f32 = 1.8;
@@ -12,6 +12,9 @@ const REST: f32 = 25.;
 /// The same for applause.
 const CLAP_REACH: f32 = 6.;
 const CLAP: f32 = 2.4;
+
+/// Seconds from one cup of coffee to the next, and for one.
+const COFFEE: (f32, f32) = (47., 12.);
 
 /// A wave or applause.
 struct Sign {
@@ -45,12 +48,13 @@ impl Default for Mingle {
 }
 impl Mingle {
     /// Gives the cast its clips and points to look at for this moment.
-    /// `cheering` tells who celebrates.
+    /// `cheering` tells who celebrates, and `mug` whose model has a mug.
     pub fn update(
         &mut self,
         seconds: f32,
         cast: &mut [Placement],
         cheering: impl Fn(&str) -> bool,
+        mug: impl Fn(&str) -> bool,
     ) {
         self.clock += seconds;
         let now = self.clock;
@@ -115,6 +119,12 @@ impl Mingle {
                 p.look = seen
                     .find(|(id, ..)| *id == sign.to)
                     .map(|(_, x, z)| (*x, *z));
+            } else if p.clip != "inspect" && mug(&p.character) {
+                // Everyone at a different time.
+                let phase = Seeded::new(&p.id).next() * COFFEE.0;
+                if (now + phase) % COFFEE.0 < COFFEE.1 {
+                    p.clip = "drink";
+                }
             }
         }
     }

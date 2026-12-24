@@ -102,6 +102,10 @@ impl Library {
     pub fn height(&self, character: &str) -> Option<f32> {
         self.models.get(character).map(|m| m.height)
     }
+    fn has_prop(&self, character: &str, prop: &str) -> bool {
+        let has = |m: &Arc<Model>| m.meshes.iter().any(|m| m.prop.as_deref() == Some(prop));
+        self.models.get(character).is_some_and(has)
+    }
     /// Characters that have a 3D model.
     pub fn characters(&self) -> impl Iterator<Item = &str> {
         self.models.keys().map(String::as_str)
@@ -243,7 +247,8 @@ impl Stage {
             self.effects.clear();
         } else {
             let cheering = |id: &str| self.actors.get(id).is_some_and(Actor::cheering);
-            self.mingle.update(seconds, &mut cast, cheering);
+            let mug = |character: &str| self.library.has_prop(character, "mug");
+            self.mingle.update(seconds, &mut cast, cheering, mug);
             let events = self.effects.update(seconds, placements, cheering);
             self.moving.react(&events);
         }

@@ -273,7 +273,7 @@ fn people_take_turns_to_talk_and_wave_once_to_a_passer_by() {
     let (mut spoke, mut waved) = (HashSet::new(), 0);
     for _ in 0..200 {
         let mut cast = table.to_vec();
-        mingle.update(0.1, &mut cast, |_| false);
+        mingle.update(0.1, &mut cast, |_| false, |_| false);
         let mut clips = [cast[0].clip, cast[1].clip];
         let speaker = clips.iter().position(|c| *c == "chat").unwrap();
         assert_eq!(cast[1 - speaker].look, Some((speaker as f32, 0.)));
@@ -289,10 +289,19 @@ fn people_take_turns_to_talk_and_wave_once_to_a_passer_by() {
     let mut claps = 0;
     for _ in 0..60 {
         let mut cast = table.to_vec();
-        mingle.update(0.1, &mut cast, |id| id == "a");
+        mingle.update(0.1, &mut cast, |id| id == "a", |_| false);
         claps += (cast[2].clip == "clap") as usize;
     }
     assert!((22..=26).contains(&claps), "{claps}");
+    // Coffee is for those with nothing to do and a mug.
+    let mut cups = 0;
+    for _ in 0..470 {
+        let mut cast = vec![person("c", "idle", 2., 0.), person("e", "blocked", 1., 0.)];
+        mingle.update(0.1, &mut cast, |_| false, |_| true);
+        cups += (cast[0].clip == "drink") as usize;
+        assert_eq!(cast[1].clip, "blocked");
+    }
+    assert!((115..=125).contains(&cups), "{cups}");
 }
 
 #[test]
