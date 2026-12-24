@@ -23,6 +23,13 @@ try{
     const url=await page.evaluate(key=>window.bake[key](),name);
     writeFileSync(out+name+'.png',Buffer.from(url.split(',')[1],'base64'));
   }
+  const alarms={};
+  for(const id of await page.evaluate(()=>window.bake.rooms)){
+    const {picture,...place}=await page.evaluate(id=>window.bake.alarm(id),id);
+    alarms[id]=place;
+    writeFileSync(out+`alarm-${id}.png`,Buffer.from(picture.split(',')[1],'base64'));
+  }
+  writeFileSync(out+'alarms.json',JSON.stringify(alarms,null,1)+'\n');
   writeFileSync(out+'moving.json',await page.evaluate(()=>window.bake.moving()));
   writeFileSync(out+'world.json',JSON.stringify(world,null,1)+'\n');
 }finally{await browser.close();await server.close();}

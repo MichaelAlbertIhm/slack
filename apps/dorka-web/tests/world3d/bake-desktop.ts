@@ -71,6 +71,27 @@ function deck(){
   for(let i=0;i<color.length;i+=4)color[i+3]=mask[i];
   return png(width,height,color);
 }
+/** The room with its lights in the alarm colour: only what differs from the deck picture, cut out. The app fades it in. */
+function alarm(id:string){
+  const index=roomRects.findIndex(r=>r.id===id),level=(scene.getObjectByName('room:glow') as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>).material.uniforms.uAlarm.value as number[];
+  for(const mesh of meshes)mesh.visible=mesh!==backdrop;
+  const lit=(value:number)=>{level[index]=value;return draw(width,height,true,SPACE,renderer=>{
+    renderer.toneMapping=THREE.NeutralToneMapping;
+    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+  });};
+  const red=lit(1),calm=lit(0);
+  let [l,t,r,b]=[width,height,0,0];
+  for(let i=0;i<red.length;i+=4){
+    const change=Math.max(...[0,1,2].map(n=>Math.abs(red[i+n]-calm[i+n])));
+    red[i+3]=Math.min(255,Math.max(0,change-2)*40);
+    if(!red[i+3]){red[i]=red[i+1]=red[i+2]=0;continue;}
+    const x=i/4%width,y=height-1-Math.floor(i/4/width);
+    l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1);
+  }
+  const w=r-l,h=b-t,cut=new Uint8Array(w*h*4);
+  for(let y=0;y<h;y++){const from=((height-b+y)*width+l)*4;cut.set(red.subarray(from,from+w*4),y*w*4);}
+  return {left:l/ppm,top:t/ppm,width:w/ppm,height:h/ppm,picture:png(w,h,cut)};
+}
 /** Distance toward the viewer, 16 bits in red and green. 0 is empty space. */
 function depth(){
   const w=width/2,h=height/2;
@@ -150,4 +171,4 @@ function moving(){
   }
   return JSON.stringify({parts,lights,screens})+'\n';
 }
-Object.assign(window,{bake:{deck,depth,space,moving}});
+Object.assign(window,{bake:{deck,depth,space,moving,alarm,rooms:roomRects.map(r=>r.id)}});

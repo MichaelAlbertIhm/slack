@@ -55,7 +55,13 @@ impl Picture {
         for level in 0..levels {
             if level > 0 {
                 let (w, h) = image.dimensions();
-                image = image::imageops::thumbnail(&image, w / 2, h / 2);
+                image = image::imageops::thumbnail(&weighted(image), w / 2, h / 2);
+                for p in image.pixels_mut().filter(|p| p.0[3] > 0) {
+                    let alpha = u32::from(p.0[3]);
+                    for v in &mut p.0[..3] {
+                        *v = (u32::from(*v) * 255 / alpha).min(255) as u8;
+                    }
+                }
             }
             out.push(image.clone());
         }
@@ -67,6 +73,16 @@ impl Picture {
         self.0.iter().rev().find(wide).unwrap_or(&self.0[0]).clone()
     }
 }
+/// Colours times their opacity, so that clear pixels do not darken the edges of a smaller copy.
+fn weighted(mut image: image::RgbaImage) -> image::RgbaImage {
+    for p in image.pixels_mut().filter(|p| p.0[3] < 255) {
+        let alpha = u32::from(p.0[3]);
+        for v in &mut p.0[..3] {
+            *v = (u32::from(*v) * alpha / 255) as u8;
+        }
+    }
+    image
+}
 fn drawn(picture: Drawn) -> Option<Arc<RenderImage>> {
     let (width, height) = (picture.width as u32, picture.height as u32);
     image::RgbaImage::from_raw(width, height, picture.pixels).map(render_image)
@@ -75,8 +91,36 @@ fn render_image(image: image::RgbaImage) -> Arc<RenderImage> {
     Arc::new(RenderImage::new(vec![image::Frame::new(image)]))
 }
 
+/// A room with its lights in the alarm colour, to fade in over the deck picture.
+struct Alarm {
+    room: String,
+    /// Metres from the top left of the deck picture.
+    left: f32,
+    top: f32,
+    width: f32,
+    height: f32,
+    picture: Picture,
+}
+fn alarms(folder: &Path) -> anyhow::Result<Vec<Alarm>> {
+    let list = std::fs::read(folder.join("alarms.json"))?;
+    let list: HashMap<String, HashMap<String, f32>> = serde_json::from_slice(&list)?;
+    let read = |(room, place): (String, HashMap<String, f32>)| {
+        let metres = |key: &str| place.get(key).copied().unwrap_or_default();
+        Ok(Alarm {
+            left: metres("left"),
+            top: metres("top"),
+            width: metres("width"),
+            height: metres("height"),
+            picture: Picture::load(&folder.join(format!("alarm-{room}.png")), 3)?,
+            room,
+        })
+    };
+    list.into_iter().map(read).collect()
+}
+
 struct Loaded {
     deck: Picture,
+    alarms: Vec<Alarm>,
     space: Arc<RenderImage>,
     /// Metres across and down the deck picture.
     size: (f32, f32),
@@ -121,6 +165,7 @@ fn load(assets: &Path) -> anyhow::Result<Loaded> {
     let space = Picture::load(&folder.join("space.png"), 1)?.at(0.);
     Ok(Loaded {
         deck,
+        alarms: alarms(&folder)?,
         space,
         size: world.size(),
         middle: ((left + right) / 2., (top + bottom) / 2.),
@@ -163,6 +208,10 @@ pub struct Workroom3d {
     error: Option<String>,
     tiles: Vec<Shown>,
     motes: Vec<Mote>,
+    /// How red the lights of a room are because someone in it is stuck, 0 to 1.
+    alarms: HashMap<String, f32>,
+    /// Seconds of the slow pulse of these lights.
+    beat: f32,
     /// Pan and zoom that the view is on its way to, and the time of the last step.
     glide: Option<((f32, f32), f32, Instant)>,
     /// Images already replaced. They must be freed from the GPU by the window.
@@ -408,6 +457,7 @@ impl Desktop {
             return None;
         }
         self.advance_navigation();
+        self.raise_alarms();
         let cast = self.placements();
         let world = &mut self.world3d;
         let still = self.reduced_motion || !self.online;
@@ -437,6 +487,35 @@ impl Desktop {
             rest,
         };
         Some((stage, seconds, cast, shot))
+    }
+
+    /// Someone who is stuck turns the lights of the room red until it is solved.
+    fn raise_alarms(&mut self) {
+        let tasks = self.tasks();
+        let members = self.room.as_ref().map(|r| array(r, "members"));
+        let stuck: HashSet<&str> = members
+            .iter()
+            .flatten()
+            .filter_map(|member| {
+                let id = text(member, "participant_id");
+                let role = text(&member["profile"], "role");
+                let state = worker_status::status(&tasks, &id, &role, self.online);
+                let actor = self.navigation.actors.iter().find(|a| a.id == id)?;
+                (state.clip == "blocked").then(|| self.navigation.whereabouts(actor))?
+            })
+            .collect();
+        let world = &mut self.world3d;
+        let seconds = world.last.map_or(1., |t| t.elapsed().as_secs_f32());
+        let share = if self.reduced_motion {
+            1.
+        } else {
+            1. - (-seconds * 3.).exp()
+        };
+        world.beat = (world.beat + seconds) % 1000.;
+        for alarm in world.loaded.iter().flat_map(|l| &l.alarms) {
+            let level = world.alarms.entry(alarm.room.clone()).or_default();
+            *level += (f32::from(u8::from(stuck.contains(alarm.room.as_str()))) - *level) * share;
+        }
     }
 
     fn placements(&mut self) -> Vec<Placement> {
@@ -730,6 +809,22 @@ impl Desktop {
                 deck_w,
                 deck_h,
             ));
+        // Slowly pulsing, so that the room is found from the overview.
+        let beat = if self.reduced_motion {
+            0.8
+        } else {
+            0.55 + 0.4 * (world.beat * 2.6).sin()
+        };
+        for alarm in &loaded.alarms {
+            let level = world.alarms.get(&alarm.room).copied().unwrap_or_default();
+            if level > 0.01 {
+                let (width, height) = (alarm.width * camera.scale, alarm.height * camera.scale);
+                let image = alarm.picture.at(width * window.scale_factor());
+                let left = camera.left + alarm.left * camera.scale;
+                let top = camera.top + alarm.top * camera.scale;
+                stage = stage.child(place(image, left, top, width, height).opacity(level * beat));
+            }
+        }
         for tile in &world.tiles {
             stage = stage.child(place(
                 tile.image.clone(),

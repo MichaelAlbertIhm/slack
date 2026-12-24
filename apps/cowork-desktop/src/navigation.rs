@@ -573,6 +573,11 @@ impl Navigation {
         }
     }
 
+    /// The room that a worker stands in.
+    pub fn whereabouts(&self, a: &Actor) -> Option<&str> {
+        self.room_of(a.cell).map(|i| self.rooms[i].0.as_str())
+    }
+
     /// Metres on the floor, with the grid centre as the origin.
     pub fn ground(&self, a: &Actor) -> (f32, f32) {
         // From the middle of the last step to the middle of the next one, bent over the cell
