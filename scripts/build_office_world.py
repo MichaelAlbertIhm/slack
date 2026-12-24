@@ -26,11 +26,12 @@ ROOMS = [
 ]
 
 # Cells with a chair: (column, row, side the worker faces). Navigation enters them only to sit down.
+# They fill in this order: neighbours at a table come last, because their heads overlap on screen.
 SEATS = {
     'development': [(4, 3, 'S'), (7, 3, 'S'), (5, 5, 'S'), (6, 5, 'S')],
     'research': [(14, 3, 'S'), (14, 6, 'S')],
-    'review': [(25, 4, 'S'), (26, 4, 'S'), (24, 5, 'E')],
-    'meeting': [(5, 15, 'E'), (7, 14, 'S'), (5, 16, 'E'), (5, 17, 'E')],
+    'review': [(25, 4, 'S'), (24, 5, 'E'), (26, 4, 'S')],
+    'meeting': [(5, 15, 'E'), (7, 14, 'S'), (5, 17, 'E'), (5, 16, 'E')],
     'lounge': [(15, 16, 'S'), (16, 16, 'S'), (17, 16, 'S'), (13, 13, 'N')],
     'operations': [(24, 13, 'S'), (27, 13, 'S')],
 }
