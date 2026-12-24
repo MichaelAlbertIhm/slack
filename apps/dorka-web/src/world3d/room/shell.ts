@@ -171,6 +171,16 @@ function cargo(k:Kit){
     .tube(.5,.5,.02,[table.x,.89,table.z],c.cyan,{surface:'glow',sides:28}).pool('light',3.4,3.4,table.x,table.z,0x7ff0e6);
 }
 
+/** Floor signs, drawn like the letters on the walls. */
+const icons:Record<RoomId,string[]>={
+  development:['..#...#..','.#...#.#.','#....#..#','.#..#..#.','..#.#.#..'],
+  research:['..###..','..#.#..','..#.#..','.#...#.','.#####.','#######','#######'],
+  review:['......##','.....##.','##..##..','.####...','..##....'],
+  meeting:['.#######.','#########','##.#.#.##','#########','.#######.','..##.....','..#......'],
+  lounge:['.#..#...','..#..#..','######..','######.#','########','######..','.####...'],
+  operations:['...#...','.#####.','.##.##.','##...##','.##.##.','.#####.','...#...']
+};
+
 type Side={cells:[number,number][];turn:number;far:boolean;tall:boolean};
 
 /** Floor and partitions of one room. Far walls carry glass; near walls stay low so workers show. */
@@ -192,6 +202,13 @@ export function roomShell(id:RoomId,[left,top,right,bottom]:[number,number,numbe
       const a=Math.max(z0,-h+i*CELL/3),b=Math.min(z1,-h+(i+1)*CELL/3);
       if(b-a>.1)tile(x0,x1,a,b,(x*3+y*5+i)%4?theme.floor:theme.floorAlt,.025);
     }else tile(x0,x1,z0,z1,(x+y)%2?theme.floor:theme.floorAlt);
+  }
+  // A sign on the floor of every doorway shows what the room is for.
+  const openings=officeMap.doors.map(cell=>[cell%columns,Math.floor(cell/columns)]).filter(([x,y])=>x>=left&&x<=right&&y>=top&&y<=bottom);
+  for(const [x,y] of openings){
+    // Doorways are two cells wide; the sign sits on their middle, drawn once.
+    const next=openings.find(([a,b])=>(a===x+1&&b===y)||(a===x&&b===y+1));
+    if(next){const at=gridToWorld((x+next[0])/2,(y+next[1])/2);k.icon(icons[id],at.x,at.z,1.5,c.cream);}
   }
   const middle=gridToWorld((left+right)/2,(top+bottom)/2);
   k.pool('light',(right-left)*CELL*1.15,(bottom-top)*CELL*1.15,middle.x,middle.z,theme.light);
