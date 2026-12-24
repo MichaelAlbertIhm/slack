@@ -44,6 +44,20 @@ test('missing optional clips use their fallback, then idle',()=>{
   assert.equal(resolveClip('inspect',has),'idle');
   assert.equal(resolveClip('nap',has),'idle');
 });
+test('a success at a desk is celebrated on the chair, elsewhere on the floor',()=>{
+  const clips=set(),named=(name,like,info)=>{const clip=clips.get(like).clip.clone();clip.name=name;clips.set(name,{clip,info});};
+  named('desk','work',{loop:true,exit:'desk_out'});named('desk_out','success',{loop:false});named('cheer','success',{loop:false});
+  const shown=(from,has=true)=>{
+    const kept=new Map(clips);
+    if(!has)kept.delete('cheer');
+    const animator=new Animator(clipScene(),kept);
+    animator.play(from);animator.update(0.1);animator.play('success');animator.update(0.1);
+    return [animator.current,animator.layers.at(-1).action.getClip().name];
+  };
+  assert.deepEqual(shown('desk'),['success','cheer']);
+  assert.deepEqual(shown('idle'),['success','success']);
+  assert.deepEqual(shown('desk',false),['desk_out','desk_out']);
+});
 test('interrupted fades keep the weights at 1 and never jump the pose',()=>{
   const {scene,animator}=actor(),arm=scene.getObjectByName('leftUpperArm'),before=new THREE.Quaternion();
   animator.play('idle');animator.update(0);
@@ -338,4 +352,14 @@ test('a sign moves to the other side of the head rather than cover a neighbour',
   assert.equal(signSide(own,[at(1.1,2.9)],-1),-1);
   assert.equal(signSide(own,[at(1.1,2.9),at(-1.1,2.9)],1),1,'no better side');
   assert.equal(signSide(own,[at(1.1,9)],1),1,'far above');
+});
+
+test('a leap peaks where the hips are highest',()=>{
+  const clips=set(),clip=clips.get('success').clip.clone(),leap=new THREE.VectorKeyframeTrack('hips.position',[0,0.5,1],[0,0.6,0, 0,1.1,0, 0,0.6,0]);
+  clip.tracks=[...clip.tracks.filter(t=>t.name!=='hips.position'),leap];clip.duration=2;
+  clips.set('success',{clip,info:{loop:false}});
+  const animator=new Animator(clipScene(),clips);
+  animator.play('idle');animator.update(0.1);animator.play('success');
+  animator.update(0.4);assert.equal(animator.peaked,false);
+  animator.update(0.2);assert.equal(animator.peaked,true);
 });

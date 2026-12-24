@@ -10,6 +10,21 @@ type Layer={name:string;action:AnimationAction;info:ClipInfo;from:number};
 const FADE:Record<string,number>={walk:0.18,carry:0.18,success:0.14,blocked:0.32};
 /** Clips whose feet follow the ground speed. */
 const WALKS:readonly string[]=['walk','carry'];
+/** Chairs behind a table, where a jump on the floor is hardly seen. `cheer` is a success on such a chair that hops off at the end. */
+const CHEERED_ON:readonly string[]=['desk','chat','listen'];
+/** Seconds until the hips are highest: the top of a leap. */
+const tops=new WeakMap<AnimationClip,number>();
+function topOf(clip:AnimationClip){
+  let top=tops.get(clip);
+  if(top===undefined){
+    const track=clip.tracks.find(t=>t.name==='hips.position');
+    let highest=-Infinity;
+    top=0;
+    if(track)for(let i=0;i<track.times.length;i++)if(track.values[i*3+1]>highest+1e-3){highest=track.values[i*3+1];top=track.times[i];}
+    tops.set(clip,top);
+  }
+  return top;
+}
 const fadeTime=(from:string,to:string,linked=false)=>linked?0.12:FADE[to]??(WALKS.includes(from)?0.2:0.28);
 const smooth=(t:number)=>t*t*(3-2*t);
 
@@ -53,6 +68,11 @@ export class Animator {
     if(this.leaving)return CHAIR_CLIPS.some(name=>this.clips.get(name)?.info.exit===top.name)?1-passed:0;
     return CHAIR_CLIPS.some(name=>this.clips.get(name)?.info.enter===top.name)?passed:0;
   }
+  /** The clip on screen has reached its highest point. */
+  get peaked(){
+    const top=this.layers.at(-1);
+    return !!top&&top.action.time>=topOf(top.action.getClip());
+  }
   /** `cut` skips an exit clip, for a body that is already being moved. */
   play(name:string,cut=false){
     if(name===this.requested)return;
@@ -73,7 +93,7 @@ export class Animator {
       else{this.queue=[...this.queue.slice(0,-1),state];this.state=state;this.props=info.props??[];}
       return;
     }
-    if(!cut&&this.current===this.state&&this.optional(exit)){
+    if(!cut&&this.current===this.state&&this.optional(exit)&&this.played(state)===state){
       this.leaving=true;
       this.queue=next;
       const {props}=this;
@@ -117,6 +137,8 @@ export class Animator {
   }
 
   private optional(name:string|undefined){return !!name&&this.clips.has(name);}
+  /** The clip that shows a state, coming from the one on screen. */
+  private played(name:string){return name==='success'&&CHEERED_ON.includes(this.current)&&this.clips.has('cheer')?'cheer':name;}
   private advance([name,...rest]:string[],linked:boolean){
     const state=rest.at(-1)??name;
     this.leaving=false;
@@ -129,8 +151,7 @@ export class Animator {
   private show(name:string,immediate:boolean,linked=false){
     if(immediate||this.frozen){this.leaving=false;this.queue=[];this.state=name;}
     if(name===this.current)return;
-    const {clip,info}=this.clips.get(name)!;
-    const previous=this.current;
+    const {clip,info}=this.clips.get(this.played(name))!,previous=this.current;
     this.current=name;
     this.props=info.props??[];
     for(const layer of this.layers)layer.from=layer.action.getEffectiveWeight();

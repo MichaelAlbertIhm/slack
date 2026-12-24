@@ -81,6 +81,8 @@ The engine scales the hips' movement to each character's hip height, except on f
 
 A clip named `<clip>_<character id>`, such as `walk_pip`, replaces `<clip>` for that character. Its `clips.json` entry only needs the fields that differ. Keep `clips.glb` under 1,500 KiB. **[checked]**
 
+`cheer` is optional: a one-shot that starts seated at a desk, celebrates on top of the chair and ends in the first pose of `idle` on the floor. The engine shows it instead of `<exit>` and `success` for whoever succeeds from `desk`, `chat` or `listen`.
+
 When a state begins on screen its loop starts at the first frame, so put the readable part first. Only `idle`, and whatever plays when the view opens, start at a random phase.
 
 Clips that must meet furniture or a prop exactly go in `clips/<character id>.glb` with their entries in `clips/<character id>.json`, solved on that character's own joints and under plain names such as `desk`. They replace the shared clips of the same name and are played unscaled. Aim for 200 KB each.
