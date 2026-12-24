@@ -274,14 +274,15 @@ def inspect(t):
     nudge(p, "chest", (5 + 9 * find - 4 * look, 0.3 * around, 0))
     nudge(p, "head", (9 + 5 * find - 15 * look, read + around, 3 + 8 * find - 3 * look))
     nudge(p, "move", (0, -0.03 * find, -0.03 * find))
-    p["hand.left"] = (-0.12, -0.42 + 0.02 * wave(t, 2.5) + 0.12 * find, 0.68)
+    p["hand.left"] = (-0.12, -0.60 + 0.02 * wave(t, 2.5) + 0.10 * find, 0.76)
     p["elbow.left"] = (0.9, -0.8, -0.3)
-    p["palm.left"] = -100.0
+    p["palm.left"] = -96.0
+    p["wrist.left"] = (0, 0, 40)  # flat under the tablet, which tilts towards the face
     swipe = sum(curve(t, [(at - 0.25, 0), (at, 1), (at + 0.3, 0)], 10.0) for at in (0.95, 2.05, 3.1))
     tap = sum(curve(t, [(at - 0.12, 0), (at, 1), (at + 0.14, 0)], 10.0) for at in (4.3, 4.65, 8.95, 9.25))
-    p["hand.right"] = (-0.10 + 0.32 * swipe, -0.29 + 0.13 * swipe - 0.10 * tap + 0.14 * find, 0.74 - 0.05 * swipe)
-    p["elbow.right"] = (1, -0.6, -0.3)
-    p["wrist.right"] = (0, 20 * swipe, 6 + 16 * tap)
+    p["hand.right"] = (-0.10 + 0.30 * swipe, -0.12 + 0.02 * swipe - 0.03 * tap + 0.10 * find, 0.70 - 0.04 * swipe)
+    p["elbow.right"] = (1, -0.35, -0.3)
+    p["wrist.right"] = (0, 20 * swipe, -6 - 10 * tap)
     # The free hand shades the eyes for the look around.
     layer(p, look, hand_right=(0.30, -0.62, 0.52), wrist_right=(0, 0, 0))
     p["foot.left"] = (0.06, 0, 0.10)
@@ -371,7 +372,9 @@ def wait(t):
     p["move"] = (0, p["move"][1] + 0.07 * max(rock, 0), 0.07 * rock)
     lean(p, -curve(t, [(3.9, 0), (4.5, 1), (7.3, 1), (7.9, 0)], 8.0))
     for side, _ in SIDES:
-        p[f"hand.{side}"] = (-0.40, -0.52 + 0.05 * max(rock, 0), 0.74)
+        # One hand rests on the other, so that they do not merge.
+        over = side == "right"
+        p[f"hand.{side}"] = (-0.30 if over else -0.24, (-0.50 if over else -0.56) + 0.05 * max(rock, 0), 0.80 if over else 0.64)
         p[f"elbow.{side}"] = (1, -0.3, -0.5)
         p[f"pitch.{side}"] += 17 * max(rock, 0) - 9 * max(-rock, 0)
     tap = sum(curve(t, [(at - 0.16, 0), (at, 1), (at + 0.12, 0)], 8.0) for at in (4.9, 5.3, 5.7, 6.4, 6.8))

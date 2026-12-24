@@ -208,7 +208,8 @@ walks("yuna", roll=5, yaw=12, counter=9, bounce=0.045, bend=4, hunch=1, head=-6,
 @idles("yuna")
 def yuna(p, t):
     """Hands folded; tucks a lock of hair behind the ear."""
-    arms(p, 1.0, (-0.40, -0.54, 0.74), (1, -0.3, -0.5))
+    arms(p, 1.0, (-0.24, -0.58, 0.64), (1, -0.3, -0.5))
+    p["hand.right"] = (-0.30, -0.52, 0.80)
     k = span(t, 7.9, 10.4, 0.5)
     tuck = curve(t, [(8.5, 0), (9.2, 1), (9.7, 1), (10.2, 0)], IDLE)
     p["hand.left"] = gesture(p["hand.left"], (0.52 + 0.14 * tuck, 0.44, 0.66 - 0.34 * tuck), k, 0.15)
