@@ -58,9 +58,10 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
   Object.assign(key.shadow.camera,{left:-34,right:34,top:30,bottom:-30,near:1,far:90});
   key.shadow.bias=-.0006;key.shadow.normalBias=.04;
   group.add(key,key.target,new THREE.HemisphereLight(0xbcd4ff,0x3a3550,1.35));
+  // Lamps hang well above the workers: a close lamp washes out the colours of toon characters.
   const lamps=quality==='high'?roomRects.map(({id})=>{
-    const lamp=new THREE.PointLight(roomTheme[id].light,0,13,1.6),at=roomCenter(id);
-    lamp.position.set(at.x,4,at.z);
+    const lamp=new THREE.PointLight(roomTheme[id].light,0,17,1.6),at=roomCenter(id);
+    lamp.position.set(at.x,9,at.z);
     group.add(lamp);
     return lamp;
   }):[];
@@ -72,7 +73,7 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
   const galley=gridToWorld(15.5,15.5);
   const pose=()=>{
     for(const {node,part,room} of moving)part.pose(node,uniforms.uTime.value,still?0:level[room]);
-    lamps.forEach((lamp,i)=>{lamp.intensity=6+11*level[i];});
+    lamps.forEach((lamp,i)=>{lamp.intensity=5+8*level[i];});
   };
   pose();
 
