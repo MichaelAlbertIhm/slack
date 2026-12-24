@@ -54,18 +54,18 @@ def sora_greet(p, t, k):
 
 @greets("ari")
 def ari_greet(p, t, k):
-    """Lifts the chin. That has to be enough."""
+    """Lifts the chin and one hand. That has to be enough."""
     lift = curve(t, [(0.2, 0), (0.45, 1), (0.9, 0.9), (1.3, 0)])
-    raised(p, "right", (0.46, -0.36, 0.58), curve(t, [(0.1, 0), (0.5, 1), (1.2, 1), (1.7, 0)]), palm=-80.0, elbow=(0.8, -0.9, -0.3), lift=0.0)
+    raised(p, "right", (0.86, -0.02, 0.62), curve(t, [(0.1, 0), (0.5, 1), (1.2, 1), (1.7, 0)]), palm=-80.0, elbow=(0.8, -0.9, -0.3), lift=0.0)
     nudge(p, "head", (-15 * lift, 0, 5 * k))
     nudge(p, "chest", (-4 * lift, 0, 0))
 
 
 @greets("noah")
 def noah_greet(p, t, k):
-    """A tiny wave close to the chest, shoulders up, then a quick bow."""
+    """A flutter of the sleeve, shoulders up, then a quick bow."""
     flutter = wave(t, 0.26) * curve(t, [(0.35, 0), (0.5, 1), (1.1, 1), (1.3, 0)])
-    raised(p, "right", (0.20 + 0.08 * flutter, -0.02, 0.86), k, palm=-80.0, elbow=(0.7, -1, -0.2), lift=0.05)
+    raised(p, "right", (0.86 + 0.14 * flutter, 0.06, 0.62), k, palm=-80.0, elbow=(1, -0.6, -0.2), lift=0.05)
     bow = pulse(t, 1.55, rise=0.25, fall=0.4)
     for side, _ in SIDES:
         nudge(p, f"shoulder.{side}", (0, 0, -9 * k))
@@ -90,7 +90,7 @@ def rin_greet(p, t, k):
 @greets("yuna")
 def yuna_greet(p, t, k):
     """A soft wave from the elbow with a tilt of the head."""
-    waves(p, t, k, "right", (0.50, 0.02, 0.78), 0.10, 0.5)
+    waves(p, t, k, "right", (0.92, 0.08, 0.64), 0.12, 0.5)
     nudge(p, "chest", (2 * k, 0, 3 * k))
     nudge(p, "head", (4 * k, 0, 12 * k))
 
@@ -149,19 +149,20 @@ def orbit_greet(p, t, k):
 
 @greets("jin")
 def jin_greet(p, t, k):
-    """An old-school bow with a hand on the chest."""
+    """An old-school bow, one hand on the chest and the other swept out."""
     bow = curve(t, [(0.3, 0), (0.75, 1), (1.15, 1), (1.7, 0)])
     raised(p, "right", (-0.36, -0.14, 0.62), k, palm=0.0, elbow=(1, -0.5, -0.3), lift=0.05)
+    raised(p, "left", (0.92, -0.16, 0.46), k, palm=60.0, elbow=(1, -0.6, -0.4), lift=0.0)
     nudge(p, "hips", (6 * bow, 0, 0))
     nudge(p, "chest", (15 * bow, 0, 0))
-    nudge(p, "head", (2 * bow, 0, 0))
+    nudge(p, "head", (-8 * bow, 0, 0))
 
 
 @greets("muse")
 def muse_greet(p, t, k):
     """Wiggles the claws one after the other, head low, eyes up."""
     ripple = wave(t, 0.3) * curve(t, [(0.35, 0), (0.5, 1), (1.4, 1), (1.6, 0)])
-    raised(p, "right", (0.58, 0.06, 0.74), k, palm=-80.0, elbow=(1, -0.6, -0.3))
+    raised(p, "right", (0.92 + 0.08 * ripple, 0.12, 0.62), k, palm=-80.0, elbow=(1, -0.6, -0.3))
     nudge(p, "wrist.right", (14 * ripple, 0, 10 * ripple))
     nudge(p, "chest", (6 * k, 0, 3 * k))
     nudge(p, "head", (-7 * k, 9 * k, 9 * k))
