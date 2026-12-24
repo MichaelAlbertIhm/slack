@@ -28,6 +28,8 @@ impl<T: Copy> Track<T> {
 pub(crate) struct Clip {
     pub duration: f32,
     pub looped: bool,
+    /// Seconds until the hips are highest.
+    pub top: f32,
     /// Ground speed in m/s at rate 1, for a character of nominal size.
     pub speed: f32,
     pub props: Vec<String>,
@@ -77,6 +79,7 @@ impl ClipSet {
             let info = &manifest["clips"][&name];
             let mut clip = Clip {
                 duration: 0.,
+                top: 0.,
                 looped: info["loop"].as_bool().unwrap_or(name != "success"),
                 speed: info["speed"].as_f64().unwrap_or(0.) as f32,
                 own: false,
@@ -107,6 +110,12 @@ impl ClipSet {
                     ReadOutputs::Translations(t) if bone == "hips" => {
                         let values: Vec<Vec3> = t.collect();
                         ensure!(values.len() == times.len(), "clip {name} is not linear");
+                        let mut highest = f32::MIN;
+                        for (value, time) in values.iter().zip(&times) {
+                            if value[1] > highest + 1e-3 {
+                                (highest, clip.top) = (value[1], *time);
+                            }
+                        }
                         clip.hips = Some(Track { times, values });
                     }
                     _ => continue,

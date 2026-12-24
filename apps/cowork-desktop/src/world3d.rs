@@ -152,6 +152,8 @@ struct Loaded {
     alarms: Vec<Alarm>,
     /// The world below the ship by day, at night, and at sunrise and sunset.
     space: [Arc<RenderImage>; 3],
+    /// What the light at night and at sunrise and sunset lays over the deck picture.
+    shades: [Arc<RenderImage>; 2],
     /// Metres across and down the deck picture.
     size: (f32, f32),
     /// Middle of the rooms, in metres from the top left of the picture.
@@ -199,10 +201,12 @@ fn load(assets: &Path) -> anyhow::Result<Loaded> {
         sky("space-night.png")?,
         sky("space-dusk.png")?,
     ];
+    let shades = [sky("shade-night.png")?, sky("shade-dusk.png")?];
     Ok(Loaded {
         deck,
         alarms: alarms(&folder)?,
         space,
+        shades,
         size: world.size(),
         middle: ((left + right) / 2., (top + bottom) / 2.),
         rooms: (right - left, bottom - top),
@@ -832,6 +836,7 @@ impl Desktop {
         let (deck_w, deck_h) = (loaded.size.0 * camera.scale, loaded.size.1 * camera.scale);
         // Space covers the window; the pictures are 8:5.
         let cover = camera.width.max(camera.height * 1.6);
+        let (night, dusk) = daylight(local_hour());
         let mut stage = stage
             .cursor(if world.drag.is_some() {
                 CursorStyle::ClosedHand
@@ -839,7 +844,6 @@ impl Desktop {
                 CursorStyle::OpenHand
             })
             .children({
-                let (night, dusk) = daylight(local_hour());
                 let layers = loaded.space.iter().zip([1., night, dusk]);
                 layers
                     .filter(|(_, share)| *share > 0.)
@@ -853,7 +857,17 @@ impl Desktop {
                 camera.top,
                 deck_w,
                 deck_h,
-            ));
+            ))
+            .children({
+                // The dusk picture is that of a whole evening and takes over from the night.
+                let layers = loaded.shades.iter().zip([night * (1. - dusk), dusk]);
+                layers
+                    .filter(|(_, share)| *share > 0.01)
+                    .map(|(image, share)| {
+                        let (left, top) = (camera.left, camera.top);
+                        place(image.clone(), left, top, deck_w, deck_h).opacity(share)
+                    })
+            });
         // Slowly pulsing, so that the room is found from the overview.
         let beat = if self.reduced_motion {
             0.8

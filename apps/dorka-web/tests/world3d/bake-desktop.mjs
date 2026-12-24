@@ -1,5 +1,5 @@
 // Writes apps/cowork-desktop/assets/world3d from the web workroom, so both apps show the same room.
-// Needs `npm ci` and a Playwright installation with Chromium. Run after any change to src/world3d/room.
+// Names of pictures, such as `shade-night`, renew only those. Needs `npm ci` and a Playwright installation with Chromium. Run after any change to src/world3d/room.
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
@@ -19,17 +19,20 @@ try{
   await page.goto(server.resolvedUrls.local[0]+'tests/world3d/bake-desktop.html?'+new URLSearchParams(world));
   await page.waitForFunction('window.bake');
   mkdirSync(out,{recursive:true});
-  for(const name of ['deck','depth','space','space-night','space-dusk']){
+  const only=process.argv.slice(2);
+  for(const name of only.length?only:['deck','depth','space','space-night','space-dusk','shade-night','shade-dusk']){
     const url=await page.evaluate(key=>window.bake[key](),name);
     writeFileSync(out+name+'.png',Buffer.from(url.split(',')[1],'base64'));
   }
-  const alarms={};
-  for(const id of await page.evaluate(()=>window.bake.rooms)){
-    const {picture,...place}=await page.evaluate(id=>window.bake.alarm(id),id);
-    alarms[id]=place;
-    writeFileSync(out+`alarm-${id}.png`,Buffer.from(picture.split(',')[1],'base64'));
+  if(!only.length){
+    const alarms={};
+    for(const id of await page.evaluate(()=>window.bake.rooms)){
+      const {picture,...place}=await page.evaluate(id=>window.bake.alarm(id),id);
+      alarms[id]=place;
+      writeFileSync(out+`alarm-${id}.png`,Buffer.from(picture.split(',')[1],'base64'));
+    }
+    writeFileSync(out+'alarms.json',JSON.stringify(alarms,null,1)+'\n');
+    writeFileSync(out+'moving.json',await page.evaluate(()=>window.bake.moving()));
+    writeFileSync(out+'world.json',JSON.stringify(world,null,1)+'\n');
   }
-  writeFileSync(out+'alarms.json',JSON.stringify(alarms,null,1)+'\n');
-  writeFileSync(out+'moving.json',await page.evaluate(()=>window.bake.moving()));
-  writeFileSync(out+'world.json',JSON.stringify(world,null,1)+'\n');
 }finally{await browser.close();await server.close();}

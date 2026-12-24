@@ -4,6 +4,11 @@ use crate::clips::{self, Clip, ClipSet};
 
 /// Seconds to blend an enter clip into its loop.
 const JOIN: f32 = 0.1;
+/// Chairs behind a table, where a jump on the floor is hardly seen. `cheer` is a success on
+/// such a chair that hops off at the end.
+const CHEERED_ON: [&str; 3] = ["desk", "chat", "listen"];
+/// Seconds before the end of `cheer` at which the feet leave the chair, and time in the air.
+const HOP: (f32, f32) = (0.64, 0.34);
 
 struct Layer {
     /// Clip in the library, which may be the character's own version of the state.
@@ -66,8 +71,27 @@ impl Animator {
     }
     /// How far the body is on its seat: 1 while sitting, 0 while standing.
     pub fn sunk(&self, clips: &ClipSet) -> f32 {
-        let share = |l: &Layer| clips::seated(&l.clip, l.time / clips.get(&l.clip).duration);
+        let share = |l: &Layer| {
+            let duration = clips.get(&l.clip).duration;
+            if l.clip.split('_').next() == Some("cheer") {
+                let gone = ((l.time - duration + HOP.0) / HOP.1).clamp(0., 1.);
+                return 1. - gone * gone * (3. - 2. * gone);
+            }
+            clips::seated(&l.clip, l.time / duration)
+        };
         self.layers.last().map_or(0., share)
+    }
+    /// The clip on screen has reached its highest point: the top of a leap.
+    pub fn peaked(&self, clips: &ClipSet) -> bool {
+        let reached = |l: &Layer| l.time >= clips.get(&l.clip).top;
+        self.layers.last().is_some_and(reached)
+    }
+    /// The clip that shows a success on the present chair.
+    fn cheer<'a>(&self, clips: &'a ClipSet, state: &str) -> Option<&'a str> {
+        let seated = CHEERED_ON.contains(&self.state.as_str())
+            && self.clip(clips).exit.as_deref() != Some(self.top());
+        let (found, clip) = clips.resolve("cheer", &self.character);
+        (state == "success" && seated && found == "cheer").then_some(clip)
     }
     pub fn play(&mut self, clips: &ClipSet, name: &str) {
         if name == self.requested {
@@ -118,7 +142,8 @@ impl Animator {
                 self.next = state.to_owned();
                 return;
             }
-            if let (Some(exit), true) = (present.exit.clone(), state != self.state) {
+            let stands_up = state != self.state && self.cheer(clips, state).is_none();
+            if let (Some(exit), true) = (present.exit.clone(), stands_up) {
                 self.next = state.to_owned();
                 self.show(clips, &exit, "idle", 0., false);
                 return;
@@ -129,6 +154,7 @@ impl Animator {
     /// Shows a state, through its enter clip if it has one.
     fn begin(&mut self, clips: &ClipSet, state: &str, immediate: bool) {
         let (state, name) = clips.resolve(state, &self.character);
+        let name = self.cheer(clips, state).unwrap_or(name);
         let clip = clips.get(name);
         let from = std::mem::replace(&mut self.state, state.to_owned());
         if let (Some(enter), false) = (&clip.enter, immediate) {

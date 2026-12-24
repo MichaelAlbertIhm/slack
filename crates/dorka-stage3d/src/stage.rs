@@ -250,7 +250,12 @@ impl Stage {
             let cheering = |id: &str| self.actors.get(id).is_some_and(Actor::cheering);
             let mug = |character: &str| self.library.has_prop(character, "mug");
             self.mingle.update(seconds, &mut cast, cheering, mug);
-            let events = self.effects.update(seconds, placements, cheering);
+            // Confetti belongs to the top of the jump, which may come after a climb on the chair.
+            let leapt = |id: &str| {
+                let actor = self.actors.get(id).filter(|a| a.cheering());
+                actor.is_some_and(|a| a.peaked(self.library.clips_of(&a.character)))
+            };
+            let events = self.effects.update(seconds, placements, leapt);
             self.moving.react(&events);
         }
         let life = |room: &str| {
@@ -423,6 +428,10 @@ impl Actor {
     fn cheering(&self) -> bool {
         let current = |b: &Body| b.animator.current() == "success";
         self.placed && self.body.as_ref().is_some_and(current)
+    }
+    fn peaked(&self, clips: &ClipSet) -> bool {
+        let peaked = |b: &Body| b.animator.peaked(clips);
+        self.body.as_ref().is_some_and(peaked)
     }
     /// Where the head is, for whoever is in view.
     fn head(&self, world: &World) -> Option<Head> {

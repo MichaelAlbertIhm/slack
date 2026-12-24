@@ -225,13 +225,14 @@ fn the_room_moves_and_reacts_to_people_at_work() {
     let first = pixels(scene("idle", false));
     assert!(first.len() > still.len() + 10);
     assert_ne!(first, pixels(scene("idle", false)));
-    // Confetti follows the jump by a frame.
-    scene("success", false);
-    let finished = scene("success", false).motes;
-    let chips = finished
-        .iter()
-        .filter(|m| matches!(m.shape, Shape::Chip(_)));
-    assert!(chips.count() > 40);
+    // Confetti waits for the top of the jump.
+    let chips = |s: Scene| {
+        let chip = |m: &&Mote| matches!(m.shape, Shape::Chip(_));
+        s.motes.iter().filter(chip).count()
+    };
+    assert_eq!(chips(scene("success", false)), 0);
+    let most = (0..20).map(|_| chips(scene("success", false))).max();
+    assert!(most > Some(40), "{most:?}");
     assert!(scene("idle", true).motes.is_empty());
 }
 
@@ -364,6 +365,33 @@ fn talking_changes_to_listening_without_standing_up() {
             "idle", "chat_in", "chat", "listen", "chat", "chat_out", "idle"
         ]
     );
+}
+
+#[test]
+fn a_success_at_a_desk_is_celebrated_on_the_chair() {
+    let library = library();
+    let clips = library.clips_of("sora");
+    let mut animator = Animator::new("sora", 0.3);
+    let mut seen: Vec<String> = vec![];
+    let (mut sunk, mut peaks) = (vec![], 0);
+    for name in ["desk", "success", "idle", "success"] {
+        animator.play(clips, name);
+        for _ in 0..150 {
+            animator.update(clips, 1. / 30., 1., false);
+            let top = animator.layers().last().unwrap().0.to_owned();
+            if top == "cheer" {
+                sunk.push(animator.sunk(clips));
+                peaks += usize::from(animator.peaked(clips));
+            }
+            if seen.last() != Some(&top) {
+                seen.push(top);
+            }
+        }
+    }
+    assert_eq!(seen, ["desk", "cheer", "idle", "success", "idle"]);
+    assert!(peaks > 0 && peaks < sunk.len(), "{peaks} of {}", sunk.len());
+    assert_eq!((sunk[0], *sunk.last().unwrap()), (1., 0.));
+    assert!(sunk.is_sorted_by(|a, b| a >= b));
 }
 
 #[test]

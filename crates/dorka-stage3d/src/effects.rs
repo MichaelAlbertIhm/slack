@@ -124,7 +124,7 @@ impl Effects {
         &mut self,
         seconds: f32,
         cast: &[Placement],
-        cheering: impl Fn(&str) -> bool,
+        leapt: impl Fn(&str) -> bool,
     ) -> Events {
         for p in &mut self.particles {
             p.age += seconds;
@@ -178,7 +178,7 @@ impl Effects {
                     },
                 );
             }
-            if !cheering(&p.id) {
+            if !leapt(&p.id) {
                 self.cheered.remove(&p.id);
             } else if self.cheered.insert(p.id.clone()) {
                 self.success(at);

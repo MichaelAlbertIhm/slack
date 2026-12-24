@@ -71,6 +71,45 @@ function deck(){
   for(let i=0;i<color.length;i+=4)color[i+3]=mask[i];
   return png(width,height,color);
 }
+const SHADE=4;
+/**
+ * What the light of another hour does to the deck picture, as a colour and an opacity to lay
+ * over it. The light changes softly, so a quarter of the resolution is enough.
+ */
+function shade(hour:number){
+  const day=scene.children[0],other=createWorkroom({reducedMotion:true,hour});
+  for(const {id} of officeMap.rooms)other.setRoomActivity(id,.7);
+  other.update(0);
+  for(const name of ['life','machines','backdrop'])other.group.getObjectByName(name)!.removeFromParent();
+  for(const mesh of meshes)mesh.visible=mesh!==backdrop;
+  const shot=()=>draw(width,height,true,SPACE,renderer=>{
+    renderer.toneMapping=THREE.NeutralToneMapping;
+    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+  });
+  const bright=shot();
+  scene.remove(day);scene.add(other.group);
+  const dark=shot();
+  scene.remove(other.group);scene.add(day);other.dispose();
+  const restore=override(new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+  const mask=draw(width,height,true,0,()=>{});
+  restore();
+  const w=width/SHADE,h=height/SHADE,out=new Uint8Array(w*h*4);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const from=[0,0,0],to=[0,0,0];let cover=0;
+    for(let v=0;v<SHADE;v++)for(let u=0;u<SHADE;u++){
+      const at=((y*SHADE+v)*width+x*SHADE+u)*4,share=mask[at]/255;
+      cover+=share;
+      for(let n=0;n<3;n++){from[n]+=bright[at+n]*share;to[n]+=dark[at+n]*share;}
+    }
+    if(!cover)continue;
+    const pairs=from.map((v,n)=>[v/cover,to[n]/cover]);
+    // The least opacity that can reach the other colour in every channel.
+    const alpha=Math.max(.004,...pairs.map(([a,b])=>b<a?1-b/Math.max(a,1):(b-a)/Math.max(255-a,1)));
+    pairs.forEach(([a,b],n)=>{out[(y*w+x)*4+n]=Math.min(255,Math.max(0,Math.round((b-a*(1-alpha))/alpha)));});
+    out[(y*w+x)*4+3]=Math.round(alpha*cover/SHADE**2*255);
+  }
+  return png(w,h,out);
+}
 /** The room with its lights in the alarm colour: only what differs from the deck picture, cut out. The app fades it in. */
 function alarm(id:string){
   const index=roomRects.findIndex(r=>r.id===id),level=(scene.getObjectByName('room:glow') as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>).material.uniforms.uAlarm.value as number[];
@@ -173,4 +212,4 @@ function moving(){
   }
   return JSON.stringify({parts,lights,screens})+'\n';
 }
-Object.assign(window,{bake:{deck,depth,space,'space-night':()=>space(1),'space-dusk':()=>space(.5,1),moving,alarm,rooms:roomRects.map(r=>r.id)}});
+Object.assign(window,{bake:{deck,depth,space,'space-night':()=>space(1),'space-dusk':()=>space(.5,1),'shade-night':()=>shade(0),'shade-dusk':()=>shade(18.2),moving,alarm,rooms:roomRects.map(r=>r.id)}});
