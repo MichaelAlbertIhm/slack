@@ -22,7 +22,6 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-const LAG: f32 = 0.08;
 /// Below this height in pixels a character is drawn with fewer triangles.
 const SMALL: f32 = 150.;
 const TURN_RATE: f32 = 11.;
@@ -493,20 +492,13 @@ impl Actor {
         } else {
             turn * (1. - (-TURN_RATE * seconds).exp())
         };
-        // A short lag rounds off the corners of the route.
-        let follow = if jump || still {
-            1.
-        } else {
-            1. - (-seconds / LAG).exp()
-        };
         let mut goal = (to.x, to.z);
         if let Some((x, z)) = to.seat {
             let sunk = self.body.as_ref().map_or(1., |b| b.animator.sunk(clips));
             goal.0 += (x - goal.0) * sunk;
             goal.1 += (z - goal.1) * sunk;
         }
-        self.at.0 += (goal.0 - self.at.0) * follow;
-        self.at.1 += (goal.1 - self.at.1) * follow;
+        self.at = goal;
         self.placed = true;
         let asked = to;
         let to = &Placement {

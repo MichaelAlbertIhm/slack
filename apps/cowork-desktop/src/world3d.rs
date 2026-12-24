@@ -584,7 +584,7 @@ impl Desktop {
                 z,
                 // Workers turn to their desk, or else to the viewer, when they stop.
                 heading: heading.or(chair).unwrap_or(std::f32::consts::FRAC_PI_4),
-                speed: speed.unwrap_or(0.),
+                speed: speed.map_or(0., |s| s.max(0.2)),
                 ring,
                 sprite,
                 room,

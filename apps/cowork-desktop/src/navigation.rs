@@ -617,7 +617,13 @@ impl Navigation {
         let rate = |a: f32, b: f32, c: f32| (b - a) * (1. - f) + (c - b) * f;
         let (x, z) = (rate(last.0, at.0, next.0), rate(last.1, at.1, next.1));
         let pace = x.hypot(z);
-        (pace > 0.01).then(|| (x.atan2(z), pace / STEP_SECONDS))
+        // At the very start and end of a walk there is no speed to tell the way.
+        let (x, z) = if pace > 0.01 {
+            (x, z)
+        } else {
+            (next.0 - last.0, next.1 - last.1)
+        };
+        a.walking().then(|| (x.atan2(z), pace / STEP_SECONDS))
     }
 
     /// The middle of a room on the floor.
