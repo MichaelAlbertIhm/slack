@@ -91,7 +91,8 @@ When a state begins on screen its loop starts at the first frame, so put the rea
   | --- | --- | --- |
   | `face_` | The face | Almost no shade, takes no cast shadow |
   | `skin_` | Hands, neck, legs | Warm shade |
-  | `hair_` | Hair, brows, fur | Purple shade, highlight band |
+  | `hair_` | Hair, brows | Purple shade, highlight band |
+  | `fur_` | Animal heads, limbs, tails | Soft neutral shade, takes no cast shadow |
   | `flat_` | Eyes, mouth, screens | Unlit, no outline |
   | any other | Clothes and props | Cool shade |
 

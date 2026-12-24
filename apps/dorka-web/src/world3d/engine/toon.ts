@@ -14,6 +14,7 @@ const SURFACES:[prefix:string,surface:Surface][]=[
   ['face_',{shade:'#f3b8ad',saturate:1.1,edge:[0.16,0.34],cast:0,shine:0,rim:0.1}],
   ['skin_',{shade:'#e8a59c',saturate:1.1,edge:[0.4,0.5],cast:0.8,shine:0,rim:0.12}],
   ['hair_',{shade:'#a585b8',saturate:1.15,edge:[0.44,0.5],cast:0.75,shine:0.5,rim:0.2}],
+  ['fur_',{shade:'#d9b8a8',saturate:1.05,edge:[0.3,0.5],cast:0,shine:0,rim:0.15}],
   ['',{shade:'#a08cbc',saturate:1.12,edge:[0.44,0.5],cast:0.9,shine:0,rim:0.2}]
 ];
 const cel=/* glsl */`
