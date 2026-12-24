@@ -1,3 +1,4 @@
+import {signSide} from '../src/world3d/engine/emote.ts';
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {Animator} from '../src/world3d/engine/animator.ts';
@@ -328,4 +329,13 @@ test('the asset check reports contract violations',async()=>{
   assert.match(problems,/head must have an identity rest rotation/);
   assert.match(problems,/textures/);
   assert.match(problems,/m tall/);
+});
+
+test('a sign moves to the other side of the head rather than cover a neighbour',()=>{
+  const height=2.6,own={x:0,top:2,height},at=(x,top)=>({x,top,height});
+  assert.equal(signSide(own,[],1),1);
+  assert.equal(signSide(own,[at(1.1,2.9)],1),-1);
+  assert.equal(signSide(own,[at(1.1,2.9)],-1),-1);
+  assert.equal(signSide(own,[at(1.1,2.9),at(-1.1,2.9)],1),1,'no better side');
+  assert.equal(signSide(own,[at(1.1,9)],1),1,'far above');
 });

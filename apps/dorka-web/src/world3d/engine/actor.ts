@@ -52,7 +52,9 @@ export class Actor {
   private readonly random:()=>number;
   private body?:{animator:Animator;springs:Springs;face:Face;gaze:Gaze;props:Map<string,Object3D>;scale:number};
   private card?:Sprite;
-  private readonly emote=new Emote();
+  readonly emote=new Emote();
+  /** Metres from the floor to the top of the head, also when seated. */
+  top=NOMINAL_HEIGHT*ACTOR_SCALE;
   private head?:Object3D;
   private standing=0;
   private small?:boolean;
@@ -146,8 +148,8 @@ export class Actor {
     // Reduced motion keeps the raised head, but nothing that moves.
     body.gaze.update(this.still?0:seconds,body.animator.current,this.group,this.still?null:this.target);
     // The sign follows the head down when its owner sits or nods off.
-    const drop=this.head?this.standing*ACTOR_SCALE-this.head.getWorldPosition(at).y:0;
-    this.emote.update(seconds,body.animator.current,this.group,this.height-drop,this.still);
+    this.top=this.height-(this.head?this.standing*ACTOR_SCALE-this.head.getWorldPosition(at).y:0);
+    this.emote.update(seconds,body.animator.current,this.group,this.top,this.still);
     if(!this.still){
       this.group.updateMatrixWorld(true);
       body.springs.update(seconds);
