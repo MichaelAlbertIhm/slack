@@ -80,12 +80,15 @@ impl Desktop {
     pub(super) fn scene(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let camera = self.camera(window);
         let mut stage = self.world_stage(camera, window, cx);
+        // Left, top and width of every label so far, so that badges keep clear of them.
+        let mut label_boxes: Vec<(f32, f32, f32)> = Vec::new();
         for zone in self.navigation.map["rooms"].as_array().unwrap() {
             let Some(camera) = camera else { break };
             let id = text(zone, "id");
             let label = text(zone, "name");
             let (x, z) = self.navigation.label_point(zone);
             let (x, y) = camera.place(x, 1.6, z);
+            label_boxes.push((x - 30., y - 34., label.chars().count() as f32 * 11. + 18.));
             let marker = div().absolute().left(px(x - 30.)).top(px(y - 34.));
             stage = stage.child(if self.disclosure == Disclosure::World {
                 marker.child(
@@ -133,7 +136,6 @@ impl Desktop {
             .filter(|(_, c, (x, y))| *x > 0. && *x < c.width && *y > 0. && *y < c.height + 40.)
             .collect();
         actors.sort_by(|a, b| a.2.1.total_cmp(&b.2.1));
-        let mut label_boxes: Vec<(f32, f32, f32)> = Vec::new();
         for (actor, camera, (x, y)) in actors {
             let Some(member) = members.iter().find(|m| m["participant_id"] == actor.id) else {
                 continue;

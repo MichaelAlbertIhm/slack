@@ -9,7 +9,17 @@ const FRAME: Duration = Duration::from_millis(33);
 const BACKGROUND_FRAME: Duration = Duration::from_millis(66);
 /// The rooms and corridors with their walls, in metres. Zoom 1 fits this in the window.
 const ROOMS: ([f32; 2], f32) = ([22.4, 16.], 3.3);
+/// Share of the full resolution to draw workers at, from best to fastest.
+const QUALITY: [f32; 4] = [1., 0.8, 0.65, 0.5];
+/// Milliseconds per frame above and below which the quality changes.
+const PACE: (f32, f32) = (42., 16.);
+/// How far a speaker looks for a listener, in metres.
+const EARSHOT: f32 = 7.;
 pub const ZOOM: (f32, f32) = (0.8, 4.);
+
+type View = [f32; 4];
+/// One frame for the background: stage, seconds, cast, density, view, still.
+type Job = (Arc<Mutex<Stage>>, f32, Vec<Placement>, f32, View, bool);
 
 /// A loaded picture with smaller copies, because GPUI has no mipmaps.
 struct Picture(Vec<Arc<RenderImage>>);
@@ -95,7 +105,12 @@ pub struct Workroom3d {
     sprites: HashMap<String, Sprite>,
     last: Option<Instant>,
     /// What the present images show, to skip drawing when nothing moves.
-    drawn: Option<(Vec<Placement>, f32)>,
+    drawn: Option<(Vec<Placement>, f32, View)>,
+    /// Part of the deck picture in the window, in metres: left, top, right, bottom.
+    view: View,
+    /// Index into `QUALITY`, and the usual milliseconds per frame at it.
+    quality: usize,
+    pace: f32,
     /// Device pixels per metre on screen.
     density: f32,
     /// Shift of the camera from the middle of the rooms, in metres.
@@ -154,17 +169,23 @@ impl Desktop {
                 let Ok(job) = this.update(cx, |this, cx| this.next_frame(cx)) else {
                     return;
                 };
-                if let Some((stage, seconds, cast, density, still)) = job {
+                if let Some((stage, seconds, cast, density, view, still)) = job {
                     let (tiles, cast) = cx
                         .background_executor()
                         .spawn(async move {
                             let mut stage = stage.lock().unwrap_or_else(|e| e.into_inner());
-                            (stage.frame(seconds, &cast, density, still), cast)
+                            (
+                                stage.frame(seconds, &cast, density, Some(view), still),
+                                cast,
+                            )
                         })
                         .await;
                     let spent = begun.elapsed();
                     let applied = this.update(cx, |this, cx| {
-                        this.world3d.show(tiles, cast, density, spent);
+                        this.navigation.actors.iter_mut().for_each(|a| {
+                            a.seated = tiles.iter().any(|t| t.seated && t.id == a.id);
+                        });
+                        this.world3d.show(tiles, (cast, density, view), spent);
                         cx.notify();
                     });
                     if applied.is_err() {
@@ -198,12 +219,13 @@ impl Desktop {
         }
     }
 
-    #[allow(clippy::type_complexity)]
-    fn next_frame(
-        &mut self,
-        _: &mut Context<Self>,
-    ) -> Option<(Arc<Mutex<Stage>>, f32, Vec<Placement>, f32, bool)> {
+    fn next_frame(&mut self, _: &mut Context<Self>) -> Option<Job> {
         if self.view != "scene" || self.world3d.density <= 0. {
+            // Nobody sees them stand up.
+            self.navigation
+                .actors
+                .iter_mut()
+                .for_each(|a| a.seated = false);
             self.world3d.last = None;
             return None;
         }
@@ -211,12 +233,12 @@ impl Desktop {
         let cast = self.placements();
         let world = &mut self.world3d;
         let still = self.reduced_motion || !self.online;
-        let density = world.density;
+        let density = world.density * QUALITY[if still { 0 } else { world.quality }];
+        let view = world.view;
         if still
-            && world
-                .drawn
-                .as_ref()
-                .is_some_and(|(old, scale)| *old == cast && *scale == density)
+            && world.drawn.as_ref().is_some_and(|(old, scale, seen)| {
+                *old == cast && *scale == density && *seen == view
+            })
         {
             world.last = None;
             return None;
@@ -226,7 +248,7 @@ impl Desktop {
             .map_or(0., |t| t.elapsed().as_secs_f32().min(0.1));
         world.last = Some(Instant::now());
         let stage = world.loaded.as_ref()?.stage.clone();
-        Some((stage, seconds, cast, density, still))
+        Some((stage, seconds, cast, density, view, still))
     }
 
     fn placements(&mut self) -> Vec<Placement> {
@@ -245,6 +267,7 @@ impl Desktop {
             };
             let state = worker_status::status(&tasks, &id, &text(profile, "role"), self.online);
             let (x, z) = self.navigation.ground(actor);
+            let arrived = actor.cell == actor.goal;
             let heading = self.navigation.heading(actor).filter(|_| self.online);
             let character = text(profile, "character_id");
             let ring = if self.selected_agent == id {
@@ -271,7 +294,8 @@ impl Desktop {
             cast.push(Placement {
                 id,
                 character,
-                clip: state.motion,
+                // Whoever is on the way does not start to work in the corridor.
+                clip: if arrived { state.motion } else { "idle" },
                 x,
                 z,
                 // Workers turn to the viewer when they stop.
@@ -283,7 +307,23 @@ impl Desktop {
                 },
                 ring,
                 sprite,
+                look: None,
             });
+        }
+        // Speakers look at whoever is nearest.
+        for i in 0..cast.len() {
+            if matches!(cast[i].clip, "talk" | "deliver") && cast[i].speed == 0. {
+                let (x, z) = (cast[i].x, cast[i].z);
+                cast[i].look = cast
+                    .iter()
+                    .filter(|p| p.id != cast[i].id)
+                    .map(|p| (p.x, p.z))
+                    .min_by(|a, b| {
+                        let far = |p: &(f32, f32)| (p.0 - x).hypot(p.1 - z);
+                        far(a).total_cmp(&far(b))
+                    })
+                    .filter(|p| (p.0 - x).hypot(p.1 - z) < EARSHOT);
+            }
         }
         cast
     }
@@ -335,13 +375,21 @@ impl Desktop {
         );
         let device = window.scale_factor();
         world.density = scale * device;
+        let middle = (loaded.middle.0 + world.pan.0, loaded.middle.1 + world.pan.1);
+        let half = (width / scale / 2., height / scale / 2.);
+        world.view = [
+            middle.0 - half.0,
+            middle.1 - half.1,
+            middle.0 + half.0,
+            middle.1 + half.1,
+        ];
         let snap = |v: f32| (v * device).round() / device;
         Some(Camera {
             width,
             height,
             scale,
-            left: snap(width / 2. - (loaded.middle.0 + world.pan.0) * scale),
-            top: snap(height / 2. - (loaded.middle.1 + world.pan.1) * scale),
+            left: snap(width / 2. - middle.0 * scale),
+            top: snap(height / 2. - middle.1 * scale),
             corner: loaded.corner,
         })
     }
@@ -491,7 +539,8 @@ impl Desktop {
 }
 
 impl Workroom3d {
-    fn show(&mut self, tiles: Vec<Tile>, cast: Vec<Placement>, density: f32, spent: Duration) {
+    fn show(&mut self, tiles: Vec<Tile>, drawn: (Vec<Placement>, f32, View), spent: Duration) {
+        let density = drawn.1;
         self.three_d = tiles.iter().filter(|t| t.three_d).count();
         let fresh = tiles
             .into_iter()
@@ -508,13 +557,24 @@ impl Workroom3d {
             .collect();
         let old = std::mem::replace(&mut self.tiles, fresh);
         self.stale.extend(old.into_iter().map(|t| t.image));
-        self.drawn = Some((cast, density));
+        self.drawn = Some(drawn);
         self.frames += 1;
-        self.slowest_ms = self.slowest_ms.max(spent.as_secs_f32() * 1000.);
+        let spent = spent.as_secs_f32() * 1000.;
+        self.slowest_ms = self.slowest_ms.max(spent);
+        // Smooth motion matters more than sharp edges on a slow computer.
+        self.pace += (spent - self.pace) * 0.08;
+        if self.pace > PACE.0 && self.quality + 1 < QUALITY.len() {
+            self.quality += 1;
+            self.pace = (PACE.0 + PACE.1) / 2.;
+        } else if self.pace < PACE.1 && self.quality > 0 {
+            self.quality -= 1;
+            self.pace = (PACE.0 + PACE.1) / 2.;
+        }
     }
     pub fn evidence(&self) -> Value {
         json!({"ready":self.loaded.is_some(),"error":self.error,"frames":self.frames,"workers":self.tiles.len(),
             "workers_3d":self.three_d,"slowest_frame_ms":self.slowest_ms,
+            "frame_ms":self.pace,"quality":QUALITY[self.quality],
             "problems":self.loaded.as_ref().map(|l|l.problems.clone())})
     }
 }

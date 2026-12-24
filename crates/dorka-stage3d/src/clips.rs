@@ -29,6 +29,9 @@ pub(crate) struct Clip {
     /// Ground speed in m/s at rate 1, for a character of nominal size.
     pub speed: f32,
     pub props: Vec<String>,
+    /// One-shot clips that lead into this loop and out of it.
+    pub enter: Option<String>,
+    pub exit: Option<String>,
     turns: Vec<(String, Track<Quat>)>,
     hips: Option<Track<Vec3>>,
 }
@@ -54,6 +57,8 @@ impl ClipSet {
                 looped: info["loop"].as_bool().unwrap_or(name != "success"),
                 speed: info["speed"].as_f64().unwrap_or(0.) as f32,
                 props: serde_json::from_value(info["props"].clone()).unwrap_or_default(),
+                enter: info["enter"].as_str().map(str::to_owned),
+                exit: info["exit"].as_str().map(str::to_owned),
                 turns: vec![],
                 hips: None,
             };
@@ -87,6 +92,14 @@ impl ClipSet {
             ensure!(clip.duration > 0., "clip {name} is empty");
             clips.insert(name, clip);
         }
+        for clip in clips.values() {
+            for name in [&clip.enter, &clip.exit].into_iter().flatten() {
+                ensure!(
+                    clips.get(name).is_some_and(|c: &Clip| !c.looped),
+                    "{name} must be a clip that does not loop"
+                );
+            }
+        }
         ensure!(
             clips.contains_key("idle"),
             "the clip library needs an idle clip"
@@ -104,13 +117,16 @@ impl ClipSet {
     pub(crate) fn get(&self, name: &str) -> &Clip {
         &self.clips[name]
     }
-    /// The clip to play for a request: itself, its fallback, then idle.
-    pub(crate) fn resolve(&self, name: &str) -> &str {
+    /// The state and clip to play for a request: the state itself, its fallback, then idle.
+    /// A clip named `<state>_<character>` is that character's own version of the state.
+    pub(crate) fn resolve(&self, name: &str, character: &str) -> (&str, &str) {
         let fallback = if name == "deliver" { "talk" } else { "idle" };
-        [name, fallback]
+        let state = [name, fallback, "idle"]
             .into_iter()
             .find_map(|n| self.clips.get_key_value(n))
-            .map_or("idle", |(key, _)| key.as_str())
+            .map_or("idle", |(key, _)| key.as_str());
+        let own = self.clips.get_key_value(&format!("{state}_{character}"));
+        (state, own.map_or(state, |(key, _)| key.as_str()))
     }
 
     /// Mixes weighted clips into a pose of `model`. Weights add up to 1.

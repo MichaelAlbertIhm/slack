@@ -1,4 +1,5 @@
 //! One rigged character, read from a GLB that follows the asset contract.
+use crate::raster::look;
 use anyhow::{Context, Result, bail, ensure};
 use avatar3d::{Mat4, Quat, Vec3, add, length, normalize, scale};
 use std::collections::HashMap;
@@ -59,6 +60,8 @@ pub(crate) struct Mesh {
     pub morphs: [Option<Vec<Vec3>>; 4],
     /// Drawn unlit: eyes and screens.
     pub flat: bool,
+    /// Kind of shading, from the material name.
+    pub look: usize,
     pub outlined: bool,
     pub two_sided: bool,
     /// Shown only while a clip uses this prop.
@@ -295,6 +298,7 @@ impl Model {
                         .collect(),
                     morphs,
                     flat,
+                    look: look(label),
                     outlined: !flat && !label.ends_with("_noline"),
                     two_sided: material.double_sided(),
                     prop: node

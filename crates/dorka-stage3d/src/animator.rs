@@ -1,16 +1,25 @@
 //! Plays one requested clip at a time and cross-fades between clips.
 //! A port of `apps/dorka-web/src/world3d/engine/animator.ts`; keep the two in step.
-use crate::clips::ClipSet;
+use crate::clips::{Clip, ClipSet};
+
+/// Seconds to blend an enter clip into its loop.
+const JOIN: f32 = 0.1;
 
 struct Layer {
-    name: String,
+    /// Clip in the library, which may be the character's own version of the state.
+    clip: String,
     time: f32,
     weight: f32,
     from: f32,
 }
 pub(crate) struct Animator {
+    character: String,
     layers: Vec<Layer>,
     requested: String,
+    /// State on screen, also while its enter or exit clip plays.
+    state: String,
+    /// State to show when the present one-shot clip ends.
+    next: String,
     elapsed: f32,
     duration: f32,
     /// Offsets loops, so a crowd does not move in step.
@@ -27,18 +36,33 @@ fn fade_time(from: &str, to: &str) -> f32 {
 }
 
 impl Animator {
-    pub fn new(phase: f32) -> Self {
+    pub fn new(character: &str, phase: f32) -> Self {
         Self {
+            character: character.to_owned(),
             layers: vec![],
             requested: String::new(),
+            state: String::new(),
+            next: "idle".into(),
             elapsed: 0.,
             duration: 0.,
             phase,
         }
     }
-    /// The clip on screen, after fallbacks and finished one-shots.
+    /// The state on screen, after fallbacks and finished one-shots.
     pub fn current(&self) -> &str {
-        self.layers.last().map_or("", |l| &l.name)
+        &self.state
+    }
+    /// The clip on screen.
+    fn top(&self) -> &str {
+        self.layers.last().map_or("", |l| &l.clip)
+    }
+    /// The present state's clip, which knows its props, enter and exit.
+    pub fn clip<'a>(&self, clips: &'a ClipSet) -> &'a Clip {
+        clips.get(clips.resolve(&self.state, &self.character).1)
+    }
+    /// Shows a state that has an exit clip, or that exit clip.
+    pub fn seated(&self, clips: &ClipSet) -> bool {
+        self.clip(clips).exit.is_some()
     }
     pub fn play(&mut self, clips: &ClipSet, name: &str) {
         if name == self.requested {
@@ -46,24 +70,66 @@ impl Animator {
         }
         let first = self.requested.is_empty();
         self.requested = name.to_owned();
-        let clip = clips.resolve(name);
+        let (state, clip) = clips.resolve(name, &self.character);
         // A worker that finished long ago should not celebrate again when the view opens.
-        let clip = if first && !clips.get(clip).looped {
+        let state = if first && !clips.get(clip).looped {
             "idle"
         } else {
-            clip
+            state
         };
-        self.show(clips, clip, first);
+        if first {
+            self.begin(clips, state, true);
+            return;
+        }
+        if state == self.state && self.next == state {
+            return;
+        }
+        let present = self.clip(clips);
+        let leaving = present.exit.as_deref() == Some(self.top());
+        let entering = present.enter.as_deref() == Some(self.top())
+            && self
+                .layers
+                .last()
+                .is_some_and(|l| l.time < clips.get(&l.clip).duration * 0.4);
+        // Whoever is already walking cannot stand up first.
+        if state != "walk" && !entering {
+            if leaving {
+                self.next = state.to_owned();
+                return;
+            }
+            if let (Some(exit), true) = (present.exit.clone(), state != self.state) {
+                self.next = state.to_owned();
+                self.show(clips, &exit, "idle", 0., false);
+                return;
+            }
+        }
+        self.begin(clips, state, false);
+    }
+    /// Shows a state, through its enter clip if it has one.
+    fn begin(&mut self, clips: &ClipSet, state: &str, immediate: bool) {
+        let (state, name) = clips.resolve(state, &self.character);
+        let clip = clips.get(name);
+        let from = std::mem::replace(&mut self.state, state.to_owned());
+        if let (Some(enter), false) = (&clip.enter, immediate) {
+            self.next = state.to_owned();
+            self.show_from(clips, enter, &from, state, 0., false);
+            return;
+        }
+        self.next = if clip.looped { state } else { "idle" }.to_owned();
+        // Other loops open with the part that tells the state.
+        let start = if clip.looped && (immediate || state == "idle") {
+            self.phase * clip.duration
+        } else {
+            0.
+        };
+        self.show_from(clips, name, &from, state, start, immediate);
     }
     /// `rate` is the playback rate of the walk clip. `still` holds the first pose, without fades.
     pub fn update(&mut self, clips: &ClipSet, seconds: f32, rate: f32, still: bool) {
         if still {
-            if self
-                .layers
-                .last()
-                .is_some_and(|l| !clips.get(&l.name).looped)
-            {
-                self.show(clips, "idle", true);
+            if !clips.get(self.top()).looped {
+                let next = self.next.clone();
+                self.begin(clips, &next, true);
             }
             self.layers.drain(..self.layers.len().saturating_sub(1));
             if let Some(top) = self.layers.last_mut() {
@@ -78,61 +144,76 @@ impl Animator {
             self.weigh(t * t * (3. - 2. * t));
         }
         for layer in &mut self.layers {
-            let clip = clips.get(&layer.name);
-            layer.time += seconds * if layer.name == "walk" { rate } else { 1. };
+            let clip = clips.get(&layer.clip);
+            layer.time += seconds * if clip.speed > 0. { rate } else { 1. };
             layer.time = if clip.looped {
                 layer.time.rem_euclid(clip.duration)
             } else {
                 layer.time.min(clip.duration)
             };
         }
-        if let Some(top) = self.layers.last() {
-            let clip = clips.get(&top.name);
-            if !clip.looped && top.time >= clip.duration - fade_time(&top.name, "idle") {
-                self.show(clips, "idle", false);
+        let Some(top) = self.layers.last() else {
+            return;
+        };
+        let clip = clips.get(&top.clip);
+        if clip.looped {
+            return;
+        }
+        let present = self.clip(clips);
+        if present.enter.as_deref() == Some(self.top()) {
+            // The enter clip ends in the first pose of the loop.
+            if top.time >= clip.duration - JOIN {
+                let state = self.state.clone();
+                let name = clips.resolve(&state, &self.character).1;
+                self.show(clips, name, &state, 0., false);
+                self.duration = JOIN;
             }
+        } else if top.time >= clip.duration - fade_time(&self.state, &self.next) {
+            let next = self.next.clone();
+            self.begin(clips, &next, false);
         }
     }
     /// Clip, time and weight of everything on screen.
     pub fn layers(&self) -> Vec<(&str, f32, f32)> {
         self.layers
             .iter()
-            .map(|l| (l.name.as_str(), l.time, l.weight))
+            .map(|l| (l.clip.as_str(), l.time, l.weight))
             .collect()
     }
 
-    fn show(&mut self, clips: &ClipSet, name: &str, immediate: bool) {
-        if name == self.current() {
+    fn show(&mut self, clips: &ClipSet, name: &str, to: &str, start: f32, immediate: bool) {
+        let from = self.state.clone();
+        self.show_from(clips, name, &from, to, start, immediate);
+    }
+    fn show_from(
+        &mut self,
+        clips: &ClipSet,
+        name: &str,
+        from: &str,
+        to: &str,
+        start: f32,
+        immediate: bool,
+    ) {
+        if name == self.top() {
             return;
         }
-        let clip = clips.get(name);
-        let fade = fade_time(self.current(), name);
         for layer in &mut self.layers {
             layer.from = layer.weight;
         }
-        let layer = match self.layers.iter().position(|l| l.name == name) {
-            // Coming back to a clip that is still fading out: carry on from its present time.
-            Some(old) => {
-                let mut layer = self.layers.remove(old);
-                if !clip.looped {
-                    layer.time = 0.;
-                }
-                layer
-            }
-            None => Layer {
-                name: name.to_owned(),
-                time: if clip.looped && name != "walk" {
-                    self.phase * clip.duration
-                } else {
-                    0.
-                },
+        let layer = match self.layers.iter().position(|l| l.clip == name) {
+            // Coming back to a loop that is still fading out: carry on from its present time.
+            Some(old) if clips.get(name).looped => self.layers.remove(old),
+            // A one-shot starts over, next to its own fading copy, so the pose does not jump.
+            _ => Layer {
+                clip: name.to_owned(),
+                time: start,
                 weight: 0.,
                 from: 0.,
             },
         };
         self.layers.push(layer);
         self.elapsed = 0.;
-        self.duration = if immediate { 0. } else { fade };
+        self.duration = if immediate { 0. } else { fade_time(from, to) };
         self.weigh(if immediate { 1. } else { 0. });
     }
     fn weigh(&mut self, progress: f32) {

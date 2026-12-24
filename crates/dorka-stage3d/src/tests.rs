@@ -1,4 +1,4 @@
-use super::*;
+use super::{animator::Animator, *};
 use std::path::{Path, PathBuf};
 
 fn assets() -> PathBuf {
@@ -20,6 +20,7 @@ fn worker(clip: &'static str, x: f32, z: f32) -> Placement {
         speed: 0.,
         ring: None,
         sprite: None,
+        look: None,
     }
 }
 fn solid(tile: &Tile) -> usize {
@@ -39,11 +40,11 @@ fn every_clip_draws_a_complete_moving_body() {
         "idle", "work", "talk", "inspect", "success", "blocked", "deliver",
     ] {
         let mut stage = Stage::new(World::empty(), library());
-        stage.frame(0., &[worker("idle", 0., 0.)], 40., false);
+        stage.frame(0., &[worker("idle", 0., 0.)], 40., None, false);
         let mut frames = vec![];
         for _ in 0..24 {
             let tile = stage
-                .frame(1. / 24., &[worker(clip, 0., 0.)], 40., false)
+                .frame(1. / 24., &[worker(clip, 0., 0.)], 40., None, false)
                 .remove(0);
             assert!(
                 tile.three_d && solid(&tile) > 1500,
@@ -61,10 +62,10 @@ fn every_clip_draws_a_complete_moving_body() {
 fn reduced_motion_holds_one_pose() {
     let mut stage = Stage::new(World::empty(), library());
     let first = stage
-        .frame(0.1, &[worker("work", 0., 0.)], 30., true)
+        .frame(0.1, &[worker("work", 0., 0.)], 30., None, true)
         .remove(0);
     let later = stage
-        .frame(0.7, &[worker("work", 0., 0.)], 30., true)
+        .frame(0.7, &[worker("work", 0., 0.)], 30., None, true)
         .remove(0);
     assert_eq!(first.pixels, later.pixels);
 }
@@ -76,8 +77,8 @@ fn walls_hide_workers_behind_them_but_not_in_front() {
     let mut room = Stage::new(world(), library());
     let mut share = |x, z| {
         let at = [worker("idle", x, z)];
-        let whole = solid(&open.frame(0., &at, 40., true)[0]);
-        solid(&room.frame(0., &at, 40., true)[0]) as f32 / whole as f32
+        let whole = solid(&open.frame(0., &at, 40., None, true)[0]);
+        solid(&room.frame(0., &at, 40., None, true)[0]) as f32 / whole as f32
     };
     // The corridor is open floor. Cell (5, 1) lies behind the tall rear wall of the first room.
     let open_floor = share(0., -0.8);
@@ -93,7 +94,7 @@ fn a_worker_without_a_model_shows_its_picture() {
     p.character = "nobody".into();
     assert!(
         stage
-            .frame(0., std::slice::from_ref(&p), 40., false)
+            .frame(0., std::slice::from_ref(&p), 40., None, false)
             .is_empty()
     );
     p.sprite = Some(Sprite {
@@ -103,7 +104,7 @@ fn a_worker_without_a_model_shows_its_picture() {
         foot: (1., 4.),
         pixels_per_metre: 2.,
     });
-    let tile = stage.frame(0., &[p], 40., false).remove(0);
+    let tile = stage.frame(0., &[p], 40., None, false).remove(0);
     assert!(!tile.three_d);
     // 1 x 2 metres at 40 pixels per metre.
     let count = tile
@@ -120,7 +121,7 @@ fn feet_stay_at_the_placed_point() {
     let (x, y) = world.place([3.2, 0., -4.]);
     let mut stage = Stage::new(world, library());
     let tile = stage
-        .frame(0., &[worker("idle", 3.2, -4.)], 40., true)
+        .frame(0., &[worker("idle", 3.2, -4.)], 40., None, true)
         .remove(0);
     let (x, y) = (x * 40. - tile.left as f32, y * 40. - tile.top as f32);
     assert!(
@@ -149,4 +150,49 @@ fn a_broken_rig_names_every_problem() {
     renamed[at + 1] = b'X';
     let problem = Model::from_glb(&renamed).err().unwrap().to_string();
     assert!(problem.contains("missing joint leftHand"), "{problem}");
+}
+
+#[test]
+fn sitting_down_and_standing_up_surround_the_work_loop() {
+    let clips = library().clips;
+    let mut animator = Animator::new("sora", 0.3);
+    let mut seen: Vec<String> = vec![];
+    let mut run = |animator: &mut Animator, name: &str, seconds: f32| {
+        animator.play(&clips, name);
+        for _ in 0..(seconds * 30.) as usize {
+            animator.update(&clips, 1. / 30., 1., false);
+            let top = animator.layers().last().unwrap().0.to_owned();
+            if seen.last() != Some(&top) {
+                seen.push(top);
+            }
+            let total: f32 = animator.layers().iter().map(|l| l.2).sum();
+            assert!((total - 1.).abs() < 1e-3);
+            assert_eq!(
+                animator.current() == "work",
+                animator.clip(&clips).props == ["laptop"]
+            );
+        }
+    };
+    run(&mut animator, "idle", 0.5);
+    run(&mut animator, "work", 4.);
+    run(&mut animator, "idle", 4.);
+    run(&mut animator, "work", 4.);
+    run(&mut animator, "walk", 1.);
+    assert_eq!(
+        seen,
+        [
+            "idle", "work_in", "work", "work_out", "idle", "work_in", "work", "walk"
+        ]
+    );
+}
+
+#[test]
+fn workers_outside_the_view_are_not_drawn() {
+    let world = World::empty();
+    let (x, y) = world.place([0., 0., 0.]);
+    let mut stage = Stage::new(world, library());
+    let cast = [worker("idle", 0., 0.)];
+    let mut count = |view| stage.frame(0.1, &cast, 20., Some(view), false).len();
+    assert_eq!(count([x - 5., y - 5., x + 5., y + 5.]), 1);
+    assert_eq!(count([x + 9., y - 5., x + 19., y + 5.]), 0);
 }

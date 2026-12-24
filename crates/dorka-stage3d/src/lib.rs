@@ -8,6 +8,7 @@
 mod animator;
 mod clips;
 mod face;
+mod gaze;
 mod model;
 mod raster;
 mod springs;

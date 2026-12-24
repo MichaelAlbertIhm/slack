@@ -4,6 +4,7 @@ use crate::{
     animator::Animator,
     clips::ClipSet,
     face::{Face, Seeded},
+    gaze::Gaze,
     model::{Model, globals},
     raster::{Canvas, Paint, Sprite, Surface, cast, to_view},
     springs::Springs,
@@ -14,12 +15,16 @@ use avatar3d::{Mat4, Vec3};
 use std::{
     collections::{HashMap, HashSet},
     path::Path,
-    sync::Arc,
+    sync::{Arc, Mutex},
 };
 
 const TURN_RATE: f32 = 11.;
 const TELEPORT: f32 = 1.5;
+/// Metres on the view plane that a character and its shadow may extend from its feet.
+const REACH: f32 = 3.;
 const RING_RADIUS: f32 = 0.82;
+/// Radius of the soft dark spot that ties the feet to the floor.
+const SPOT: f32 = 0.92;
 
 /// Characters and clips on disk.
 pub struct Library {
@@ -84,6 +89,8 @@ pub struct Placement {
     /// Ground speed in m/s, 0 when standing.
     pub speed: f32,
     pub ring: Option<Ring>,
+    /// A point on the floor to look at.
+    pub look: Option<(f32, f32)>,
     /// Shown when the character has no 3D model.
     pub sprite: Option<Sprite>,
 }
@@ -97,12 +104,15 @@ pub struct Tile {
     /// Straight-alpha BGRA.
     pub pixels: Vec<u8>,
     pub three_d: bool,
+    /// Sits or stands up, and must do so before walking away.
+    pub seated: bool,
 }
 
 struct Body {
     model: Arc<Model>,
     animator: Animator,
     face: Face,
+    gaze: Gaze,
     springs: Springs,
 }
 struct Actor {
@@ -127,12 +137,15 @@ impl Stage {
             actors: HashMap::new(),
         }
     }
-    /// Advances the cast to `placements` and draws it, furthest worker first.
+    /// Advances the cast to `placements` and draws it, furthest worker first. `view` is the
+    /// visible part of the room picture in metres: left, top, right, bottom. Workers outside
+    /// it are left out and rest.
     pub fn frame(
         &mut self,
         seconds: f32,
         placements: &[Placement],
         pixels_per_metre: f32,
+        view: Option<[f32; 4]>,
         still: bool,
     ) -> Vec<Tile> {
         let ids: HashSet<&str> = placements.iter().map(|p| p.id.as_str()).collect();
@@ -147,6 +160,13 @@ impl Stage {
                 self.actors.insert(p.id.clone(), actor);
             }
         }
+        let world = &self.world;
+        let seen = |p: &Placement| {
+            let (x, y) = world.place([p.x, 0., p.z]);
+            view.is_none_or(|[left, top, right, bottom]| {
+                x > left - REACH && x < right + REACH && y > top - 1. && y < bottom + 2. * REACH
+            })
+        };
         let mut jobs: Vec<(&Placement, &mut Actor, Option<Tile>)> = self
             .actors
             .iter_mut()
@@ -156,27 +176,33 @@ impl Stage {
                     .find(|p| &p.id == id)
                     .map(|p| (p, actor, None))
             })
+            .filter_map(|(p, actor, tile)| {
+                if seen(p) {
+                    return Some((p, actor, tile));
+                }
+                actor.placed = false;
+                None
+            })
             .collect();
         jobs.sort_by(|(a, ..), (b, ..)| (a.x + a.z).total_cmp(&(b.x + b.z)).then(a.id.cmp(&b.id)));
         let threads = std::thread::available_parallelism()
             .map_or(1, |n| n.get())
-            .clamp(1, 4);
-        let (world, clips) = (&self.world, &self.library.clips);
-        // Deal the workers out in turn, so that a 3D crowd in one corner is shared evenly.
-        let mut hands: Vec<Vec<_>> = (0..threads).map(|_| vec![]).collect();
-        for (i, job) in jobs.iter_mut().enumerate() {
-            hands[i % threads].push(job);
-        }
+            .clamp(1, 8);
+        let clips = &self.library.clips;
+        // Everyone takes the next worker when done, because 3D ones cost more than pictures.
+        let queue = Mutex::new(jobs.iter_mut());
+        let next = || queue.lock().unwrap_or_else(|e| e.into_inner()).next();
         std::thread::scope(|scope| {
-            for hand in hands.into_iter().filter(|h| !h.is_empty()) {
-                scope.spawn(move || {
-                    for (placement, actor, tile) in hand {
+            for _ in 0..threads.min(placements.len()) {
+                scope.spawn(|| {
+                    while let Some((placement, actor, tile)) = next() {
                         *tile =
                             actor.draw(world, clips, placement, seconds, pixels_per_metre, still);
                     }
                 });
             }
         });
+        drop(queue);
         jobs.into_iter().filter_map(|(_, _, tile)| tile).collect()
     }
 }
@@ -197,8 +223,9 @@ impl Actor {
         let mut random = Seeded::new(id);
         let body = library.models.get(character).map(|model| Body {
             model: model.clone(),
-            animator: Animator::new(random.next()),
+            animator: Animator::new(character, random.next()),
             face: Face::new(&mut random),
+            gaze: Gaze::default(),
             springs: Springs::new(model),
         });
         Self {
@@ -233,14 +260,14 @@ impl Actor {
         let base = [to.x, 0., to.z];
         let (x, y) = world.place(base);
         let foot = [x, y, project(base)[2]];
-        let reach = RING_RADIUS;
+        let reach = SPOT;
         let mut bounds = [x - reach, y - reach * 0.58, x + reach, y + reach * 0.58];
         let mark = |canvas: &mut Canvas| {
             if let Some(ring) = to.ring {
                 canvas.floor(foot, RING_RADIUS, |d| ring_paint(ring, d));
             }
         };
-        let canvas = match &mut self.body {
+        let (left, top, width, height, pixels) = match &mut self.body {
             Some(body) => {
                 if jump {
                     body.springs.reset();
@@ -254,25 +281,21 @@ impl Actor {
                     still,
                     &mut self.random,
                 );
-                let floor: Vec<Vec<Vec3>> = surfaces
-                    .iter()
-                    .map(|(s, points)| match s.paint {
-                        Paint::Ink => vec![],
-                        _ => to_view(world, &cast(points)),
-                    })
-                    .collect();
                 let surfaces: Vec<Surface> = surfaces
                     .into_iter()
                     .map(|(s, points)| Surface {
                         points: to_view(world, &points),
+                        floor: match s.paint {
+                            Paint::Ink => vec![],
+                            _ => cast(world, &points),
+                        },
                         ..s
                     })
                     .collect();
-                let all = floor
+                for p in surfaces
                     .iter()
-                    .flatten()
-                    .chain(surfaces.iter().flat_map(|s| &s.points));
-                for p in all {
+                    .flat_map(|s| s.floor.iter().chain(&s.points))
+                {
                     bounds = [
                         bounds[0].min(p[0]),
                         bounds[1].min(p[1]),
@@ -281,16 +304,17 @@ impl Actor {
                     ];
                 }
                 let mut canvas = Canvas::new(world, bounds, pixels_per_metre)?;
+                for surface in surfaces.iter().filter(|s| s.paint != Paint::Ink) {
+                    canvas.shadow(surface);
+                }
+                canvas.floor(foot, SPOT, |d| {
+                    let edge = ((d / SPOT - 0.15) / 0.85).clamp(0., 1.);
+                    [5., 8., 23., 0.5 * (1. - edge * edge * (3. - 2. * edge))]
+                });
                 mark(&mut canvas);
-                let mut mask = vec![];
-                for (surface, floor) in surfaces.iter().zip(&floor).filter(|(_, f)| !f.is_empty()) {
-                    canvas.shadow(floor, surface.triangles, &mut mask);
-                }
-                canvas.darken(&mask);
-                for surface in &surfaces {
-                    canvas.surface(surface);
-                }
-                canvas
+                canvas.darken(foot);
+                let drawn = canvas.body(surfaces);
+                canvas.finish(Some(drawn))
             }
             None => {
                 let sprite = to.sprite.as_ref()?;
@@ -308,10 +332,9 @@ impl Actor {
                     [10., 14., 30., 0.5 * (1. - d / 0.6).min(0.8)]
                 });
                 canvas.sprite(foot, sprite);
-                canvas
+                canvas.finish(None)
             }
         };
-        let (left, top, width, height, pixels) = canvas.finish();
         Some(Tile {
             id: to.id.clone(),
             left,
@@ -320,6 +343,7 @@ impl Actor {
             height,
             pixels,
             three_d: self.body.is_some(),
+            seated: self.body.as_ref().is_some_and(|b| b.animator.seated(clips)),
         })
     }
 }
@@ -339,8 +363,8 @@ impl Body {
     ) -> Vec<(Surface<'_>, Vec<Vec3>)> {
         let model = &self.model;
         let walking = to.speed > 0.;
-        let stride =
-            clips.get(clips.resolve("walk")).speed * ACTOR_SCALE * model.height / NOMINAL_HEIGHT;
+        let walk = clips.get(clips.resolve("walk", &to.character).1);
+        let stride = walk.speed * ACTOR_SCALE * model.height / NOMINAL_HEIGHT;
         let rate = if stride > 0. {
             (to.speed / stride).clamp(0.3, 2.5)
         } else {
@@ -352,6 +376,12 @@ impl Body {
         self.face
             .update(seconds, self.animator.current(), still, random);
         let mut pose = clips.pose(model, &self.animator.layers());
+        if !still {
+            let target = to.look.map(|(x, z)| (x - to.x).atan2(z - to.z) - heading);
+            self.gaze
+                .update(seconds, self.animator.current(), target, random);
+            self.gaze.apply(model, &mut pose);
+        }
         let (sin, cos) = (heading / 2.).sin_cos();
         let actor = Mat4::from_trs([to.x, 0., to.z], [0., sin, 0., cos], [ACTOR_SCALE; 3]);
         let mut world = globals(&model.nodes, &model.order, &pose, &actor);
@@ -360,7 +390,7 @@ impl Body {
         }
         // 2 cm on the floor, but never thinner than about one pixel.
         let ink = (1.1 / pixels_per_metre).clamp(0.02, 0.05) / ACTOR_SCALE;
-        let props = &clips.get(self.animator.current()).props;
+        let props = &self.animator.clip(clips).props;
         let mut out = vec![];
         for mesh in &model.meshes {
             if mesh.prop.as_ref().is_some_and(|p| !props.contains(p)) {
@@ -369,10 +399,12 @@ impl Body {
             let (points, normals, shell) = model.deform(mesh, &world, &self.face.weights, ink);
             let surface = |paint, normals| Surface {
                 points: vec![],
+                floor: vec![],
                 normals,
                 colors: &mesh.color,
                 triangles: &mesh.triangles,
                 paint,
+                look: mesh.look,
                 two_sided: mesh.two_sided,
             };
             let paint = if mesh.flat { Paint::Flat } else { Paint::Toon };

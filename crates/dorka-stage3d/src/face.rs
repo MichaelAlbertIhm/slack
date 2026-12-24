@@ -21,6 +21,8 @@ impl Seeded {
 pub(crate) struct Face {
     clock: f32,
     next_blink: f32,
+    /// How far the eyes close between blinks.
+    lids: f32,
     /// In the order of `model::MORPHS`.
     pub weights: [f32; 4],
 }
@@ -30,6 +32,7 @@ impl Face {
         Self {
             clock,
             next_blink: clock + 1. + random.next() * 3.,
+            lids: 0.,
             weights: [0.; 4],
         }
     }
@@ -42,7 +45,17 @@ impl Face {
                 1. - (-rate * seconds).exp()
             }
         };
-        let on = |value: bool| if value { 1. } else { 0. };
+        // Low lids for focus, nearly shut ones for sleep.
+        let (happy, sad, lids) = match clip {
+            "idle" | "walk" => (0.3, 0., 0.),
+            "wait" => (0., 0., 0.25),
+            "work" | "inspect" => (0., 0., 0.12),
+            "talk" => (0.8, 0., 0.),
+            "deliver" | "success" => (1., 0., 0.),
+            "blocked" => (0., 1., 0.),
+            "offline" => (0., 0., 0.95),
+            _ => (0., 0., 0.),
+        };
         let speaking = !still && matches!(clip, "talk" | "deliver");
         let t = self.clock;
         let open = if speaking {
@@ -51,15 +64,17 @@ impl Face {
             0.
         };
         let [blink, mouth, smile, frown] = &mut self.weights;
-        *smile += (on(matches!(clip, "success" | "talk" | "deliver")) - *smile) * ease(10.);
-        *frown += (on(clip == "blocked") - *frown) * ease(10.);
+        *smile += (happy - *smile) * ease(10.);
+        *frown += (sad - *frown) * ease(10.);
         *mouth += (open - *mouth) * ease(25.);
+        self.lids += (lids - self.lids) * ease(4.);
         let since = t - self.next_blink;
-        *blink = if !still && since > 0. && since < 0.16 {
+        let shut: f32 = if !still && since > 0. && since < 0.16 {
             (since / 0.16 * std::f32::consts::PI).sin()
         } else {
             0.
         };
+        *blink = shut.max(self.lids);
         if since > 0.16 {
             let pause = if random.next() < 0.15 {
                 0.1

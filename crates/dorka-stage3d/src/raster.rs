@@ -1,16 +1,20 @@
-//! A small triangle rasterizer with the toon look of `world3d/engine/toon.ts`:
-//! three bands of light, a dark outline, a shadow on the floor and 2x2 supersampling.
+//! A small triangle rasterizer with the cel look of `world3d/engine/toon.ts`: two tones,
+//! a coloured outline, a shadow on the floor and on the body, and 2x2 supersampling.
 use crate::world::{World, project};
-use avatar3d::{Vec3, dot, normalize, scale};
+use avatar3d::{Vec3, add, dot, normalize, scale};
 use std::sync::{Arc, LazyLock};
 
 const SS: usize = 2;
 /// Largest side of one character image, in output pixels.
 const MAX_SIDE: f32 = 1600.;
-const INK: u32 = 0x17141d;
+const INK: u32 = 0x1d1424;
 const SHADOW: [f32; 4] = [10., 14., 30., 0.42];
 /// The baked depth map is coarser than the picture; this keeps feet on the floor.
 const DEPTH_SLACK: f32 = 0.09;
+/// Metres that something must be above a spot on the body to put it in shadow.
+const SHADOW_BIAS: f32 = 0.05;
+/// Makes every distance in the room positive, so that zeroed memory means "nothing here".
+const NEAR_BIAS: f32 = 1000.;
 /// Position of the room's key light, as in `world3d/room/workroom.ts`.
 const KEY: Vec3 = [-16., 38., 20.];
 
@@ -25,12 +29,77 @@ pub struct Sprite {
     pub pixels_per_metre: f32,
 }
 
+/// How one kind of material is shaded. The numbers are those of `SURFACES` in `toon.ts`.
+struct Look {
+    prefix: &'static str,
+    /// Colour that the shade tone is multiplied with.
+    shade: u32,
+    saturate: f32,
+    /// Where the light turns into shade, from 0 (facing away) to 1 (facing the light).
+    edge: (f32, f32),
+    /// Strength of cast shadows.
+    cast: f32,
+    shine: f32,
+    rim: f32,
+}
+const LOOKS: [Look; 4] = [
+    // Faces ignore cast shadows: a fringe would leave the whole face dark.
+    Look {
+        prefix: "face_",
+        shade: 0xf3b8ad,
+        saturate: 1.1,
+        edge: (0.16, 0.34),
+        cast: 0.,
+        shine: 0.,
+        rim: 0.1,
+    },
+    Look {
+        prefix: "skin_",
+        shade: 0xe8a59c,
+        saturate: 1.1,
+        edge: (0.4, 0.5),
+        cast: 0.8,
+        shine: 0.,
+        rim: 0.12,
+    },
+    Look {
+        prefix: "hair_",
+        shade: 0xa585b8,
+        saturate: 1.15,
+        edge: (0.44, 0.5),
+        cast: 0.75,
+        shine: 0.5,
+        rim: 0.2,
+    },
+    Look {
+        prefix: "",
+        shade: 0xa08cbc,
+        saturate: 1.12,
+        edge: (0.44, 0.5),
+        cast: 0.9,
+        shine: 0.,
+        rim: 0.2,
+    },
+];
+/// Number of the look for a material name.
+pub(crate) fn look(material: &str) -> usize {
+    LOOKS
+        .iter()
+        .position(|l| material.starts_with(l.prefix))
+        .unwrap()
+}
+
+/// Linear colours and directions that never change.
 struct Light {
     direction: Vec3,
-    key: Vec3,
-    lamp: Vec3,
-    sky: Vec3,
-    ground: Vec3,
+    /// Toward the viewer.
+    view: Vec3,
+    /// Up on the screen.
+    up: Vec3,
+    /// Halfway to the light, for the shine on hair.
+    half: Vec3,
+    shades: [Vec3; LOOKS.len()],
+    ink: Vec3,
     srgb: Vec<u8>,
 }
 fn linear(hex: u32) -> Vec3 {
@@ -44,14 +113,15 @@ fn linear(hex: u32) -> Vec3 {
     })
 }
 static LIGHT: LazyLock<Light> = LazyLock::new(|| {
-    // three.js: outgoing light = irradiance * colour / pi.
-    let part = |hex, power: f32| scale(linear(hex), power / std::f32::consts::PI);
+    let direction = normalize(KEY);
+    let view = normalize([1., 1., 1.]);
     Light {
-        direction: normalize(KEY),
-        key: part(0xfff1dc, 2.5),
-        lamp: part(0xffffff, 0.35),
-        sky: part(0xbcd4ff, 1.35),
-        ground: part(0x3a3550, 1.35),
+        direction,
+        view,
+        up: normalize([-1., 2., -1.]),
+        half: normalize(add(direction, scale(view, 1.2))),
+        shades: LOOKS.map(|l| linear(l.shade)),
+        ink: linear(INK),
         srgb: (0..=4095)
             .map(|i| {
                 let c = i as f32 / 4095.;
@@ -65,37 +135,25 @@ static LIGHT: LazyLock<Light> = LazyLock::new(|| {
             .collect(),
     }
 });
-/// Khronos PBR Neutral, the web renderer's tone mapping.
-fn neutral(mut c: Vec3) -> Vec3 {
-    const START: f32 = 0.8 - 0.04;
-    const FADE: f32 = 0.15;
-    let low = c[0].min(c[1]).min(c[2]);
-    let offset = if low < 0.08 {
-        low - 6.25 * low * low
-    } else {
-        0.04
-    };
-    c = c.map(|v| v - offset);
-    let peak = c[0].max(c[1]).max(c[2]);
-    if peak < START {
-        return c;
-    }
-    let d = 1. - START;
-    let new = 1. - d * d / (peak + d - START);
-    let g = 1. - 1. / (FADE * (peak - new) + 1.);
-    c.map(|v| v * new / peak * (1. - g) + new * g)
+fn encode(light: &Light, c: Vec3) -> [u8; 3] {
+    c.map(|v| light.srgb[(v.clamp(0., 1.) * 4095.) as usize])
 }
-fn encode(c: Vec3) -> [u8; 3] {
-    c.map(|v| LIGHT.srgb[(v.clamp(0., 1.) * 4095.) as usize])
+fn smoothstep(from: f32, to: f32, v: f32) -> f32 {
+    let t = ((v - from) / (to - from)).clamp(0., 1.);
+    t * t * (3. - 2. * t)
 }
 
 /// Vertices on the view plane: metres right, metres down, metres toward the viewer.
 pub(crate) struct Surface<'a> {
     pub points: Vec<Vec3>,
+    /// Where the light casts each vertex on the floor, in view metres, and its height.
+    pub floor: Vec<Vec3>,
     pub normals: Vec<Vec3>,
     pub colors: &'a [Vec3],
     pub triangles: &'a [[u32; 3]],
     pub paint: Paint,
+    /// Index from `look`.
+    pub look: usize,
     pub two_sided: bool,
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -114,13 +172,14 @@ pub(crate) fn to_view(world: &World, points: &[Vec3]) -> Vec<Vec3> {
         })
         .collect()
 }
-/// Slides points along the key light onto the floor.
-pub(crate) fn cast(points: &[Vec3]) -> Vec<Vec3> {
+/// Slides points along the key light onto the floor. Keeps the height as the third number.
+pub(crate) fn cast(world: &World, points: &[Vec3]) -> Vec<Vec3> {
     points
         .iter()
         .map(|&[x, y, z]| {
             let fall = y.max(0.) / KEY[1];
-            [x - KEY[0] * fall, 0., z - KEY[2] * fall]
+            let (right, down) = world.place([x - KEY[0] * fall, 0., z - KEY[2] * fall]);
+            [right, down, y]
         })
         .collect()
 }
@@ -134,8 +193,17 @@ pub(crate) struct Canvas<'a> {
     height: usize,
     /// Supersampled pixels per metre.
     density: f32,
+    /// Floor marks and pictures under the body, straight-alpha RGBA.
     color: Vec<[u8; 4]>,
+    /// Distance toward the viewer plus `NEAR_BIAS`; 0 is empty.
     depth: Vec<f32>,
+    /// 1 + number of the visible triangle, counted over all surfaces; 0 is empty.
+    front: Vec<u32>,
+    /// Height of the body part that keeps the light off each floor sample; 0 is lit.
+    shade: Vec<f32>,
+    /// Where each sample column and row falls in the room's depth map.
+    columns: Vec<(u32, f32)>,
+    rows: Vec<(u32, f32)>,
 }
 impl<'a> Canvas<'a> {
     /// `bounds` is min x, min y, max x, max y in view metres.
@@ -148,15 +216,22 @@ impl<'a> Canvas<'a> {
             return None;
         }
         let (width, height) = (width as usize * SS, height as usize * SS);
+        let density = pixels_per_metre * SS as f32;
+        let metres =
+            |v: usize, corner: i32| (v as f32 + 0.5 + (corner * SS as i32) as f32) / density;
         Some(Self {
             world,
             left,
             top,
             width,
             height,
-            density: pixels_per_metre * SS as f32,
+            density,
             color: vec![[0; 4]; width * height],
-            depth: vec![f32::NEG_INFINITY; width * height],
+            depth: vec![0.; width * height],
+            front: vec![0; width * height],
+            shade: vec![0.; width * height],
+            columns: (0..width).map(|x| world.column(metres(x, left))).collect(),
+            rows: (0..height).map(|y| world.row(metres(y, top))).collect(),
         })
     }
     fn pixel(&self, p: Vec3) -> Vec3 {
@@ -168,9 +243,7 @@ impl<'a> Canvas<'a> {
     }
     /// True when the room hides a point at this pixel and distance.
     fn hidden(&self, x: usize, y: usize, toward: f32) -> bool {
-        let metres =
-            |v: usize, corner: i32| (v as f32 + 0.5 + (corner * SS as i32) as f32) / self.density;
-        self.world.depth(metres(x, self.left), metres(y, self.top)) > toward + DEPTH_SLACK
+        self.world.depth_between(self.columns[x], self.rows[y]) > toward + DEPTH_SLACK
     }
     fn blend(&mut self, i: usize, [r, g, b, alpha]: [f32; 4]) {
         let under = self.color[i];
@@ -179,120 +252,169 @@ impl<'a> Canvas<'a> {
         if out <= 0. {
             return;
         }
-        let mix =
-            |c: f32, u: u8| ((c * alpha + u as f32 * base * (1. - alpha)) / out).round() as u8;
+        let mix = |c: f32, u: u8| ((c * alpha + u as f32 * base * (1. - alpha)) / out + 0.5) as u8;
         self.color[i] = [
             mix(r, under[0]),
             mix(g, under[1]),
             mix(b, under[2]),
-            (out * 255.).round() as u8,
+            (out * 255. + 0.5) as u8,
         ];
     }
 
-    /// Calls `paint` for every pixel centre in the triangle with its barycentric weights.
-    fn fill(&self, [a, b, c]: [Vec3; 3], mut paint: impl FnMut(usize, usize, usize, [f32; 3])) {
+    /// Calls `paint` for every sample in the triangle with the third number of its corners
+    /// interpolated there.
+    #[inline(always)]
+    fn fill(&self, [a, b, c]: [Vec3; 3], mut paint: impl FnMut(usize, f32)) {
+        // Whole numbers by casting: `ceil` is a slow library call on plain x86-64.
+        let ceil = |v: f32| {
+            let whole = v as i32;
+            whole + i32::from((whole as f32) < v)
+        };
+        let low = |p: f32, q: f32| if p < q { p } else { q };
+        let high = |p: f32, q: f32| if p > q { p } else { q };
+        // The samples between the outermost corners.
+        let span = |k: usize, size: usize| {
+            let first = low(low(a[k], b[k]), c[k]) - 0.5;
+            let last = high(high(a[k], b[k]), c[k]) + 0.5;
+            (ceil(first).max(0), (last as i32).min(size as i32))
+        };
+        let ((x0, x1), (y0, y1)) = (span(0, self.width), span(1, self.height));
+        // Many triangles of a small figure lie between the samples.
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
         let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
         if area.abs() < 1e-6 {
             return;
         }
-        let span = |k: usize, size: usize| {
-            let low = a[k].min(b[k]).min(c[k]) - 0.5;
-            let high = a[k].max(b[k]).max(c[k]) - 0.5;
-            (
-                low.ceil().max(0.) as usize,
-                (high.floor() + 1.).clamp(0., size as f32) as usize,
-            )
-        };
-        let ((x0, x1), (y0, y1)) = (span(0, self.width), span(1, self.height));
         let inverse = 1. / area;
-        let slope = [(b[1] - c[1]) * inverse, (c[1] - a[1]) * inverse];
+        // Weights of the corners a and b at the first sample, and their steps.
+        let (px, py) = (x0 as f32 + 0.5, y0 as f32 + 0.5);
+        let mut u = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) * inverse;
+        let mut v = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) * inverse;
+        let (ux, uy) = ((b[1] - c[1]) * inverse, (c[0] - b[0]) * inverse);
+        let (vx, vy) = ((c[1] - a[1]) * inverse, (a[0] - c[0]) * inverse);
+        let wide = x1 - x0 > 8;
         for y in y0..y1 {
-            let py = y as f32 + 0.5;
-            let px = x0 as f32 + 0.5;
-            let mut u = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) * inverse;
-            let mut v = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) * inverse;
-            for x in x0..x1 {
+            // The part of a long row where all three weights are positive.
+            let (mut from, mut to) = (0, x1 - x0);
+            if wide {
+                for (value, step) in [(u, ux), (v, vx), (1. - u - v, -ux - vx)] {
+                    if step > 0. {
+                        from = from.max((-value / step) as i32);
+                    } else if step < 0. {
+                        to = to.min((-value / step + 2.) as i32);
+                    }
+                }
+            }
+            let row = y as usize * self.width + x0 as usize;
+            for x in from..to {
+                let (u, v) = (u + ux * x as f32, v + vx * x as f32);
                 let w = 1. - u - v;
                 if u >= 0. && v >= 0. && w >= 0. {
-                    paint(x, y, y * self.width + x, [u, v, w]);
+                    paint(row + x as usize, a[2] * u + b[2] * v + c[2] * w);
                 }
-                u += slope[0];
-                v += slope[1];
             }
+            u += uy;
+            v += vy;
         }
     }
 
-    pub fn surface(&mut self, surface: &Surface) {
-        let light = &*LIGHT;
-        let points: Vec<Vec3> = surface.points.iter().map(|&p| self.pixel(p)).collect();
-        let lit: Vec<f32> = surface
-            .normals
-            .iter()
-            .map(|&n| dot(n, light.direction))
-            .collect();
-        let ink = [16, 8, 0].map(|shift| (INK >> shift & 255) as u8);
-        let mut color = std::mem::take(&mut self.color);
+    /// Finds the visible triangle of every sample. `finish` paints them.
+    pub fn body(&mut self, surfaces: Vec<Surface<'a>>) -> Body<'a> {
         let mut depth = std::mem::take(&mut self.depth);
-        for &[i, j, k] in surface.triangles {
-            let (i, j, k) = (i as usize, j as usize, k as usize);
-            let (a, b, c) = (points[i], points[j], points[k]);
-            // Rows grow downward, so a front face turns the other way round.
-            let front = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0.;
-            let wanted = match surface.paint {
-                Paint::Ink => !front,
-                _ => front || surface.two_sided,
-            };
-            if !wanted {
+        let mut front = std::mem::take(&mut self.front);
+        let mut first = 1;
+        let mut parts = vec![];
+        for surface in surfaces {
+            let points: Vec<Vec3> = surface.points.iter().map(|&p| self.pixel(p)).collect();
+            for (number, t) in surface.triangles.iter().enumerate() {
+                let [a, b, c] = t.map(|i| points[i as usize]);
+                // Rows grow downward, so a front face turns the other way round.
+                let faces = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0.;
+                let wanted = match surface.paint {
+                    Paint::Ink => !faces,
+                    _ => faces || surface.two_sided,
+                };
+                if !wanted {
+                    continue;
+                }
+                self.fill([a, b, c], |at, toward| {
+                    let toward = toward + NEAR_BIAS;
+                    if toward > depth[at] {
+                        depth[at] = toward;
+                        front[at] = first + number as u32;
+                    }
+                });
+            }
+            let floor = surface.floor.iter().map(|&p| self.pixel(p)).collect();
+            let count = surface.triangles.len() as u32;
+            parts.push(Part {
+                first,
+                points,
+                floor,
+                surface,
+            });
+            first += count;
+        }
+        // What the room hides is taken away once, from the nearest surface only.
+        for (at, id) in front.iter_mut().enumerate().filter(|(_, id)| **id > 0) {
+            if self.hidden(at % self.width, at / self.width, depth[at] - NEAR_BIAS) {
+                *id = 0;
+            }
+        }
+        (self.depth, self.front) = (depth, front);
+        Body { parts }
+    }
+
+    /// Notes what keeps the light off the floor, and off lower parts of the body.
+    pub fn shadow(&mut self, surface: &Surface) {
+        let points: Vec<Vec3> = surface.floor.iter().map(|&p| self.pixel(p)).collect();
+        let mut shade = std::mem::take(&mut self.shade);
+        for t in surface.triangles {
+            let [a, b, c] = t.map(|i| points[i as usize]);
+            // The side away from the light covers the same floor as the whole closed mesh,
+            // and cannot put the lit side in its own shadow.
+            if !surface.two_sided && (b[0] - a[0]) * (c[1] - a[1]) < (b[1] - a[1]) * (c[0] - a[0]) {
                 continue;
             }
-            self.fill([a, b, c], |x, y, at, [u, v, w]| {
-                let toward = a[2] * u + b[2] * v + c[2] * w;
-                if toward <= depth[at] || self.hidden(x, y, toward) {
-                    return;
-                }
-                depth[at] = toward;
-                let mix = |f: &dyn Fn(usize) -> f32| f(i) * u + f(j) * v + f(k) * w;
-                let base = |n: usize| mix(&|p| surface.colors[p][n]);
-                let [r, g, b] = match surface.paint {
-                    Paint::Ink => ink,
-                    Paint::Flat => encode([base(0), base(1), base(2)]),
-                    Paint::Toon => {
-                        let band = match mix(&|p| lit[p]) * 0.5 + 0.5 {
-                            t if t < 0.25 => 105. / 255.,
-                            t if t < 0.5 => 175. / 255.,
-                            _ => 1.,
-                        };
-                        let up = mix(&|p| surface.normals[p][1]) * 0.5 + 0.5;
-                        encode(neutral(std::array::from_fn(|n| {
-                            let sky = light.ground[n] + (light.sky[n] - light.ground[n]) * up;
-                            base(n) * ((light.key[n] + light.lamp[n]) * band + sky)
-                        })))
-                    }
-                };
-                color[at] = [r, g, b, 255];
-            });
-        }
-        (self.color, self.depth) = (color, depth);
-    }
-
-    /// Darkens the floor under a flattened body. Overlapping parts do not add up.
-    pub fn shadow(&mut self, points: &[Vec3], triangles: &[[u32; 3]], mask: &mut Vec<bool>) {
-        let points: Vec<Vec3> = points.iter().map(|&p| self.pixel(p)).collect();
-        mask.resize(self.color.len(), false);
-        for t in triangles {
-            let corners = t.map(|i| points[i as usize]);
-            self.fill(corners, |x, y, at, [u, v, w]| {
-                if !mask[at] {
-                    let toward = corners[0][2] * u + corners[1][2] * v + corners[2][2] * w;
-                    mask[at] = !self.hidden(x, y, toward);
+            self.fill([a, b, c], |at, height| {
+                if height > shade[at] {
+                    shade[at] = height;
                 }
             });
         }
+        self.shade = shade;
     }
-    pub fn darken(&mut self, mask: &[bool]) {
-        for (i, _) in mask.iter().enumerate().filter(|(_, on)| **on) {
-            self.blend(i, SHADOW);
+    /// Darkens the floor in the shadow. `foot` is any point on it.
+    pub fn darken(&mut self, foot: Vec3) {
+        let y0 = self.pixel(foot)[1];
+        for at in 0..self.shade.len() {
+            if self.shade[at] <= 0. {
+                continue;
+            }
+            let (x, y) = (at % self.width, at / self.width);
+            if !self.hidden(x, y, self.floor_depth(foot, y0, y)) {
+                self.blend(at, SHADOW);
+            }
         }
+    }
+    /// How much light reaches a point of the body, from 0 to 1.
+    fn lit(&self, [x, y, height]: Vec3) -> f32 {
+        let (x, y) = ((x - 1.).max(0.) as usize, (y - 1.).max(0.) as usize);
+        if x + 2 >= self.width || y + 2 >= self.height {
+            return 1.;
+        }
+        let open = [0, 2, 2 * self.width, 2 * self.width + 2]
+            .iter()
+            .filter(|&&step| self.shade[y * self.width + x + step] <= height + SHADOW_BIAS)
+            .count();
+        open as f32 / 4.
+    }
+    /// Distance toward the viewer of the floor in a sample row, from a floor point at row `y0`.
+    fn floor_depth(&self, foot: Vec3, y0: f32, y: usize) -> f32 {
+        // Lower on the screen is nearer on the floor.
+        foot[2] + (y as f32 + 0.5 - y0) / self.density * 2f32.sqrt()
     }
 
     /// Soft or ring-shaped mark on the floor. `paint` gets the distance from the centre in metres.
@@ -309,8 +431,7 @@ impl<'a> Canvas<'a> {
                 let dx = x as f32 + 0.5 - at[0];
                 let dy = (y as f32 + 0.5 - at[1]) * squash;
                 let distance = (dx * dx + dy * dy).sqrt() / self.density;
-                // Lower on the screen is nearer on the floor.
-                let toward = centre[2] + (y as f32 + 0.5 - at[1]) / self.density * 2f32.sqrt();
+                let toward = self.floor_depth(centre, at[1], y);
                 let color = if distance < radius {
                     paint(distance)
                 } else {
@@ -353,31 +474,133 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Averages the samples. Returns left, top, width, height and straight-alpha BGRA pixels.
-    pub fn finish(self) -> (i32, i32, usize, usize, Vec<u8>) {
+    /// Paints the body and averages the samples. Returns left, top, width, height and
+    /// straight-alpha BGRA pixels.
+    pub fn finish(self, body: Option<Body>) -> (i32, i32, usize, usize, Vec<u8>) {
         let (width, height) = (self.width / SS, self.height / SS);
         let mut out = vec![0; width * height * 4];
         for (at, pixel) in out.chunks_exact_mut(4).enumerate() {
             let (x, y) = (at % width * SS, at / width * SS);
+            let corner = y * self.width + x;
+            let samples: [usize; SS * SS] = [
+                corner,
+                corner + 1,
+                corner + self.width,
+                corner + self.width + 1,
+            ];
+            let ids = samples.map(|s| self.front[s]);
+            let under = samples.map(|s| self.color[s]);
+            if ids == [0; SS * SS] && under.iter().all(|c| c[3] == 0) {
+                continue;
+            }
+            // Samples of one triangle share one colour, taken at their middle.
+            let mut colors = under;
+            for k in 0..ids.len() {
+                let (Some(body), true) = (&body, ids[k] > 0) else {
+                    continue;
+                };
+                if let Some(same) = (0..k).find(|&j| ids[j] == ids[k]) {
+                    colors[k] = colors[same];
+                    continue;
+                }
+                let mut middle = [0f32; 3];
+                for j in (k..ids.len()).filter(|&j| ids[j] == ids[k]) {
+                    middle[0] += (x + j % SS) as f32 + 0.5;
+                    middle[1] += (y + j / SS) as f32 + 0.5;
+                    middle[2] += 1.;
+                }
+                let [r, g, b] =
+                    body.paint(&self, ids[k], middle[0] / middle[2], middle[1] / middle[2]);
+                colors[k] = [r, g, b, 255];
+            }
             let mut sum = [0u32; 4];
-            for row in 0..SS {
-                for &[r, g, b, a] in &self.color[(y + row) * self.width + x..][..SS] {
-                    let a = a as u32;
-                    for (total, c) in
-                        sum.iter_mut()
-                            .zip([b as u32 * a, g as u32 * a, r as u32 * a, a])
-                    {
-                        *total += c;
-                    }
+            for [r, g, b, a] in colors {
+                let a = a as u32;
+                for (total, c) in sum
+                    .iter_mut()
+                    .zip([b as u32 * a, g as u32 * a, r as u32 * a, a])
+                {
+                    *total += c;
                 }
             }
-            if sum[3] > 0 {
-                for k in 0..3 {
-                    pixel[k] = ((sum[k] + sum[3] / 2) / sum[3]) as u8;
-                }
-                pixel[3] = (sum[3] / (SS * SS) as u32) as u8;
+            for k in 0..3 {
+                pixel[k] = ((sum[k] + sum[3] / 2) / sum[3]) as u8;
             }
+            pixel[3] = (sum[3] / (SS * SS) as u32) as u8;
         }
         (self.left, self.top, width, height, out)
     }
+}
+
+struct Part<'a> {
+    /// Number of its first triangle.
+    first: u32,
+    points: Vec<Vec3>,
+    floor: Vec<Vec3>,
+    surface: Surface<'a>,
+}
+/// The surfaces of one character with their corners in canvas pixels.
+pub(crate) struct Body<'a> {
+    parts: Vec<Part<'a>>,
+}
+impl Body<'_> {
+    /// Colour of a triangle at a pixel position.
+    fn paint(&self, canvas: &Canvas, id: u32, x: f32, y: f32) -> [u8; 3] {
+        let light = &*LIGHT;
+        let part = &self.parts[self.parts.partition_point(|p| p.first <= id) - 1];
+        let surface = &part.surface;
+        let corners = surface.triangles[(id - part.first) as usize].map(|i| i as usize);
+        let [a, b, c] = corners.map(|i| part.points[i]);
+        let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        let u = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) / area;
+        let v = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) / area;
+        let mix = |list: &[Vec3]| -> Vec3 {
+            let [a, b, c] = corners.map(|i| list[i]);
+            std::array::from_fn(|n| a[n] * u + b[n] * v + c[n] * (1. - u - v))
+        };
+        let base = mix(surface.colors);
+        let color = match surface.paint {
+            Paint::Flat => base,
+            // Lines take a dark version of the colour they enclose.
+            Paint::Ink => std::array::from_fn(|n| light.ink[n] * 0.5 + base[n] * base[n] * 0.175),
+            Paint::Toon => {
+                let normal = normalize(mix(&surface.normals));
+                // The far side of a two-sided sheet.
+                let normal = if area > 0. {
+                    scale(normal, -1.)
+                } else {
+                    normal
+                };
+                let open = if LOOKS[surface.look].cast > 0. {
+                    canvas.lit(mix(&part.floor))
+                } else {
+                    1.
+                };
+                cel(light, surface.look, base, normal, open)
+            }
+        };
+        encode(light, color)
+    }
+}
+
+/// The `cel` shader of `world3d/engine/toon.ts`. The lit tone is the artist's colour,
+/// the shade tone is derived from it.
+fn cel(light: &Light, kind: usize, base: Vec3, normal: Vec3, open: f32) -> Vec3 {
+    let look = &LOOKS[kind];
+    let facing = dot(normal, light.direction) * 0.5 + 0.5;
+    let lit = smoothstep(look.edge.0, look.edge.1, facing)
+        * (1. - look.cast * (1. - smoothstep(0.25, 0.75, open)));
+    let grey = dot(base, [0.2126, 0.7152, 0.0722]);
+    let rim = look.rim
+        * smoothstep(0.62, 0.72, 1. - dot(normal, light.view).max(0.))
+        * smoothstep(0.1, 0.5, dot(normal, light.up));
+    let shine = if look.shine > 0. {
+        look.shine * smoothstep(0.955, 0.975, dot(normal, light.half)) * lit
+    } else {
+        0.
+    };
+    std::array::from_fn(|n| {
+        let shade = (grey + (base[n] - grey) * look.saturate).max(0.) * light.shades[kind][n];
+        shade + (base[n] - shade) * lit + (base[n] * 0.7 + 0.06) * (rim + shine)
+    })
 }

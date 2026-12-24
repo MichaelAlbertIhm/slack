@@ -39,13 +39,14 @@ fn main() -> anyhow::Result<()> {
                 Some(Ring::Alert),
             ][i % 4],
             sprite: None,
+            look: None,
         })
         .collect();
     for scale in [1., 0.33] {
         let start = Instant::now();
         let mut tiles = vec![];
         for _ in 0..30 {
-            tiles = stage.frame(1. / 30., &cast, pixels_per_metre * scale, false);
+            tiles = stage.frame(1. / 30., &cast, pixels_per_metre * scale, None, false);
         }
         println!(
             "{:.1} ms per frame for {} workers at scale {scale}",

@@ -16,6 +16,14 @@ pub struct Actor {
     pub goal: usize,
     pub zone: String,
     pub waiting: bool,
+    /// Sits at work. It must stand up before it can leave, see `rising`.
+    pub seated: bool,
+}
+impl Actor {
+    /// Wants to be elsewhere, but still has to stand up.
+    pub fn rising(&self) -> bool {
+        self.seated && self.cell == self.next && self.cell != self.goal
+    }
 }
 
 pub struct Navigation {
@@ -97,6 +105,7 @@ impl Navigation {
                         goal: cell,
                         zone: String::new(),
                         waiting: false,
+                        seated: false,
                     });
                 }
             }
@@ -254,10 +263,14 @@ impl Navigation {
             blocked.extend(&reserved);
             // Destination claims prohibit shared cells; occupied start cells prohibit swaps
             // and enforce a whole-cell following gap throughout interpolated movement.
-            let next = self.route(a.cell, a.goal, &blocked).unwrap_or(a.cell);
+            let next = if a.rising() {
+                a.cell
+            } else {
+                self.route(a.cell, a.goal, &blocked).unwrap_or(a.cell)
+            };
             reserved.insert(next);
             let a = &mut self.actors[i];
-            a.waiting = next == a.cell && a.cell != a.goal;
+            a.waiting = next == a.cell && a.cell != a.goal && !a.seated;
             if a.waiting {
                 self.waits += 1
             }
@@ -459,6 +472,23 @@ mod tests {
                 .map(|a| (&a.id, a.cell, a.goal, &a.zone))
                 .collect::<Vec<_>>()
         );
+    }
+
+    #[test]
+    fn a_seated_worker_stays_until_it_stands() {
+        let mut nav = Navigation::new();
+        nav.sync("room", &[("a".into(), "research".into())]);
+        nav.actors[0].seated = true;
+        let start = nav.actors[0].cell;
+        for _ in 0..20 {
+            nav.tick(0.2);
+        }
+        assert!(nav.actors[0].rising() && nav.actors[0].cell == start);
+        nav.actors[0].seated = false;
+        for _ in 0..400 {
+            nav.tick(0.2);
+        }
+        assert!(nav.actors[0].cell == nav.actors[0].goal && nav.actors[0].cell != start);
     }
 
     #[test]
