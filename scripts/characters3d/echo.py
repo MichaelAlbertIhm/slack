@@ -22,6 +22,7 @@ def build():
     robots.happy_eyes(canvas, MINT, (.080, .775), lift=.012)
     robots.led_mouth(canvas, MINT, .725, lift=.012)
     robots.seam(canvas, [(0, .986), (0, .950), (0, .915)], SEAM)
+    robots.back_seam(c, (0, .790, 0), (.244, .200, .222), SEAM, 100)
     robots.ear_cups(c, .775, .068, GREY, ORANGE)
     robots.antenna(c, (.030, 1.0, -.01), 1.090, GREY, ORANGE, .040)
     w.neck(c, GREY, CLOTH)
