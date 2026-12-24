@@ -61,7 +61,7 @@ def build():
     w.bare_legs(c, FUR, radii=(.050, .048, .044, .042), material=FUR_BODY)
     w.shoes(c, NAVY, NAVY_DEEP, shaft=.004, shaft_radius=.052)
     w.collar(c, CREAM, spread=.066, thick=.015, drop=.470)
-    w.satchel(c, LEATHER, '#9a5632', body=vest, clasp=CREAM)
+    w.satchel(c, LEATHER, '#9a5632', body=vest, clasp=CREAM, size=1.18)
     animals.tail(c, [(0, .29, -.080), (0, .30, -.115), (0, .31, -.140)], [.030, .046, .040], FUR, count=8)
     c.lower_head(.040)
     return c

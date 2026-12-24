@@ -212,8 +212,8 @@ def satchel(c, strap, bag, clasp='#ffc93c', body=TRUNK, grow=.016, side=-1, shou
     box = ball(center, np.array([.046, .038, .024]) * size, 4.0)
     form = wrap(box, center, 28, 16, .12)
     c.add(form, bag, rig.stuck_to((x, .30, 0), rig.torso))
-    flap = ball(center + [0, .014, .004], np.array([.049, .026, .024]) * size, 4.0)
-    c.add(wrap(flap, center + [0, .014, .004], 28, 14, .12), mixdown(bag, .82), rig.stuck_to((x, .30, 0), rig.torso))
+    flap = ball(center + np.array([0, .014, .004]) * size, np.array([.049, .026, .024]) * size, 4.0)
+    c.add(wrap(flap, center + np.array([0, .014, .004]) * size, 28, 14, .12), mixdown(bag, .82), rig.stuck_to((x, .30, 0), rig.torso))
     if clasp:
         c.add(wrap(ball(center + [0, -.006, .029 * size], (.010, .010, .006)), center + [0, -.006, .029 * size], 12, 8, .05),
               clasp, rig.stuck_to((x, .30, 0), rig.torso))
