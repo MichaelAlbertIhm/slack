@@ -43,6 +43,8 @@ impl Actor {
 }
 
 struct Seat {
+    /// The only cell from which a sofa seat is entered, and to which it is left.
+    front: Option<usize>,
     room: String,
     cell: usize,
     heading: f32,
@@ -84,6 +86,7 @@ impl Navigation {
         let seats = map["seats"].as_array().unwrap().iter().map(|s| Seat {
             room: name(&s["room"]),
             cell: s["cell"].as_u64().unwrap() as usize,
+            front: s["front"].as_u64().map(|cell| cell as usize),
             heading: if s["facing"] == "E" {
                 std::f32::consts::FRAC_PI_2
             } else {
@@ -135,6 +138,11 @@ impl Navigation {
             .iter()
             .find(|s| s.cell == cell)
             .map(|s| s.heading)
+    }
+    /// Whether `other` is on a side of the seat at `cell` that has a backrest.
+    fn behind(&self, cell: usize, other: usize) -> bool {
+        let seat = self.seats.iter().find(|s| s.cell == cell);
+        seat.and_then(|s| s.front).is_some_and(|f| f != other)
     }
     fn distance(&self, a: usize, b: usize) -> usize {
         (a % self.width).abs_diff(b % self.width) + (a / self.width).abs_diff(b / self.width)
@@ -303,7 +311,9 @@ impl Navigation {
         while let Some(cell) = queue.pop_front() {
             for next in self.neighbors(cell) {
                 let across = next != goal && self.chair(next).is_some();
-                if blocked.contains(&next) || parent.contains_key(&next) || across {
+                // Nobody climbs over the back of the sofa.
+                let climbs = self.behind(cell, next) || self.behind(next, cell);
+                if blocked.contains(&next) || parent.contains_key(&next) || across || climbs {
                     continue;
                 }
                 parent.insert(next, cell);
@@ -692,6 +702,28 @@ mod tests {
                 .iter()
                 .all(|a| a.chair.is_none() && a.cell == a.goal)
         );
+    }
+
+    #[test]
+    fn sofa_seats_are_entered_and_left_only_from_the_front() {
+        let mut nav = Navigation::new();
+        let mut used = 0;
+        for zone in ["lounge", "review"] {
+            let requests: Vec<_> = (0..6)
+                .map(|i| request(format!("l-{i}"), if i < 3 { zone } else { "meeting" }, true))
+                .collect();
+            nav.sync("room", &requests);
+            for _ in 0..600 {
+                nav.tick(0.2);
+                for a in nav.actors.iter().filter(|a| a.cell != a.next) {
+                    assert!(!nav.behind(a.cell, a.next) && !nav.behind(a.next, a.cell));
+                    let sofa = |s: &Seat| s.front.is_some() && [a.cell, a.next].contains(&s.cell);
+                    used += nav.seats.iter().any(sofa) as usize;
+                }
+            }
+            assert!(nav.actors.iter().all(|a| a.cell == a.goal));
+        }
+        assert!(used >= 6, "{used}");
     }
 
     #[test]
