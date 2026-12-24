@@ -27,6 +27,10 @@ const BUST: (usize, usize) = (144, 168);
 const PREVIEW: (usize, usize) = (288, 336);
 const PREVIEW_FRAMES: usize = 36;
 const PREVIEW_RATE: f32 = 12.;
+/// Size, number and rate of the pictures of each character on the welcome screen.
+const GREETING: (usize, usize) = (200, 260);
+const GREETING_FRAMES: usize = 72;
+const GREETING_RATE: f32 = 12.;
 /// How far a speaker looks for a listener, in metres.
 const EARSHOT: f32 = 7.;
 pub const ZOOM: (f32, f32) = (0.8, 4.);
@@ -270,6 +274,9 @@ pub struct Workroom3d {
     /// Character and clip of the moving picture in the character picker, and its frames.
     preview: Option<(String, &'static str, Vec<Arc<RenderImage>>)>,
     preview_start: Option<Instant>,
+    /// Those on the welcome screen as they wave and then stand around.
+    greeters: Vec<(&'static str, Vec<Arc<RenderImage>>)>,
+    greeted: Option<Instant>,
     last: Option<Instant>,
     /// What the present images show, to skip drawing when nothing moves.
     drawn: Option<(Vec<Placement>, Shot)>,
@@ -406,6 +413,35 @@ impl Desktop {
                         return;
                     }
                 }
+                let Ok(wanted) = this.update(cx, |this, cx| this.next_greeting(cx)) else {
+                    return;
+                };
+                if let Some(library) = wanted {
+                    let greet = move |id| {
+                        let every = 1. / GREETING_RATE;
+                        let frames = library.pictures(
+                            id,
+                            "greet",
+                            Framing::Whole,
+                            GREETING,
+                            GREETING_FRAMES,
+                            every,
+                        );
+                        (id, frames.into_iter().filter_map(drawn).collect())
+                    };
+                    let greeters = cx
+                        .background_executor()
+                        .spawn(async move { welcome::GREETERS.map(greet).into() })
+                        .await;
+                    let applied = this.update(cx, |this, cx| {
+                        this.world3d.greeters = greeters;
+                        this.world3d.greeted = Some(Instant::now());
+                        cx.notify();
+                    });
+                    if applied.is_err() {
+                        return;
+                    }
+                }
                 let Ok(frame) = cx.update(|cx| {
                     if cx.active_window().is_some() {
                         FRAME
@@ -424,6 +460,39 @@ impl Desktop {
         .detach();
     }
 
+    /// The library, if those on the welcome screen are still to be drawn.
+    fn next_greeting(&mut self, cx: &mut Context<Self>) -> Option<Library> {
+        let world = &mut self.world3d;
+        if self.auth["authenticated"] == true {
+            let old = std::mem::take(&mut world.greeters);
+            world.stale.extend(old.into_iter().flat_map(|g| g.1));
+            world.greeted = None;
+        } else if self.reduced_motion {
+            return None;
+        } else if world.greeted.is_none() {
+            return Some(world.loaded.as_ref()?.library.clone());
+        } else {
+            cx.notify();
+        }
+        None
+    }
+    /// A character of the welcome screen at this moment. Each waves a little later than the
+    /// one before.
+    pub(super) fn greeter(&self, place: usize) -> Option<Arc<RenderImage>> {
+        let world = &self.world3d;
+        let (_, frames) = world.greeters.get(place)?;
+        let since = world.greeted?.elapsed().as_secs_f32() - 0.25 * place as f32;
+        let at = (since * GREETING_RATE).max(0.) as usize;
+        // After the wave they stand around: the last frames forth and back, without a jump.
+        let calm = GREETING_FRAMES / 2;
+        let at = if at < GREETING_FRAMES {
+            at
+        } else {
+            let back = (at - GREETING_FRAMES) % (2 * calm);
+            GREETING_FRAMES - 1 - back.min(2 * calm - 1 - back)
+        };
+        frames.get(at).cloned()
+    }
     /// The moving picture to draw next for the open character picker.
     fn next_preview(&mut self, cx: &mut Context<Self>) -> Option<(Library, String, &'static str)> {
         if self.modal != "appearance" {

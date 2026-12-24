@@ -278,7 +278,9 @@ impl Desktop {
             .text_color(rgb(theme::current().text))
             .font_family("Noto Sans KR")
             .text_size(px(theme::current().ui_font))
-            .when_some(mantine_header.filter(|_| !self.wide), |d, header| d.flex_col().child(header))
+            .when_some(mantine_header.filter(|_| !self.wide), |d, header| {
+                d.flex_col().child(header)
+            })
             .child(
                 div()
                     .flex_1()

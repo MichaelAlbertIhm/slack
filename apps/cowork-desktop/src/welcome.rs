@@ -3,7 +3,7 @@
 use super::*;
 
 /// Characters that greet the person, from left to right.
-const GREETERS: [&str; 5] = ["kai", "ari", "sora", "yuna", "pip"];
+pub const GREETERS: [&str; 5] = ["kai", "ari", "sora", "yuna", "pip"];
 
 impl Desktop {
     /// Starts the person's own workroom, or the examples, from the beginning.
@@ -95,18 +95,24 @@ impl Desktop {
         let google = &self.auth["google"];
         let configured = google["configured"] == true;
         let waiting = matches!(google["phase"].as_str(), Some("waiting" | "verifying"));
-        let faces = GREETERS.iter().filter_map(|id| self.bust(id));
+        // Their heads and shoulders until they have been drawn from head to foot.
+        let whole = self.greeter(0).is_some();
+        let (width, height) = if whole { (150., 195.) } else { (96., 96.) };
+        let faces = GREETERS.iter().enumerate();
+        let faces = faces.filter_map(|(i, id)| self.greeter(i).or_else(|| self.bust(id)));
         let mut greeting = div()
-            .h(px(104.))
+            .h(px(150.))
             .flex()
             .items_end()
             .justify_center()
-            .gap_2();
+            .when(!whole, |d| d.gap_2());
         for face in faces {
             greeting = greeting.child(
                 img(face)
-                    .w(px(96.))
-                    .h(px(96.))
+                    .w(px(width))
+                    .h(px(height))
+                    // The pictures leave room for raised arms.
+                    .when(whole, |d| d.mx(px(-26.)).mb(px(-14.)))
                     .object_fit(ObjectFit::Contain),
             );
         }
