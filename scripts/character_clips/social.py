@@ -380,38 +380,41 @@ def calls(p, t, ask, side="left", hand=(0.80, 0.36, 0.52), reach=0.13, period=0.
 
 @asks("sora")
 def sora_blocked(p, t, ask, low):
-    """Snaps for attention with a hand on the hip, then taps a foot with folded arms."""
+    """Waves high with a hand on the hip and stamps; then taps a foot with folded arms."""
     raised(p, "right", (0.16, -0.66, 0.24), ask, palm=30.0, elbow=(1, 0, -0.35), lift=0.0)
-    calls(p, t, ask, reach=0.08, period=0.5)
+    calls(p, t, ask, hand=(0.98, 0.40, 0.46), reach=0.12, period=0.5)
+    stamp = curve(t, [(0.9, 0), (1.1, 1), (3.0, 1), (3.2, 0)], ASK) * max(0.0, wave(t, 0.5))
+    nudge(p, "move", (0, -0.06 * stamp, 0))
     raised(p, "left", (-0.62, -0.06, 0.62), low, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.1)
     raised(p, "right", (-0.58, -0.20, 0.74), low, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.1)
     p["pitch.right"] -= 13 * max(0.0, wave(t, 0.4)) * curve(t, [(5.0, 0), (5.2, 1), (6.8, 1), (7.0, 0)], ASK)
-    nudge(p, "chest", (-4 * low, 0, -4 * ask))
-    nudge(p, "head", (-3 * low, -14 * low, 6 * ask + 7 * low))
+    nudge(p, "chest", (-6 * ask - 4 * low, 0, -8 * ask))
+    nudge(p, "head", (-5 * ask - 3 * low, -14 * low, 8 * ask + 7 * low))
 
 
 @asks("ari")
 def ari_blocked(p, t, ask, low):
-    """Half a hand in the air, no hope at all; then sulks into the hoodie."""
-    raised(p, "left", (0.60, 0.02, 0.62), ask, palm=-90.0, elbow=(0.8, -0.9, -0.3), lift=0.0)
-    nudge(p, "wrist.left", (0, 0, 14 * wave(t, 0.8) * ask))
+    """Seriously? Both arms thrown out, twice; then sulks into the hoodie."""
+    fling = 0.35 + 0.65 * curve(t, [(0.4, 0), (0.75, 1), (1.7, 1), (2.0, 0.1), (2.3, 1), (3.3, 1)], ASK)
+    for side, _ in SIDES:
+        raised(p, side, (0.98, -0.34 + 0.56 * fling, 0.50), ask, palm=70.0, elbow=(1, -0.5, -0.4), lift=0.05)
+        nudge(p, f"shoulder.{side}", (0, 0, -10 * ask * fling))
     arms(p, low, **MUFF)
-    nudge(p, "chest", (5 + 9 * low, 0, -3 * ask))
-    nudge(p, "head", (-2 + 8 * low, -9 * low, 8 * ask))
+    nudge(p, "chest", (-8 * ask * fling + 10 * low, 0, -5 * ask))
+    nudge(p, "head", (-5 * ask * fling + 6 * low, -14 * low, 4 * ask))
 
 
 @asks("noah")
 def noah_blocked(p, t, ask, low):
-    """Starts to raise a hand, takes it back, tries again; then hides the face."""
-    dare = curve(t, [(0.3, 0), (0.8, 0.55), (1.3, 0.15), (2.0, 1), (3.2, 1), (3.8, 0)], ASK)
-    raised(p, "left", (0.62, 0.14, 0.66), dare, palm=-80.0, elbow=(0.9, -0.7, -0.3), lift=0.1)
-    nudge(p, "hand.left", (0.06 * wave(t, 0.3) * curve(t, [(2.0, 0), (2.2, 1), (3.0, 1), (3.2, 0)], ASK), 0, 0))
-    for side, _ in SIDES:
+    """Panic: both sleeves flail and the feet hop; then hides the face."""
+    for side, phase in (("left", 0.0), ("right", 0.5)):
+        raised(p, side, (0.92, 0.36 + 0.22 * wave(t, 0.4, phase), 0.46), ask, palm=-60.0, lift=0.1)
         raised(p, side, (-0.20, 0.12, 0.88), low, palm=50.0, elbow=ELBOW_IN, lift=0.05)
         nudge(p, f"shoulder.{side}", (0, 0, -7 * ask - 9 * low))
+    nudge(p, "move", (0, sum(hop(t, a, a + 0.32, 0.12) for a in (0.9, 1.35, 2.3, 2.75)) - 0.08 * low, 0))
     shake = wave(t, 0.5) * curve(t, [(5.3, 0), (5.6, 1), (6.4, 1), (6.7, 0)], ASK)
-    nudge(p, "chest", (3 + 9 * low, 0, 0))
-    nudge(p, "head", (-1 + 4 * low, 6 * shake, 0))
+    nudge(p, "chest", (-5 * ask + 10 * low, 0, 5 * ask * wave(t, 0.8)))
+    nudge(p, "head", (-4 * ask + 4 * low, 11 * shake, 0))
 
 
 @asks("rin")
@@ -479,13 +482,15 @@ def index_blocked(p, t, ask, low):
 
 @asks("min")
 def min_blocked(p, t, ask, low):
-    """A question, please? Then thinks it over once more, finger at the temple."""
-    calls(p, t, ask, hand=(0.60, 0.40, 0.58), reach=0.03, period=0.8)
-    tap = max(0.0, wave(t, 0.4)) * curve(t, [(5.3, 0), (5.5, 1), (6.6, 1), (6.8, 0)], ASK)
-    raised(p, "right", (0.36 + 0.05 * tap, 0.36, 0.72), low, palm=-20.0, elbow=(1, -0.6, 0), lift=0.1)
-    raised(p, "left", (-0.50, -0.24, 0.66), low, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.0)
-    nudge(p, "chest", (3 * low, 0, 0))
-    nudge(p, "head", (6 * low, 0, 4 * ask - 9 * low))
+    """A question, please! On tiptoe with the arm high; then no idea: both palms up."""
+    calls(p, t, ask, hand=(0.96, 0.46, 0.46), reach=0.07, period=0.6)
+    for side, _ in SIDES:
+        p[f"pitch.{side}"] += 16 * ask
+        raised(p, side, (0.92, -0.02, 0.56), low, palm=70.0, elbow=(1, -0.6, -0.4), lift=0.0)
+        nudge(p, f"shoulder.{side}", (0, 0, -13 * low))
+    nudge(p, "chest", (-5 * ask - 3 * low, 0, -6 * ask))
+    shake = wave(t, 0.7) * curve(t, [(5.3, 0), (5.6, 1), (6.4, 1), (6.7, 0)], ASK)
+    nudge(p, "head", (-5 * ask, 10 * shake, 6 * ask - 11 * low))
 
 
 @asks("orbit")
