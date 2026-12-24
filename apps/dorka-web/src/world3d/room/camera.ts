@@ -60,7 +60,7 @@ export class CameraRig{
 
   /** Tall windows are too narrow for the empty deck around the rooms, so there the rooms fill the width. */
   private deckBox(){
-    const {left,top,right,bottom,hull}=this.aspect<1?{left:1,top:1,right:30,bottom:22,hull:deckEdge.hull}:deckEdge,a=gridToWorld(left,top),b=gridToWorld(right,bottom);
+    const {left,top,right,bottom,hull}=this.aspect<1?{left:1.5,top:1.5,right:29.5,bottom:19.5,hull:deckEdge.hull}:deckEdge,a=gridToWorld(left,top),b=gridToWorld(right,bottom);
     return new THREE.Box3(new THREE.Vector3(a.x,-1.2,a.z),new THREE.Vector3(b.x,hull,b.z));
   }
   private goal(){
