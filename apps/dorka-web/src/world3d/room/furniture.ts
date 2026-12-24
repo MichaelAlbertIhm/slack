@@ -111,7 +111,7 @@ export const furniture:Record<string,Piece>={
   whiteboard:{build(k,glow){
     k.pool('shadow',3.6,1.7,0,0);
     for(const x of [-1.2,1.2])k.box([.12,2.5,.12],[x,.05,0],c.steel,{surface:'metal'}).box([.14,.08,.85],[x,0,0],c.steelDark,{surface:'metal'});
-    k.box([2.75,1.7,.12],[0,1,0],c.violet,{round:.05}).screen(2.55,1.5,[0,1.85,.066],glow,'chart').box([2.3,.08,.2],[0,.94,.14],c.cream);
+    k.box([2.75,1.7,.12],[0,1,0],c.violet,{round:.05}).screen(2.55,1.5,[0,1.85,.066],glow,'plan').box([2.3,.08,.2],[0,.94,.14],c.cream);
     [c.coral,c.teal,c.amber].forEach((hex,i)=>k.box([.2,.05,.06],[-.5+i*.3,1.02,.16],hex));
     k.box([.3,.3,.02],[.95,2.2,.08],c.amber,{round:0}).box([.3,.3,.02],[.95,1.84,.08],c.coral,{round:0});
   }},
@@ -122,7 +122,7 @@ export const furniture:Record<string,Piece>={
       k.box([3.265,SLAB,4.585],[-.0325,DESK_TOP-SLAB,-.1925],c.cream,{round:.03}).box([1.4,.74,2.9],[.35,.1,0],c.hull,{round:.08}).box([1.7,.1,3.2],[.35,.02,0],c.dark)
         .box([.04,.04,2.6],[1.07,.4,0],glow,{surface:'glow',round:0}).box([1.5,.02,3.5],[.45,DESK_TOP,0],c.hullDark,{round:0});
       k.tube(.42,.5,.08,[.45,DESK_TOP+.02,0],c.steelDark,{surface:'metal'}).tube(.3,.3,.03,[.45,DESK_TOP+.09,0],glow,{surface:'glow'}).ring(.6,.02,[.45,DESK_TOP+.025,0],glow,{surface:'glow'});
-      for(const z of [-1.2,1.2])k.screen(1.2,.8,[.45,DESK_TOP+.025,z],glow,z<0?'chart':'blueprint',[-Math.PI/2,0,0]);
+      for(const z of [-1.2,1.2])k.screen(1.2,.8,[.45,DESK_TOP+.025,z],glow,z<0?'line':'blueprint',[-Math.PI/2,0,0]);
       mug(k,-1.35,DESK_TOP,-.85,c.amber);mug(k,-1.35,DESK_TOP,.8,c.coral);
     });
   },moving:glow=>[{at:[.45,1.85,-.3],build:k=>{for(const turn of [0,1.05,2.1])k.ring(.52,.014,[0,0,0],glow,{surface:'glow',rotate:[0,turn,0]});
