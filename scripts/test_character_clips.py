@@ -105,20 +105,24 @@ class MotionTest(unittest.TestCase):
                     with self.subTest(clip=name, side=side):
                         self.assertLess(clips.length(clips.sub(point, points[0])), 0.006)
 
-    def test_planted_walking_foot_matches_the_published_speed(self):
-        speed = clips.metadata(RIG)["clips"]["walk"]["speed"]
-        for offset, side in ((0.0, "left"), (0.5, "right")):
-            planted = []
-            for i in range(100):  # finer than the baked keys
-                u = (i / 100 + offset) % 1
-                if 0.10 < u < clips.STANCE:  # flat, then rolling over the ball
-                    _, turns, places = clips.solve(RIG, clips.walk(i / 100 * clips.WALK))
-                    planted.append((u, sole(places, turns, side, RIG.ball)[2]))
-            planted.sort()
-            first, start = planted[0]
-            for u, z in planted:
-                moved = speed * (u - first) * clips.WALK
-                self.assertAlmostEqual(start - z, moved, delta=0.003)
+    def test_planted_walking_feet_match_the_published_speed(self):
+        described = clips.metadata(RIG)["clips"]
+        for name in (n for n in described if n.startswith("walk")):
+            speed = described[name]["speed"]
+            for side, _ in clips.SIDES:
+                flat = []
+                for i in range(100):  # finer than the baked keys
+                    pose = clips.CLIPS[name]["at"](i / 100 * clips.WALK)
+                    # Planted: on the floor, moving back, flat or rolling over the ball.
+                    if pose[f"foot.{side}"][1] == 0 and pose[f"pitch.{side}"] >= 0:
+                        _, turns, places = clips.solve(RIG, pose)
+                        flat.append((i, sole(places, turns, side, RIG.ball)[2]))
+                self.assertGreater(len(flat), 20)
+                for (i, z), (j, later) in zip(flat, flat[1:]):
+                    if j == i + 1:
+                        moved = speed * clips.WALK / 100
+                        with self.subTest(clip=name, side=side, at=i):
+                            self.assertAlmostEqual(z - later, moved, delta=0.002)
 
     def test_hands_stay_out_of_the_head(self):
         radius = 0.31
