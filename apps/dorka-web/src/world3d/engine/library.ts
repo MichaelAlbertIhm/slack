@@ -7,6 +7,7 @@ import {clipInfo} from './contract.ts';
 import type {ClipManifest} from './contract.ts';
 import {fitClip,readRig} from './rig.ts';
 import type {Rig} from './rig.ts';
+import {weighSprings} from './springs.ts';
 import {stylize} from './toon.ts';
 
 export type AssetSources={characters:Record<string,string>;clips?:string;manifest?:ClipManifest};
@@ -58,6 +59,7 @@ export class AssetLibrary {
     if(!url)return null;
     const [gltf,shared]=await Promise.all([bytes(url).then(data=>this.loader.parseAsync(data,'')),this.sharedClips()]);
     const rig=readRig(gltf.scene);
+    weighSprings(gltf.scene);
     const clips:ClipSet=new Map();
     const {manifest}=this.sources,own='_'+id;
     // A signature version such as walk_pip takes the place of walk, for Pip only.

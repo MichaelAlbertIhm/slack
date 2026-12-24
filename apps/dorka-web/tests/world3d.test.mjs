@@ -5,7 +5,7 @@ import {resolveClip} from '../src/world3d/engine/contract.ts';
 import {AssetLibrary} from '../src/world3d/engine/library.ts';
 import {Gaze} from '../src/world3d/engine/gaze.ts';
 import {fitClip,readRig} from '../src/world3d/engine/rig.ts';
-import {Springs} from '../src/world3d/engine/springs.ts';
+import {Springs,weighSprings} from '../src/world3d/engine/springs.ts';
 import {workerStatus} from '../src/world3d/engine/status.ts';
 import {outline,stylize} from '../src/world3d/engine/toon.ts';
 import {character,clipScene,clips,glb,joints,manifest,skeleton} from './world3d/stand-in.mjs';
@@ -202,6 +202,20 @@ test('springs lag behind, settle back and stay stable at any frame rate',()=>{
     run(3,0);
     assert.ok(hair.quaternion.angleTo(settled)<0.02);
   }
+});
+test('hair tied high still hangs and trails behind the movement',()=>{
+  const scene=character(),tip=scene.getObjectByName('spring_hair_tip');
+  // Attach above, while its hair stays below.
+  scene.getObjectByName('spring_hair').position.y+=0.3;
+  weighSprings(scene);
+  const [,y]=scene.getObjectByName('spring_hair').userData.tail;
+  assert.ok(y<0,`weight is at ${y}`);
+  tip.removeFromParent();
+  const bone=scene.getObjectByName('spring_hair'),springs=new Springs([bone]),end=new THREE.Vector3();
+  scene.updateMatrixWorld(true);springs.update(1/60);
+  for(let i=0;i<40;i++){scene.position.z+=3/60;scene.updateMatrixWorld(true);springs.update(1/60);}
+  end.set(0,-1,0).applyQuaternion(bone.quaternion);
+  assert.ok(end.z<-0.1,`the hanging end is at ${end.z}`);
 });
 test('outlines share skeleton and morphs, and skip flat surfaces',()=>{
   const scene=character();
