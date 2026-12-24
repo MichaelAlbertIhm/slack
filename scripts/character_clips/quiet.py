@@ -361,9 +361,9 @@ def index_nap(p, t):
 def min_nap(p, t):
     """Fell asleep over the last page; the tablet sinks and is caught again."""
     slip = curve(t, [(0.4, 0), (5.0, 1), (5.2, -0.2), (5.7, 0)], NAP)
-    p["hand.left"], p["elbow.left"] = (-0.12, -0.52 - 0.12 * slip, 0.74), (0.9, -0.8, -0.3)
+    p["hand.left"], p["elbow.left"] = (-0.12, -0.40 - 0.10 * slip, 0.70), (0.9, -0.8, -0.3)
     p["palm.left"], p["wrist.left"] = -96.0, (0, 0, 40 - 12 * slip)
-    p["hand.right"], p["elbow.right"], p["palm.right"] = (0.16, -0.62, 0.50), (1, 0, -0.6), 0.0
+    p["hand.right"], p["elbow.right"], p["palm.right"] = (0.10, -0.46, 0.54), (1, 0, -0.6), 0.0
     upright(p, t, -2 + 12 * slip, 7)
 
 

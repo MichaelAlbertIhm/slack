@@ -430,7 +430,7 @@ def rin_blocked(p, t, ask, low):
 @asks("yuna")
 def yuna_blocked(p, t, ask, low):
     """A polite hand with the other one supporting the elbow; then worried hands."""
-    calls(p, t, ask, hand=(0.66, 0.24, 0.62), reach=0.06, period=0.6)
+    calls(p, t, ask, hand=(0.96, 0.10, 0.66), reach=0.10, period=0.6)
     raised(p, "right", (-0.40, -0.28, 0.70), ask, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.0)
     rub = wave(t, 0.8) * low
     raised(p, "left", (-0.30, -0.22, 0.78), low, palm=0.0, elbow=(1, -0.5, -0.3), lift=0.0)
@@ -464,8 +464,10 @@ def echo_blocked(p, t, ask, low):
 
 @asks("index")
 def index_blocked(p, t, ask, low):
-    """Stretches on the toes to be seen, turns on the spot; the ears drop."""
-    calls(p, t, ask, hand=(0.92, 0.44, 0.40), reach=0.10, period=0.3)
+    """Hops up and down with both arms out to be seen; then the ears drop."""
+    calls(p, t, ask, "left", (0.92, 0.04, 0.66), 0.12, 0.3)
+    calls(p, t, ask, "right", (0.92, 0.04, 0.66), -0.12, 0.3)
+    p["go"] = (0, sum(hop(t, at, at + 0.34, 0.26) for at in (0.9, 1.3, 2.3, 2.7)), 0)
     nudge(p, "move", (0, 0.035 * ask, 0))
     for side, _ in SIDES:
         p[f"pitch.{side}"] += 14 * ask
@@ -501,7 +503,7 @@ def orbit_blocked(p, t, ask, low):
 def jin_blocked(p, t, ask, low):
     """Beckons somebody over, then leans on the lower back and sighs."""
     beckon = max(0.0, wave(t, 0.7)) * ask
-    raised(p, "left", (0.62, 0.10 - 0.10 * beckon, 0.72 - 0.10 * beckon), ask, palm=-100.0, elbow=(0.9, -0.8, -0.3))
+    raised(p, "left", (0.92 - 0.20 * beckon, 0.20 - 0.10 * beckon, 0.62 - 0.06 * beckon), ask, palm=-100.0, elbow=(0.9, -0.8, -0.3))
     for side, _ in SIDES:
         raised(p, side, (0.30, -0.62, -0.10), low, palm=30.0, elbow=(1, 0.1, -0.8), lift=0.0)
     sigh = curve(t, [(5.0, 0), (5.6, -1), (5.9, -1), (6.6, 1), (7.0, 1), (7.6, 0)], ASK)
@@ -511,9 +513,12 @@ def jin_blocked(p, t, ask, low):
 
 @asks("muse")
 def muse_blocked(p, t, ask, low):
-    """Psst! A paw beside the mouth; then paces the problem with narrow eyes."""
-    raised(p, "left", (0.42, 0.14, 0.78), ask, palm=-60.0, elbow=(1, -0.6, -0.2))
-    nudge(p, "wrist.left", (0, 0, 18 * wave(t, 0.36) * ask))
+    """Psst! A paw beside the mouth, then both wave you over; and a hard think with narrow eyes."""
+    psst = curve(t, [(0.2, 0), (0.7, 1), (1.6, 1), (2.0, 0)], ASK)
+    here = curve(t, [(1.7, 0), (2.1, 1), (3.5, 1), (4.0, 0)], ASK)
+    raised(p, "left", (0.42, 0.14, 0.78), psst, palm=-60.0, elbow=(1, -0.6, -0.2))
+    raised(p, "left", (0.92 - 0.14 * max(0.0, wave(t, 0.36)), 0.06, 0.66), here, palm=-80.0, elbow=(1, -0.6, -0.2), lift=0.1)
+    raised(p, "right", (0.92 - 0.14 * max(0.0, wave(t, 0.36)), 0.06, 0.66), here, palm=-80.0, elbow=(1, -0.6, -0.2), lift=0.1)
     rub = wave(t, 0.5) * low
     for side, s in SIDES:
         raised(p, side, (-0.34, -0.16, 0.78), low, palm=0.0, elbow=(0.9, -0.5, -0.4), lift=0.0)
@@ -636,7 +641,7 @@ def kai_deliver(p, t, give, bow):
     toss = hop(t, 0.30, 0.62, 1.0)
     carry(p, y=0.12 * toss)
     nudge(p, "chest", (-9 * bow, 0, 4 * give))
-    nudge(p, "head", (-12 * bow - 4 * toss, 0, -9 * give))
+    nudge(p, "head", (-6 - 8 * bow - 4 * toss, 0, -9 * give))
 
 
 @gives("echo")
