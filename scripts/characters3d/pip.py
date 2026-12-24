@@ -51,7 +51,7 @@ def build():
     c.add(both(tube([(.062, .470, 0), (.110, .482, 0), (.200, .490, 0), (.300, .488, 0), (.362, .482, 0)], [.040, .050, .056, .050, .026],
                     18, 16, squash=.62, up=(0, 1, 0))), NAVY_LIGHT, rig.arm, FUR_BODY)
     w.trousers(c, NAVY, low=.020, waist=.28, radii=(.060, .054, .042, .036), grow=.004, material=FUR_BODY)
-    toes = [wrap(blend(ball((.078 + dx, -.004, .050), (.026, .022, .046)), (ball((.078, .006, .010), (.036, .026, .036)), .02)),
+    toes = [wrap(blend(ball((.078 + dx, .001, .050), (.026, .022, .046)), (ball((.078, .006, .010), (.036, .026, .036)), .02)),
                  (.078 + dx * .5, .002, .030), 18, 12, .15) for dx in (-.032, 0, .032)]
     c.add(both(join(*toes)), ORANGE, rig.foot, FUR_BODY)
     w.satchel(c, RED, RED, body=vest, grow=.020, clasp='#ffd7c0', size=.92)

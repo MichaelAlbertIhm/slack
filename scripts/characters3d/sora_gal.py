@@ -33,14 +33,14 @@ def hair(c):
     shape = (-.092, .866, .090), (.286, .192, .216), 33
     locks.append(gals.swoop(*shape))
     # Raised locks run along the sweep and shade it; deep enough to be drawn as strands.
-    c.add(join(*[gals.streak(*shape, across, width, depth=.040) for across, width in ((.50, .050), (-.10, .062))],
+    c.add(join(*[gals.streak(*shape, across, width, depth=.040) for across, width in ((.24, .066),)],
                *[gals.side_streak(*shape, across, width) for across, width in ((.30, .050), (-.22, .056))]),
           paint, 'head', 'hair_strands')
     locks.append(strand([(-.095, .860, .180), (-.146, .770, .224), (-.176, .690, .216), (-.185, .620, .190), (-.130, .596, .190)],
                         [.080, .134, .124, .070, 0], [.050, .066, .058, .036, 0], (-.02, .76, .02), 16, soften=((0, .8, 0), .5)))
     # Two points break its lower edge.
-    for path in ([(.010, .860, .270), (-.020, .770, .300), (-.075, .672, .272)], [(-.080, .800, .290), (-.120, .690, .285), (-.110, .575, .236)]):
-        locks.append(strand(path, [.050, .064, 0], [.026, .034, 0], (0, .80, 0), 12, soften=((0, .8, 0), .5)))
+    for path in ([(-.040, .900, .250), (-.030, .840, .268), (-.045, .760, .284), (-.075, .672, .268)], [(-.110, .840, .270), (-.100, .780, .284), (-.120, .690, .285), (-.110, .575, .236)]):
+        locks.append(strand(path, [.006, .046, .058, 0], [.004, .024, .032, 0], (0, .80, 0), 12, soften=((0, .8, 0), .5)))
     # The short side hangs in one lock with a turned-up tip.
     locks.append(strand([(.120, .985, .110), (.205, .880, .140), (.232, .760, .130), (.215, .655, .140), (.150, .625, .168)],
                         [.030, .056, .058, .038, 0], [.026, .036, .036, .026, 0], (0, .78, 0), 16, soften=((0, .8, 0), .4)))
