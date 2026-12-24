@@ -1020,7 +1020,11 @@ impl Desktop {
                 let a = &m["profile"];
                 let id = text(a, "id");
                 let s = worker_status::status(&self.tasks(), &id, &text(a, "role"), self.online);
-                (id, s.zone.to_string())
+                navigation::Request {
+                    id,
+                    zone: s.zone.into(),
+                    seat: s.clip == "work",
+                }
             })
             .collect();
         self.navigation.sync(&self.room_id(), &requests);

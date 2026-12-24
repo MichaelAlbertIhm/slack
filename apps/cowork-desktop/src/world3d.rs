@@ -395,6 +395,7 @@ impl Desktop {
             let (x, z) = self.navigation.ground(actor);
             let arrived = actor.cell == actor.goal;
             let room = actor.zone.clone();
+            let chair = actor.chair;
             let heading = self.navigation.heading(actor).filter(|_| self.online);
             let character = text(profile, "character_id");
             let ring = if self.selected_agent == id {
@@ -422,11 +423,15 @@ impl Desktop {
                 id,
                 character,
                 // Whoever is on the way does not start to work in the corridor.
-                clip: if arrived { state.motion } else { "idle" },
+                clip: match (arrived, chair) {
+                    (true, Some(_)) if state.motion == "work" => "desk",
+                    (true, _) => state.motion,
+                    _ => "idle",
+                },
                 x,
                 z,
-                // Workers turn to the viewer when they stop.
-                heading: heading.unwrap_or(std::f32::consts::FRAC_PI_4),
+                // Workers turn to their desk, or else to the viewer, when they stop.
+                heading: heading.or(chair).unwrap_or(std::f32::consts::FRAC_PI_4),
                 speed: if heading.is_some() {
                     navigation::WALK_SPEED
                 } else {
