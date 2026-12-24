@@ -8,7 +8,7 @@ import wardrobe as w
 from forms import both, plate, strand, wrap, ball
 from hair import add_hair
 from model import CLOTH, Character
-from paint import color
+from paint import mix
 
 SKINTONE, BROWN, BROWN_DEEP, WHITE, BLACK, RED = '#e3935c', '#7a3d14', '#5a2b0c', '#f7f5ff', '#2c2530', '#e8262a'
 
@@ -16,7 +16,7 @@ SKINTONE, BROWN, BROWN_DEEP, WHITE, BLACK, RED = '#e3935c', '#7a3d14', '#5a2b0c'
 def build():
     c = Character('ari', [('spring_ear_left', 'head', (.110, 1.040, -.02)), ('spring_ear_right', 'head', (-.110, 1.040, -.02))])
     canvas = faces.human_head(c, SKINTONE, blush='#cf6a45')
-    faces.human_eyes(canvas, ('#1f1730', '#3a2c5a', '#6a56a0'), '#2a1a22', half=(.045, .050), lid_drop=.22, lash_weight=1.25, flick=.3, center=(.095, .712), white=('#c9bcf5', '#9a86d6'))
+    faces.human_eyes(canvas, ('#1f1730', '#3a2c5a', '#6a56a0'), '#2a1a22', half=(.049, .057), lid_drop=.13, lash_weight=1.25, flick=.3, center=(.096, .706), white=('#c9bcf5', '#9a86d6'))
     # Straight heavy brows and a flat, unimpressed mouth.
     for side in (1, -1):
         line = faces.spline([(.046, .768), (.092, .782), (.140, .790)], 7) * [side, 1]
@@ -33,10 +33,11 @@ def build():
     # Three blunt sheets of white hair fan out over her right eye.
     fan = []
     top = np.array([.050, .960, .150])
-    for tip, bend, wide, deep in (((.050, .775, .262), (.085, .900, .245), .062, .020), ((-.092, .688, .282), (-.036, .880, .282), .086, .026),
-                                  ((-.250, .770, .215), (-.135, .915, .245), .082, .026)):
-        fan.append(strand([top, bend, tip], [.036, wide * .86, wide], [.024, deep, deep], (0, .80, -.02), 13, soften=((0, .80, 0), .5)))
-    add_hair(c, fan, WHITE)
+    for tip, bend, wide, deep in (((.012, .796, .262), (.062, .905, .240), .044, .024), ((-.092, .712, .288), (-.030, .885, .282), .062, .032),
+                                  ((-.238, .772, .225), (-.125, .915, .248), .066, .032)):
+        fan.append(strand([top, bend, tip], [.040, wide * .92, wide], [.024, deep, deep * .7], (0, .80, -.02), 13, soften=((0, .80, 0), .5)))
+    # The sheets darken towards their edges, so each reads as a lock of its own.
+    add_hair(c, fan, lambda f: mix(WHITE, '#c4b8ee', np.clip((.55 - f.a) / .55, 0, 1) * .8))
     # Black ribbons that stand up like brows.
     bow = strand([(.100, 1.035, -.02), (.128, 1.100, -.015), (.190, 1.150, -.005), (.262, 1.165, .010), (.300, 1.150, .016)], [.034, .042, .050, .056, .054],
                  [.012, .013, .013, .012, .010], lambda p: np.tile([-.35, .30, .88], (len(p), 1)), 14)

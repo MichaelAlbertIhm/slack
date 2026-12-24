@@ -11,11 +11,11 @@ from model import CLOTH, Character
 SHELL, NAVY, NAVY_LIGHT, GLASS, MINT, GOLD = '#fbeadb', '#464a78', '#5e6296', '#1b1d3e', '#b4f5d2', '#f4b63f'
 
 
-def star_eyes(canvas, center=(.074, .775), lift=.013):
+def star_eyes(canvas, center=(.084, .778), lift=.013):
     cx, cy = center
     a = np.linspace(0, 2 * np.pi, 32, endpoint=False)
     r = np.abs(np.cos(a)) ** 1.0 + np.abs(np.sin(a)) ** 1.0
-    r = .040 / r ** 3.2
+    r = .050 / r ** 3.2
     for side in (1, -1):
         shape = np.c_[side * cx + r * np.cos(a) * .82, cy + r * np.sin(a) * 1.15]
         canvas.blob(shape, MINT, lift, 3, blink=lambda q: np.c_[q[:, 0], cy + (q[:, 1] - cy) * .10],
@@ -25,18 +25,18 @@ def star_eyes(canvas, center=(.074, .775), lift=.013):
 def build():
     c = Character('orbit')
     canvas = robots.helmet(c, SHELL, (.232, .216, .220), (0, .785, 0))
-    outline = faces.oval((0, .760), (.158, .134), 40, 2.5)
-    robots.rim(c, canvas, faces.oval((0, .760), (.170, .146), 44, 2.5), '#e2c8b4', .012)
+    outline = faces.oval((0, .757), (.178, .146), 40, 2.5)
+    robots.rim(c, canvas, faces.oval((0, .757), (.189, .157), 44, 2.5), '#e2c8b4', .012)
     faces.screen(canvas, outline, GLASS, '#4a4f86', rim=.010)
     star_eyes(canvas)
     robots.led_mouth(canvas, MINT, .705, .013)
     robots.ear_cups(c, .765, .074, '#e2c8b4', SHELL)
     # A navy crown tipped to one side, ringed like a planet.
-    tilt = rotation((0, 0, 1), 11) @ rotation((1, 0, 0), 9)
+    tilt = rotation((0, 0, 1), 11) @ rotation((1, 0, 0), -9)
     middle = np.array([0, .800, -.004])
     crown = wrap(ball(middle, (.243, .232, .232)), middle, 40, 14, low=26)
     c.add(crown.turned(tilt, middle), NAVY, 'head')
-    ring = loop(circle((0, .925, -.004), .262, .252, 44, axis=1), .0165, 12, squash=1.0, up=(0, 1, 0))
+    ring = loop(circle((0, .945, -.004), .252, .246, 44, axis=1), .0115, 10, squash=1.0, up=(0, 1, 0))
     c.add(ring.turned(tilt, middle), GOLD, 'head')
 
     w.neck(c, SHELL, CLOTH)

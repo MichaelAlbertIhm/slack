@@ -49,9 +49,9 @@ def happy_eyes(canvas, paint, center=(.08, .775), lift=.003, width=.034):
                       frown=lambda q: np.c_[q[:, 0], cy + .010 - (q[:, 1] - cy)], smile=lambda q: q + [0, .005])
 
 
-def led_mouth(canvas, paint, y, lift=.003, width=.022):
+def led_mouth(canvas, paint, y, lift=.003, width=.030):
     u = np.linspace(-1, 1, 9)
     line = np.c_[u * width, y + .008 * u ** 2]
-    canvas.stroke(line, [.006, .009, .006], paint, lift, smile=lambda q: np.c_[q[:, 0] * 1.3, q[:, 1] + .010 * (q[:, 0] / width) ** 2 - .004],
+    canvas.stroke(line, [.008, .012, .008], paint, lift, smile=lambda q: np.c_[q[:, 0] * 1.3, q[:, 1] + .010 * (q[:, 0] / width) ** 2 - .004],
                   frown=lambda q: np.c_[q[:, 0], 2 * y + .008 - q[:, 1]],
                   mouthOpen=lambda q: np.c_[q[:, 0], y + (q[:, 1] - y) * 3.2])

@@ -2,7 +2,7 @@
 import numpy as np
 
 from faces import oval
-from forms import ball, grid, loop, rotation, wrap
+from forms import ball, grid, loop, rotation, strand, wrap
 from model import CLOTH
 
 
@@ -24,6 +24,19 @@ def swoop(center, radii, degrees, power=2.4, ring=40, count=26, lean=0.0):
     """One great smooth mass of hair, tilted around the viewing axis."""
     turn = rotation((0, 0, 1), degrees) @ rotation((0, 1, 0), lean)
     form = wrap(ball((0, 0, 0), radii, power), (0, 0, 0), ring, count, max(radii) * 1.8, axis=0)
+    return form.turned(turn).moved(np.asarray(center, float))
+
+
+def streak(center, radii, degrees, across, width, reach=(.80, -.92), depth=.020, power=2.4):
+    """A raised lock that follows a swoop from its root to its tip, at a height of -1..1 across it."""
+    t = np.linspace(0, 1, 9)
+    x = reach[0] + (reach[1] - reach[0]) * t
+    y = across * (1 - .35 * t) * np.sqrt(np.maximum(1 - np.abs(x) ** power, 0))
+    z = np.maximum(1 - np.abs(x) ** power - np.abs(y) ** power, 0) ** (1 / power)
+    path = np.c_[x, y, z] * (np.asarray(radii) - .002)
+    turn = rotation((0, 0, 1), degrees)
+    form = strand(path, width * np.array([.05, .6, .9, 1, .95, .85, .65, .4, 0]), depth * np.array([.2, .7, 1, 1, 1, .9, .7, .5, 0]), (0, 0, 0), 15,
+                  soften=((0, 0, 0), .4))
     return form.turned(turn).moved(np.asarray(center, float))
 
 
