@@ -106,7 +106,7 @@ class Character:
         meshes += props.all_props(CLOTH, self.build.scale('leftHand'))
         for mesh in meshes:
             slim(mesh)
-        glb.write(path, self.name, joints, meshes)
+        glb.write(path, self.name, joints, meshes, {'proportions': self.build.numbers})
         return sum(len(m['faces']) for m in meshes)
 
 

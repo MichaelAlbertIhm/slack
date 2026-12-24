@@ -20,7 +20,7 @@ def hair(c):
     for i, a in enumerate((82, 112, 146, 180, 214, 248, 278)):
         turn, low = np.radians(a), .400 + .040 * (i % 2)
         ring = lambda r, y, more=0.0: (r * np.sin(turn + more), y, r * .97 * np.cos(turn + more) - .012)
-        locks.append(strand([ring(.195, .900), ring(.272, .740), ring(.270, .610, .05), ring(.296, .500, -.03), ring(.372, low, .10)], [.030, .094, .102, .074, 0],
+        locks.append(strand([ring(.195, .900), ring(.276, .745, .035 * (-1) ** i), ring(.268, .620, -.045 * (-1) ** i), ring(.312, .510, .035 * (-1) ** i), ring(.350, low, -.06 * (-1) ** i)], [.030, .094, .102, .074, 0],
                             [.010, .040, .042, .032, 0], (0, .74, -.01), 12, soften=((0, .78, 0), .35)))
     for a, k in ((112, .03), (146, .06), (180, .08), (214, -.06), (248, -.03)):
         locks.append(s.lock(a, -36, .084, .036, lift=.016, puff=.020, flick=.090, swirl=k, count=11))
@@ -32,8 +32,8 @@ def hair(c):
                             [.050, .072, .072, .052, 0], [.026, .038, .036, .026, 0], (0, .74, .02), 12, soften=((0, .78, 0), .35)))
     # A deep side parting: one long sweep to her right, a short tuck to her left.
     part = (28, 58)
-    for a, e, width in ((-14, 4, .056), (-32, -9, .062), (-50, -28, .062), (-68, -50, .062), (-86, -60, .064)):
-        locks.append(s.lock(a, e, width, .030, lift=.014, puff=.024, flick=.014, start=part, swirl=-.08, begin=-.10))
+    for a, e, width, kick in ((-12, 6, .052, .010), (-29, -12, .058, .040), (-47, -22, .060, .055), (-66, -46, .062, .070), (-86, -56, .064, .085)):
+        locks.append(s.lock(a, e, width, .034, lift=.014 + .10 * kick, puff=.024, flick=kick, start=part, swirl=-.08, begin=-.10))
     for a, e, width in ((46, -2, .050), (62, -34, .058), (80, -58, .062)):
         locks.append(s.lock(a, e, width, .030, lift=.014, puff=.018, flick=.018, start=part, swirl=.05, begin=-.12))
     add_hair(c, locks, lambda f: mix(HAIR, TIP, np.clip((f.s - .5) / .5, 0, 1) * .8))

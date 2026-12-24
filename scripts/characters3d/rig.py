@@ -52,6 +52,8 @@ class Build:
 
     def __init__(self, head=1.0, width=1.0, depth=None, torso=1.0, arm=1.0, sleeve=1.0, hand=1.0, leg=1.0, thigh=None, foot=1.0):
         depth, thigh = depth or width, thigh or width
+        # Written into the model file, where the clip tools read them.
+        self.numbers = dict(head=head, width=width, depth=depth, torso=torso, arm=arm, sleeve=sleeve, hand=hand, leg=leg, thigh=thigh, foot=foot)
         self.scales = {'head': (head,) * 3, 'neck': (width, torso, depth)}
         self.scales.update({n: (width, torso, depth) for n in ('hips', 'spine', 'chest', 'Shoulder')})
         self.scales.update({n: (arm, sleeve, sleeve) for n in ('UpperArm', 'LowerArm')})
