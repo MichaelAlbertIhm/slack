@@ -59,10 +59,12 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     if(a.seated)return {x,z,heading,speed:0,at:'seated'};
     return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?CELL/STEP_SECONDS:0,at:a.cell===a.goal?undefined:'waiting'};
   };
+  /** Work is done at desks, meetings are held at the table, and breaks are spent on the sofa. */
+  const sits=(clip:string,zone:string)=>clip==='work'||clip==='talk'&&zone==='meeting'||['idle','wait','offline'].includes(clip)&&zone==='lounge';
   const route=()=>{
     held.clear();
     navigation.sync(room,[...cast.values()].map(({id,zone,clip})=>{
-      const before=sent.get(id),wanted={id,zone,seat:clip==='work'};
+      const before=sent.get(id),wanted={id,zone,seat:sits(clip,zone)};
       if(before&&(before.zone!==zone||before.seat!==wanted.seat)&&stage.leaving(id)){held.add(id);return before;}
       sent.set(id,wanted);
       return wanted;

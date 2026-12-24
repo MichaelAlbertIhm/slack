@@ -3,7 +3,7 @@ import type {Object3D} from 'three';
 
 export type Ground={x:number;z:number};
 // How far the head may turn on top of the clip, in radians. Busy hands need steady eyes.
-const FREEDOM:Record<string,number>={idle:0.7,wait:0.8,offline:0.15,talk:0.75,deliver:0.5,blocked:0.35,success:0.2,walk:0.25,work:0.12,desk:0.2,inspect:0.1};
+const FREEDOM:Record<string,number>={idle:0.7,wait:0.8,offline:0,nap:0,talk:0.75,deliver:0.5,blocked:0.35,success:0.2,walk:0.25,work:0.12,desk:0.2,chat:0.75,rest:0.6,inspect:0.1};
 /** The most that clip and gaze may turn the head together. */
 const REACH=0.8;
 /**
@@ -63,7 +63,7 @@ export class Gaze {
     for(const node of this.spine)total.multiply(node.quaternion);
     const bend=Math.asin(Math.max(-1,Math.min(1,-forward.set(0,0,1).applyQuaternion(total).y)));
     // Asleep, the head may hang.
-    this.awake+=((clip==='offline'?0:1)-this.awake)*(seconds?ease:1);
+    this.awake+=((clip==='offline'||clip==='nap'?0:1)-this.awake)*(seconds?ease:1);
     pitch=this.pitch-this.awake*Math.min(LIFT,Math.max(0,bend-LEVEL)*(1-KEPT));
     for(const {node,share,pose} of this.joints){
       pose.copy(node.quaternion);

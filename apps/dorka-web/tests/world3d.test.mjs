@@ -39,6 +39,7 @@ test('missing optional clips use their fallback, then idle',()=>{
   assert.equal(resolveClip('deliver',has),'talk');
   assert.equal(resolveClip('wait',has),'idle');
   assert.equal(resolveClip('inspect',has),'idle');
+  assert.equal(resolveClip('nap',has),'idle');
 });
 test('interrupted fades keep the weights at 1 and never jump the pose',()=>{
   const {scene,animator}=actor(),arm=scene.getObjectByName('leftUpperArm'),before=new THREE.Quaternion();

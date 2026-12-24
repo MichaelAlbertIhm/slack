@@ -19,8 +19,10 @@ export const PROP_PREFIX='prop_';
 export const LIMITS={bones:48,triangles:24000,materials:6,bytes:1200*1024,minHeight:1.3,maxHeight:1.9};
 
 export const requiredClips=['idle','walk','work','talk','inspect','blocked','success'] as const;
-export const clipFallback={wait:'idle',deliver:'talk',offline:'idle',desk:'work'} as const;
+export const clipFallback={wait:'idle',deliver:'talk',offline:'idle',desk:'work',chat:'talk',rest:'idle',nap:'offline'} as const;
 export type ClipName=typeof requiredClips[number]|keyof typeof clipFallback;
+/** What a state looks like on a chair. Other states stand up. */
+export const SEATED:Readonly<Record<string,ClipName>>={work:'desk',talk:'chat',idle:'rest',wait:'rest',offline:'nap'};
 /** `enter` and `exit` name one-shot clips around a loop, such as sitting down and standing up. */
 export type ClipInfo={loop:boolean;speed?:number;props?:string[];enter?:string;exit?:string};
 export type ClipManifest={version:number;clips:Record<string,ClipInfo>};
