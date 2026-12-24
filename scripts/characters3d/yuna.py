@@ -16,11 +16,11 @@ LAVENDER, LAVENDER_DEEP, CREAM, CHAR, TIGHTS, NAVY = '#b79ad0', '#9878b6', '#fff
 def hair(c):
     s = Scalp(center=(0, .815, -.012), radii=(.248, .250, .244), whorl=(150, 74))
     locks = [s.cap(front=34, side=-45, grow=.010)]
-    # The long under-layer hangs to the shoulders and turns outwards at the tips.
+    # The long under-layer ends at the shoulders and turns outwards at the tips.
     for i, a in enumerate((82, 112, 146, 180, 214, 248, 278)):
-        turn, low = np.radians(a), .400 + .040 * (i % 2)
+        turn, low = np.radians(a), .520 + .030 * (i % 2)
         ring = lambda r, y, more=0.0: (r * np.sin(turn + more), y, r * .97 * np.cos(turn + more) - .012)
-        locks.append(strand([ring(.195, .900), ring(.276, .745, .035 * (-1) ** i), ring(.268, .620, -.045 * (-1) ** i), ring(.304, .520, .030 * (-1) ** i), ring(.330, low + .045, .010 * (-1) ** i), ring(.338, low - .010, -.010 * (-1) ** i)], [.030, .100, .114, .092, .056, 0],
+        locks.append(strand([ring(.195, .900), ring(.276, .775, .035 * (-1) ** i), ring(.272, .690, -.045 * (-1) ** i), ring(.296, .618, .030 * (-1) ** i), ring(.330, low + .035, .010 * (-1) ** i), ring(.338, low - .010, -.010 * (-1) ** i)], [.030, .100, .114, .092, .056, 0],
                             [.010, .040, .042, .034, .022, 0], (0, .74, -.01), 12, soften=((0, .78, 0), .35)))
     for a, k in ((89, .02), (112, .03), (134, .05), (157, .05), (180, .0), (203, -.05), (226, -.05), (248, -.03), (271, -.02)):
         raised = round((a - 89) / 22.7) % 2
@@ -28,12 +28,12 @@ def hair(c):
     for a, e in ((-84, -46), (-54, -30)):
         locks.append(s.lock(a, e, .074, .028, lift=.004, puff=.008, flick=.010, count=11))
     # Loose waves in front of the shoulders, with tips that kick out.
-    for side, low in ((1, .455), (-1, .430)):
-        locks.append(strand([(side * .205, .880, .035), (side * .262, .760, .040), (side * .254, .640, .046), (side * .272, .535, .050), (side * .296, low + .040, .053), (side * .306, low - .015, .056)],
+    for side, low in ((1, .560), (-1, .535)):
+        locks.append(strand([(side * .205, .880, .035), (side * .262, .780, .040), (side * .256, .695, .046), (side * .270, .622, .050), (side * .296, low + .040, .053), (side * .306, low - .015, .056)],
                             [.050, .072, .072, .058, .036, 0], [.026, .038, .036, .028, .018, 0], (0, .74, .02), 12, soften=((0, .78, 0), .35)))
         # Slimmer strands on top part the wave into three.
         for z, out, tip in ((.082, .024, .030), (.008, .032, -.030)):
-            locks.append(strand([(side * .225, .840, z), (side * (.276 + out), .735, z + .008), (side * (.272 + out), .630, z), (side * (.286 + out), .550, z + .4 * tip), (side * (.300 + out), low + .055 - .4 * z, z + .8 * tip), (side * (.306 + out), low + .005 - .4 * z, z + tip)],
+            locks.append(strand([(side * .225, .840, z), (side * (.276 + out), .765, z + .008), (side * (.272 + out), .695, z), (side * (.284 + out), .635, z + .4 * tip), (side * (.300 + out), low + .055 - .4 * z, z + .8 * tip), (side * (.306 + out), low + .005 - .4 * z, z + tip)],
                                 [.012, .036, .040, .033, .021, 0], [.012, .026, .028, .022, .015, 0], (0, .74, .02), 12, soften=((0, .78, 0), .25)))
     # A deep side parting: one long sweep to her right, a short tuck to her left.
     part = (28, 58)
