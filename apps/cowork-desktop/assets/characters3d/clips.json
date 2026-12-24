@@ -40,6 +40,14 @@
   "talk": {
    "loop": true
   },
+  "listen": {
+   "loop": true,
+   "enter": "chat_in",
+   "exit": "chat_out"
+  },
+  "greet": {
+   "loop": false
+  },
   "chat": {
    "loop": true,
    "enter": "chat_in",
@@ -250,6 +258,159 @@
   },
   "success_pip": {
    "loop": false
+  },
+  "desk_sora": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_ari": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_noah": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_rin": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_yuna": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_kai": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_echo": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_index": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_min": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_orbit": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_jin": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_muse": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_bolt": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_patch": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_pip": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "rest_sora": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_ari": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_noah": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_rin": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_yuna": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_kai": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_echo": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_index": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_min": {
+   "loop": true,
+   "props": [
+    "tablet"
+   ],
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_orbit": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_jin": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_muse": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_bolt": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_patch": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_pip": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
   },
   "blocked_patch": {
    "loop": true

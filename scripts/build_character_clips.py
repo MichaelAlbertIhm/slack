@@ -21,6 +21,7 @@ from character_clips.motion import (
 
 OUTPUT = Path(__file__).parents[1] / "apps/cowork-desktop/assets/characters3d"
 FPS = 30
+TRUNK = {"hips", "spine", "chest", "neck"}  # an error here moves the whole upper body
 
 
 # --------------------------------------------------------------- output
@@ -139,13 +140,12 @@ def build(rig):
         times, moves, turns, _ = bake(rig, name)
         samplers, channels = [], []
         tracks = [("hips", "translation", moves, 0.0004)]
-        tracks += [(bone, "rotation", track, 0.0012) for bone, track in turns.items()]
+        tracks += [(bone, "rotation", track, 0.0018 if bone in TRUNK else 0.003) for bone, track in turns.items()]
         for bone, path, values, tolerance in tracks:
             at, kept = thin(times, values, tolerance)
             if path == "rotation":
                 kept = [unit(q) for q in kept]
-            samplers.append({"input": store(at, "SCALAR"), "output": store(kept, "VEC4" if path == "rotation" else "VEC3"),
-                             "interpolation": "LINEAR"})
+            samplers.append({"input": store(at, "SCALAR"), "output": store(kept, "VEC4" if path == "rotation" else "VEC3")})
             channels.append({"sampler": len(samplers) - 1, "target": {"node": index[bone], "path": path}})
         animations.append({"name": name, "samplers": samplers, "channels": channels})
 
