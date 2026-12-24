@@ -38,6 +38,7 @@ impl Library {
         let Some(tall) = self.height(character) else {
             return vec![];
         };
+        let clips = self.clips_of(character);
         let world = World::empty();
         let mut actor = Actor::new(character, character, self);
         actor.lean(LEAN);
@@ -67,15 +68,15 @@ impl Library {
             sprite: None,
         };
         // The first clip of a figure starts without its enter clip, and one-shots do not start.
-        if self.clips.looped(clip) {
+        if clips.looped(clip) {
             at.clip = clip;
         }
-        actor.pose(&self.clips, &at, 0., density);
+        actor.pose(clips, &at, 0., density);
         at.clip = clip;
         let steps = (every * RATE).round().max(1.);
         let mut pictures = vec![];
         for _ in 0..count {
-            let surfaces = in_view(&world, actor.pose(&self.clips, &at, 0., density));
+            let surfaces = in_view(&world, actor.pose(clips, &at, 0., density));
             let edge =
                 |v: i32, size: usize, side: usize| (v + (size * side) as i32) as f32 / density;
             let mut out = Picture {
@@ -114,7 +115,7 @@ impl Library {
             }
             pictures.push(out);
             for _ in 0..steps as usize {
-                actor.pose(&self.clips, &at, every / steps, density);
+                actor.pose(clips, &at, every / steps, density);
             }
         }
         pictures

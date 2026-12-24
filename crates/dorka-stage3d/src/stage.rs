@@ -33,6 +33,8 @@ const SPOT: f32 = 0.92;
 pub struct Library {
     pub clips: Arc<ClipSet>,
     pub(crate) models: HashMap<String, Arc<Model>>,
+    /// Clips made for the joints of one character, from `clips/<id>.glb`.
+    own: HashMap<String, Arc<ClipSet>>,
 }
 impl Library {
     /// Reads every `<id>.glb` next to `clips.glb`. A broken character is left out and
@@ -41,11 +43,15 @@ impl Library {
         let read = |name: &str| {
             std::fs::read(folder.join(name)).with_context(|| format!("cannot read {name}"))
         };
-        let clips = Arc::new(ClipSet::from_glb(
-            &read("clips.glb")?,
-            &read("clips.json")?,
-        )?);
-        let (mut models, mut problems) = (HashMap::new(), vec![]);
+        let clips = |name: &str| -> Result<Arc<ClipSet>> {
+            let (glb, json) = (
+                read(&format!("{name}.glb"))?,
+                read(&format!("{name}.json"))?,
+            );
+            Ok(Arc::new(ClipSet::from_glb(&glb, &json)?))
+        };
+        let shared = clips("clips")?;
+        let (mut models, mut own, mut problems) = (HashMap::new(), HashMap::new(), vec![]);
         for entry in std::fs::read_dir(folder)?.flatten() {
             let path = entry.path();
             let id = path
@@ -61,12 +67,29 @@ impl Library {
                 .and_then(|b| Model::from_glb(&b))
             {
                 Ok(model) => {
+                    if folder.join(format!("clips/{id}.glb")).exists() {
+                        match clips(&format!("clips/{id}")) {
+                            Ok(set) => {
+                                own.insert(id.clone(), set);
+                            }
+                            Err(error) => problems.push(format!("{id}: {error}")),
+                        }
+                    }
                     models.insert(id, Arc::new(model));
                 }
                 Err(error) => problems.push(format!("{id}: {error}")),
             }
         }
-        Ok((Self { clips, models }, problems))
+        let library = Self {
+            clips: shared,
+            models,
+            own,
+        };
+        Ok((library, problems))
+    }
+    /// The clips made for a character, or else the shared ones.
+    pub(crate) fn clips_of(&self, character: &str) -> &ClipSet {
+        self.own.get(character).unwrap_or(&self.clips)
     }
     /// Metres from the floor to the top of a character, before the stage scale.
     pub fn height(&self, character: &str) -> Option<f32> {
@@ -279,7 +302,7 @@ impl Stage {
         let threads = std::thread::available_parallelism()
             .map_or(1, |n| n.get())
             .clamp(1, 8);
-        let clips: &ClipSet = &self.library.clips;
+        let library = &self.library;
         let (turn, rest) = (self.turn, self.rest.max(1));
         let due = |number: usize| still || (number + turn) % rest == 0;
         // Everyone takes the next worker when done, because 3D ones cost more than pictures.
@@ -289,6 +312,7 @@ impl Stage {
             for _ in 0..threads.min(placements.len()) {
                 scope.spawn(|| {
                     while let Some((number, (placement, actor, tile))) = next() {
+                        let clips = library.clips_of(&placement.character);
                         *tile = if due(number) {
                             actor.draw(world, clips, placement, seconds, pixels_per_metre, still)
                         } else {
