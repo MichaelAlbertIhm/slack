@@ -6,9 +6,9 @@ A character without its own version plays the shared clip.
 from __future__ import annotations
 
 from .actions import (
-    CLIPS, IDLE, WALK, at_desk, blocked, clip, gesture, linger, on_sofa, stretch_up, trot, ways_in_and_out,
+    CLIPS, IDLE, WALK, at_desk, blocked, clip, gesture, linger, on_sofa, seated, stretch_up, trot, ways_in_and_out,
 )
-from .motion import SIDES, blend, curve, hop, layer, nudge, rotate, turn, wave
+from .motion import SIDES, blend, breathe, curve, hop, layer, nudge, rotate, turn, wave
 
 
 def walks(character, **manner):
@@ -638,17 +638,25 @@ def pip_cheer(p, t):
 # ------------------------------------------------------------- at the desk
 
 
-def desks(character, lift=0.0, swing=0.25):
+def desks(character, lift=0.0, swing=0.25, back=1.0):
     """Register desk work: change(pose, t) fills the free time between 4.7 and 9.3 s.
 
     lift raises the face, for heads that a hat or hair hides from the camera above.
+    back is how far the body leaves the desk in the free time.
     """
 
     def register(change):
         def pose_at(t):
             pose = at_desk(t, swing)
+            away = span(t, 4.5, 9.4, 0.7) * back
+            nudge(pose, "spine", (-12 * away, 0, 0))
+            nudge(pose, "head", (-2 + 7 * away, 0, 0))
+            nudge(pose, "move", (0, 0, -0.16 * away))
             nudge(pose, "head", (-lift, 0, 0))
+            calm = dict(pose)
             change(pose, t)
+            for part in ("spine", "chest", "head"):  # the room is seen from far away
+                pose[part] = blend(calm[part], pose[part], 1.45)
             return pose
 
         clip(f"desk_{character}", IDLE, loose=0.0, enter="desk_in", exit="desk_out")(pose_at)
@@ -676,7 +684,7 @@ def sora_desk(p, t):
     nudge(p, "head", (-3 * k + 9 * beats(t, 7.1, 7.6), 0, 9 * k))
 
 
-@desks("ari", lift=2, swing=0.0)
+@desks("ari", lift=2, swing=0.0, back=0.0)
 def ari_desk(p, t):
     """Sinks onto one fist, bored; one finger drums on the desk."""
     k = span(t, 4.7, 9.1, 0.6)
@@ -687,7 +695,7 @@ def ari_desk(p, t):
     nudge(p, "head", (2 * k, -13 * k, -15 * k))
 
 
-@desks("noah", lift=4, swing=0.0)
+@desks("noah", lift=4, swing=0.0, back=0.0)
 def noah_desk(p, t):
     """Ducks behind the desk, peeks over the edge, carries on."""
     k = span(t, 4.8, 8.6, 0.45)
@@ -713,7 +721,7 @@ def rin_desk(p, t):
         nudge(p, f"hand.{side}", (0.05 * hit, 0.34 * hit, 0))
 
 
-@desks("yuna", lift=4)
+@desks("yuna", lift=4, back=0.0)
 def yuna_desk(p, t):
     """Tucks the hair back and rests the chin on both hands."""
     k = span(t, 4.7, 9.1, 0.55)
@@ -740,7 +748,7 @@ def kai_desk(p, t):
     nudge(p, "head", (9 * k, look, 0))
 
 
-@desks("echo", lift=2, swing=0.0)
+@desks("echo", lift=2, swing=0.0, back=0.0)
 def echo_desk(p, t):
     """Overclocks: types in fast strict steps while the head tracks the lines."""
     k = span(t, 4.5, 9.3, 0.15)
@@ -802,7 +810,7 @@ def jin_desk(p, t):
     nudge(p, "head", (-3 * k + 9 * beats(t, 7.7, 8.2, rise=0.22, fall=0.26), 9 * k, 6 * k))
 
 
-@desks("muse", lift=5)
+@desks("muse", lift=5, back=0.0)
 def muse_desk(p, t):
     """Checks for witnesses, hunches over the keys and snickers."""
     glance = curve(t, [(4.6, 0), (4.85, 30), (5.6, 30), (5.9, -30), (6.6, -30), (6.9, 0)], IDLE)
@@ -829,7 +837,7 @@ def bolt_desk(p, t):
     nudge(p, "chest", (-8 * flex + 4 * squeeze, 0, 7 * roll * wave(t, 0.8)))
 
 
-@desks("patch", lift=3)
+@desks("patch", lift=3, back=0.0)
 def patch_desk(p, t):
     """Washes a cheek, then a long cat stretch across the desk."""
     k = span(t, 4.6, 6.7, 0.35)
@@ -851,7 +859,7 @@ def pip_desk(p, t):
     peck = beats(t, 5.0, 5.4, 5.8, 6.2, rise=0.14, fall=0.12)
     nudge(p, "chest", (7 * peck, 0, 0))
     nudge(p, "head", (13 * peck, 0, 0))
-    k = span(t, 6.6, 8.9, 0.2)
+    k = span(t, 6.6, 9.0, 0.3)
     flap = wave(t, 0.28) * k
     for side, _ in SIDES:
         raised(p, side, (0.92, -0.10, 0.16), k, palm=-10.0, elbow=(0.2, -0.6, -1), lift=0.0)
@@ -859,6 +867,255 @@ def pip_desk(p, t):
     nudge(p, "move", (0, 0.05 * k + 0.02 * flap, 0))
     nudge(p, "chest", (-9 * k, 0, 0))
     nudge(p, "head", (-5 * k, 0, 6 * k))
+
+
+# ------------------------------------------------------------- in a meeting
+
+
+def chats(character, lift=0.0, swing=0.4, chatter=1.0):
+    """Register a way to talk at the table: change(pose, t), looping after 12 s."""
+
+    def register(change):
+        def pose_at(t):
+            pose = seated(t, swing)
+            breathe(pose, t, 2.0, 0.8)
+            nudge(pose, "chest", (-7, 0, 0))
+            syllables = wave(t, 0.4) * (0.55 + 0.45 * wave(t, 2.4)) * chatter
+            turned = curve(t, [(0, 0), (0.8, 16), (3.4, 14), (4.4, -15), (7.2, -13), (8.2, 6), (11.2, 5)], IDLE)
+            nudge(pose, "chest", (0, 0.5 * turned, 0))
+            nudge(pose, "head", (-lift + 2.4 * syllables, turned, -0.3 * turned))
+            change(pose, t)
+            return pose
+
+        clip(f"chat_{character}", IDLE, enter="chat_in", exit="chat_out")(pose_at)
+        ways_in_and_out(f"chat_{{}}_{character}", pose_at)
+        return change
+
+    return register
+
+
+OPEN = {"palm": -100.0, "elbow": (0.5, -0.8, -0.6)}  # an open hand, palm up
+WIDE = {"palm": -60.0, "elbow": (1, -0.5, -0.3)}
+
+
+@chats("sora", lift=4)
+def sora_chat(p, t):
+    """Makes the point with a raised finger, then rests the case with folded arms."""
+    k = span(t, 0.3, 6.8, 0.4)
+    beat = beats(t, 1.3, 1.9, 2.5, 4.3, 4.9, 5.5)
+    raised(p, "right", (0.40, 0.20 - 0.34 * beat, 0.80 + 0.10 * beat), k, **WIDE)
+    raised(p, "left", (0.10, -0.62, 0.20), k, palm=30.0, elbow=(1, 0, -0.35), lift=0.0)
+    nudge(p, "chest", (6 * beat * k, 0, 4 * k))
+    nudge(p, "head", (7 * beat * k, 0, -5 * k))
+    done = span(t, 7.4, 11.5, 0.45)
+    raised(p, "left", (-0.62, -0.02, 0.62), done, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.1)
+    raised(p, "right", (-0.58, -0.16, 0.74), done, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.1)
+    nudge(p, "chest", (-10 * done, 0, 0))
+    nudge(p, "head", (-5 * done + 9 * beats(t, 9.0, 9.5), 0, 8 * done))
+
+
+@chats("ari", lift=1, swing=0.0, chatter=0.6)
+def ari_chat(p, t):
+    """Mutters into the hoodie; two big shrugs say the rest."""
+    arms(p, 1.0, (-0.16, -0.40, 0.56), (1, -0.4, -0.4))
+    nudge(p, "chest", (6, 0, 0))
+    shrug = curve(t, [(1.6, 0), (2.0, 1), (3.1, 1), (3.6, 0), (7.4, 0), (7.8, 1), (8.9, 1), (9.4, 0)], IDLE)
+    for side, _ in SIDES:
+        raised(p, side, (0.72, -0.20, 0.46), shrug, lift=0.05, **OPEN)
+        nudge(p, f"shoulder.{side}", (0, 0, -20 * shrug))
+    away = span(t, 9.6, 11.6, 0.4)
+    nudge(p, "head", (-4 * shrug + 4 * away, 22 * away, 13 * shrug - 5 * away))
+
+
+@chats("noah", lift=5, swing=0.0, chatter=0.7)
+def noah_chat(p, t):
+    """Talks to the table with twisting hands, looks up for a second, hides again."""
+    fidget = wave(t, 0.75) * curve(t, [(0, 0), (0.1, 0), (0.6, 1), (11.4, 1), (11.9, 0)], IDLE)
+    for side, s in SIDES:
+        p[f"hand.{side}"] = (-0.30, -0.12 + 0.05 * s * fidget, 0.80)
+        p[f"toe.{side}"] = -10.0
+    brave = span(t, 3.4, 6.6, 0.4)
+    raised(p, "right", (0.34, 0.0 + 0.10 * wave(t, 0.8), 0.76), brave, **OPEN)
+    hide = span(t, 7.4, 10.6, 0.4)
+    for side, _ in SIDES:
+        raised(p, side, (-0.20, 0.18, 0.90), hide, palm=50.0, elbow=ELBOW_IN, lift=0.05)
+        nudge(p, f"shoulder.{side}", (0, 0, -9 * hide))
+    nudge(p, "chest", (4 - 7 * brave + 9 * hide, 0, 0))
+    nudge(p, "head", (5 - 9 * brave + 7 * hide, 12 * hide, 6 * brave))
+
+
+@chats("rin", lift=9, swing=0.9, chatter=1.6)
+def rin_chat(p, t):
+    """Tells it like a show: sweeps, a drum roll and both arms in the air."""
+    sway = wave(t, 1.2)
+    nudge(p, "chest", (0, 0, 7 * sway))
+    nudge(p, "head", (0, 0, -9 * sway))
+    first, second = span(t, 0.3, 3.4, 0.4), span(t, 3.2, 6.2, 0.4)
+    raised(p, "right", (0.95, 0.06 + 0.16 * wave(t, 0.8), 0.40), first, **WIDE)
+    raised(p, "left", (0.95, 0.06 + 0.16 * wave(t, 0.8), 0.40), second, **WIDE)
+    roll, tada = span(t, 6.6, 8.6, 0.3), span(t, 8.5, 11.4, 0.25)
+    for side, phase in (("left", 0.0), ("right", 0.5)):
+        raised(p, side, (0.16, -0.14 + 0.24 * max(0.0, wave(t, 0.24, phase)) * roll, 0.88), roll, palm=0.0, elbow=(1, -0.4, -0.3), lift=0.0)
+        raised(p, side, (0.98, 0.46 + 0.08 * wave(t, 0.6), 0.30), tada, **WIDE)
+    nudge(p, "chest", (9 * roll - 12 * tada, 0, 0))
+    nudge(p, "head", (-7 * tada, 0, 0))
+
+
+@chats("yuna", lift=4, swing=0.3, chatter=0.7)
+def yuna_chat(p, t):
+    """Soft and unhurried: an open palm, then a cheek in the hand while thinking."""
+    offer = span(t, 0.4, 4.6, 0.8)
+    raised(p, "right", (0.56 + 0.08 * wave(t, 1.6), -0.10 + 0.06 * wave(t, 1.6, 0.25), 0.66), offer, **OPEN)
+    think = span(t, 5.0, 8.6, 0.7)
+    raised(p, "left", (-0.10, 0.18, 0.72), think, palm=-40.0, elbow=(0.9, -1, 0.1), lift=0.1)
+    both = span(t, 8.9, 11.6, 0.6)
+    for side, _ in SIDES:
+        raised(p, side, (0.50, -0.06, 0.70), both, **OPEN)
+    nudge(p, "chest", (0, 0, 4 * think - 3 * offer))
+    nudge(p, "head", (0, 0, -13 * think + 8 * offer + 5 * both))
+
+
+@chats("kai", lift=2, swing=0.8, chatter=1.2)
+def kai_chat(p, t):
+    """All in: chops the plan into steps and punches the air."""
+    chop = beats(t, 1.0, 1.6, 2.2, 2.8, rise=0.2, fall=0.14)
+    k = span(t, 0.3, 3.5, 0.35)
+    raised(p, "right", (0.24, 0.30 - 0.46 * chop, 0.84), k, palm=-90.0, elbow=(1, -0.6, -0.2))
+    wide = span(t, 3.9, 6.8, 0.35)
+    for side, _ in SIDES:
+        raised(p, side, (0.96, 0.02 + 0.10 * wave(t, 0.8), 0.42), wide, **WIDE)
+    punch = beats(t, 8.2, 8.9, rise=0.22, fall=0.3)
+    fist = span(t, 7.2, 10.2, 0.4)
+    raised(p, "right", (0.50, 0.10 + 0.56 * punch, 0.62 - 0.20 * punch), fist, **WIDE)
+    nudge(p, "chest", (7 * chop - 9 * wide - 5 * punch, 0, 5 * punch))
+    nudge(p, "head", (5 * chop - 5 * punch, 0, 0))
+    nudge(p, "move", (0, 0.10 * punch, 0))
+
+
+@chats("echo", lift=2, swing=0.0, chatter=0.0)
+def echo_chat(p, t):
+    """Reports in steps: every sentence is one exact move."""
+    step = lambda *keys: curve(t, [(at + d, v) for at, v in keys for d in (0.0, 0.75)], IDLE)
+    left = step((0.2, 0), (1.2, 1), (2.2, 1), (3.2, 0), (6.2, 0), (7.2, 1), (9.2, 1), (10.4, 0))
+    right = step((0.2, 0), (2.2, 0), (3.2, 1), (4.2, 1), (5.2, 0), (7.2, 1), (9.2, 1), (10.4, 0))
+    high = step((0.2, 0), (2.2, 1), (3.2, 0), (4.2, 1), (5.2, 0), (7.2, 0), (8.2, 1), (9.2, 0), (10.4, 0))
+    for side, k in (("left", left), ("right", right)):
+        raised(p, side, (0.62, -0.10 + 0.36 * high, 0.66), k, palm=-90.0, elbow=(1, -0.6, -0.2), lift=0.0)
+    nudge(p, "head", (0, step((0.2, 0), (1.2, 14), (3.2, -14), (5.2, 0), (7.2, 12), (8.2, -12), (9.2, 0), (10.4, 0)), 0))
+    nudge(p, "head", (10 * beats(t, 5.8, 10.0, 10.5), 0, 0))
+
+
+@chats("index", lift=3, swing=0.8, chatter=1.3)
+def index_chat(p, t):
+    """Cannot wait to tell: paws up, bouncing, then a whisper behind a paw."""
+    k = span(t, 0.3, 6.2, 0.35)
+    bounce = sum(hop(t, a, a + 0.3, 1.0) for a in (0.9, 1.3, 1.7, 3.6, 4.0, 4.4))
+    for side, _ in SIDES:
+        raised(p, side, (0.24 + 0.3 * bounce, 0.0 + 0.2 * bounce, 0.80 - 0.2 * bounce), k, palm=-40.0, elbow=(0.8, -0.8, -0.4), lift=0.05)
+    nudge(p, "move", (0, 0.14 * bounce, 0))
+    secret = span(t, 7.0, 10.8, 0.45)
+    raised(p, "right", (-0.06, 0.22, 0.86), secret, palm=-90.0, elbow=(1, -0.8, 0), lift=0.1)
+    nudge(p, "chest", (-5 * k + 11 * secret, 8 * secret, -7 * secret))
+    nudge(p, "head", (-4 * secret, 12 * secret, 9 * wave(t, 2.4) * k - 9 * secret))
+
+
+@chats("min", lift=3, swing=0.4)
+def min_chat(p, t):
+    """Lecture mode: glasses up, one, two, three points, and a proof with both hands."""
+    push = span(t, 0.3, 1.9, 0.35)
+    raised(p, "right", (-0.34, 0.26, 0.94), push, palm=20.0, elbow=(0.8, -1, -0.1), lift=0.1)
+    count = beats(t, 2.9, 3.9, 4.9, rise=0.25, fall=0.4)
+    k = span(t, 2.2, 6.0, 0.35)
+    raised(p, "right", (0.46, 0.16 + 0.28 * count, 0.66), k, **WIDE)
+    proof = span(t, 6.8, 11.2, 0.5)
+    turn = wave(t, 1.4)
+    raised(p, "left", (0.34, 0.02 + 0.16 * turn, 0.76), proof, palm=-90.0, elbow=(1, -0.6, -0.3))
+    raised(p, "right", (0.34, 0.02 - 0.16 * turn, 0.76), proof, palm=-90.0, elbow=(1, -0.6, -0.3))
+    nudge(p, "chest", (-5 * count, 0, 4 * turn * proof))
+    nudge(p, "head", (-5 * push + 6 * count, 0, -5 * turn * proof))
+
+
+@chats("orbit", lift=9, swing=0.6, chatter=0.6)
+def orbit_chat(p, t):
+    """Draws slow planets in the air and drifts along with them."""
+    k = span(t, 0.3, 11.6, 0.8)
+    for side, phase in (("left", 0.0), ("right", 0.5)):
+        a, b = wave(t, 4.0, phase), wave(t, 4.0, phase + 0.25)
+        raised(p, side, (0.62 + 0.26 * a, 0.10 + 0.32 * b, 0.62), k, palm=-50.0, elbow=(1, -0.5, -0.3), lift=0.0)
+    nudge(p, "move", (0, 0.07 + 0.05 * wave(t, 3.0), 0))
+    nudge(p, "chest", (-3, 0, 7 * wave(t, 4.0)))
+    nudge(p, "head", (0, 0, -8 * wave(t, 4.0, 0.06)))
+
+
+@chats("jin", lift=5, swing=0.0, chatter=0.5)
+def jin_chat(p, t):
+    """Weighs it at the chin, then spreads both hands: so it has always been."""
+    k = span(t, 0.3, 4.8, 0.6)
+    raised(p, "right", (-0.42, 0.22, 0.74), k, palm=0.0, elbow=ELBOW_IN, lift=0.1)
+    layer(p, k, wrist_right=(0, 0, -20))
+    calm = span(t, 5.2, 10.6, 0.8)
+    for side, _ in SIDES:
+        raised(p, side, (0.62 + 0.10 * wave(t, 2.4), -0.14 + 0.07 * wave(t, 1.2), 0.62), calm, **OPEN)
+    nudge(p, "chest", (4 * k - 6 * calm, 0, 0))
+    nudge(p, "head", (9 * beats(t, 3.2, 11.0, rise=0.25, fall=0.35), 0, 9 * k - 4 * calm))
+
+
+@chats("muse", lift=5, swing=0.5)
+def muse_chat(p, t):
+    """Has a scheme: rubs the paws, leans in, throws the idea on the table."""
+    k = span(t, 0.3, 5.4, 0.4)
+    rub = wave(t, 0.4) * k
+    for side, s in SIDES:
+        raised(p, side, (-0.40, -0.02 + 0.10 * s * rub, 0.82 + 0.05 * s * rub), k, palm=-70.0, elbow=(0.9, -0.6, -0.3), lift=0.05)
+    show = span(t, 6.0, 10.4, 0.3)
+    flick = beats(t, 6.6, 7.6, 8.6, rise=0.25, fall=0.25)
+    raised(p, "right", (0.70, 0.06 + 0.24 * flick, 0.60), show, **OPEN)
+    raised(p, "left", (0.12, -0.60, 0.22), show, palm=30.0, elbow=(1, 0, -0.35), lift=0.0)
+    nudge(p, "chest", (10 * k - 6 * show, 0, -5 * show))
+    nudge(p, "head", (-5 * k, 10 * k * wave(t, 2.4), 9 * show))
+
+
+@chats("bolt", lift=2, swing=0.0)
+def bolt_chat(p, t):
+    """Plain words: a fist on the table, twice, then arms as wide as the ship."""
+    slam = beats(t, 1.3, 2.1, rise=0.24, fall=0.45)
+    k = span(t, 0.4, 3.4, 0.35)
+    raised(p, "right", (0.20, 0.50 - 0.66 * slam, 0.80), k, palm=-20.0, elbow=(1, -0.5, -0.2), lift=0.0)
+    wide = span(t, 4.0, 7.6, 0.45)
+    for side, _ in SIDES:
+        raised(p, side, (1.0, 0.06 + 0.08 * wave(t, 1.0), 0.30), wide, **WIDE)
+    thumb = span(t, 8.4, 11.0, 0.4)
+    raised(p, "left", (0.50, 0.16 + 0.10 * beats(t, 9.4, 10.0), 0.74), thumb, **WIDE)
+    nudge(p, "chest", (-7 * k + 13 * slam - 9 * wide, 0, 0))
+    nudge(p, "head", (5 * slam, 0, 7 * thumb))
+
+
+@chats("patch", lift=3, swing=0.6)
+def patch_chat(p, t):
+    """Bats at the words with one paw, then kneads the table contentedly."""
+    k = span(t, 0.4, 5.2, 0.35)
+    bat = beats(t, 1.2, 1.6, 2.0, 3.4, 3.8, 4.2, rise=0.14, fall=0.2)
+    raised(p, "right", (0.30, 0.30 - 0.36 * bat, 0.70 + 0.24 * bat), k, palm=-20.0, elbow=(1, -0.7, -0.2))
+    knead = span(t, 6.0, 11.4, 0.5)
+    for side, phase in (("left", 0.0), ("right", 0.5)):
+        press = 0.5 + 0.5 * wave(t, 0.9, phase)
+        raised(p, side, (0.02, -0.12 + 0.16 * press, 0.88), knead, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.0)
+    nudge(p, "chest", (4 * bat, 0, 5 * knead * wave(t, 0.9)))
+    nudge(p, "head", (0, 0, 13 * k - 9 * knead))
+
+
+@chats("pip", lift=1, swing=1.0, chatter=1.5)
+def pip_chat(p, t):
+    """Chirps with half-open wings; every important word needs a flap."""
+    k = span(t, 0.3, 11.6, 0.4)
+    burst = span(t, 1.4, 3.0, 0.2) + span(t, 5.0, 6.6, 0.2) + span(t, 9.0, 10.8, 0.2)
+    flap = wave(t, 0.28) * burst
+    for side, _ in SIDES:
+        raised(p, side, (0.80 + 0.14 * burst, -0.34 + 0.30 * burst, 0.34 - 0.16 * burst), k, palm=-10.0, elbow=(0.2, -0.6, -1), lift=0.0)
+        nudge(p, f"hand.{side}", (0, 0.26 * flap, 0))
+    nudge(p, "move", (0, 0.05 * burst + 0.02 * flap, 0))
+    nudge(p, "chest", (-7 * burst, 0, 0))
+    nudge(p, "head", (-5 * burst, 0, 9 * (1 - burst) * wave(t, 3.0)))
 
 
 # ------------------------------------------------------------- on the sofa

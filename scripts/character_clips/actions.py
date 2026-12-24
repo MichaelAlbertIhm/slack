@@ -266,16 +266,18 @@ def at_desk(t, swing=0.25):
     final = curve(t, [(11.0, 0), (11.12, 1), (11.3, 0)], 12.0)
     p = seated(t, swing)
     breathe(p, t, 4.0, 0.8)
-    scan = curve(t, [(0, -4), (0.9, 5), (1.7, -4), (2.6, 5), (3.2, -9), (3.7, 8), (4.3, -5), (5.0, 0), (9.2, 0), (9.9, 5), (10.7, -4), (11.4, 3)], 12.0)
-    nudge(p, "chest", (5 * read, 0.3 * scan, 0))
-    nudge(p, "spine", (3 * read, 0, 0))
-    nudge(p, "head", (3 * read + 1.3 * wave(t, 0.5) * typing + 6 * final, scan, -3 * read))
+    # Bold enough to read when the whole room is on screen.
+    scan = curve(t, [(0, -8), (0.9, 9), (1.7, -8), (2.6, 9), (3.2, -14), (3.7, 13), (4.3, -8), (5.0, 0), (9.2, 0), (9.9, 9), (10.7, -8), (11.4, 6)], 12.0)
+    windup = curve(t, [(10.55, 0), (10.9, 1), (11.1, 0)], 12.0)
+    nudge(p, "chest", (8 * read - 6 * windup + 7 * final, 0.5 * scan, -0.25 * scan))
+    nudge(p, "spine", (7 * read, 0, 0))
+    nudge(p, "head", (2.2 * wave(t, 0.5) * typing - 7 * windup + 8 * final, scan, 0.35 * scan - 3 * read))
     for side, phase in (("left", 0.0), ("right", 0.5)):
         tap = max(0.0, wave(t, 0.25, phase)) * typing
         reach = curve(t, [(0, 0.02), (0.7, 0.09), (1.3, -0.04), (2.1, 0.06), (2.9, 0), (9.7, 0.08), (10.3, -0.04), (11.0, 0.08), (11.6, 0)], 12.0)
-        nudge(p, f"hand.{side}", (reach if side == "left" else -reach, 0.10 * tap, 0))
+        nudge(p, f"hand.{side}", (reach if side == "left" else -reach, 0.16 * tap, 0))
         nudge(p, f"wrist.{side}", (0, 0, -22 * tap))
-    nudge(p, "hand.right", (0, 0.36 * final, 0))
+    nudge(p, "hand.right", (0, 0.80 * windup, 0))
     return p
 
 
