@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {gridToWorld,officeMap,roomIndex,roomRects,seats,cellToWorld,type RoomId} from './map.ts';
 import {Kit,type Materials} from './kit.ts';
-import {backdropMaterial,glowMaterial,noiseTexture,poolMaterial,roomUniforms,screenMaterial,solidMaterials} from './materials.ts';
+import {backdropMaterial,glossMaterial,glowMaterial,noiseTexture,poolMaterial,roomUniforms,screenMaterial,solidMaterials} from './materials.ts';
 import {furniture,workplace,type Moving} from './furniture.ts';
 import {details} from './details.ts';
 import {deck,roomShell} from './shell.ts';
@@ -31,7 +31,7 @@ const roomUnder=(at:{x:number;z:number})=>roomRects.findIndex(({rect:[l,t,r,b]})
 export function createWorkroom({quality='high',reducedMotion=false,hour}:WorkroomOptions={}):Workroom{
   const rooms=roomRects.length,uniforms=roomUniforms(rooms);
   const materials:Materials={...solidMaterials(uniforms,rooms),glow:glowMaterial(uniforms,rooms),screen:screenMaterial(uniforms,rooms),
-    light:poolMaterial(uniforms,rooms,'light'),shadow:poolMaterial(uniforms,rooms,'shadow')};
+    light:poolMaterial(uniforms,rooms,'light'),gloss:glossMaterial(uniforms,rooms),shadow:poolMaterial(uniforms,rooms,'shadow')};
   const group=new THREE.Group();
   group.name='workroom';
 

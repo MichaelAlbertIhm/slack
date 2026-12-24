@@ -74,6 +74,7 @@ export function deck(){
   /** `length` metres of hull in `bays` parts. `special` replaces the window of a bay. */
   const hullWall=(length:number,bays:number,special:Record<number,(x:number)=>void>)=>{
     k.box([length,height,.4],[0,-.1,0],c.hull,{round:.06}).box([length+.2,.24,.62],[0,height-.1,0],c.trim,{round:.08}).box([length,.5,.5],[0,0,.03],c.hullDark);
+    k.gloss(length,2.3,.25,0x7a5cc0);
     const bay=length/bays;
     for(let i=0;i<bays;i++){
       const x=-length/2+bay*(i+.5);
@@ -226,6 +227,7 @@ function wall(k:Kit,run:[number,number][],side:Side,accent:number,glow:number){
   // Turning +90° about Y maps local +X to world -Z, so a vertical run is offset the other way.
   k.at(center.x+(vertical?0:shift),0,center.z+(vertical?shift:0),side.turn,()=>{
     k.pool('shadow',length+1,1.9,0,0);
+    if(side.tall)k.gloss(length-.5,3.4,THICK/2,glow,2.98);else k.gloss(length,1.2,THICK/2,accent,height-.04);
     k.box([length+.06,.12,THICK+.08],[0,0,0],c.steelDark,{round:.02}).box([length,height-.18,THICK],[0,.1,0],side.tall?c.wall:c.wallShade,{round:.02})
       .box([length+.05,.12,THICK+.07],[0,height-.1,0],accent,{round:.03});
     if(side.tall)dressing(k,length,accent,glow);
