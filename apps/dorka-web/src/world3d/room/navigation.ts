@@ -28,7 +28,7 @@ export class Navigation{
 
   constructor(map:OfficeMap=officeMap){this.map=map;this.walkable=new Set(map.walkable);
     this.open=map.walkable.filter(c=>!this.chairs.has(c)&&this.path(map.spawn[0],c,new Set()));
-    for(const {id,cells} of map.rooms)this.standing.set(id,cells.filter(c=>this.open.includes(c)));
+    for(const {id,cells} of map.rooms)this.standing.set(id,cells.filter(c=>this.open.includes(c)&&!map.hidden.includes(c)));
   }
 
   sync(room:string,requests:NavRequest[]){

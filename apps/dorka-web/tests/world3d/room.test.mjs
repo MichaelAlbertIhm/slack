@@ -60,6 +60,21 @@ test('the deck, furniture, walls and decor leave room for a worker on every walk
  obstacles(deck().build(plain(),'deck'),{x:0,z:0},'deck');
  for(const {id,rect} of roomRects)obstacles(roomShell(id,rect).build(plain(),id),{x:0,z:0},id);
 });
+test('the camera sees the upper body of a worker on every standing place',()=>{
+ const nav=new Navigation(),ray=new THREE.Raycaster(),view=new THREE.Vector3(1,1,1).normalize(),flat=new THREE.MeshBasicMaterial();
+ for(const {id,rect} of roomRects){
+  const pieces=[roomShell(id,rect).build(Object.fromEntries(Object.keys(plain()).map(k=>[k,flat])),id)];
+  for(const {asset,cell} of officeMap.furniture)if(cell[0]>=rect[0]&&cell[0]<=rect[2]&&cell[1]>=rect[1]&&cell[1]<=rect[3]){
+   const kit=new Kit(0);furniture[asset].build(kit,0xffffff);const piece=kit.build(Object.fromEntries(Object.keys(plain()).map(k=>[k,flat])),asset);
+   piece.position.copy({y:0,...gridToWorld(...cell)});piece.updateMatrixWorld(true);pieces.push(piece);
+  }
+  const solid=pieces.flatMap(p=>p.children.filter(m=>/:(matte|metal)$/.test(m.name)));
+  for(const cell of nav.standing.get(id)){
+   const {x,z}=cellToWorld(cell);
+   for(const y of [1.5,2,2.5]){ray.set(new THREE.Vector3(x,y,z),view);assert.equal(ray.intersectObjects(solid,false).length,0,`${id} ${cell%32},${Math.floor(cell/32)} at ${y}`);}
+  }
+ }
+});
 test('the workroom builds without a browser, shares few draw calls and disposes its geometry',()=>{
  const room=createWorkroom({reducedMotion:false});let meshes=0,triangles=0,disposed=0;
  room.group.traverse(n=>{if(n.isMesh){meshes++;triangles+=n.geometry.getAttribute('position').count/3;n.geometry.addEventListener('dispose',()=>disposed++);}});
@@ -89,6 +104,12 @@ test('a door lights up when someone walks past it and fades again',()=>{
  room.effects.footstep(cellToWorld(officeMap.doors[0]));room.update(.05);assert.ok(light()>.3);
  for(let i=0;i<30;i++)room.update(.05);assert.equal(light(),0);
  room.effects.footstep({x:0,z:0});room.update(.05);assert.equal(light(),0);room.dispose();
+});
+test('a desk glows while its worker works and goes dark afterwards',()=>{
+ const room=createWorkroom({reducedMotion:true}),desks=room.group.getObjectByName('desks'),lit=()=>[...desks.instanceColor.array].filter(v=>v>.2).length;
+ assert.equal(desks.count,seats.filter(s=>s.room!=='lounge').length);
+ room.effects.work(cellToWorld(seats[0].cell));room.update(.05);assert.ok(lit()>0&&lit()<=3);
+ for(let i=0;i<40;i++)room.update(.05);assert.equal(lit(),0);room.dispose();
 });
 test('the cleaning robot keeps to cells no worker can enter',()=>{
  const room=createWorkroom(),robot=room.group.getObjectByName('robot'),walkable=new Set(officeMap.walkable);
