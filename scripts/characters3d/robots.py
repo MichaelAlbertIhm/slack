@@ -1,0 +1,57 @@
+"""Helmets, visors and fittings for the robot crew."""
+import numpy as np
+
+from faces import FaceCanvas, oval
+from forms import ball, blend, both, circle, join, loop, spline, tube, wrap
+from model import CLOTH
+
+
+def helmet(c, paint, radii, center, power=2.25, jaw=None):
+    lump = ball(center, radii, power)
+    if jaw:
+        lump = blend(lump, jaw)
+    c.add(wrap(lump, center, 46, 32), paint, 'head', CLOTH)
+    return FaceCanvas(c, lump)
+
+
+def rim(c, canvas, outline, paint, radius=.012, lift=.002):
+    c.add(loop(np.c_[outline, canvas.depth(outline) + lift], radius, 10), paint, 'head')
+
+
+def seam(canvas, points, paint, width=.004):
+    canvas.stroke(spline(points, 8), [width, width], paint, .0012)
+
+
+def ear_cups(c, y, radius, ring, dome, x=.222, bulge=.030, z=-.005):
+    c.add(both(tube([(x - .030, y, z), (x + .016, y, z)], [radius * 1.06, radius * 1.06], 26, 4, dome=.12)), ring, 'head')
+    lump = ball((x + .020, y, z), (bulge + .010, radius * .84, radius * .84))
+    c.add(both(wrap(lump, (x + .020, y, z), 24, 14, .15, axis=0)), dome, 'head')
+
+
+def antenna(c, base, top, rod, bulb, size, joint='spring_antenna'):
+    x, y, z = base
+    c.add(tube([(x, y - .02, z), (x, y + .014, z)], [.026, .020], 16, 4), rod, 'head')
+    c.add(tube([(x, y, z), (x + .006, (y + top) / 2, z), (x + .014, top, z)], [.0095, .0085, .0085], 10, 6), rod, joint)
+    c.add(wrap(ball((x + .014, top + size * .6, z), (size, size * .86, size)), (x + .014, top + size * .6, z), 20, 14, .1), bulb, joint)
+
+
+def _shut(center, height=.10):
+    return lambda q: np.c_[q[:, 0], center + (q[:, 1] - center) * height]
+
+
+def happy_eyes(canvas, paint, center=(.08, .775), lift=.003, width=.034):
+    """Curved light bars that flatten when blinking."""
+    cx, cy = center
+    for side in (1, -1):
+        u = np.linspace(-1, 1, 13)
+        arc = np.c_[side * cx + u * width, cy - .012 + .036 * np.sqrt(np.maximum(1 - (u * .98) ** 2, 0))]
+        canvas.stroke(arc, [.012, .014, .012], paint, lift, blink=_shut(cy),
+                      frown=lambda q: np.c_[q[:, 0], cy + .010 - (q[:, 1] - cy)], smile=lambda q: q + [0, .005])
+
+
+def led_mouth(canvas, paint, y, lift=.003, width=.022):
+    u = np.linspace(-1, 1, 9)
+    line = np.c_[u * width, y + .008 * u ** 2]
+    canvas.stroke(line, [.006, .009, .006], paint, lift, smile=lambda q: np.c_[q[:, 0] * 1.3, q[:, 1] + .010 * (q[:, 0] / width) ** 2 - .004],
+                  frown=lambda q: np.c_[q[:, 0], 2 * y + .008 - q[:, 1]],
+                  mouthOpen=lambda q: np.c_[q[:, 0], y + (q[:, 1] - y) * 3.2])

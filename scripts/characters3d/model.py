@@ -1,81 +1,83 @@
-"""Collects sculpted parts and face decals into one exportable character."""
+"""Collects forms and face decals into one exportable character."""
 import numpy as np
-from scipy.ndimage import gaussian_filter, map_coordinates
 
 import glb
+import props
 import rig
+from forms import unit
+from paint import color
 
-
-def color(value):
-    """'#rrggbb' to linear RGB."""
-    s = np.array([int(value[i:i + 2], 16) for i in (1, 3, 5)]) / 255
-    return np.where(s <= .04045, s / 12.92, ((s + .055) / 1.055) ** 2.4)
-
-
-def mix(a, b, t):
-    return a + (b - a) * np.asarray(t)[..., None]
+# Material names tell the engine how to shade a surface; see docs/CHARACTER-3D-CONTRACT.md.
+FACE, SKIN, HAIR, CLOTH, DRAWN = 'face_skin', 'skin_body', 'hair_main', 'cloth', 'flat_face_noline'
+# Animals: soft fur, and flat markings on it that carry no outline of their own.
+PATCH = 'fur_patch_noline'
+FUR_BODY = 'fur_body'
 
 
 class Character:
-    def __init__(self, name, extra_joints=()):
+    def __init__(self, name, springs=()):
         self.name, self.parts, self.decals = name, [], []
-        self.joints = rig.skeleton(extra_joints)
+        self.joints = rig.skeleton(springs)
         self.names = [j[0] for j in self.joints]
-        self._low, self._cell = np.array([-.5, -.08, -.5]), .008
-        self._solid = np.zeros((126, 176, 126), np.float32)
 
-    def part(self, name, sculpt, paint, weights, triangles, loops=()):
-        """paint is a hex colour or a function (positions, normals) -> linear RGB."""
-        v, n, f = sculpt.mesh(triangles, loops)
-        rgb = paint(v, n) if callable(paint) else np.tile(color(paint), (len(v), 1))
-        self.parts.append((name, v, n, f, rgb, weights(v)))
-        inside = np.argwhere(sculpt.field < 0) * sculpt.voxel + sculpt.low
-        cell = np.round((inside - self._low) / self._cell).astype(int)
-        cell = cell[np.all((cell >= 0) & (cell < self._solid.shape), 1)]
-        self._solid[tuple(cell.T)] = 1
+    def add(self, form, paint, weights, material=CLOTH):
+        """paint is a hex colour or a function form -> linear RGB per vertex.
+        weights is a joint name or a function positions -> {joint: weight}."""
+        rgb = paint(form) if callable(paint) else np.tile(color(paint), (len(form.v), 1))
+        w = rig.rigid(weights) if isinstance(weights, str) else weights
+        self.parts.append((material, form, rgb, rig.skin(w(form.v), self.names, len(form.v))))
+        return form
 
-    def _shade(self, v, n):
-        """Soft contact shadow where other volume sits just above the surface."""
-        light = np.ones(len(v))
-        for reach, strength in ((.02, .55), (.05, .45)):
-            blurred = gaussian_filter(self._solid, reach / self._cell / 2)
-            at = (v + n * reach - self._low) / self._cell
-            light *= 1 - strength * np.clip(map_coordinates(blurred, at.T, order=1) * 1.25 - .12, 0, 1)
-        return light
+    def lower_head(self, by):
+        """Settle the finished head and everything on it closer to the shoulders."""
+        parents, above = {j[0]: j[1] for j in self.joints}, {'head'}
+        for name, parent in parents.items():
+            if parent in above:
+                above.add(name)
+        self.joints = [(n, p, (at[0], at[1] - by, at[2]) if n in above and n != 'head' else at) for n, p, at in self.joints]
+        on_head = [self.names.index(n) for n in above]
+        for _, form, _, (joints, weights) in self.parts:
+            if np.all(np.isin(joints, on_head) | (weights == 0)):
+                form.v = form.v - [0, by, 0]
+        for d in self.decals:
+            d['position'] = d['position'] - [0, by, 0]
 
-    def write(self, path, props=()):
-        v, n, rgb, indices, weights, faces, start = [], [], [], [], [], [], 0
-        for _, pv, pn, pf, prgb, pw in self.parts:
-            # Occlusion darkens towards a warm tone, never to black.
-            shade = self._shade(pv, pn)[:, None]
-            rgb.append(prgb * (shade + (1 - shade) * np.array([.42, .26, .30])))
-            j, w = rig.skin(pw, self.names, len(pv))
-            v.append(pv), n.append(pn), indices.append(j), weights.append(w), faces.append(pf + start)
-            start += len(pv)
-        meshes = [dict(name='body', position=np.vstack(v), normal=np.vstack(n), color=np.vstack(rgb),
-                       joints=np.vstack(indices), weights=np.vstack(weights), faces=np.vstack(faces),
-                       material='body')]
+    def meshes(self):
+        out = []
+        for material in dict.fromkeys(p[0] for p in self.parts):
+            parts = [p for p in self.parts if p[0] == material]
+            start = np.cumsum([0] + [len(p[1].v) for p in parts])
+            out.append(dict(
+                name=material.removesuffix('_noline'), material=material,
+                position=np.vstack([p[1].v for p in parts]), normal=np.vstack([p[1].n for p in parts]),
+                color=np.vstack([p[2] for p in parts]), joints=np.vstack([p[3][0] for p in parts]),
+                weights=np.vstack([p[3][1] for p in parts]),
+                faces=np.vstack([p[1].f + s for p, s in zip(parts, start)])))
         if self.decals:
-            meshes.append(self._face_mesh())
-        for mesh in meshes:
-            mesh['position'] = (mesh['position'] - [0, rig.FLOOR, 0]) * rig.SCALE
-            mesh['morphs'] = {k: d * rig.SCALE for k, d in mesh.get('morphs', {}).items()}
-        joints = [(j, parent, (np.array(at) - [0, rig.FLOOR, 0]) * rig.SCALE) for j, parent, at in self.joints]
-        meshes += props
-        glb.write(path, self.name, joints, meshes)
-        return {m['name']: len(m['faces']) for m in meshes}
+            out.append(self._drawn())
+        return out
 
-    def _face_mesh(self):
+    def _drawn(self):
         morphs = sorted({m for d in self.decals for m in d['morphs']})
         v = np.vstack([d['position'] for d in self.decals])
         starts = np.cumsum([0] + [len(d['position']) for d in self.decals])
         j, w = rig.skin(rig.rigid('head')(v), self.names, len(v))
         return dict(
-            name='face', position=v.astype(np.float32), normal=np.vstack([d['normal'] for d in self.decals]),
+            name='drawn', material=DRAWN, position=v, normal=np.vstack([d['normal'] for d in self.decals]),
             color=np.vstack([d['color'] for d in self.decals]), joints=j, weights=w,
-            faces=np.vstack([d['faces'] + s for d, s in zip(self.decals, starts)]), material='flat_face_noline',
+            faces=np.vstack([d['faces'] + s for d, s in zip(self.decals, starts)]),
             morphs={m: np.vstack([d['morphs'].get(m, np.zeros_like(d['position'])) for d in self.decals])
-                    .astype(np.float32) for m in morphs})
+                    for m in morphs})
+
+    def write(self, path):
+        meshes = self.meshes()
+        for mesh in meshes:
+            mesh['position'] = (mesh['position'] - [0, rig.FLOOR, 0]) * rig.SCALE
+            mesh['morphs'] = {k: d * rig.SCALE for k, d in mesh.get('morphs', {}).items()}
+        joints = [(j, parent, (np.array(at) - [0, rig.FLOOR, 0]) * rig.SCALE) for j, parent, at in self.joints]
+        meshes += props.all_props(CLOTH)
+        glb.write(path, self.name, joints, meshes)
+        return sum(len(m['faces']) for m in meshes)
 
 
 class FaceCanvas:
@@ -83,19 +85,21 @@ class FaceCanvas:
 
     def __init__(self, character, distance):
         self.character, self.distance = character, distance
+        self.near = 0.0     # any depth known to be inside the form
+        self.base = 0.0     # raise this once markings cover the bare head
 
-    def place(self, xy, lift):
-        near, far = np.zeros(len(xy)), np.full(len(xy), .5)
+    def depth(self, xy):
+        near, far = np.full(len(xy), self.near), np.full(len(xy), .5)
         for _ in range(26):
             mid = (near + far) / 2
-            inside = self.distance(np.c_[xy, mid].astype(np.float32)) < 0
+            inside = self.distance(np.c_[xy, mid]) < 0
             near, far = np.where(inside, mid, near), np.where(inside, far, mid)
-        p = np.c_[xy, near]
-        e = .004
-        n = np.stack([self.distance((p + d).astype(np.float32)) - self.distance((p - d).astype(np.float32))
-                      for d in np.eye(3) * e], 1)
-        n /= np.linalg.norm(n, axis=1, keepdims=True)
-        return p + n * lift, n
+        return near
+
+    def place(self, xy, lift):
+        p = np.c_[xy, self.depth(xy)]
+        n = unit(np.stack([self.distance(p + d) - self.distance(p - d) for d in np.eye(3) * .004], 1))
+        return p + n * (lift + self.base), n
 
     def _emit(self, xy, faces, rgb, lift, morphs, rest=None):
         a, b, c = (xy[faces[:, i]] for i in range(3))
@@ -104,7 +108,7 @@ class FaceCanvas:
         p, n = self.place(rest(xy) if rest else xy, lift)
         rgb = rgb(xy) if callable(rgb) else np.tile(color(rgb), (len(xy), 1))
         self.character.decals.append(dict(
-            position=p, normal=n.astype(np.float32), color=rgb, faces=faces,
+            position=p, normal=n, color=rgb, faces=faces,
             morphs={k: self.place(move(xy), lift)[0] - p for k, move in morphs.items()}))
 
     def blob(self, outline, rgb, lift, rings=4, rest=None, **morphs):
@@ -132,4 +136,13 @@ class FaceCanvas:
         n = len(line)
         faces = [q for r in (0, n) for i in range(r, r + n - 1)
                  for q in ((i, i + n, i + n + 1), (i, i + n + 1, i + 1))]
-        self._emit(xy, np.array(faces), rgb, lift, morphs)
+
+        def upright(move):
+            # A morph that turns the line over would show its back, so swap its two edges.
+            def moved(q):
+                p = move(q)
+                along, across = np.gradient(p[n:2 * n], axis=0), p[:n] - p[2 * n:]
+                turned = np.sum(along[:, 0] * across[:, 1] - along[:, 1] * across[:, 0]) < 0
+                return np.vstack([p[2 * n:], p[n:2 * n], p[:n]]) if turned else p
+            return moved
+        self._emit(xy, np.array(faces), rgb, lift, {k: upright(move) for k, move in morphs.items()})

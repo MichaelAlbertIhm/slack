@@ -1,0 +1,67 @@
+"""Muse: a raccoon maker in a paint-splashed work apron."""
+import numpy as np
+
+import animals
+import faces
+import rig
+import wardrobe as w
+from forms import both, join, spline, strand, tube
+from model import FUR_BODY, Character
+from paint import bands
+
+FUR, FUR_DEEP, CREAM, MASK = '#b39a94', '#6e5c5c', '#fbe6d0', '#463c42'
+RUST, RUST_DEEP, TEAL, AMBER = '#cf6a34', '#a84f24', '#3f8b84', '#f5a52e'
+TAIL = [(0, .285, -.080), (.05, .235, -.150), (.125, .215, -.195), (.190, .265, -.190), (.215, .345, -.155), (.205, .400, -.120)]
+
+
+def build():
+    c = Character('muse', animals.ear_joints(.160, .940) + animals.tail_joints(TAIL))
+    canvas = animals.head(c, FUR, (.236, .218, .212), (.200, .108, .172), cheek=((.165, .690, .055), (.088, .066, .080), .05),
+                          muzzle=((0, .678, .185), (.062, .046, .050), .05))
+    # Fluffy cheek points.
+    c.add(both(join(strand([(.150, .735, .040), (.225, .708, .036), (.292, .690, .020)], [.056, .046, 0], [.030, .024, 0], (0, .74, 0), 8),
+                    strand([(.150, .690, .050), (.215, .652, .044), (.268, .622, .026)], [.050, .040, 0], [.028, .022, 0], (0, .72, 0), 8))),
+          CREAM, 'head', FUR_BODY)
+    for side in (1, -1):
+        animals.patch(c, canvas, faces.oval((side * .098, .752), (.098, .078), 34), CREAM, .0030)
+    animals.patch(c, canvas, faces.oval((0, .665), (.150, .070), 40, 2.2), CREAM, .0034)
+    for side in (1, -1):
+        mask = spline([(.026, .752), (.060, .790), (.112, .792), (.158, .752), (.192, .700), (.150, .688), (.095, .694), (.048, .716), (.026, .752)], 33)[:-1]
+        animals.patch(c, canvas, mask * [side, 1], MASK, .0062)
+    faces.dot_eyes(canvas, (.092, .742), (.026, .034), rgb='#2a1a1a', iris=AMBER)
+    animals.nose(c, canvas, .706, (.018, .012, .012), '#2f2427')
+    faces.animal_mouth(canvas, .672, .028, always_open=.5, stem=.016)
+    animals.add_ears(c, *animals.pointed_ear((.150, .905, -.005), (.222, 1.105, -.012), .098, inner=.62, point=2.2), FUR_DEEP, CREAM)
+    tufts = [animals.tuft([(x, .990, .02), (x * 1.2, 1.040, .025), (x * 1.6 + .010, 1.070 + dy, .030)], .024, .014, (0, .9, 0)) for x, dy in ((0, .02), (.028, 0), (-.028, 0))]
+    c.add(join(*tufts), FUR_DEEP, 'head', FUR_BODY)
+
+    w.neck(c, FUR, FUR_BODY)
+    w.top(c, CREAM, grow=.004)
+    w.sleeve(c, CREAM, end=.190, radii=(.046, .057, .061, .060, .058), cuff='#ead0b4', cuff_radius=.060, cuff_length=.018)
+    w.forearm(c, FUR_DEEP, start=.13, radii=(.038, .036, .034), material=FUR_BODY)
+    w.mitts(c, FUR_DEEP, material=FUR_BODY)
+    w.trousers(c, FUR_DEEP, low=.03, waist=.31, radii=(.056, .052, .046, .045), grow=-.002, material=FUR_BODY)
+    w.shoes(c, '#5d4a48', '#3a2d2d', shaft=.012, shaft_radius=.052)
+    apron = w.Body([(.215, .162, .134, 0), (.27, .146, .118, 0), (.335, .128, .102, 0), (.40, .122, .098, 0), (.460, .108, .090, 0), (.500, .080, .074, 0)])
+    c.add(apron.coat(.220, .352, .030, .012, back=True), RUST, rig.garment)
+    front = w.front_of(apron, .006)
+    w.badge(c, w.rectangle(0, .408, .072, .066, .3), RUST, w.front_of(w.TRUNK, .008), .010, rings=3)
+    w.ring(c, apron, .345, RUST_DEEP, .008, .010)
+    for side in (1, -1):
+        x = side * np.array([.054, .058, .050, .030])
+        path = np.c_[x, [.455, .492, .515, .518], [.092, .066, .020, -.050]]
+        c.add(tube(path, [.0085, .0085], 8, 10), RUST_DEEP, 'chest')
+    w.badge(c, w.rectangle(.066, .292, .040, .030, .3), CREAM, front, .009)
+    w.badge(c, w.rectangle(-.066, .286, .036, .028, .3), TEAL, front, .009)
+    # Brushes in the chest loop and paint on the cloth.
+    chest = w.front_of(w.TRUNK, .018)
+    for x, top, tip in ((.030, .468, '#f5a52e'), (.046, .458, '#e2574c')):
+        z = float(chest(np.array([[x, .420]]))[0]) + .006
+        c.add(tube([(x, .398, z), (x, top, z)], [.0055, .0055], 8, 5), '#e8c9a0', 'chest')
+        c.add(tube([(x, top, z), (x, top + .018, z)], [.0085, .0050], 8, 4), tip, 'chest')
+    for x, y, r, paint in ((-.082, .246, .014, '#ffcf4a'), (-.050, .240, .009, '#e2574c'), (.024, .250, .010, '#8fd0c4')):
+        w.badge(c, faces.oval((x, y), (r, r * .85), 14), paint, front, .004)
+    animals.tail(c, TAIL, [.026, .040, .050, .050, .040, .018], bands(FUR_DEEP, (.18, CREAM), (.34, FUR_DEEP), (.50, CREAM), (.66, FUR_DEEP), (.82, CREAM)),
+                 (.18, .34, .50, .66, .82), count=20)
+    c.lower_head(.045)
+    return c

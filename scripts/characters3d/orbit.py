@@ -1,0 +1,65 @@
+"""Orbit: a star-eyed astronaut robot with a planet ring."""
+import numpy as np
+
+import faces
+import rig
+import robots
+import wardrobe as w
+from forms import ball, circle, loop, rotation, wrap
+from model import CLOTH, Character
+
+SHELL, NAVY, NAVY_LIGHT, GLASS, MINT, GOLD = '#fbeadb', '#464a78', '#5e6296', '#1b1d3e', '#b4f5d2', '#f4b63f'
+
+
+def star_eyes(canvas, center=(.074, .775), lift=.013):
+    cx, cy = center
+    a = np.linspace(0, 2 * np.pi, 32, endpoint=False)
+    r = np.abs(np.cos(a)) ** 1.0 + np.abs(np.sin(a)) ** 1.0
+    r = .040 / r ** 3.2
+    for side in (1, -1):
+        shape = np.c_[side * cx + r * np.cos(a) * .82, cy + r * np.sin(a) * 1.15]
+        canvas.blob(shape, MINT, lift, 3, blink=lambda q: np.c_[q[:, 0], cy + (q[:, 1] - cy) * .10],
+                    smile=lambda q: q + [0, .004], frown=lambda q: np.c_[q[:, 0], cy + (q[:, 1] - cy) * .7 - .006])
+
+
+def build():
+    c = Character('orbit')
+    canvas = robots.helmet(c, SHELL, (.232, .216, .220), (0, .785, 0))
+    outline = faces.oval((0, .760), (.158, .134), 40, 2.5)
+    robots.rim(c, canvas, faces.oval((0, .760), (.170, .146), 44, 2.5), '#e2c8b4', .012)
+    faces.screen(canvas, outline, GLASS, '#4a4f86', rim=.010)
+    star_eyes(canvas)
+    robots.led_mouth(canvas, MINT, .705, .013)
+    robots.ear_cups(c, .765, .074, '#e2c8b4', SHELL)
+    # A navy crown tipped to one side, ringed like a planet.
+    tilt = rotation((0, 0, 1), 11) @ rotation((1, 0, 0), 9)
+    middle = np.array([0, .800, -.004])
+    crown = wrap(ball(middle, (.243, .232, .232)), middle, 40, 14, low=26)
+    c.add(crown.turned(tilt, middle), NAVY, 'head')
+    ring = loop(circle((0, .925, -.004), .262, .252, 44, axis=1), .0165, 12, squash=1.0, up=(0, 1, 0))
+    c.add(ring.turned(tilt, middle), GOLD, 'head')
+
+    w.neck(c, SHELL, CLOTH)
+    suit = w.Body([(.225, .122, .100, 0), (.29, .126, .102, 0), (.37, .121, .098, 0), (.450, .108, .090, 0), (.500, .080, .072, 0), (.520, .056, .056, 0)])
+    w.top(c, SHELL, .240, .505, 0, body=suit)
+    vest = w.Body([(.240, .140, .116, 0), (.30, .139, .114, 0), (.38, .130, .106, 0), (.455, .114, .095, 0), (.500, .084, .076, 0), (.520, .062, .062, 0)])
+    c.add(vest.coat(.252, .500, .046, .014), NAVY, rig.garment)
+    front = w.front_of(suit, .002)
+    w.badge(c, w.rectangle(0, .425, .060, .046, .4), NAVY, front, .016)
+    w.badge(c, faces.oval((0, .425), (.021, .021), 20), GOLD, front, .025)
+    u = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+    ellipse = np.c_[.044 * np.cos(u), .010 * np.sin(u)] @ np.array([[.94, .34], [-.34, .94]]) + [0, .425]
+    w.badge(c, ellipse, '#ffd98a', front, .023)
+    w.badge(c, w.rectangle(0, .305, .044, .036, .35), '#ead4c2', front, .022)
+    w.badge(c, faces.oval((0, .305), (.021, .021), 20), NAVY_LIGHT, front, .029)
+    w.badge(c, faces.oval((0, .305), (.010, .010), 14), MINT, front, .033)
+    outer = w.front_of(vest, .007)
+    for side in (1, -1):
+        w.badge(c, w.rectangle(side * .096, .300, .024, .026, .3), NAVY_LIGHT, outer, .008)
+    w.ring(c, vest, .256, NAVY_LIGHT, .008, .010)
+    w.sleeve(c, w.bands(SHELL, (.52, NAVY_LIGHT), (.58, SHELL)), radii=(.050, .060, .061, .060, .056), borders=(.52, .58), cuff='#ead4c2', cuff_radius=.056)
+    w.mitts(c, SHELL, material=CLOTH)
+    w.trousers(c, w.bands(SHELL, (.70, NAVY), (.84, SHELL)), low=.030, waist=.30, radii=(.062, .060, .058, .050), grow=.008, borders=(.70, .84))
+    w.shoes(c, NAVY, '#2f3258', shaft=.004, shaft_radius=.058)
+    c.lower_head(.045)
+    return c

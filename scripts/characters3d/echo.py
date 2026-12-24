@@ -1,0 +1,44 @@
+"""Echo: a cheerful helmet robot in an olive field tunic."""
+import numpy as np
+
+import faces
+import robots
+import wardrobe as w
+from forms import spline
+from model import CLOTH, Character
+
+SHELL, SEAM, GLASS, MINT, ORANGE, GREY = '#fbe6cd', '#d9b79a', '#16383d', '#a6f5cf', '#f5a32c', '#454250'
+OLIVE, OLIVE_DEEP, OLIVE_LIGHT = '#75917a', '#587160', '#a3b99a'
+
+
+def build():
+    c = Character('echo', [('spring_antenna', 'head', (.030, 1.020, -.01))])
+    canvas = robots.helmet(c, SHELL, (.244, .200, .222), (0, .790, 0))
+    outline = faces.oval((0, .775), (.178, .118), 40, 3.0)
+    robots.rim(c, canvas, faces.oval((0, .775), (.192, .132), 44, 3.0), SEAM)
+    faces.screen(canvas, outline, GLASS, '#5fa39a', rim=.010)
+    robots.happy_eyes(canvas, MINT, (.080, .775), lift=.012)
+    robots.led_mouth(canvas, MINT, .725, lift=.012)
+    robots.seam(canvas, [(0, .986), (0, .950), (0, .915)], SEAM)
+    robots.ear_cups(c, .775, .068, GREY, ORANGE)
+    robots.antenna(c, (.030, 1.0, -.01), 1.090, GREY, ORANGE, .040)
+    w.neck(c, GREY, CLOTH)
+    tunic = w.Body([(.215, .158, .124, 0), (.28, .146, .114, 0), (.37, .126, .100, 0), (.450, .110, .088, 0), (.500, .080, .070, 0),
+                    (.520, .054, .054, 0)])
+    w.top(c, OLIVE, .222, .508, 0, body=tunic)
+    w.ring(c, tunic, .228, OLIVE_DEEP, .009, .005)
+    front = w.front_of(tunic, 0)
+    for side in (1, -1):
+        w.badge(c, w.rectangle(side * .076, .278, .043, .034, .3), OLIVE_DEEP, front, .008)
+        w.badge(c, w.rectangle(side * .076, .306, .046, .012, .4), OLIVE_LIGHT, front, .012)
+        w.badge(c, faces.oval((side * .076, .304), (.006, .006), 10), '#ffe4a8', front, .016)
+    w.badge(c, w.rectangle(.060, .420, .033, .031, .4), '#fff0dc', front, .007)
+    w.badge(c, w.star(.060, .421, .021), ORANGE, front, .012)
+    w.badge(c, w.rectangle(0, .360, .0040, .125, .1, 12), OLIVE_DEEP, front, .003)
+    w.sleeve(c, w.bands(GREY, (.55, SHELL)), radii=(.044, .046, .043, .044, .042), end=.300, borders=(.55,), cuff=GREY, cuff_radius=.046, cuff_length=.018)
+    w.mitts(c, SHELL, material=CLOTH)
+    w.trousers(c, GREY, low=.030, radii=(.058, .054, .050, .050), grow=0)
+    w.shoes(c, GREY, '#fff0dc')
+    w.collar(c, OLIVE_DEEP, spread=.070, thick=.015)
+    c.lower_head(.050)
+    return c

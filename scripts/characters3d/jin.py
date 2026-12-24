@@ -1,0 +1,68 @@
+"""Jin: silver pompadour, round spectacles and a burgundy waistcoat."""
+import numpy as np
+
+import faces
+import wardrobe as w
+from forms import both, strand, tube
+from hair import Scalp, add_hair
+from model import HAIR, Character
+from paint import mix
+
+SKINTONE, SILVER, SILVER_DEEP = '#ffcfa8', '#e6dcdc', '#bfb0b4'
+WINE, WINE_DEEP, CREAM, GOLD, CHAR = '#74394f', '#562a3c', '#fff2e0', '#f2b840', '#4d464c'
+
+
+def hair(c):
+    s = Scalp(center=(0, .815, -.016), radii=(.240, .234, .236))
+    calm = ((0, .82, 0), .4)
+    locks = [s.cap(front=36, side=6, back=-34)]
+    for a in (118, 142, 166, 194, 218, 242):
+        locks.append(s.lock(a, -44, .064, .030, lift=.0, flick=.030))
+    # A thick roll along the hairline, curling over at the right.
+    roll = strand([(.212, .820, .060), (.182, .895, .140), (.092, .945, .200), (-.020, .965, .222), (-.125, .945, .208), (-.205, .880, .170), (-.226, .805, .155), (-.190, .765, .170)],
+                  [.034, .052, .066, .076, .074, .058, .036, 0], [.036, .050, .062, .070, .066, .050, .032, 0], (0, .85, .02), 22, soften=calm)
+    locks.append(roll)
+    # Everything behind it streams backwards.
+    for x, e, width, lift in ((-62, 22, .072, .020), (-30, 34, .080, .038), (4, 38, .084, .044), (38, 32, .080, .036), (68, 18, .070, .018)):
+        locks.append(s.lock(180 - x * .75, -6 + .3 * abs(x) - 18, width, .036, lift=lift * .5, puff=lift, flick=.030, start=(x, e + 14), belly=.35, soft=.5))
+    # The sides sweep past the ears and flick up behind them.
+    for start, end, y in (((62, 8), (128, -34), .012), ((60, 24), (122, -10), .020)):
+        for side in (1, -1):
+            locks.append(s.lock(side * end[0], end[1], .066, .034, lift=.004, puff=y, flick=.055, start=(side * start[0], start[1]), belly=.4, soft=.5))
+    add_hair(c, locks, lambda f: mix(SILVER, SILVER_DEEP, np.clip((f.s - .45) / .55, 0, 1) * .8))
+
+
+def build():
+    c = Character('jin')
+    canvas = faces.human_head(c, SKINTONE, ears=True)
+    faces.human_eyes(canvas, ('#241815', '#4a3026', '#8d6244'), '#33241f', half=(.030, .038), lash_weight=.7, flick=.1, center=(.092, .710))
+    faces.brows(canvas, '#75676c', thickness=.022, center=(.094, .786), width=.036)
+    faces.human_mouth(canvas, y=.612, width=.017)
+    faces.glasses(c, canvas.depth, '#4a3a3a', half=(.056, .054), wire=.0048)
+    # A full moustache curling up at the ends.
+    z = float(canvas.depth(np.array([[0., .650]]))[0])
+    c.add(both(strand([(-.004, .652, z - .004), (.026, .656, z + .002), (.058, .640, z - .008), (.086, .652, z - .030)], [.010, .017, .013, 0],
+                      [.010, .014, .011, 0], (0, .66, -.1), 10)), SILVER, 'head', HAIR)
+    hair(c)
+    w.neck(c, SKINTONE)
+    w.top(c, CREAM, grow=.002)
+    vest = w.Body([(.250, .130, .104, 0), (.31, .131, .104, 0), (.40, .121, .097, 0), (.465, .105, .087, 0), (.500, .080, .072, 0), (.520, .060, .060, 0)])
+    # The waistcoat opens in a V over the shirt.
+    c.add(vest.coat(.262, .500, lambda y: .003 + .052 * np.clip((y - .415) / .085, 0, 1), .013), WINE, w.rig.garment)
+    front = w.front_of(vest, .006)
+    for y in (.300, .340, .380):
+        w.badge(c, faces.oval((.014, y), (.0065, .0065), 10), GOLD, front, .008)
+    for side in (1, -1):
+        w.badge(c, w.rectangle(side * .078, .322, .026, .006, .4), WINE_DEEP, front, .005)
+        w.badge(c, np.array([(0, 0), (.030, .012), (.028, -.012)]) * [side, 1] + [0, .487], WINE_DEEP, w.front_of(w.TRUNK, .002), .020, rings=1)
+    # A watch chain looping to the pocket.
+    x = np.linspace(.016, .080, 9)
+    y = .338 - .040 * np.sin(np.linspace(0, np.pi, 9)) - .012 * np.linspace(0, 1, 9)
+    c.add(tube(np.c_[x, y, front(np.c_[x, y]) + .006], [.0042, .0042], 7, 14), GOLD, w.rig.garment)
+    w.sleeve(c, CREAM, radii=(.046, .057, .061, .060, .055), end=.255, cuff='#ecd8c0', cuff_radius=.057, cuff_length=.028)
+    w.forearm(c, SKINTONE, start=.20)
+    w.hands(c, SKINTONE)
+    w.trousers(c, CHAR, low=.030, radii=(.062, .058, .055, .054))
+    w.shoes(c, '#7a4055', '#432231')
+    c.lower_head(.018)
+    return c
