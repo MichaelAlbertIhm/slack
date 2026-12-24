@@ -6,7 +6,7 @@ export type OfficeMap={
   columns:number;rows:number;cell_world_size:number;image_size:number[];
   walkable:number[];points:number[][];doors:number[];spawn:number[];inaccessible:number[];
   rooms:{id:string;name:string;cells:number[];label_px:number[]}[];
-  seats:{room:string;cell:number;facing:string}[];
+  seats:{room:string;cell:number;facing:string;front?:number}[];
   /** Walkable cells behind tall furniture or in front of a seated worker, where nobody should stop. */
   hidden:number[];
   furniture:{asset:string;cell:number[];blocked:number[][]}[];
@@ -30,8 +30,8 @@ export function worldToCell({x,z}:Ground):number|null{
   const column=Math.round(x/CELL+(officeMap.columns-1)/2),row=Math.round(z/CELL+(officeMap.rows-1)/2);
   return column<0||row<0||column>=officeMap.columns||row>=officeMap.rows?null:row*officeMap.columns+column;
 }
-/** Chairs, with the heading (radians about Y, 0 is +Z) of whoever sits there. Lounge seats are the sofa; every other seat faces a desk. */
-export const seats=officeMap.seats.map(({room,cell,facing})=>({room,cell,heading:{S:0,E:Math.PI/2}[facing]??0}));
+/** `front` is the only cell a sofa seat can be entered from or left to. Chairs, with the heading (radians about Y, 0 is +Z) of whoever sits there. Lounge seats are the sofa; every other seat faces a desk. */
+export const seats=officeMap.seats.map(({room,cell,facing,front})=>({room,cell,front,heading:{S:0,E:Math.PI/2}[facing]??0}));
 export function roomCenter(id:string):Ground{
   const found=roomRects.find(r=>r.id===id);
   if(!found)throw new Error('Unknown room '+id);

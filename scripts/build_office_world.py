@@ -174,6 +174,9 @@ def main():
         room_data.append({'id':rid,'name':label,'cells':[y*COLS+x for x,y in cells],
                           'label_px':project(((rect[0]+rect[2])/2,rect[1]+.5))})
     seats=[{'room':rid,'cell':y*COLS+x,'facing':facing} for rid,places in SEATS.items() for x,y,facing in places]
+    # The sofa has a backrest: its seats open only toward the cell in front.
+    for s in seats:
+        if s['room'] == 'lounge': s['front'] = s['cell'] + COLS
     assert all((s['cell']%COLS,s['cell']//COLS) in walk for s in seats)
     data={'columns':COLS,'rows':ROWS,'image_size':[1920,1280], 'cell_world_size':CELL,
           'walkable':[y*COLS+x for x,y in sorted(walk)],
