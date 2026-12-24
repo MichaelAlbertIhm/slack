@@ -5,12 +5,15 @@ import {cellToWorld,officeMap,seats,type OfficeMap} from './map.ts';
 
 export const STEP_SECONDS=.48;
 const ROOM_CAPACITY=6,USE_EVERY=3;
-export type NavActor={id:string;cell:number;next:number;goal:number;zone:string;waiting:boolean;heading:number;seated:boolean;
+/** Whoever cannot get past a parked worker walks up to it, but keeps this many cells free for it to leave. */
+const APPROACH=2;
+export type NavActor={id:string;/** The cell before `cell`: the walk is drawn half a cell behind the grid. */last:number;cell:number;next:number;goal:number;zone:string;waiting:boolean;heading:number;seated:boolean;
   /** What the place is for while `seated`, if not a chair: 'play' at the arcade machine. */
   use?:string};
 /** `seat` asks for a chair in the zone. Without a free one the worker gets a standing place. */
 export type NavRequest={id:string;zone:string;seat?:boolean};
-export type NavPose={x:number;z:number;heading:number;state:'walking'|'waiting'|'arrived'};
+/** `speed` is in metres a second. */
+export type NavPose={x:number;z:number;heading:number;speed:number;state:'walking'|'waiting'|'arrived'};
 
 export class Navigation{
   readonly map:OfficeMap;
@@ -51,7 +54,7 @@ export class Navigation{
         const occupied=new Set(this.actors.flatMap(a=>[a.cell,a.next]));
         const offset=this.actors.length*17%spawn.length;
         const cell=[...spawn.slice(offset),...spawn.slice(0,offset)].find(c=>!occupied.has(c));
-        if(cell!==undefined)this.actors.push({id,cell,next:cell,goal:cell,zone:'',waiting:false,heading:0,seated:false});
+        if(cell!==undefined)this.actors.push({id,last:cell,cell,next:cell,goal:cell,zone:'',waiting:false,heading:0,seated:false});
       }
       const zone=this.overrides.get(id)??wanted;
       const changed=this.sitters.has(id)!==seat;
@@ -99,7 +102,7 @@ export class Navigation{
 
   private send(actor:NavActor,goal:number){
     actor.goal=goal;
-    actor.seated=this.chairs.has(goal)&&actor.cell===goal&&actor.next===goal;
+    actor.seated=this.chairs.has(goal)&&actor.last===goal&&actor.cell===goal&&actor.next===goal;
     actor.use=actor.seated?this.chairs.get(goal)!.use:undefined;
   }
 
@@ -139,7 +142,7 @@ export class Navigation{
     this.phase+=Math.min(Math.max(seconds,0),.2)/STEP_SECONDS;
     if(this.phase<1)return;
     this.phase=0;this.rounds++;
-    for(const a of this.actors)a.cell=a.next;
+    for(const a of this.actors){a.last=a.cell;a.cell=a.next;}
     const occupied=new Set(this.actors.map(a=>a.cell)),reserved=new Set<number>();
     const count=this.actors.length;
     for(let offset=0;offset<count;offset++){
@@ -147,7 +150,7 @@ export class Navigation{
       // Destination claims prohibit shared cells; occupied start cells prohibit swaps
       // and enforce a whole-cell following gap throughout interpolated movement.
       const blocked=new Set([...occupied].filter(c=>c!==a.cell).concat([...reserved]));
-      const next=this.path(a.cell,a.goal,blocked)?.[0]??a.cell;
+      const next=(this.path(a.cell,a.goal,blocked)??this.approach(a,occupied,reserved))?.[0]??a.cell;
       reserved.add(next);
       a.waiting=next===a.cell&&a.cell!==a.goal;
       if(a.waiting)this.waits++;
@@ -157,7 +160,7 @@ export class Navigation{
         a.heading=Math.atan2(to.x-from.x,to.z-from.z);
       }
       a.next=next;
-      const chair=next===a.cell&&a.cell===a.goal?this.chairs.get(a.cell):undefined;
+      const chair=next===a.cell&&a.cell===a.goal&&a.last===a.cell?this.chairs.get(a.cell):undefined;
       a.seated=!!chair;a.use=chair?.use;
       if(chair)a.heading=chair.heading;
     }
@@ -167,14 +170,24 @@ export class Navigation{
     }
   }
 
+  /** The way for someone who is shut in or out by people further along: no reason to stand still until they have moved. */
+  private approach(actor:NavActor,occupied:ReadonlySet<number>,reserved:ReadonlySet<number>){
+    const path=this.path(actor.cell,actor.goal,new Set());
+    return path?.slice(0,APPROACH+1).some(c=>occupied.has(c)||reserved.has(c))?null:path;
+  }
+
+  /** Cells of those who have arrived and will not move by themselves. */
+  private parked(){return new Set(this.actors.filter(a=>a.cell===a.goal&&a.next===a.goal).map(a=>a.cell));}
+
   private roomOf(cell:number){return this.map.rooms.find(r=>r.cells.includes(cell));}
 
   private clearParkedBlocker(){
     // Arrival means reaching a free spot in the requested office, not a fixed chair.
     // Prefer a reachable nearby spot when other workers occupy its aisle.
-    for(const waiter of this.actors){
+    const parked=this.parked(),stuck=new Set(this.actors.filter(a=>a.waiting||a.cell!==a.goal&&!this.path(a.cell,a.goal,parked)));
+    for(const waiter of stuck){
       // Nobody gives up a chair: whoever stands in front of it moves instead.
-      if(!waiter.waiting||this.chairs.has(waiter.goal))continue;
+      if(this.chairs.has(waiter.goal))continue;
       const room=this.roomOf(waiter.goal);
       if(!room)continue;
       const others=this.actors.filter(a=>a.id!==waiter.id);
@@ -185,7 +198,7 @@ export class Navigation{
       if(choice){this.send(waiter,choice.cell);return;}
     }
     // Nobody is sent onto a cell that another waiting worker needs, and every worker gets a turn to be helped first.
-    const waiters=this.actors.filter(a=>a.waiting),turn=waiters.length?this.rounds/8%waiters.length:0;
+    const waiters=[...stuck],turn=waiters.length?this.rounds/8%waiters.length:0;
     const routes=[...waiters.slice(turn),...waiters.slice(0,turn)].map(waiter=>({waiter,path:this.path(waiter.cell,waiter.goal,new Set())??[]}));
     const needed=new Set(routes.flatMap(r=>r.path));
     const nearest=(mover:NavActor,cells:number[])=>{
@@ -212,8 +225,12 @@ export class Navigation{
   }
 
   pose(actor:NavActor):NavPose{
-    const from=cellToWorld(actor.cell),to=cellToWorld(actor.next),f=Math.min(this.phase,1);
-    return {x:from.x+(to.x-from.x)*f,z:from.z+(to.z-from.z)*f,heading:actor.heading,
-      state:actor.cell!==actor.next?'walking':actor.waiting?'waiting':'arrived'};
+    // From the middle of the last step to the middle of the next one, bent over the cell between them:
+    // corners come out round, and people gather speed and slow down.
+    const last=cellToWorld(actor.last),at=cellToWorld(actor.cell),next=cellToWorld(actor.next),f=Math.min(this.phase,1),g=1-f;
+    const move=(a:number,b:number,c:number)=>b+(a-b)*g*g/2+(c-b)*f*f/2,rate=(a:number,b:number,c:number)=>(b-a)*g+(c-b)*f;
+    const dx=rate(last.x,at.x,next.x),dz=rate(last.z,at.z,next.z),pace=Math.hypot(dx,dz);
+    return {x:move(last.x,at.x,next.x),z:move(last.z,at.z,next.z),heading:pace>.01?Math.atan2(dx,dz):actor.heading,speed:pace/STEP_SECONDS,
+      state:actor.last!==actor.cell||actor.cell!==actor.next?'walking':actor.waiting?'waiting':'arrived'};
   }
 }
