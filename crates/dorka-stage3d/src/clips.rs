@@ -124,7 +124,8 @@ impl ClipSet {
     /// A clip named `<state>_<character>` is that character's own version of the state.
     pub(crate) fn resolve(&self, name: &str, character: &str) -> (&str, &str) {
         let fallback = match name {
-            "deliver" => "talk",
+            "deliver" | "chat" => "talk",
+            "nap" => "offline",
             "desk" => "work",
             _ => "idle",
         };

@@ -95,8 +95,9 @@ impl Effects {
         }
     }
 
-    /// Moves the particles on and adds new ones. Returns the points where a foot lands.
-    pub fn update(&mut self, seconds: f32, cast: &[Placement]) -> Vec<(f32, f32)> {
+    /// Moves the particles on and adds new ones. Returns the points where a foot
+    /// lands, and those where somebody works.
+    pub fn update(&mut self, seconds: f32, cast: &[Placement]) -> [Vec<(f32, f32)>; 2] {
         for p in &mut self.particles {
             p.age += seconds;
         }
@@ -110,7 +111,7 @@ impl Effects {
             }
         }
         let [dust, spark, steam] = due;
-        let mut steps = vec![];
+        let (mut steps, mut works) = (vec![], vec![]);
         for p in cast {
             let at = [p.x, 0., p.z];
             if p.speed > 0. && dust {
@@ -132,6 +133,7 @@ impl Effects {
                 );
             }
             if p.speed == 0. && matches!(p.clip, "work" | "desk") && spark {
+                works.push((p.x, p.z));
                 self.spray(
                     at,
                     Spray {
@@ -171,7 +173,7 @@ impl Effects {
                 },
             );
         }
-        steps
+        [steps, works]
     }
     fn success(&mut self, at: Vec3) {
         self.spray(

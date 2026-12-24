@@ -47,16 +47,16 @@ impl Face {
         };
         // Low lids for focus, nearly shut ones for sleep.
         let (happy, sad, lids) = match clip {
-            "idle" | "walk" => (0.3, 0., 0.),
+            "idle" | "walk" | "rest" => (0.3, 0., 0.),
             "wait" => (0., 0., 0.25),
             "work" | "desk" | "inspect" => (0., 0., 0.12),
-            "talk" => (0.8, 0., 0.),
+            "talk" | "chat" => (0.8, 0., 0.),
             "deliver" | "success" => (1., 0., 0.),
             "blocked" => (0., 1., 0.),
-            "offline" => (0., 0., 0.95),
+            "offline" | "nap" => (0., 0., 0.95),
             _ => (0., 0., 0.),
         };
-        let speaking = !still && matches!(clip, "talk" | "deliver");
+        let speaking = !still && matches!(clip, "talk" | "chat" | "deliver");
         let t = self.clock;
         let open = if speaking {
             (0.45 + 0.35 * (t * 17.).sin() + 0.3 * (t * 7.3).sin()).clamp(0., 1.)

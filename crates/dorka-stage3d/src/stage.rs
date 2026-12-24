@@ -7,7 +7,7 @@ use crate::{
     face::{Face, Seeded},
     gaze::Gaze,
     model::{Model, globals},
-    moving::{DoorLight, Moving},
+    moving::{Light, Moving},
     raster::{Canvas, Paint, Sprite, Surface, cast, to_view},
     springs::Springs,
     world::{World, project},
@@ -117,7 +117,7 @@ pub struct Shot {
 }
 /// Everything that lies over the room picture, from the bottom up.
 pub struct Scene {
-    pub lights: Vec<DoorLight>,
+    pub lights: Vec<Light>,
     /// Screens, machines and characters, furthest first.
     pub tiles: Vec<Tile>,
     pub motes: Vec<Mote>,
@@ -190,9 +190,8 @@ impl Stage {
         if still {
             self.effects.clear();
         } else {
-            for (x, z) in self.effects.update(seconds, placements) {
-                self.moving.step(x, z);
-            }
+            let [steps, works] = self.effects.update(seconds, placements);
+            self.moving.light(&steps, &works);
         }
         let busy = |room: &str| {
             let works = |p: &Placement| {

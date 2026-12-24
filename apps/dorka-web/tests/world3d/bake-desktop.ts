@@ -2,7 +2,8 @@
 // `node tests/world3d/bake-desktop.mjs` opens this page and writes the files. Not in any build.
 import * as THREE from 'three';
 import {createWorkroom,officeMap} from '../../src/world3d/room/index.ts';
-import {gridToWorld,roomRects} from '../../src/world3d/room/map.ts';
+import {DESK_EDGE,DESK_TOP} from '../../src/world3d/room/furniture.ts';
+import {CELL,cellToWorld,gridToWorld,roomRects,seats,type RoomId} from '../../src/world3d/room/map.ts';
 import {roomTheme} from '../../src/world3d/room/palette.ts';
 
 const query=new URLSearchParams(location.search),number=(key:string)=>Number(query.get(key));
@@ -101,7 +102,7 @@ function shape(mesh:THREE.Mesh){
   }
   return {surface:surface(mesh),vertices,triangles};
 }
-/** Machines, the robot, the shuttles, door lights and screens, as JSON. */
+/** Machines, the robot, the shuttles, lights and screens, as JSON. */
 function moving(){
   const parts:object[]=[],numbers=new Map<THREE.Object3D,number>();
   const add=(node:THREE.Object3D,room:string)=>{
@@ -113,10 +114,16 @@ function moving(){
   };
   for(const node of machines.children)add(node,roomAt(officeMap.furniture[Number(node.name.match(/-(\d+)-/)![1])].cell));
   for(const node of life.children)if(node instanceof THREE.Group)add(node,'');
-  const doors=officeMap.doors.map(cell=>{
-    const at=[cell%officeMap.columns,Math.floor(cell/officeMap.columns)],{x,z}=gridToWorld(at[0],at[1]);
-    return {x:round(x),z:round(z),color:roomTheme[roomAt(at) as keyof typeof roomTheme].glow};
+  const at=(v:THREE.Vector3)=>v.toArray().map(p=>round(p));
+  const lights=officeMap.doors.map(cell=>{
+    const place=[cell%officeMap.columns,Math.floor(cell/officeMap.columns)],{x,z}=gridToWorld(place[0],place[1]),half=CELL/2-.025;
+    return {at:[x,.04,z].map(p=>round(p)),across:[half,0,0],along:[0,0,half],color:roomTheme[roomAt(place) as RoomId].glow,round:false,spot:[round(x),round(z)]};
   });
+  for(const {room,cell,heading} of seats.filter(s=>s.room!=='lounge')){
+    const {x,z}=cellToWorld(cell),turn=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z).applyAxisAngle(new THREE.Vector3(0,1,0),heading);
+    lights.push({at:at(turn(0,DESK_TOP+.05,DESK_EDGE+.42).add(new THREE.Vector3(x,0,z))),across:at(turn(.95,0,0)),along:at(turn(0,0,.4)),
+      color:roomTheme[room as RoomId].glow,round:true,spot:[round(x),round(z)]});
+  }
   const screens:object[]=[];
   for(const mesh of meshes.filter(mesh=>surface(mesh)==='screen')){
     const {position,uv2d,screen,color}=mesh.geometry.attributes;
@@ -132,6 +139,6 @@ function moving(){
         color:new THREE.Color(color.getX(i),color.getY(i),color.getZ(i)).getHex(),corners:[corner(-1,1),corner(1,1),corner(-1,-1)]});
     }
   }
-  return JSON.stringify({parts,doors,screens})+'\n';
+  return JSON.stringify({parts,lights,screens})+'\n';
 }
 Object.assign(window,{bake:{deck,depth,space,moving}});

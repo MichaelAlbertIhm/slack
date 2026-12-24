@@ -27,7 +27,7 @@ pub struct Actor {
     pub goal: usize,
     pub zone: String,
     pub waiting: bool,
-    /// Heading on the chair that it has reached.
+    /// Heading of the chair that it is on.
     pub chair: Option<f32>,
     /// The figure sits, on a chair or on the floor. It must stand up before it can leave, see `rising`.
     pub seated: bool,
@@ -208,7 +208,7 @@ impl Navigation {
         if self.sitters.contains(id) {
             let free = |s: &&Seat| s.room == zone && !used.contains(&s.cell);
             if let Some(cell) = self.seats.iter().find(free).map(|s| s.cell) {
-                self.send(index, cell);
+                self.actors[index].goal = cell;
                 self.actors[index].zone = zone.into();
                 return;
             }
@@ -235,18 +235,11 @@ impl Navigation {
                 .copied()
                 .find(|&c| used.iter().all(|&g| self.distance(c, g) >= 2));
             if let Some(goal) = goal {
-                self.send(index, goal);
+                self.actors[index].goal = goal;
                 self.actors[index].zone = zone.into();
                 return;
             }
         }
-    }
-
-    fn send(&mut self, index: usize, goal: usize) {
-        let chair = self.chair(goal);
-        let a = &mut self.actors[index];
-        a.goal = goal;
-        a.chair = chair.filter(|_| a.cell == goal && a.next == goal);
     }
 
     pub fn move_to(&mut self, id: &str, zone: &str) {
@@ -346,7 +339,7 @@ impl Navigation {
                 self.moves += 1
             }
             a.next = next;
-            a.chair = chair.filter(|_| next == a.cell && a.cell == a.goal);
+            a.chair = chair.filter(|_| next == a.cell);
         }
         if self.rounds % 8 == 0 {
             let arrived = |id: &String| {
@@ -371,25 +364,17 @@ impl Navigation {
             .iter()
             .position(|(_, cells)| cells.contains(&cell))
     }
-    /// The cells that everyone but one worker holds: where they are, will be and want to be.
-    fn held(&self, but: usize) -> HashSet<usize> {
-        let others = self.actors.iter().enumerate().filter(|(i, _)| *i != but);
-        others.flat_map(|(_, a)| [a.cell, a.next, a.goal]).collect()
-    }
-    /// The free cell nearest to `from` that a worker there can reach, off the `path`.
-    fn retreat(
-        &self,
-        from: usize,
-        cells: &[usize],
-        used: &HashSet<usize>,
-        path: &[usize],
-    ) -> Option<usize> {
-        let free = |c: &usize| !used.contains(c) && !path.contains(c);
+    /// The free cell nearest to a worker that it can reach, off the `needed` ones.
+    fn retreat(&self, index: usize, cells: &[usize], needed: &HashSet<usize>) -> Option<usize> {
+        let from = self.actors[index].cell;
+        let others = self.actors.iter().enumerate().filter(|(i, _)| *i != index);
+        let used: HashSet<usize> = others.flat_map(|(_, a)| [a.cell, a.next, a.goal]).collect();
+        let free = |c: &usize| !used.contains(c) && !needed.contains(c) && *c != from;
         let mut choices: Vec<usize> = cells.iter().copied().filter(free).collect();
         choices.sort_by_key(|&c| self.distance(c, from));
         choices
             .into_iter()
-            .find(|&c| self.path(from, c, used).is_some())
+            .find(|&c| self.path(from, c, &used).is_some())
     }
 
     fn clear_parked_blocker(&mut self) {
@@ -416,51 +401,51 @@ impl Navigation {
                 .filter_map(|&c| self.path(waiter.cell, c, &occupied).map(|p| (p.len(), c)))
                 .min();
             if let Some((_, goal)) = choice {
-                self.send(index, goal);
+                self.actors[index].goal = goal;
                 return;
             }
         }
-        for &index in &waiting {
-            let waiter = &self.actors[index];
-            let Some(path) = self.path(waiter.cell, waiter.goal, &HashSet::new()) else {
-                continue;
-            };
+        // Nobody is sent onto a cell that another waiting worker needs, and every worker gets
+        // a turn to be helped first.
+        let turn = self.rounds / 8 % waiting.len().max(1);
+        let route = |&index: &usize| {
+            let a = &self.actors[index];
+            let path = self.path(a.cell, a.goal, &HashSet::new());
+            (index, path.unwrap_or_default())
+        };
+        let (late, early) = waiting.split_at(turn);
+        let routes: Vec<_> = early.iter().chain(late).map(route).collect();
+        let needed: HashSet<usize> = routes.iter().flat_map(|(_, path)| path).copied().collect();
+        for (_, path) in &routes {
             // Nearest first: a parked worker further along may have nowhere to go.
-            for &cell in &path {
+            for &cell in path {
                 let parked = |a: &Actor| a.cell == cell && a.cell == a.goal;
                 let (Some(blocker), Some(room)) =
                     (self.actors.iter().position(parked), self.room_of(cell))
                 else {
                     continue;
                 };
-                let used = self.held(blocker);
                 // A packed room can seal itself off, so other rooms are the last resort.
                 let goal = self
-                    .retreat(cell, &self.standing[room], &used, &path)
-                    .or_else(|| self.retreat(cell, &self.standing.concat(), &used, &path));
+                    .retreat(blocker, &self.standing[room], &needed)
+                    .or_else(|| self.retreat(blocker, &self.standing.concat(), &needed));
                 if let Some(goal) = goal {
-                    self.send(blocker, goal);
+                    self.actors[blocker].goal = goal;
                     return;
                 }
             }
         }
         // Two waiting workers can stand in each other's way. One steps aside and sets out
         // again afterwards.
-        for &index in &waiting {
-            let waiter = &self.actors[index];
-            let Some(path) = self.path(waiter.cell, waiter.goal, &HashSet::new()) else {
-                continue;
-            };
-            let on_path = |&&i: &&usize| i != index && path.contains(&self.actors[i].cell);
+        for (index, path) in &routes {
+            let on_path = |&&i: &&usize| i != *index && path.contains(&self.actors[i].cell);
             let Some(&blocker) = waiting.iter().find(on_path) else {
                 continue;
             };
-            let used = self.held(blocker);
-            let from = self.actors[blocker].cell;
-            if let Some(goal) = self.retreat(from, &self.open, &used, &path) {
-                let a = &self.actors[blocker];
+            if let Some(goal) = self.retreat(blocker, &self.open, &needed) {
+                let a = &mut self.actors[blocker];
+                a.goal = goal;
                 self.aside.insert(a.id.clone(), a.zone.clone());
-                self.send(blocker, goal);
                 return;
             }
         }
@@ -642,7 +627,7 @@ mod tests {
     fn people_at_work_sit_on_chairs_that_nobody_walks_through() {
         let mut nav = Navigation::new();
         let requests: Vec<_> = (0..24)
-            .map(|i| request(format!("sitter-{i}"), ZONES[i % 6], i % 2 == 0))
+            .map(|i| request(format!("sitter-{i}"), ZONES[i % 6], i % 24 < 12))
             .collect();
         nav.sync("room", &requests);
         for _ in 0..3000 {
@@ -656,8 +641,9 @@ mod tests {
             assert_eq!(a.chair, nav.chair(a.cell));
             assert!(r.seat || a.chair.is_none(), "{} took a chair", a.id);
         }
+        // All twelve of them: no room is short of chairs.
         let seated = nav.actors.iter().filter(|a| a.chair.is_some()).count();
-        assert!(seated >= 8, "{seated}");
+        assert_eq!(seated, 12);
         // Work is over: everyone gets up and leaves the chairs free.
         let standing: Vec<_> = requests
             .iter()
@@ -672,6 +658,28 @@ mod tests {
                 .iter()
                 .all(|a| a.chair.is_none() && a.cell == a.goal)
         );
+    }
+
+    #[test]
+    fn a_crowd_that_wants_every_chair_settles_after_changing_rooms() {
+        let mut nav = Navigation::new();
+        let requests: Vec<_> = (0..27)
+            .map(|i| request(format!("w3-{i}"), ZONES[i % 6], true))
+            .collect();
+        nav.sync("room", &requests);
+        let run = |nav: &mut Navigation, rounds: usize| {
+            for _ in 0..rounds * 3 {
+                nav.tick(0.2);
+            }
+        };
+        run(&mut nav, 150);
+        for (i, r) in requests.iter().enumerate() {
+            nav.move_to(&r.id, ZONES[(i + 3) % 6]);
+        }
+        run(&mut nav, 300);
+        assert!(nav.actors.iter().all(|a| a.cell == a.goal));
+        let seated = nav.actors.iter().filter(|a| a.chair.is_some()).count();
+        assert_eq!(seated, nav.seats.len());
     }
 
     #[test]

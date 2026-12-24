@@ -13,7 +13,9 @@ use std::{f32::consts::PI, path::Path};
 
 /// Activity of a room that the picture was baked with.
 const BAKED: f32 = 0.7;
+/// Seconds until a doorway or a desk is dark again.
 const DOOR_FADE: f32 = 1.1;
+const DESK_FADE: f32 = 1.6;
 /// Edge of a floor cell in metres.
 const CELL: f32 = 1.6;
 /// Every screen is redrawn once in this many frames.
@@ -25,7 +27,7 @@ const ROBOT_PATH: [[f32; 2]; 3] = [[-23.2, 18.56], [24.96, 18.56], [24.96, -16.8
 #[derive(Deserialize)]
 struct File {
     parts: Vec<PartFile>,
-    doors: Vec<DoorFile>,
+    lights: Vec<Light>,
     screens: Vec<ScreenFile>,
 }
 #[derive(Deserialize)]
@@ -41,12 +43,6 @@ struct ShapeFile {
     surface: String,
     vertices: Vec<f32>,
     triangles: Vec<u32>,
-}
-#[derive(Deserialize)]
-struct DoorFile {
-    x: f32,
-    z: f32,
-    color: u32,
 }
 #[derive(Deserialize)]
 struct ScreenFile {
@@ -100,14 +96,22 @@ struct Screen {
     right: Vec3,
     down: Vec3,
 }
-/// A lit floor cell in a doorway.
-#[derive(Clone, Copy)]
-pub struct DoorLight {
-    pub x: f32,
-    pub z: f32,
+/// A patch that flashes and fades: a floor cell in a doorway, or the glow on a desk.
+#[derive(Clone, Copy, Deserialize)]
+pub struct Light {
+    /// Middle of the patch in the room, in metres.
+    pub at: Vec3,
+    /// From the middle to two neighbouring edges.
+    pub across: Vec3,
+    pub along: Vec3,
     /// sRGB
     pub color: u32,
+    /// Round, and gone at the rim.
+    pub round: bool,
+    /// Where feet or hands set it off.
+    spot: [f32; 2],
     /// From 0 to 1.
+    #[serde(skip)]
     pub level: f32,
 }
 
@@ -115,7 +119,7 @@ pub struct DoorLight {
 pub struct Moving {
     parts: Vec<Part>,
     screens: Vec<Screen>,
-    doors: Vec<DoorLight>,
+    lights: Vec<Light>,
     rooms: Vec<String>,
     activity: Vec<f32>,
     time: f32,
@@ -187,36 +191,30 @@ impl Moving {
             parts,
             drawn: screens.iter().map(|_| None).collect(),
             screens,
-            doors: file
-                .doors
-                .into_iter()
-                .map(|d| DoorLight {
-                    x: d.x,
-                    z: d.z,
-                    color: d.color,
-                    level: 0.,
-                })
-                .collect(),
+            lights: file.lights,
             activity: vec![0.; rooms.len()],
             rooms,
             ..Self::default()
         })
     }
 
-    /// Lights the doorway that somebody walks through.
-    pub(crate) fn step(&mut self, x: f32, z: f32) {
-        for door in &mut self.doors {
-            if (door.x - x).hypot(door.z - z) < CELL * 1.25 {
-                door.level = 1.;
+    /// Lights the doorways that somebody walks through and the desks where somebody works.
+    pub(crate) fn light(&mut self, steps: &[(f32, f32)], works: &[(f32, f32)]) {
+        for light in &mut self.lights {
+            let (places, reach) = if light.round {
+                (works, 0.3)
+            } else {
+                (steps, CELL * 1.25)
+            };
+            let near = |(x, z): &(f32, f32)| (light.spot[0] - x).hypot(light.spot[1] - z) < reach;
+            if places.iter().any(near) {
+                light.level = 1.;
             }
         }
     }
-    pub(crate) fn lights(&self) -> Vec<DoorLight> {
-        self.doors
-            .iter()
-            .filter(|d| d.level > 0.)
-            .copied()
-            .collect()
+    pub(crate) fn lights(&self) -> Vec<Light> {
+        let on = self.lights.iter().filter(|l| l.level > 0.);
+        on.copied().collect()
     }
 
     /// Moves everything on. `busy` tells which rooms have people at work.
@@ -233,8 +231,9 @@ impl Moving {
         if !still {
             self.time += seconds;
         }
-        for door in &mut self.doors {
-            door.level = (door.level - seconds / DOOR_FADE).max(0.);
+        for light in &mut self.lights {
+            let fade = if light.round { DESK_FADE } else { DOOR_FADE };
+            light.level = (light.level - seconds / fade).max(0.);
         }
         self.turn += 1;
     }

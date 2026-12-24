@@ -21,7 +21,7 @@ mod world;
 pub use clips::ClipSet;
 pub use effects::{Mote, Shape};
 pub use model::Model;
-pub use moving::{DoorLight, Moving};
+pub use moving::{Light, Moving};
 pub use portrait::{Framing, Picture};
 pub use raster::Sprite;
 pub use stage::{Library, Placement, Ring, Scene, Shot, Stage, Tile};

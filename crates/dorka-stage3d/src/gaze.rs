@@ -11,8 +11,9 @@ fn freedom(clip: &str) -> f32 {
     match clip {
         "idle" => 0.7,
         "wait" => 0.8,
-        "offline" => 0.15,
-        "talk" => 0.75,
+        "offline" | "nap" => 0.,
+        "talk" | "chat" => 0.75,
+        "rest" => 0.6,
         "deliver" => 0.5,
         "blocked" => 0.35,
         "walk" => 0.25,
@@ -89,7 +90,11 @@ impl Gaze {
         let ease = 1. - (-6. * seconds).exp();
         self.yaw += (yaw - self.yaw) * ease;
         self.pitch += (pitch - self.pitch) * ease;
-        let awake = if clip == "offline" { 0. } else { 1. };
+        let awake = if matches!(clip, "offline" | "nap") {
+            0.
+        } else {
+            1.
+        };
         self.awake += (awake - self.awake) * if seconds > 0. { ease } else { 1. };
     }
     pub fn apply(&self, model: &Model, pose: &mut [Local]) {

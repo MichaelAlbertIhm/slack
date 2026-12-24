@@ -66,6 +66,28 @@ pub fn status(tasks: &[Value], agent: &str, role: &str, online: bool) -> WorkerS
     }
 }
 
+/// What a state looks like on a chair. Others stand up.
+pub fn seated(motion: &'static str) -> &'static str {
+    match motion {
+        "work" => "desk",
+        "talk" => "chat",
+        "idle" | "wait" => "rest",
+        "offline" => "nap",
+        _ => motion,
+    }
+}
+impl WorkerStatus {
+    /// Work is done at desks, meetings are held at the table, and breaks are spent on the sofa.
+    pub fn sits(&self) -> bool {
+        match self.motion {
+            "work" => true,
+            "talk" => self.zone == "meeting",
+            "idle" | "wait" | "offline" => self.zone == "lounge",
+            _ => false,
+        }
+    }
+}
+
 pub fn chip(title: impl Into<SharedString>, color: u32) -> Div {
     div()
         .px_2()

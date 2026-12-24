@@ -1023,7 +1023,7 @@ impl Desktop {
                 navigation::Request {
                     id,
                     zone: s.zone.into(),
-                    seat: s.clip == "work",
+                    seat: s.sits(),
                 }
             })
             .collect();

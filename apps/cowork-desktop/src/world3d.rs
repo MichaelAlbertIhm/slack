@@ -2,8 +2,8 @@
 //! thread and keeps the camera. `world_view.rs` lays the result out.
 use super::*;
 use dorka_stage3d::{
-    DoorLight, Framing, Library, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape,
-    Shot, Sprite, Stage, World,
+    Framing, Library, Light, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape, Shot,
+    Sprite, Stage, World,
 };
 use std::{cell::Cell, collections::HashSet, path::Path, rc::Rc};
 
@@ -129,7 +129,7 @@ pub struct Workroom3d {
     loaded: Option<Loaded>,
     error: Option<String>,
     tiles: Vec<Shown>,
-    lights: Vec<DoorLight>,
+    lights: Vec<Light>,
     motes: Vec<Mote>,
     /// Images already replaced. They must be freed from the GPU by the window.
     stale: Vec<Arc<RenderImage>>,
@@ -396,13 +396,14 @@ impl Desktop {
             let arrived = actor.cell == actor.goal;
             let room = actor.zone.clone();
             let chair = actor.chair;
+            let motion = chair.map_or(state.motion, |_| worker_status::seated(state.motion));
             let heading = self.navigation.heading(actor).filter(|_| self.online);
             let character = text(profile, "character_id");
             let ring = if self.selected_agent == id {
                 Some(Ring::Selected)
             } else if state.clip == "blocked" {
                 Some(Ring::Alert)
-            } else if state.clip == "work" && heading.is_none() {
+            } else if state.clip == "work" && arrived && chair.is_none() {
                 Some(Ring::Work)
             } else {
                 None
@@ -423,11 +424,7 @@ impl Desktop {
                 id,
                 character,
                 // Whoever is on the way does not start to work in the corridor.
-                clip: match (arrived, chair) {
-                    (true, Some(_)) if state.motion == "work" => "desk",
-                    (true, _) => state.motion,
-                    _ => "idle",
-                },
+                clip: if arrived { motion } else { "idle" },
                 x,
                 z,
                 // Workers turn to their desk, or else to the viewer, when they stop.
@@ -701,16 +698,29 @@ fn polygon(corners: &[Point<Pixels>], color: Rgba, window: &mut Window) {
         window.paint_path(path, color);
     }
 }
-/// The floor cells in doorways that somebody has just walked through.
-fn paint_lights(lights: &[DoorLight], camera: Camera, origin: Point<Pixels>, window: &mut Window) {
-    const HALF: f32 = 0.775;
+/// Doorways that somebody has just walked through, and desks where somebody works.
+fn paint_lights(lights: &[Light], camera: Camera, origin: Point<Pixels>, window: &mut Window) {
     for light in lights {
-        let corners = [(-HALF, -HALF), (HALF, -HALF), (HALF, HALF), (-HALF, HALF)].map(|(x, z)| {
-            let (x, y) = camera.place(light.x + x, 0.04, light.z + z);
+        let at = |across: f32, along: f32| {
+            let place = |n: usize| light.at[n] + light.across[n] * across + light.along[n] * along;
+            let (x, y) = camera.place(place(0), place(1), place(2));
             origin + point(px(x), px(y))
-        });
-        let alpha = light.level * light.level * 0.5;
-        polygon(&corners, tint(light.color, alpha), window);
+        };
+        let strength = light.level * light.level;
+        if light.round {
+            // Discs inside each other, for a soft edge.
+            for size in [1., 0.8, 0.6, 0.4] {
+                let rim: Vec<_> = (0..20)
+                    .map(|i| (i as f32 * std::f32::consts::TAU / 20.).sin_cos())
+                    .map(|(sin, cos)| at(cos * size, sin * size))
+                    .collect();
+                polygon(&rim, tint(light.color, strength * 0.12), window);
+            }
+        } else {
+            let corners = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)];
+            let corners = corners.map(|(x, z)| at(x, z));
+            polygon(&corners, tint(light.color, strength * 0.5), window);
+        }
     }
 }
 fn paint_motes(motes: &[Mote], camera: Camera, origin: Point<Pixels>, window: &mut Window) {
