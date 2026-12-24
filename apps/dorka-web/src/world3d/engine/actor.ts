@@ -20,7 +20,7 @@ export type Placement={x:number;z:number;heading:number;speed:number;
   seat?:{x:number;z:number}};
 export type Portrait={url:string;x?:number;y?:number;size?:number};
 const at=new Vector3();
-const LAG=0.08,TURN_RATE=11,TELEPORT=1.5;
+const TURN_RATE=11,TELEPORT=1.5;
 
 // A soft dark spot that ties the feet to the floor, whichever way the key light falls.
 const spotShape=new PlaneGeometry(1.15,0.95).rotateX(-Math.PI/2);
@@ -115,10 +115,8 @@ export class Actor {
   move(to:Placement,seconds:number){
     const {position,rotation}=this.group;
     const jump=!this.placed||Math.hypot(to.x-position.x,to.z-position.z)>TELEPORT;
-    // A short lag rounds off the corners of the route.
-    const follow=jump||this.still?1:1-Math.exp(-seconds/LAG);
     const sunk=to.seat?this.body?.animator.seated??1:0,x=to.x+((to.seat?.x??0)-to.x)*sunk,z=to.z+((to.seat?.z??0)-to.z)*sunk;
-    position.set(position.x+(x-position.x)*follow,0,position.z+(z-position.z)*follow);
+    position.set(x,0,z);
     const turn=Math.atan2(Math.sin(to.heading-rotation.y),Math.cos(to.heading-rotation.y));
     rotation.y+=jump||this.still?turn:turn*(1-Math.exp(-TURN_RATE*seconds));
     if(jump)this.body?.springs.reset();
