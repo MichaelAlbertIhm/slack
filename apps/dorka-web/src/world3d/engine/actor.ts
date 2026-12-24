@@ -6,6 +6,7 @@ import {Face} from './face.ts';
 import type {CharacterModel} from './library.ts';
 import {Gaze} from './gaze.ts';
 import type {Ground} from './gaze.ts';
+import {showFar} from './lod.ts';
 import {Springs} from './springs.ts';
 import {outline} from './toon.ts';
 
@@ -17,7 +18,7 @@ export type Placement={x:number;z:number;heading:number;speed:number;
   aside?:'listen'|'greet'};
 export type Portrait={url:string;x?:number;y?:number;size?:number};
 const at=new Vector3();
-const TURN_RATE=11,TELEPORT=1.5;
+const LAG=0.08,TURN_RATE=11,TELEPORT=1.5;
 
 // A soft dark spot that ties the feet to the floor, whichever way the key light falls.
 const spotShape=new PlaneGeometry(1.15,0.95).rotateX(-Math.PI/2);
@@ -52,6 +53,7 @@ export class Actor {
   private readonly emote=new Emote();
   private head?:Object3D;
   private standing=0;
+  private small?:boolean;
   private time=0;
 
   constructor(id:string,character:string){
@@ -107,7 +109,9 @@ export class Actor {
   move(to:Placement,seconds:number){
     const {position,rotation}=this.group;
     const jump=!this.placed||Math.hypot(to.x-position.x,to.z-position.z)>TELEPORT;
-    position.set(to.x,0,to.z);
+    // A short lag rounds off the corners of the route.
+    const follow=jump||this.still?1:1-Math.exp(-seconds/LAG);
+    position.set(position.x+(to.x-position.x)*follow,0,position.z+(to.z-position.z)*follow);
     const turn=Math.atan2(Math.sin(to.heading-rotation.y),Math.cos(to.heading-rotation.y));
     rotation.y+=jump||this.still?turn:turn*(1-Math.exp(-TURN_RATE*seconds));
     if(jump)this.body?.springs.reset();
@@ -146,6 +150,12 @@ export class Actor {
     this.group.traverse(node=>{(node as {skeleton?:{dispose():void}}).skeleton?.dispose();});
     this.card?.material.map?.dispose();
     this.card?.material.dispose();
+  }
+  /** Draw the version for small sizes, where the model has one. */
+  shrink(small:boolean){
+    if(!this.body||small===this.small)return;
+    this.small=small;
+    this.group.traverse(node=>{if(node instanceof Mesh)showFar(node,small);});
   }
   private wanted(){
     if(this.speed>0)return 'walk';

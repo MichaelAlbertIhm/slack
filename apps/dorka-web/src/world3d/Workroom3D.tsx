@@ -7,7 +7,7 @@ import type {OpenStage} from './open';
 import './workroom3d.css';
 
 export function Workroom3D({room,opened,onClose,onSelect,mobile}:{room:Room;opened:boolean;onClose:()=>void;onSelect:(id:string)=>void;mobile:boolean}){
-  return <Modal className="workroom3d-modal" opened={opened} onClose={onClose} title="작업실 보기" size={1088} centered fullScreen={mobile}
+  return <Modal className="workroom3d-modal" opened={opened} onClose={onClose} title="작업실 보기" size="94vw" centered fullScreen={mobile}
     closeButtonProps={{'aria-label':'작업실 닫기'}}><Scene room={room} onSelect={onSelect} mobile={mobile}/></Modal>;
 }
 const zones:[Zone|'',string][]=[['','전체'],['development','개발실'],['research','분석실'],['review','검토실'],['meeting','회의실'],['lounge','라운지'],['operations','운영실']];

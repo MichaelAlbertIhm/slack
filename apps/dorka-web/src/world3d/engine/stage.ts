@@ -3,7 +3,7 @@ import type {Camera,Object3D} from 'three';
 import {Actor} from './actor.ts';
 import type {Placement,Portrait} from './actor.ts';
 import type {Ground} from './gaze.ts';
-import {ACTOR_SCALE} from './contract.ts';
+import {ACTOR_SCALE,NOMINAL_HEIGHT} from './contract.ts';
 import type {AssetLibrary} from './library.ts';
 import {inkWidth} from './toon.ts';
 
@@ -32,6 +32,8 @@ export type StageOptions={
 const SLOW_FRAME=1/28,SLOW_FRAMES=45;
 /** Milliseconds. A little under 1/60 s, so that a 60 Hz display never skips a frame. */
 const MIN_FRAME=12;
+/** Below this height in screen pixels a character is drawn with fewer triangles. */
+const SMALL=150;
 /** What to give up on a slow device, mildest first: pixels per CSS pixel, and frames between shadows (0 for none). */
 const LEVELS:readonly {pixels:number;shadows:number}[]=[{pixels:2,shadows:2},{pixels:2,shadows:4},{pixels:1.5,shadows:4},{pixels:1.5,shadows:0},{pixels:1,shadows:0}];
 
@@ -148,6 +150,8 @@ export class Stage {
     const pixelsPerMetre=this.pixelsPerMetre();
     // 2 cm on the floor, but never thinner than about one CSS pixel.
     inkWidth.value=Math.min(0.05,Math.max(0.02,1.1/pixelsPerMetre))/ACTOR_SCALE;
+    const small=pixelsPerMetre*NOMINAL_HEIGHT*ACTOR_SCALE*this.renderer.getPixelRatio()<SMALL;
+    for(const actor of this.actors.values())actor.shrink(small);
     this.placeLabels();
     // Shadows cost as much as a second picture, and nobody sees them follow a frame behind.
     const {shadows}=LEVELS[this.level];

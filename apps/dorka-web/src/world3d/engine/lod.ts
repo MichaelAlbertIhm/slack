@@ -1,5 +1,5 @@
 import {BufferAttribute} from 'three';
-import type {BufferGeometry,InterleavedBufferAttribute,Mesh} from 'three';
+import type {BufferGeometry,InterleavedBufferAttribute,Mesh,Object3D} from 'three';
 
 /** Edge of the cells that shadows merge, in model units. The shadow map is not finer than this. */
 const CELL=0.045;
@@ -9,7 +9,7 @@ export function gridKey(position:BufferAttribute|InterleavedBufferAttribute,i:nu
   const at=(v:number)=>Math.round(v/cell)+0x8000;
   return (at(position.getX(i))*0x10000+at(position.getY(i)))*0x10000+at(position.getZ(i));
 }
-const coarse=new WeakMap<BufferGeometry,Range>();
+const coarse=new WeakMap<BufferGeometry,Range>(),far=new WeakMap<BufferGeometry,{near:Range;far:Range}>();
 
 /**
  * Appends a coarse copy of the triangles to the index: vertices that share a cell collapse into one
@@ -34,15 +34,33 @@ export function addCoarse(geometry:BufferGeometry){
     seen.add(key);
     corners.push(a,b,c);
   }
-  const all=index.concat(corners);
+  // A model may bring its own version for small sizes. Unlike the merged cells it looks right on screen.
+  const small=geometry.userData.small as BufferAttribute|undefined,own=small?Array.from(small.array):[];
+  const all=index.concat(corners,own);
   geometry.setIndex(new BufferAttribute(position.count>65535?new Uint32Array(all):new Uint16Array(all),1));
   geometry.setDrawRange(0,index.length);
-  coarse.set(geometry,{start:index.length,count:all.length-index.length});
+  coarse.set(geometry,{start:index.length,count:corners.length});
+  if(own.length)far.set(geometry,{near:geometry.drawRange,far:{start:index.length+corners.length,count:own.length}});
+}
+/** Reads the index lists for small sizes that primitives name in `extras.coarse`. */
+export async function readSmall(scene:Object3D,read:(accessor:number)=>Promise<unknown>){
+  const jobs:Promise<void>[]=[];
+  scene.traverse(node=>{
+    const {geometry}=node as Mesh,accessor=geometry?.userData.coarse;
+    if(typeof accessor==='number')jobs.push(read(accessor).then(index=>{geometry.userData.small=index;}));
+  });
+  await Promise.all(jobs);
+}
+/** Switches a mesh, and all that share its geometry, between its full and its small version. */
+export function showFar({geometry}:Mesh,small:boolean){
+  const ranges=far.get(geometry);
+  if(ranges)geometry.drawRange=small?ranges.far:ranges.near;
 }
 /** Lets a mesh cast its shadow with the coarse copy. */
 export function castCoarse(mesh:Mesh){
-  const {geometry}=mesh,range=coarse.get(geometry),full=geometry.drawRange;
+  const {geometry}=mesh,range=coarse.get(geometry);
   if(!range?.count)return;
-  mesh.onBeforeShadow=()=>{geometry.drawRange=range;};
+  let full=geometry.drawRange;
+  mesh.onBeforeShadow=()=>{full=geometry.drawRange;geometry.drawRange=range;};
   mesh.onAfterShadow=()=>{geometry.drawRange=full;};
 }

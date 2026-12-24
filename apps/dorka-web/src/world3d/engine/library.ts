@@ -5,6 +5,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import type {ClipSet} from './animator.ts';
 import {CHAIR_CLIPS,clipInfo} from './contract.ts';
 import type {ClipManifest} from './contract.ts';
+import {readSmall} from './lod.ts';
 import {fitClip,readRig} from './rig.ts';
 import type {Chair,Rig} from './rig.ts';
 import {weighSprings} from './springs.ts';
@@ -60,6 +61,7 @@ export class AssetLibrary {
     const url=Object.hasOwn(this.sources.characters,id)?this.sources.characters[id]:undefined;
     if(!url)return null;
     const [gltf,shared,own]=await Promise.all([bytes(url).then(data=>this.loader.parseAsync(data,'')),this.sharedClips(),this.ownClips(id)]);
+    await readSmall(gltf.scene,accessor=>gltf.parser.getDependency('accessor',accessor));
     const rig=readRig(gltf.scene);
     weighSprings(gltf.scene);
     const clips:ClipSet=new Map();
