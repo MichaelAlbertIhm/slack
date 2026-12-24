@@ -1233,29 +1233,36 @@ def kicks(p, t, amount, period=0.8):
 
 @rests("sora", lift=4)
 def sora_rest(p, t):
-    """One arm along the backrest, legs crossed, a hair toss."""
+    """One arm along the backrest, legs crossed; the free hand throws the hair back."""
     raised(p, "left", (0.98, -0.02, -0.10), 1.0, palm=-10.0, elbow=(0.2, -0.6, -1))
     nudge(p, "foot.right", (-0.30, 0.10, 0.02))
     look_around(p, t)
     toss = curve(t, [(7.6, 0), (7.9, 1), (8.2, -0.7), (8.7, 0)], IDLE)
     nudge(p, "head", (0, 9 * toss, 15 * toss))
     p["pitch.right"] -= 9 * wave(t, 1.0)
+    k = span(t, 7.3, 9.6, 0.35)
+    raised(p, "right", (0.92 + 0.12 * toss, 0.14, 0.56), k, palm=-60.0)
+    nudge(p, "chest", (-5 * k, 0, 5 * k))
 
 
 @rests("ari")
 def ari_rest(p, t):
-    """Slouched with the hands in the pocket; dozes off for a second."""
+    """Slouched with the hands in the pocket; dozes off for a second, then a long stretch."""
     arms(p, 1.0, **MUFF)
     nudge(p, "hips", (-5, 0, 0))
     nudge(p, "chest", (5, 0, 3))
     look_around(p, t, 12.0)
     doze = curve(t, [(6.4, 0), (8.8, 1), (9.0, -0.4), (9.5, 0)], IDLE)
     nudge(p, "head", (3 + 15 * doze, 0, -6 - 5 * doze))
+    reach = curve(t, [(9.4, 0), (10.0, 1), (10.9, 1), (11.5, 0)], IDLE)
+    stretch_up(p, reach)
+    nudge(p, "chest", (-9 * reach, 0, 0))
+    nudge(p, "head", (-10 * reach, 0, 5 * reach))
 
 
 @rests("noah", lift=3)
 def noah_rest(p, t):
-    """Hugs the knees and rocks."""
+    """Hugs the knees and rocks; dares a small wave."""
     rock = wave(t, 3.0)
     for side, _ in SIDES:
         nudge(p, f"foot.{side}", (-0.04, 0.04, -0.34))
@@ -1267,6 +1274,9 @@ def noah_rest(p, t):
     nudge(p, "chest", (5, 0, 0))
     nudge(p, "head", (-2 * rock, 0, 0))
     look_around(p, t, 14.0)
+    k = span(t, 7.0, 9.8, 0.4)
+    raised(p, "left", (0.92 + 0.10 * wave(t, 0.45) * k, 0.10, 0.62), k, palm=-80.0)
+    nudge(p, "head", (0, 0, -8 * k))
 
 
 @rests("rin", lift=9)
@@ -1283,7 +1293,7 @@ def rin_rest(p, t):
 
 @rests("yuna", lift=3)
 def yuna_rest(p, t):
-    """Hands folded in the lap, ankles together; hums."""
+    """Hands folded in the lap, ankles together; hums and conducts with one hand."""
     p["hand.left"], p["hand.right"] = (-0.26, -0.62, 0.62), (-0.30, -0.56, 0.74)
     for side, s in SIDES:
         nudge(p, f"foot.{side}", (-0.10 + 0.10 * s, 0, 0))
@@ -1293,11 +1303,13 @@ def yuna_rest(p, t):
     hum = wave(t, 1.5) * span(t, 6.4, 11.2, 0.6)
     nudge(p, "head", (0, 0, 9 * hum))
     nudge(p, "chest", (0, 0, -2 * hum))
+    k = span(t, 6.8, 11.0, 0.5)
+    raised(p, "right", (0.72 + 0.20 * wave(t, 1.5) * k, -0.06 + 0.12 * wave(t, 0.75) * k, 0.72), k, palm=-40.0, lift=0.1)
 
 
 @rests("kai")
 def kai_rest(p, t):
-    """Both arms on the backrest, one foot over the other."""
+    """Both arms on the backrest, one foot over the other; tells a joke and points twice."""
     for side, _ in SIDES:
         raised(p, side, (0.98, -0.04, -0.14), 1.0, palm=-10.0, elbow=(0.2, -0.6, -1))
     nudge(p, "foot.left", (-0.32, 0.12, 0.02))
@@ -1306,17 +1318,27 @@ def kai_rest(p, t):
     nudge(p, "head", (3, 0, 0))
     look_around(p, t, 24.0)
     nudge(p, "head", (-9 * beats(t, 8.0, rise=0.25, fall=0.4), 0, 0))
+    k = span(t, 7.4, 10.8, 0.35)
+    shot = beats(t, 8.3, 9.0, 9.9, rise=0.14, fall=0.24)
+    raised(p, "right", (0.50, -0.02 + 0.08 * shot, 0.74 + 0.14 * shot), k, palm=-30.0)
+    nudge(p, "chest", (6 * shot - 3 * k, 8 * k, 0))
+    nudge(p, "move", (0, 0.03 * shot, 0))
 
 
 @rests("echo")
 def echo_rest(p, t):
-    """Standby: arms at rest, the head turns in steps and beeps."""
+    """Standby: the head turns in steps and beeps; then a little robot dance."""
     steps = [(1.0, 0), (1.12, 20), (2.6, 20), (2.72, -20), (4.4, -20), (4.52, 0), (7.0, 0), (7.12, 12), (9.4, 12), (9.52, 0)]
     nudge(p, "head", (0, curve(t, steps, IDLE), 0.5 * curve(t, steps, IDLE) * (1 if t > 6 else 0)))
     beep = beats(t, 5.4, 5.75, 10.3)
     nudge(p, "head", (9 * beep, 0, 0))
     for side, _ in SIDES:
         nudge(p, f"hand.{side}", (0.06 * beep, 0.16 * beep, 0.06 * beep))
+    k = span(t, 6.8, 9.9, 0.25)
+    swap = curve(t, [(6.8, 0), (7.0, 1), (7.5, 1), (7.65, -1), (8.15, -1), (8.3, 1), (8.8, 1), (8.95, -1), (9.5, -1), (9.8, 0)], IDLE)
+    for side, s in SIDES:
+        raised(p, side, (0.94, -0.10 + 0.36 * s * swap, 0.50), k, palm=-20.0, elbow=(1, 0, -0.2), lift=0.0)
+    nudge(p, "chest", (0, 0, -6 * swap))
 
 
 @rests("index", lift=2)
@@ -1360,7 +1382,7 @@ def orbit_rest(p, t):
 
 @rests("jin", lift=4)
 def jin_rest(p, t):
-    """Hands on the belly; nods off, wakes with a start, pretends nothing happened."""
+    """Hands on the belly; nods off, wakes with a start and waves it away: wide awake!"""
     for side, s in SIDES:
         p[f"hand.{side}"] = (-0.24, -0.50 + 0.03 * s, 0.62)
         p[f"elbow.{side}"] = (1, -0.3, -0.5)
@@ -1369,6 +1391,10 @@ def jin_rest(p, t):
     nudge(p, "chest", (4 * doze, 0, 0))
     after = curve(t, [(6.5, 0), (6.9, 18), (8.2, 18), (8.8, -16), (10.2, -16), (10.9, 0)], IDLE)
     nudge(p, "head", (0, after, 0))
+    k = span(t, 6.5, 8.9, 0.3)
+    for side, s in SIDES:
+        raised(p, side, (0.66 + 0.18 * s * wave(t, 0.5) * k, -0.02, 0.72), k, palm=-80.0, elbow=(1, -0.6, -0.2), lift=0.05)
+    nudge(p, "chest", (-6 * k, 0, 0))
 
 
 @rests("muse", lift=3)
@@ -1387,7 +1413,7 @@ def muse_rest(p, t):
 
 @rests("bolt")
 def bolt_rest(p, t):
-    """Feet wide, fists on the knees; cracks the neck."""
+    """Feet wide, fists on the knees; cracks the neck and spreads both arms."""
     for side, _ in SIDES:
         p[f"hand.{side}"] = (0.26, -0.50, 0.70)
         p[f"elbow.{side}"] = (1, 0, -0.4)
@@ -1397,6 +1423,11 @@ def bolt_rest(p, t):
     crack = curve(t, [(6.8, 0), (7.2, 18), (7.9, 18), (8.4, -18), (9.1, -18), (9.6, 0)], IDLE)
     nudge(p, "head", (0, 0, crack))
     nudge(p, "chest", (0, 0, -0.25 * crack))
+    reach = curve(t, [(9.7, 0), (10.2, 1), (11.0, 1), (11.6, 0)], IDLE)
+    for side, _ in SIDES:
+        raised(p, side, (0.98, 0.12, 0.40), reach, palm=-40.0)
+    nudge(p, "chest", (-9 * reach, 0, 0))
+    nudge(p, "head", (-6 * reach, 0, 0))
 
 
 @rests("patch", lift=2)
