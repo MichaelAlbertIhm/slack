@@ -28,6 +28,21 @@ def patch(c, canvas, outline, paint, thick=.0035, rings=4):
     return c.add(plate(outline, canvas.depth, thick, rings, bevel=.92), paint, 'head', PATCH)
 
 
+def back_stroke(c, canvas, angles, widths, paint, turn=0.0, center=(0, .795, 0)):
+    """A marking over the crown and down the back of the head. Angles run from the front (0) over
+    the crown (90) to the nape (about 220); turn moves the line sideways, in degrees."""
+    a, side = np.radians(np.linspace(*angles, 14)), np.radians(turn)
+    d = np.c_[np.sin(side) * np.ones(14), np.sin(a) * np.cos(side), np.cos(a) * np.cos(side)]
+    near, far = np.zeros(14), np.full(14, .6)
+    for _ in range(30):
+        mid = (near + far) / 2
+        inside = canvas.distance(np.asarray(center) + d * mid[:, None]) < 0
+        near, far = np.where(inside, mid, near), np.where(inside, far, mid)
+    # Mostly sunk into the fur, so that it reads as colour and not as a cord.
+    path = np.asarray(center) + d * near[:, None]
+    c.add(tube(path - d * .003, widths, 8, 14, up=(1, 0, 0)), paint, 'head', PATCH)
+
+
 def nose(c, canvas, y, radii, paint, sink=.004):
     z = float(canvas.depth(np.array([[0., y]]))[0]) - sink
     c.add(wrap(ball((0, y, z), radii, 2.2), (0, y, z), 16, 10, .1), paint, 'head', FUR_BODY)
