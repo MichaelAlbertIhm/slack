@@ -169,33 +169,30 @@ export class Navigation{
         .sort((a,b)=>a.length-b.length||a.cell-b.cell)[0];
       if(choice){this.send(waiter,choice.cell);return;}
     }
-    for(const waiter of this.actors){
-      if(!waiter.waiting)continue;
-      const path=this.path(waiter.cell,waiter.goal,new Set());
+    // Nobody is sent onto a cell that another waiting worker needs, and every worker gets a turn to be helped first.
+    const waiters=this.actors.filter(a=>a.waiting),turn=waiters.length?this.rounds/8%waiters.length:0;
+    const routes=[...waiters.slice(turn),...waiters.slice(0,turn)].map(waiter=>({waiter,path:this.path(waiter.cell,waiter.goal,new Set())??[]}));
+    const needed=new Set(routes.flatMap(r=>r.path));
+    const nearest=(mover:NavActor,cells:number[])=>{
+      const used=new Set(this.actors.filter(a=>a!==mover).flatMap(a=>[a.cell,a.next,a.goal]));
+      return cells.filter(c=>!used.has(c)&&!needed.has(c)&&c!==mover.cell)
+        .sort((a,b)=>this.distance(a,mover.cell)-this.distance(b,mover.cell))
+        .find(c=>this.path(mover.cell,c,used));
+    };
+    for(const {path} of routes){
       // Nearest first: a parked worker further along may have nowhere to go.
-      for(const cell of path??[]){
+      for(const cell of path){
         const blocker=this.actors.find(a=>a.cell===cell&&a.cell===a.goal),room=blocker&&this.roomOf(cell);
         if(!blocker||!room)continue;
-        const used=new Set(this.actors.filter(a=>a.id!==blocker.id).flatMap(a=>[a.cell,a.next,a.goal]));
         // A packed room can seal itself off, so other rooms are the last resort.
-        const nearest=(cells:number[])=>cells.filter(c=>!used.has(c)&&!path!.includes(c))
-          .sort((a,b)=>this.distance(a,cell)-this.distance(b,cell))
-          .find(c=>this.path(cell,c,used));
-        const goal=nearest(this.standing.get(room.id)!)??nearest([...this.standing.values()].flat());
+        const goal=nearest(blocker,this.standing.get(room.id)!)??nearest(blocker,[...this.standing.values()].flat());
         if(goal!==undefined){this.send(blocker,goal);return;}
       }
     }
     // Two waiting workers can stand in each other's way. One steps aside and sets out again afterwards.
-    for(const waiter of this.actors){
-      if(!waiter.waiting)continue;
-      const path=this.path(waiter.cell,waiter.goal,new Set());
-      const blocker=path&&this.actors.find(a=>a.waiting&&a!==waiter&&path.includes(a.cell));
-      if(!path||!blocker)continue;
-      const used=new Set(this.actors.filter(a=>a!==blocker).flatMap(a=>[a.cell,a.next,a.goal]));
-      const goal=this.open.filter(c=>!used.has(c)&&!path.includes(c))
-        .sort((a,b)=>this.distance(a,blocker.cell)-this.distance(b,blocker.cell))
-        .find(c=>this.path(blocker.cell,c,used));
-      if(goal!==undefined){this.aside.set(blocker.id,blocker.zone);this.send(blocker,goal);return;}
+    for(const {waiter,path} of routes){
+      const blocker=waiters.find(a=>a!==waiter&&path.includes(a.cell)),goal=blocker&&nearest(blocker,this.open);
+      if(goal!==undefined){this.aside.set(blocker!.id,blocker!.zone);this.send(blocker!,goal);return;}
     }
   }
 

@@ -32,14 +32,14 @@ const mug=(k:Kit,x:number,y:number,z:number,hex:number)=>k.tube(.075,.065,.16,[x
  * Desks and chairs fit the seated clip: docs/ACTION-CLIPS.md gives the sizes for a 1.6 m figure, and actors are 1.75 times that.
  * A desk top is thin, and the space under its near side stays open because the feet hang there.
  */
-export const DESK_TOP=.91,DESK_EDGE=.735;
+export const DESK_TOP=.91,DESK_EDGE=.735,SEAT_TOP=.525;
 const SLAB=.07;
 /** A chair and the open laptop in front of it, in the frame of its seat: the worker sits at the origin and faces +Z. */
 export function workplace(k:Kit,accent:number,glow:number){
   k.pool('shadow',1.7,1.6,0,.1);
   k.at(0,0,.175,0,()=>{
     for(const turn of [0,Math.PI/2])k.box([.8,.06,.12],[0,.04,0],c.steelDark,{surface:'metal',rotate:[0,turn,0]});
-    k.tube(.06,.06,.32,[0,.09,0],c.steel,{surface:'metal',sides:8}).box([.9,.13,.73],[0,.395,0],accent,{round:.05})
+    k.tube(.06,.06,.32,[0,.09,0],c.steel,{surface:'metal',sides:8}).box([.9,.13,.73],[0,SEAT_TOP-.13,0],accent,{round:.05})
       .box([.12,.36,.06],[0,.42,-.5],c.steelDark).box([.86,.48,.12],[0,.65,-.47],accent,{round:.05});
   });
   k.box([.64,.03,.38],[0,DESK_TOP,DESK_EDGE+.24],c.steel,{round:0}).box([.54,.012,.21],[0,DESK_TOP+.03,DESK_EDGE+.2],c.dark,{round:0});
@@ -113,10 +113,10 @@ export const furniture:Record<string,Piece>={
     k.box([.3,.3,.02],[.95,2.2,.08],c.amber,{round:0}).box([.3,.3,.02],[.95,1.84,.08],c.coral,{round:0});
   }},
   briefing_table:{build(k,glow){
-    // Centred a little north of its cell so that all three seats have a full place at it.
+    // Centred a little north of its cell so that the seats on its west and north sides have full places.
     k.at(0,0,-.3,0,()=>{
       k.pool('shadow',4.6,5.6,0,0);
-      k.box([3.265,SLAB,4.2],[-.0325,DESK_TOP-SLAB,0],c.cream,{round:.03}).box([1.4,.74,2.9],[.35,.1,0],c.hull,{round:.08}).box([1.7,.1,3.2],[.35,.02,0],c.dark)
+      k.box([3.265,SLAB,4.585],[-.0325,DESK_TOP-SLAB,-.1925],c.cream,{round:.03}).box([1.4,.74,2.9],[.35,.1,0],c.hull,{round:.08}).box([1.7,.1,3.2],[.35,.02,0],c.dark)
         .box([.04,.04,2.6],[1.07,.4,0],glow,{surface:'glow',round:0}).box([1.5,.02,3.5],[.45,DESK_TOP,0],c.hullDark,{round:0});
       k.tube(.42,.5,.08,[.45,DESK_TOP+.02,0],c.steelDark,{surface:'metal'}).tube(.3,.3,.03,[.45,DESK_TOP+.09,0],glow,{surface:'glow'}).ring(.6,.02,[.45,DESK_TOP+.025,0],glow,{surface:'glow'});
       for(const z of [-1.2,1.2])k.screen(1.2,.8,[.45,DESK_TOP+.025,z],glow,z<0?'chart':'blueprint',[-Math.PI/2,0,0]);
@@ -125,16 +125,17 @@ export const furniture:Record<string,Piece>={
   },moving:glow=>[{at:[.45,1.85,-.3],build:k=>{for(const turn of [0,1.05,2.1])k.ring(.52,.014,[0,0,0],glow,{surface:'glow',rotate:[0,turn,0]});
     k.ring(.52,.014,[0,0,0],glow,{surface:'glow'}).ball(.5,[0,0,0],glow,{surface:'glass'}).ring(.72,.02,[0,0,0],c.amber,{surface:'glow',rotate:[1.2,.3,0]});},pose:(p,t,l)=>{p.rotation.y=t*(.25+l*.8);p.rotation.z=.35;p.position.y=1.85+Math.sin(t)*.06;}}]},
   lounge:{build(k,glow){
-    k.pool('shadow',7,3.6,0,-.2);
-    k.tube(1.7,1.7,.03,[.5,.01,.75],c.cream,{sides:44}).tube(1.45,1.45,.035,[.5,.012,.75],c.coralDark,{sides:44}).tube(1.2,1.2,.04,[.5,.014,.75],c.amber,{sides:44});
-    k.box([5.4,.42,1.15],[0,.16,-1.05],c.coralDark,{round:.1}).box([5.4,.85,.36],[0,.5,-1.5],c.coral,{round:.14})
-      .box([1.15,.42,2.1],[-2.6,.16,.3],c.coralDark,{round:.1}).box([.36,.85,2.9],[-3.1,.5,-.15],c.coral,{round:.14});
-    for(let i=0;i<4;i++)k.box([1.14,.26,1],[-1.45+i*1.2,.52,-.95],c.coral,{round:.11});
-    k.box([1,.26,1.5],[-2.45,.52,.5],c.coral,{round:.11});
-    k.box([.56,.5,.2],[-1.7,.74,-1.12],c.amber,{round:.1,rotate:[-.3,.2,0]}).box([.56,.5,.2],[1.8,.74,-1.12],c.teal,{round:.1,rotate:[-.3,-.15,0]});
-    k.tube(.72,.72,.1,[.5,.52,.75],c.wood,{sides:32}).tube(.12,.32,.5,[.5,.03,.75],c.woodDark);
-    mug(k,.3,.62,.6,c.white);mug(k,.75,.62,.9,c.teal);k.box([.34,.05,.26],[.6,.62,.5],c.lilac,{rotate:[0,.5,0],round:.01});
-    k.tube(.26,.32,.06,[3.05,.02,-1.35],c.steelDark).tube(.035,.035,2.2,[3.05,.06,-1.35],c.steel,{sides:8}).tube(.2,.42,.42,[3.05,2.15,-1.35],c.cream).ball(.16,[3.05,2.16,-1.35],c.warm,{surface:'glow'});
+    // Three seats along the back, built to the chair sizes, with open floor in front and the table beyond it.
+    k.pool('shadow',7,2.6,0,-.7).pool('shadow',2.2,3.6,-2.5,.3);
+    k.disc(0,1.75,.8,1.9,c.cream,1).disc(0,1.5,.8,1.9,c.coralDark,2).disc(0,1.2,.8,1.9,c.amber,3);
+    k.box([6.2,.24,1],[0,.12,-.78],c.coralDark,{round:.06}).box([6.2,.84,.34],[0,.24,-1.19],c.coral,{round:.13})
+      .box([1.2,.24,2.5],[-2.5,.12,.35],c.coralDark,{round:.06}).box([.34,.84,2.95],[-3.05,.24,.12],c.coral,{round:.13}).box([.24,.62,.95],[3.2,.12,-.86],c.coral,{round:.1});
+    for(let i=0;i<3;i++)k.box([1.5,.185,.78],[-.8+i*1.6,.34,-.63],c.coral,{round:.07});
+    k.box([1.02,.185,2],[-2.34,.34,.5],c.coral,{round:.07});
+    k.box([.52,.46,.18],[-2.55,.52,-.72],c.amber,{round:.08,rotate:[-.3,.5,0]}).box([.46,.18,.46],[-2.4,.52,1.1],c.teal,{round:.08,rotate:[0,.4,.1]});
+    k.tube(.72,.72,.1,[.8,.52,2.35],c.wood,{sides:32}).tube(.12,.32,.5,[.8,.03,2.35],c.woodDark);
+    mug(k,.6,.62,2.2,c.white);mug(k,1.05,.62,2.5,c.teal);k.box([.34,.05,.26],[.9,.62,2.05],c.lilac,{rotate:[0,.5,0],round:.01});
+    k.tube(.26,.32,.06,[3.35,.02,-1.6],c.steelDark).tube(.035,.035,2.2,[3.35,.06,-1.6],c.steel,{sides:8}).tube(.2,.42,.42,[3.35,2.15,-1.6],c.cream).ball(.16,[3.35,2.16,-1.6],c.warm,{surface:'glow'});
     k.pool('light',4,4,2.4,-.6,glow);
   }},
   galley:{build(k,glow){

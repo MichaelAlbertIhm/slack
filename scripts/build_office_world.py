@@ -30,7 +30,8 @@ SEATS = {
     'development': [(4, 3, 'S'), (7, 3, 'S'), (5, 5, 'S'), (6, 5, 'S')],
     'research': [(14, 3, 'S'), (14, 6, 'S')],
     'review': [(25, 4, 'S'), (26, 4, 'S'), (24, 5, 'E')],
-    'meeting': [(4, 16, 'E'), (4, 17, 'E'), (4, 18, 'E')],
+    'meeting': [(4, 16, 'E'), (6, 15, 'S'), (4, 17, 'E'), (4, 18, 'E')],
+    'lounge': [(15, 18, 'S'), (16, 18, 'S'), (17, 18, 'S')],
     'operations': [(24, 15, 'S'), (27, 15, 'S')],
 }
 
@@ -125,7 +126,7 @@ def main():
     for args in [('computer',4,4),('computer',7,4),('table',5.5,6),
                  ('analysis_station',14,4),('bookshelf',17.5,4),('sample_chamber',17,6),('computer',14,7),
                  ('whiteboard',25.5,3.2),('table',25.5,5),
-                 ('briefing_table',5.5,17.2),('whiteboard',5.5,15),
+                 ('briefing_table',5.5,17.2),('whiteboard',7.5,15),
                  ('lounge',15.5,18.5),('galley',15.5,15.5),('hydroponics',18,17),
                  ('fabricator',25.5,16.5),('power_cell',27,19.5),('drone_dock',24,19.5)]:
         place(*args)

@@ -17,6 +17,7 @@ export class CameraRig{
   private readonly up=new THREE.Vector3().crossVectors(VIEW,new THREE.Vector3(1,0,-1).normalize());
   private readonly shown={center:new THREE.Vector3(),half:1};
   private frameBox=new THREE.Box3();
+  private whole=true;
   private readonly pan=new THREE.Vector3();
   private target:(()=>{x:number;z:number}|null)|null=null;
 
@@ -26,8 +27,7 @@ export class CameraRig{
   resize(width:number,height:number){this.aspect=Math.max(width,1)/Math.max(height,1);this.snap();}
 
   overview(){
-    const x=officeMap.columns*CELL/2,z=officeMap.rows*CELL/2;
-    this.frame(new THREE.Box3(new THREE.Vector3(-x,-1.2,-z),new THREE.Vector3(x,4.6,z)));
+    this.reset();this.whole=true;
   }
   focusRoom(id:string){
     const room=roomRects.find(r=>r.id===id);
@@ -37,7 +37,7 @@ export class CameraRig{
   }
   /** Track a moving worker until another framing is chosen. Return null to hold the last position. */
   follow(position:()=>{x:number;z:number}|null){this.reset();this.target=position;this.track();}
-  private reset(){this.target=null;this.zoomLevel=1;this.pan.set(0,0,0);}
+  private reset(){this.target=null;this.whole=false;this.zoomLevel=1;this.pan.set(0,0,0);}
   private frame(box:THREE.Box3){this.reset();this.frameBox=box;}
   private track(){
     const at=this.target?.();
@@ -53,16 +53,21 @@ export class CameraRig{
     this.pan.clampLength(0,limit);
   }
 
+  /** Tall windows are too narrow for the empty deck around the rooms, so there the rooms fill the width. */
+  private deckBox(){
+    const cut=this.aspect<1?1.5*CELL:0,x=officeMap.columns*CELL/2-cut,z=officeMap.rows*CELL/2-cut;
+    return new THREE.Box3(new THREE.Vector3(-x,-1.2,-z),new THREE.Vector3(x,4.6,z));
+  }
   private goal(){
     // Fit the box on the view axes, so any window shape shows all of it.
     let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
-    const corner=new THREE.Vector3(),{min,max}=this.frameBox;
+    const corner=new THREE.Vector3(),{min,max}=this.whole?this.deckBox():this.frameBox;
     for(let i=0;i<8;i++){
       corner.set(i&1?max.x:min.x,i&2?max.y:min.y,i&4?max.z:min.z);
       const u=corner.dot(this.right),v=corner.dot(this.up);
       left=Math.min(left,u);right=Math.max(right,u);low=Math.min(low,v);high=Math.max(high,v);
     }
-    const half=Math.max((high-low)/2,(right-left)/2/this.aspect)*1.05/this.zoomLevel;
+    const half=Math.max((high-low)/2,(right-left)/2/this.aspect)*(this.whole&&this.aspect<1?1:1.05)/this.zoomLevel;
     const center=new THREE.Vector3().addScaledVector(this.right,(left+right)/2).addScaledVector(this.up,(low+high)/2).add(this.pan);
     return {center,half};
   }

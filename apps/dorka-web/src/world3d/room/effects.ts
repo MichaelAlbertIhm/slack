@@ -15,6 +15,8 @@ export class Effects{
   reducedMotion:boolean;
   /** Called for every footstep, so the room can react to people passing. */
   onStep:((at:Point)=>void)|null=null;
+  /** Called for every burst of `work`, so the desk there can light up. */
+  onWork:((at:Point)=>void)|null=null;
   private readonly time={value:0};
   private readonly scale={value:1};
   private cursor=0;
@@ -81,7 +83,10 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float a;
     this.spray(at,{count:3,shape:0,colors:[0xa9bfd8],size:[.35,.6],life:[.35,.6],spread:.15,speed:[.2,.6],lift:[.15,.4],gravity:0});
   }
   /** Call a few times per second above a worker that is working. */
-  work(at:Point,hex:number=c.cyan){this.spray(at,{count:2,shape:1,colors:[hex,c.white],size:[.3,.6],life:[.7,1.2],spread:.7,speed:[.05,.3],lift:[.5,1],gravity:0,height:2});}
+  work(at:Point,hex:number=c.cyan){
+    this.onWork?.(at);
+    this.spray(at,{count:2,shape:1,colors:[hex,c.white],size:[.3,.6],life:[.7,1.2],spread:.7,speed:[.05,.3],lift:[.5,1],gravity:0,height:2});
+  }
   /** One completed task. */
   success(at:Point){
     this.spray(at,{count:46,shape:2,colors:[c.amber,c.coral,c.teal,c.leafLight,c.lilac,c.white],size:[.22,.38],life:[1.1,1.9],spread:.2,speed:[.8,2.6],lift:[3.5,6.5],gravity:6.5,height:2.4});

@@ -57,6 +57,7 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
     }
   });
   for(const {room,cell,heading} of seats){
+    if(room==='lounge')continue; // the sofa is a map piece
     const shell=shells.get(room as RoomId)!,at=cellToWorld(cell),{accent,glow}=roomTheme[room as RoomId];
     shell.inked=true;
     shell.at(at.x,0,at.z,heading,()=>workplace(shell,accent,glow));
@@ -82,6 +83,7 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
   const effects=new Effects(reducedMotion),rig=new CameraRig(reducedMotion);
   const life=createLife(materials);
   effects.onStep=at=>life.step(at);
+  effects.onWork=at=>life.work(at);
   group.add(effects.group,life.group);
   const wanted=new Array<number>(rooms).fill(0),level=uniforms.uActivity.value;
   let still=reducedMotion,steam=0;
