@@ -3,7 +3,7 @@ import {lampAt} from './lamps.ts';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-export type Surface='matte'|'glass'|'glow'|'screen'|'light'|'shadow'|'ink';
+export type Surface='matte'|'glass'|'glow'|'screen'|'light'|'gloss'|'shadow'|'ink';
 export type Materials=Record<Surface,THREE.Material>;
 export type Vec3=[number,number,number];
 type Options={surface?:Surface|'metal';outline?:boolean;round?:number;rotate?:Vec3};
@@ -85,7 +85,7 @@ export class Kit{
     geometry.applyMatrix4(place);
     const count=geometry.getAttribute('position').count,{r,g,b}=new THREE.Color(hex).multiplyScalar(wanted==='metal'?.72:1);
     const fill=(values:number[])=>new THREE.Float32BufferAttribute(Array.from({length:count},()=>values).flat(),values.length);
-    const flat=surface==='screen'||surface==='light'||surface==='shadow';
+    const flat=surface==='screen'||surface==='gloss'||surface==='light'||surface==='shadow';
     if(flat){
       const uv=geometry.getAttribute('uv');
       geometry.setAttribute('uv2d',new THREE.Float32BufferAttribute(
@@ -94,7 +94,7 @@ export class Kit{
     geometry.deleteAttribute('uv');
     if(flat||surface==='glow'||surface==='ink')geometry.deleteAttribute('normal');
     if(flat||surface==='glow'||surface==='matte')geometry.setAttribute('room',fill([this.room]));
-    if(surface==='screen')geometry.setAttribute('screen',fill(screen!));
+    if(screen)geometry.setAttribute('screen',fill(screen));
     geometry.setAttribute('color',fill([r,g,b]));
     this.parts.set(surface,[...(this.parts.get(surface)??[]),geometry]);
     return this;
@@ -171,6 +171,18 @@ export class Kit{
   wash(width:number,height:number,at:Vec3,hex:number){
     return this.push(new THREE.PlaneGeometry(width,height),hex,at,{surface:'light'});
   }
+  /**
+   * Mirror image on the polished floor of a wall whose face is at local z=`from`, `reach` metres of it from the bottom up.
+   * The camera looks along (-1,-1,-1), so what is `h` high shows `h` in front of the wall and `h` to the side.
+   * `line` is the height of a bright edge or light strip; without it the image is an even sheen.
+   */
+  gloss(length:number,reach:number,from:number,hex:number,line=0){
+    const geometry=new THREE.PlaneGeometry(length,reach),position=geometry.getAttribute('position');
+    // Local +X is world +X for the walls along X, and world -Z for the turned ones.
+    const side=new THREE.Vector3(1,0,0).transformDirection(this.frame).x>.5?1:-1;
+    for(let i=0;i<position.count;i++)position.setX(i,position.getX(i)+side*(reach/2-position.getY(i)));
+    return this.push(geometry,hex,[0,.026,from+reach/2],{surface:'gloss',rotate:[-Math.PI/2,0,0]},[line/reach,length,reach,0]);
+  }
   /** Letters built from small blocks, 3 x 5 per glyph. */
   sign(text:string,at:Vec3,pixel:number,hex:number,surface:Surface='glow'){
     const span=text.length*4-1;
@@ -245,6 +257,6 @@ export class Kit{
 function makeMesh(geometry:THREE.BufferGeometry,materials:Materials,surface:Surface,name:string,castShadow:boolean){
   const mesh=new THREE.Mesh(geometry,materials[surface]);
   mesh.name=name;mesh.castShadow=castShadow;mesh.receiveShadow=surface==='matte';
-  mesh.renderOrder=surface==='shadow'?1:surface==='light'?2:surface==='glass'?3:0;
+  mesh.renderOrder=surface==='shadow'?1:surface==='light'||surface==='gloss'?2:surface==='glass'?3:0;
   return mesh;
 }
