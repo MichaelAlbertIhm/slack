@@ -10,6 +10,8 @@ import type {Zone} from './engine/status.ts';
 export type CastMember=ActorSpec&{zone:Zone};
 /** Seconds one person speaks at a table, and how near and how often a wave is given. */
 const TURN=[6,10],WAVE={reach:3.4,seconds:1.8,rest:25};
+/** How far a room lights up for what goes on in it. */
+const ACTIVITY:Record<string,number>={work:1,talk:0.6,deliver:0.6,inspect:0.6};
 const FACE_CAMERA=Math.PI/4,STEP_DUST=0.24,SPARKLE=0.45;
 
 const models=import.meta.glob<string>('../../../cowork-desktop/assets/characters3d/*.glb',{eager:true,query:'?url',import:'default'});
@@ -122,18 +124,19 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   /** Reduced motion shows workers at their destination without the walk. */
   const settle=()=>{for(let i=0;i<400&&navigation.actors.some(a=>a.cell!==a.goal);i++)navigation.tick(STEP_SECONDS/2);};
   const decorate=(seconds:number)=>{
-    const step=(dust+=seconds)>STEP_DUST,spark=(sparkle+=seconds)>SPARKLE,busy=new Set<string>();
+    const step=(dust+=seconds)>STEP_DUST,spark=(sparkle+=seconds)>SPARKLE,life=new Map<string,number>();
     if(step)dust=0;
     if(spark)sparkle=0;
     for(const a of navigation.actors){
       const at=place(a),clip=cast.get(a.id)?.clip;
       if(at.speed>0&&step)effects.footstep(at);
-      if(at.speed===0&&at.at!=='waiting'&&clip==='work'){busy.add(a.zone);if(spark)effects.work(at);}
+      if(at.speed===0&&at.at!=='waiting')life.set(a.zone,Math.max(life.get(a.zone)??0,clip==='offline'?0:ACTIVITY[clip??'']??0.3));
+      if(at.speed===0&&at.at!=='waiting'&&clip==='work'&&spark)effects.work(at);
       if(clip==='blocked')effects.ring(a.id,'alert',at);
       else if(clip==='work'&&at.speed===0&&!at.at)effects.ring(a.id,'work',at);
       else effects.clearRing(a.id);
     }
-    for(const {id} of officeMap.rooms)workroom.setRoomActivity(id,busy.has(id)?1:0);
+    for(const {id} of officeMap.rooms)workroom.setRoomActivity(id,life.get(id)??0);
   };
   let stage:Stage;
   try{

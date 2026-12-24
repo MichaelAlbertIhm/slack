@@ -1,4 +1,5 @@
-.workroom3d {position:relative;height:min(68dvh,640px);border-radius:8px;overflow:hidden;background:#1c2a3a}
+.workroom3d-modal .mantine-Modal-content {max-width:1600px}
+.workroom3d {position:relative;height:min(90dvh - 84px,960px);border-radius:8px;overflow:hidden;background:#1c2a3a}
 .workroom3d canvas {display:block;width:100%;height:100%;touch-action:none}
 .workroom3d-labels {position:absolute;inset:0;pointer-events:none;overflow:hidden;visibility:hidden}
 .workroom3d-labels[data-ready] {visibility:visible}
