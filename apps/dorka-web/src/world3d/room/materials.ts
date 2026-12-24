@@ -75,7 +75,7 @@ void main(){float d=clamp(1.-length(vUv),0.,1.);gl_FragColor=vec4(vColor*d*d*(3.
 void main(){vec2 e=smoothstep(1.,.3,abs(vUv));gl_FragColor=vec4(.02,.035,.08,.42*e.x*e.y);}`
 });
 
-/** Procedural displays. kind: 0 code, 1 chart, 2 radar, 3 blueprint, 4 window to space. */
+/** Procedural displays. kind: 0 code, 1 chart, 2 radar, 3 blueprint, 4 window to space, 5 arcade game. */
 export const screenMaterial=(u:RoomUniforms,rooms:number)=>new THREE.ShaderMaterial({
   uniforms:u,vertexShader:`${activity(rooms)}
 attribute vec3 color;attribute vec2 uv2d;attribute vec4 screen;
@@ -106,6 +106,15 @@ void main(){
     for(int i=0;i<4;i++){vec2 c=vec2(hash(vec2(float(i),seed))*.7*aspect+.15*aspect,.2+.6*hash(vec2(seed,float(i))));
       vec2 d=abs(q-c)-vec2(.16,.09);float e=max(d.x,d.y);box=max(box,step(abs(e),.018));}
     ink=grid+box*(.7+.3*sin(t*3.));
+  }else if(kind>4.5){
+    // Rows of invaders step from side to side above a ship that keeps firing.
+    float beat=floor(t*3.);float swing=abs(mod(beat,8.)-4.)*.045-.09;vec2 q=vec2((uv.x-swing-.14)/.72*5.,(uv.y-.42)/.46*3.);
+    vec2 cell=floor(q),p=floor(fract(q)*7.)-3.;float legs=mod(beat+cell.x,2.);
+    float body=step(abs(p.x),2.)*step(-1.,p.y)*step(p.y,2.)*(1.-step(.5,float(abs(p.x)==1.&&p.y==1.)))+float(p.y==-2.&&abs(p.x)==1.+legs);
+    float alive=step(0.,cell.x)*step(cell.x,4.)*step(0.,cell.y)*step(cell.y,2.)*step(.2,hash(cell+floor(t*.35)+seed));
+    float ship=.5+.32*sin(t*1.3),shot=fract(t*.9);
+    ink=body*alive+step(abs(uv.x-ship),.07)*step(abs(uv.y-.12),.03)+step(abs(uv.x-ship),.02)*step(abs(uv.y-.16),.03)
+      +step(abs(uv.x-.5-.32*sin((t-shot/.9)*1.3)),.012)*step(abs(uv.y-.2-shot*.7),.035);
   }else{
     // Stars drift past slowly; now and then one streaks by, and a few windows hold a small moon.
     vec2 q=vec2(uv.x*aspect,uv.y);vec2 moving=q*8.+vec2(uTime*.035,seed);vec2 cell=floor(moving);vec2 star=.2+.6*vec2(hash(cell),hash(cell+7.));

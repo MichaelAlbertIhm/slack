@@ -7,7 +7,7 @@ export type Surface='matte'|'glass'|'glow'|'screen'|'light'|'shadow'|'ink';
 export type Materials=Record<Surface,THREE.Material>;
 export type Vec3=[number,number,number];
 type Options={surface?:Surface|'metal';outline?:boolean;round?:number;rotate?:Vec3};
-export type ScreenKind='code'|'chart'|'radar'|'blueprint'|'space';
+export type ScreenKind='code'|'chart'|'radar'|'blueprint'|'space'|'game';
 // Rows from top to bottom; each number holds three bits.
 const glyphs:Record<string,number[]>={A:[2,5,7,5,5],B:[6,5,6,5,6],C:[3,4,4,4,3],D:[6,5,5,5,6],E:[7,4,6,4,7],K:[5,5,6,5,5],L:[4,4,4,4,7],O:[2,5,5,5,2],P:[6,5,6,4,4],
   Q:[2,5,5,6,3],R:[6,5,6,5,5],S:[3,4,2,1,6],V:[5,5,5,5,2],'<':[1,2,4,2,1],'>':[4,2,1,2,4],'/':[1,1,2,4,4],'+':[0,2,7,2,0],' ':[0,0,0,0,0]};
@@ -46,7 +46,7 @@ function shadowShape(source:THREE.BufferGeometry){
   if(source instanceof THREE.IcosahedronGeometry)return new THREE.IcosahedronGeometry(1,size.x>1?1:0).scale(size.x/2,size.y/2,size.z/2);
   return source.index?source.toNonIndexed():source.clone();
 }
-const kinds:ScreenKind[]=['code','chart','radar','blueprint','space'];
+const kinds:ScreenKind[]=['code','chart','radar','blueprint','space','game'];
 
 /**
  * Collects simple shapes and bakes them into one mesh per surface.
