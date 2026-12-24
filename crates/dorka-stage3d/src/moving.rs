@@ -702,6 +702,33 @@ impl Screen {
                     + near(ship, 0.02, 0.16, 0.03)
                     + near(fired, 0.012, 0.2 + shot * 0.7, 0.035)
             }
+            6 => {
+                // A curve that climbs from left to right, filled below.
+                let x = u - t * 0.02;
+                let curve = 0.16
+                    + 0.5 * u * u
+                    + 0.09 * (x * 13. + seed).sin()
+                    + 0.05 * (x * 31. + seed * 2.).sin();
+                let grid = (u * 6. * aspect).fract().max((v * 5.).fract());
+                1. - smoothstep(0.012, 0.028, (v - curve).abs())
+                    + step(v, curve) * 0.28 * (v / curve)
+                    + step(0.95, grid) * 0.12
+            }
+            7 => {
+                // Bars of a schedule under a line that marks today.
+                let row = (v * 7.).floor();
+                let part = v * 7. - row;
+                let from = 0.08 + 0.1 * (6. - row) + 0.08 * hash(row, seed);
+                let wide = 0.2 + 0.22 * hash(row, seed + 2.);
+                let done = 0.5 + 0.5 * (t * 0.4 + row).sin();
+                let there = (1. ..=5.).contains(&row) && (0.28..=0.72).contains(&part);
+                let bar = there && (from..=(from + wide).min(0.95)).contains(&u);
+                let shade = if u < from + wide * done { 0.95 } else { 0.4 };
+                let today = 0.2 + 0.6 * (t * 0.02).fract();
+                (if bar { shade } else { 0. })
+                    + step((u - today).abs(), 0.006) * 0.9
+                    + step(0.94, (u * 8.).fract()) * 0.1
+            }
             _ => {
                 let line = |v: f32| (v.fract() - 0.5).abs();
                 let grid = step(0.46, line(u * 8. * aspect).max(line(v * 8.))) * 0.22;
