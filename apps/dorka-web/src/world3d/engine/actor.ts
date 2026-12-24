@@ -54,6 +54,7 @@ export class Actor {
   private head?:Object3D;
   private standing=0;
   private small?:boolean;
+  private cheered=false;
   private time=0;
 
   constructor(id:string,character:string){
@@ -97,6 +98,7 @@ export class Actor {
     this.group.add(this.card);
   }
   play(clip:string){
+    if(clip!==this.clip)this.cheered=false;
     this.clip=clip;
     if(this.speed===0)this.body?.animator.play(this.wanted());
   }
@@ -131,7 +133,11 @@ export class Actor {
     body.gaze.release();
     body.animator.play(this.wanted(),this.speed>0);
     body.animator.update(seconds);
-    if(before!==body.animator.current)this.showProps();
+    if(before!==body.animator.current){
+      // One jump for one success, also when a walk follows.
+      if(before==='success')this.cheered=true;
+      this.showProps();
+    }
     if(!visible){body.springs.reset();return;}
     body.face.update(seconds,body.animator.current,this.still);
     // Reduced motion keeps the raised head, but nothing that moves.
@@ -159,7 +165,7 @@ export class Actor {
   }
   private wanted(){
     if(this.speed>0)return 'walk';
-    if(this.at==='waiting')return 'idle';
+    if(this.at==='waiting'||this.cheered&&this.clip==='success')return 'idle';
     if(this.aside)return this.aside;
     return this.at==='seated'?SEATED[this.clip]??this.clip:this.clip;
   }

@@ -63,7 +63,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   let cast=new Map<string,CastMember>(),dust=0,sparkle=0,room='';
   /** Where each worker was last sent, and those who must stand up first. */
   const sent=new Map<string,NavRequest>(),held=new Set<string>();
-  const speakers=new Map<string,{id:string;until:number}>(),waves=new Map<string,{to:string;at:number}>();
+  const cheered=new Set<string>(),speakers=new Map<string,{id:string;until:number}>(),waves=new Map<string,{to:string;at:number}>();
   let clock=0;
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   const place=(a:NavActor):Placement=>{
@@ -95,11 +95,13 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   };
   /** Work is done at desks, meetings are held at the table, and breaks are spent on the sofa. */
   const sits=(clip:string,zone:string)=>clip==='work'||clip==='talk'&&zone==='meeting'||['idle','wait','offline'].includes(clip)&&zone==='lounge';
+  /** Standing up, or celebrating next to the desk: the walk waits. */
+  const engaged=(id:string)=>stage.leaving(id)||stage.playing()[id]==='success';
   const route=()=>{
     held.clear();
     navigation.sync(room,[...cast.values()].map(({id,zone,clip})=>{
       const before=sent.get(id),wanted={id,zone,seat:sits(clip,zone)};
-      if(before&&(before.zone!==zone||before.seat!==wanted.seat)&&stage.leaving(id)){held.add(id);return before;}
+      if(before&&(before.zone!==zone||before.seat!==wanted.seat)&&engaged(id)){held.add(id);return before;}
       sent.set(id,wanted);
       return wanted;
     }));
@@ -124,14 +126,17 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   /** Reduced motion shows workers at their destination without the walk. */
   const settle=()=>{for(let i=0;i<400&&navigation.actors.some(a=>a.cell!==a.goal);i++)navigation.tick(STEP_SECONDS/2);};
   const decorate=(seconds:number)=>{
-    const step=(dust+=seconds)>STEP_DUST,spark=(sparkle+=seconds)>SPARKLE,life=new Map<string,number>();
+    const step=(dust+=seconds)>STEP_DUST,spark=(sparkle+=seconds)>SPARKLE,life=new Map<string,number>(),shown=stage.playing();
     if(step)dust=0;
     if(spark)sparkle=0;
     for(const a of navigation.actors){
       const at=place(a),clip=cast.get(a.id)?.clip;
       if(at.speed>0&&step)effects.footstep(at);
       if(at.speed===0&&at.at!=='waiting')life.set(a.zone,Math.max(life.get(a.zone)??0,clip==='offline'?0:ACTIVITY[clip??'']??0.3));
-      if(at.speed===0&&at.at!=='waiting'&&clip==='work'&&spark)effects.work(at);
+      if(at.speed===0&&at.at!=='waiting'&&clip==='work'&&shown[a.id]!=='rest'&&!stage.leaving(a.id)&&spark)effects.work(at);
+      // Confetti belongs to the jump, which may come after standing up and a walk.
+      if(shown[a.id]==='success'&&!cheered.has(a.id)){cheered.add(a.id);effects.success(at);}
+      else if(shown[a.id]!=='success')cheered.delete(a.id);
       if(clip==='blocked')effects.ring(a.id,'alert',at);
       else if(clip==='work'&&at.speed===0&&!at.at)effects.ring(a.id,'work',at);
       else effects.clearRing(a.id);
@@ -142,7 +147,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   try{
     stage=new Stage({canvas,library,portrait,...options,room:workroom,rig,
       tick:seconds=>{
-        if([...held].some(id=>!stage.leaving(id)))route();
+        if([...held].some(id=>!engaged(id)))route();
         if(!still){navigation.tick(seconds);mingle(seconds);}
         decorate(seconds);
       },
@@ -154,10 +159,6 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     sync(roomId:string,members:readonly CastMember[]){
       const opening=roomId!==room;
       if(opening){sent.clear();room=roomId;}
-      for(const {id,clip} of members){
-        const before=cast.get(id);
-        if(before&&before.clip!=='success'&&clip==='success')effects.success(place(actor(id)!));
-      }
       const next=new Map(members.map(member=>[member.id,member]));
       for(const id of cast.keys())if(!next.has(id)){effects.clearRing(id);sent.delete(id);waves.delete(id);}
       cast=next;
