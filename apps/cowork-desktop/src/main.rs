@@ -905,7 +905,7 @@ impl Desktop {
                 Update::Auth(auth) => {
                     if auth["authenticated"] == true && self.auth["authenticated"] != true {
                         self.notice = if self.tour {
-                            "작업자를 눌러 살펴보세요. 끌어서 움직이고 휠로 확대합니다."
+                            ""
                         } else {
                             "Dorka에 로그인했습니다."
                         }

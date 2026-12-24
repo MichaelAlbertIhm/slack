@@ -1107,9 +1107,13 @@ impl Desktop {
             "응답을 기다리는 중입니다.".into()
         };
         let provider = r["engine"].as_str().unwrap_or("로컬 검사");
+        let members = self.room.as_ref().map(|r| array(r, "members"));
+        let members = members.unwrap_or_default();
+        let worker = members.iter().find(|m| m["participant_id"] == t["agent_id"]);
+        let title = text(t, "title");
         let mut card = div()
-            .px_1()
-            .py_2()
+            .flex_1()
+            .min_w_0()
             .flex()
             .flex_col()
             .gap_2()
@@ -1127,9 +1131,14 @@ impl Desktop {
                             .when(state == "failed", |d| d.text_color(rgb(0xb91c1c))),
                     ),
             )
-            .when(self.chat.expanded.contains(&id), |d| {
-                d.child(caption(format!("{provider} · {}", text(t, "title"))))
-            })
+            .child(
+                caption(if self.chat.expanded.contains(&id) {
+                    format!("{provider} · {title}")
+                } else {
+                    title
+                })
+                .truncate(),
+            )
             .child(self.prose_details(&id, &body, true, cx));
         let mut actions = div().flex().flex_wrap().gap_2();
         if state == "completed" {
@@ -1178,7 +1187,14 @@ impl Desktop {
             );
         }
         card = card.child(actions);
-        card
+        div()
+            .px_1()
+            .py_2()
+            .flex()
+            .items_start()
+            .gap_3()
+            .children(worker.map(|m| self.face(&m["profile"], 40.).flex_shrink_0()))
+            .child(card)
     }
     pub(super) fn conversation_view(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let search = self.field("chat_search", cx).to_lowercase();

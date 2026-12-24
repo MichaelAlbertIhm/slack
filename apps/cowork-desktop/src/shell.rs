@@ -146,7 +146,24 @@ impl Desktop {
                             .child(caption(text(&self.auth["me"], "name"))),
                     ),
             );
-        let mut actions = div().flex().items_center().gap_1().child(
+        let mut actions = div().flex().items_center().gap_1();
+        // First, so that the buttons after it stay where they are when it comes and goes.
+        if !self.attention_items().is_empty() {
+            actions = actions.child(
+                button(
+                    "attention-entry",
+                    format!("확인 필요 {}", self.attention_items().len()),
+                )
+                .bg(rgb(0xfff4db))
+                .text_color(rgb(0x92400e))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.attention_open = true;
+                    this.disclosure = Disclosure::None;
+                    cx.notify();
+                })),
+            );
+        }
+        actions = actions.child(
             quiet_button(
                 "shell-view",
                 if self.view == "scene" {
@@ -173,21 +190,6 @@ impl Desktop {
                 Disclosure::Conversation,
                 cx,
             ));
-        }
-        if !self.attention_items().is_empty() {
-            actions = actions.child(
-                button(
-                    "attention-entry",
-                    format!("확인 필요 {}", self.attention_items().len()),
-                )
-                .bg(rgb(0xfff4db))
-                .text_color(rgb(0x92400e))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.attention_open = true;
-                    this.disclosure = Disclosure::None;
-                    cx.notify();
-                })),
-            );
         }
         if !self.online && self.down.is_none() {
             actions = actions.child(caption("연결 확인 중…"));

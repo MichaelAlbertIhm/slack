@@ -141,7 +141,7 @@ impl Desktop {
             )
     }
     /// Head and shoulders of a worker, this wide.
-    fn face(&self, a: &Value, width: f32) -> Img {
+    pub(super) fn face(&self, a: &Value, width: f32) -> Img {
         img(self.portrait_image(&text(a, "character_id"), "idle", false))
             .w(px(width))
             .h(px(width * 7. / 6.))
@@ -563,6 +563,11 @@ impl Desktop {
                 .child(self.worker_actions(cx));
             stage = stage.child(info);
         }
+        let hint = if self.tour && self.notice.is_empty() {
+            "작업자를 눌러 살펴보세요. 끌어서 움직이고 휠로 확대합니다.".into()
+        } else {
+            self.notice.clone()
+        };
         stage
             .child(
                 div()
@@ -571,9 +576,7 @@ impl Desktop {
                     .left(px(20.))
                     .right(px(20.))
                     .flex()
-                    .when(!self.notice.is_empty(), |d| {
-                        d.child(chip(self.notice.clone(), 0xc2d0d5))
-                    }),
+                    .when(!hint.is_empty(), |d| d.child(chip(hint, 0xc2d0d5))),
             )
             .into_any_element()
     }
