@@ -11,12 +11,13 @@ from .social import pulse
 BREAK = 12.0
 
 
-def drinks(character, looks=1.0, raise_by=0.0):
+def drinks(character, looks=1.0, raise_by=0.0, cheers=1.0):
     """Register a coffee break: change(pose, t, a, b).
 
     The mug is at the mouth around 1.8 and 8.6 s. a is 1 from 3.8 to 6.9 s and b from
     10.3 to 11.3 s, the free moments in between. The right hand holds the mug.
     raise_by lifts the mug further for a mouth that sits high in the face.
+    cheers is how far the mug goes up for everybody to see after the second sip.
     """
 
     def register(change):
@@ -27,6 +28,7 @@ def drinks(character, looks=1.0, raise_by=0.0):
             sip = sum(curve(t, [(at - 0.4, 0), (at, 1), (at + 0.75, 1), (at + 1.1, 0)], BREAK) for at in (1.8, 8.6))
             nudge(pose, "hand.right", (0, raise_by * sip, 0.4 * raise_by * sip))
             change(pose, t, a, b)
+            toast(pose, curve(t, [(9.9, 0), (10.3, 1.06), (10.45, 1), (11.2, 1), (11.7, 0)], BREAK) * cheers)
             return pose
 
         clip(f"drink_{character}", BREAK, loose=0.0, props=["mug"])(pose_at)
@@ -62,8 +64,11 @@ def both_hands(p, k=1.0):
     left(p, (-0.10 - 0.3 * (x + 0.10), y - 0.03, z - 0.02), k, palm=-10.0, elbow=(1, -0.7, -0.2))
 
 
-def raise_mug(p, k, up=0.34):
-    p["hand.right"] = gesture(p["hand.right"], (0.36, 0.02 + up, 0.86), k, 0.0)
+def toast(p, k):
+    """The mug goes up and out, beside the head, where the camera sees it."""
+    p["hand.right"] = gesture(p["hand.right"], (0.88, 0.36, 0.58), k, 0.0)
+    nudge(p, "chest", (-6 * k, 0, 0))
+    nudge(p, "head", (-4 * k, 0, 0))
 
 
 # -------------------------------------------------------------- coffee breaks
@@ -128,10 +133,10 @@ def kai_drink(p, t, a, b):
     on_hip(p, 1 - b)
     pump = pulse(t, 10.5, 10.95, rise=0.16, fall=0.2)
     left(p, (0.52, 0.06 - 0.26 * pump, 0.56), b, palm=10.0, elbow=(0.7, -1, -0.2))
-    toast = curve(t, [(4.6, 0), (5.0, 1), (5.9, 1), (6.4, 0)], BREAK)
-    raise_mug(p, toast)
-    nudge(p, "chest", (-6 * toast + 4 * pump, 0, 0))
-    nudge(p, "head", (-6 * toast - 5 * b, 0, 6 * toast))
+    first = curve(t, [(4.5, 0), (4.9, 1), (5.9, 1), (6.4, 0)], BREAK)
+    toast(p, first)
+    nudge(p, "chest", (4 * pump, 0, 0))
+    nudge(p, "head", (-5 * b, 0, 6 * first))
 
 
 @drinks("echo", looks=0.0)
@@ -186,7 +191,7 @@ def jin_drink(p, t, a, b):
     nudge(p, "chest", (-3, 0, 0))
 
 
-@drinks("muse", looks=1.5)
+@drinks("muse", looks=1.5, cheers=0.0)
 def muse_drink(p, t, a, b):
     """Whose coffee is it? A paw over the mug, and a look over both shoulders."""
     both_hands(p, 0.4 + 0.6 * a)
