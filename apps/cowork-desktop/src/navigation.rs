@@ -280,9 +280,21 @@ impl Navigation {
         let hash = id
             .bytes()
             .fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(u64::from(b)));
+        let from = self.actors[index].next;
         for (_, _, room) in rooms {
-            let choices = &self.standing[room];
-            let offset = (hash % choices.len() as u64) as usize;
+            // Whoever is already in the room takes the nearest place; arrivals spread out by
+            // their id.
+            let mut choices = self.standing[room].clone();
+            let here = self.rooms[room].1.contains(&from);
+            if here {
+                let steps = |c: usize| self.path(from, c, &HashSet::new()).map(|p| p.len());
+                choices.sort_by_cached_key(|&c| (steps(c).unwrap_or(usize::MAX), c));
+            }
+            let offset = if here {
+                0
+            } else {
+                (hash % choices.len() as u64) as usize
+            };
             let goal = choices[offset..]
                 .iter()
                 .chain(&choices[..offset])
@@ -732,7 +744,7 @@ mod tests {
     #[test]
     fn a_finished_task_is_celebrated_once_before_the_walk() {
         let mut nav = Navigation::new();
-        let ask = |zone: &str| vec![request("a".into(), zone, false)];
+        let ask = |zone: &str| vec![request("a".to_owned(), zone, false)];
         nav.sync("room", &ask("review"));
         nav.finish("a", true, true);
         assert_eq!(nav.actors[0].cheer, Cheer::Done, "finished before we came");

@@ -243,7 +243,8 @@ fn short_and_tall_characters_sit_at_the_same_height() {
     for (id, model) in &library.models {
         for clip in ["desk", "rest"] {
             let seat = hips(model, clip, 0.);
-            assert!((seat - 0.428).abs() < 0.01, "{id} {clip}: {seat}");
+            let chair = hips(&library.models["pip"], clip, 0.);
+            assert!((seat - chair).abs() < 0.001, "{id} {clip}: {seat}");
             // They start on their own feet and end on the seat without a jump.
             let enter = library.clips.get(clip).enter.clone().unwrap();
             let end = library.clips.get(&enter).duration;
@@ -331,10 +332,9 @@ fn a_sign_follows_the_head_down_to_a_chair() {
 fn clips_of_one_character_replace_the_shared_ones_of_the_same_name() {
     let library = library();
     let shared = &library.clips;
-    assert_eq!(shared.resolve("desk", "sora").1, "desk_sora");
-    let own = shared.with_own(shared.only("desk"), "sora");
-    assert_eq!(own.resolve("desk", "sora").1, "desk");
-    assert_eq!(own.resolve("walk", "sora").1, "walk_sora");
+    let own = library.clips_of("sora");
+    assert!(own.get("desk").own && !shared.get("desk").own);
+    assert!(shared.names().all(|name| own.names().any(|n| n == name)));
     // They are not fitted to the body, because they already are.
     let own = shared.with_own(shared.only("walk"), "sora");
     let model = &library.models["sora"];

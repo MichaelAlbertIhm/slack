@@ -35,7 +35,7 @@ pub(crate) struct Clip {
     pub enter: Option<String>,
     pub exit: Option<String>,
     /// Made on the joints of the character that plays it, so it is played as it is.
-    own: bool,
+    pub own: bool,
     turns: Vec<(String, Track<Quat>)>,
     hips: Option<Track<Vec3>>,
 }
