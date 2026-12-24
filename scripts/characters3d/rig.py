@@ -34,11 +34,6 @@ _SIDE = [
 ]
 
 
-# Where garments need edge loops to bend cleanly.
-ELBOWS = [(0, s * x) for s in (1, -1) for x in (.192, .218)]
-KNEES = [(1, y) for y in (.138, .164)]
-
-
 def skeleton(extra=()):
     """Return [(name, parent, rest position)] with parents first."""
     joints = list(_CENTER)
@@ -68,38 +63,56 @@ def torso(p):
     return _chain(p[:, 1], ['hips', 'spine', 'chest'], [(.29, .36), (.37, .45)])
 
 
+def garment(p):
+    """A torso piece whose hem gives way to the thighs instead of being pierced."""
+    w = torso(p)
+    hem = .45 * ramp(-p[:, 1], -.335, -.250)
+    left = ramp(p[:, 0], -.05, .05)
+    w = {n: v * (1 - hem) for n, v in w.items()}
+    w['leftUpperLeg'], w['rightUpperLeg'] = hem * left, hem * (1 - left)
+    return w
+
+
 def arm(p):
-    side = np.where(p[:, 0] >= 0, 1, 0)
+    left = p[:, 0] >= 0
     w = _chain(np.abs(p[:, 0]), ['Shoulder', 'UpperArm', 'LowerArm', 'Hand'],
-               [(.075, .135), (.180, .230), (.293, .317)])
-    return {s + n: v * (side == k) for n, v in w.items() for s, k in (('left', 1), ('right', 0))}
+               [(.070, .130), (.175, .235), (.293, .317)])
+    return {s + n: v * (left == (s == 'left')) for n, v in w.items() for s in ('left', 'right')}
+
+
+def hand(p):
+    left = p[:, 0] >= 0
+    return {'leftHand': left * 1.0, 'rightHand': ~left * 1.0}
+
+
+def leg(p):
+    """Trousers and socks: each vertex follows the leg on its own side."""
+    left = p[:, 0] >= 0
+    w = _chain(-p[:, 1], ['hips', 'UpperLeg', 'LowerLeg', 'Foot'],
+               [(-.290, -.235), (-.185, -.115), (-.060, -.025)])
+    out = {'hips': w.pop('hips')}
+    out.update({s + n: v * (left == (s == 'left')) for n, v in w.items() for s in ('left', 'right')})
+    return out
+
+
+def pelvis(p):
+    """The seat of the trousers, shared softly between both thighs."""
+    left = ramp(p[:, 0], -.045, .045)
+    down = .75 * ramp(-p[:, 1], -.290, -.225)
+    return {'hips': 1 - down, 'leftUpperLeg': down * left, 'rightUpperLeg': down * (1 - left)}
+
+
+def foot(p):
+    left = p[:, 0] >= 0
+    up = ramp(p[:, 1], .030, .085)
+    return {s + n: v * (left == (s == 'left')) for n, v in (('Foot', 1 - up), ('LowerLeg', up))
+            for s in ('left', 'right')}
 
 
 def stuck_to(point, weights):
     """Move a small hard piece as one, with the cloth it is pinned to."""
     at = weights(np.array([point], float))
     return lambda p: {n: np.full(len(p), w[0]) for n, w in at.items()}
-
-
-def torso_and_arms(p):
-    """For garments made in one piece with their sleeves."""
-    x, y = np.abs(p[:, 0]), p[:, 1]
-    # The underside of a sleeve hangs lower than the armpit, so past the chest x decides.
-    sleeve = np.maximum(ramp(y, .425, .470), ramp(x, .125, .150) * ramp(y, .395, .430))
-    out = ramp(x, .055, .125) * sleeve
-    w = {n: v * (1 - out) for n, v in torso(p).items()}
-    w.update({n: v * out for n, v in arm(p).items()})
-    return w
-
-
-def legs(p):
-    left = ramp(p[:, 0], -.02, .02)
-    w = _chain(-p[:, 1], ['hips', 'UpperLeg', 'LowerLeg', 'Foot'],
-               [(-.285, -.225), (-.175, -.125), (-.055, -.025)])
-    out = {'hips': w.pop('hips')}
-    for n, v in w.items():
-        out['left' + n], out['right' + n] = v * left, v * (1 - left)
-    return out
 
 
 def skin(weights, names, count):

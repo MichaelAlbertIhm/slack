@@ -1,0 +1,77 @@
+"""Koopa gal, shown for id sora: a great blond swoop and a shell crest."""
+import numpy as np
+
+import faces
+import gals
+import wardrobe as w
+from forms import ball, both, circle, loop, rotation, strand, wrap
+from hair import Scalp, add_hair
+from model import CLOTH, SKIN, Character
+from paint import mix
+
+SKINTONE, BLOND, GOLD, GREEN, GREEN_DEEP, WHITE = '#e8955a', '#fbd92c', '#d9a514', '#27a344', '#157a33', '#fbfaff'
+
+
+def hair(c):
+    s = Scalp(center=(0, .815, -.012), radii=(.252, .250, .246), whorl=(120, 72))
+    paint = lambda f: mix(BLOND, GOLD, np.clip((f.s - .45) / .55, 0, 1) * .75)
+    locks = [s.cap(front=34)]
+    # The long fall behind, in two layers down to the hips.
+    long = []
+    for i, x in enumerate((-.215, -.135, -.050, .045, .130, .210)):
+        bend = .030 * (1 if i % 2 else -1)
+        long.append(strand([(x * .75, .930, -.165), (x * 1.02, .760, -.225), (x * 1.12 + bend * .3, .560, -.205),
+                            (x * 1.22 + bend, .400, -.185), (x * 1.55 + bend * 1.6, .285 + .020 * (i % 3), -.170)],
+                           [.050, .078, .078, .056, 0], [.026, .040, .040, .028, 0], (0, .60, .10), 16, soften=((0, .60, 0), .3)))
+    for a in (112, 146, 180, 214, 248):
+        locks.append(s.lock(a, -36, .074, .032, lift=.012, puff=.016))
+    # One huge rounded sweep hides her right eye and hooks in at the jaw.
+    locks.append(gals.swoop((-.084, .876, .084), (.272, .182, .210), 35))
+    locks.append(strand([(-.150, .860, .150), (-.225, .770, .165), (-.250, .680, .165), (-.215, .610, .170), (-.160, .600, .176)],
+                        [.060, .092, .080, .044, 0], [.050, .066, .058, .034, 0], (-.02, .76, .02), 16, soften=((0, .8, 0), .5)))
+    # The short side hangs in one lock with a turned-up tip.
+    locks.append(strand([(.120, .985, .110), (.205, .880, .140), (.232, .760, .130), (.215, .655, .140), (.150, .625, .168)],
+                        [.030, .056, .058, .038, 0], [.026, .036, .036, .026, 0], (0, .78, 0), 16, soften=((0, .8, 0), .4)))
+    add_hair(c, locks, paint)
+
+    def fall(p):
+        import rig
+        t = rig.ramp(-p[:, 1], -.74, -.52)
+        return {'head': 1 - t, 'spring_hair_back': t}
+    add_hair(c, long, paint, fall)
+
+
+def build():
+    c = Character('sora', [('spring_hair_back', 'head', (0, .720, -.200))])
+    canvas = faces.human_head(c, SKINTONE, blush='#e06a4a')
+    faces.human_eyes(canvas, ('#0f6b2a', '#1f9a3f', '#5fd46a'), '#241612', half=(.047, .055), lash_weight=1.25, lid_drop=.10)
+    gals.smirk(canvas)
+    hair(c)
+    # The crest: a white shell rim with green scales inside.
+    turn = rotation((0, 0, 1), -24) @ rotation((1, 0, 0), -10)
+    at = np.array([.120, 1.075, -.070])
+    c.add(wrap(ball((0, 0, 0), (.140, .165, .046), 2.2), (0, 0, 0), 32, 18, .3).turned(turn).moved(at), WHITE, 'head', CLOTH)
+    c.add(wrap(ball((0, -.012, .012), (.096, .118, .046), 2.1), (0, -.012, .012), 30, 16, .3).turned(turn).moved(at), GREEN, 'head', CLOTH)
+    ridge = strand([(0, .100, .046), (.004, .040, .060), (0, -.060, .056)], [.004, .006, .004], [.003, .005, .003], (0, 0, -.2), 7)
+    c.add(ridge.turned(turn).moved(at), GREEN_DEEP, 'head', CLOTH)
+
+    w.neck(c, SKINTONE)
+    w.top(c, SKINTONE, .262, .512, .0, material=SKIN)
+    w.top(c, WHITE, .352, .478, .009)
+    for side in (1, -1):
+        c.add(w.tube([(side * .058, .470, .080), (side * .064, .505, .040), (side * .060, .512, -.010), (side * .056, .470, -.076)], [.0125, .0125], 9, 10, squash=.6),
+              WHITE, 'chest')
+    w.sleeve(c, SKINTONE, radii=(.038, .040, .038, .036, .031), end=.312, material=SKIN)
+    w.hands(c, SKINTONE)
+    w.bare_legs(c, SKINTONE)
+    w.trousers(c, GREEN, low=.188, waist=.322, radii=(.066, .065, .062, .059), grow=.007)
+    # A thin white piping closes each leg of the shorts.
+    c.add(both(loop(circle((.069, .191, 0), .061, .061, 24, axis=1), .0075, 8, up=(0, 1, 0))), WHITE, w.rig.leg)
+    front = w.front_of(w.TRUNK, .007)
+    for x, y, r in ((-.066, .296, .012), (.030, .300, .014), (.078, .274, .010), (-.024, .272, .010)):
+        w.badge(c, faces.oval((x, y), (r, r * .8), 14), GREEN_DEEP, front, .0035)
+    # Slouched white socks over green trainers.
+    c.add(both(w.tube([(.0745, .118, 0), (.0755, .050, 0)], [.050, .054], 18, 5)), WHITE, w.rig.leg)
+    w.shoes(c, GREEN, WHITE, shaft=.004, shaft_radius=.054, toe_cap=None)
+    c.lower_head(.012)
+    return c

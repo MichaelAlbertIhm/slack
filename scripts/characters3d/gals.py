@@ -1,0 +1,43 @@
+"""Pieces shared by the four gal designs: hoods and heavy drawn features."""
+import numpy as np
+
+from faces import oval
+from forms import ball, grid, loop, rotation, wrap
+from model import CLOTH
+
+
+def hood(c, paint, lining, center=(0, .790, -.014), radii=(.272, .276, .290), opening=47):
+    """A cloth hood around the head with a rolled edge. opening is in degrees from the front."""
+    center = np.asarray(center, float)
+    lump = ball(center, radii, 2.1)
+    form = wrap(lump, center, 44, 24, low=-90, high=90 - opening, axis=2)
+    c.add(form, paint, 'head', CLOTH)
+    edge = form.v.reshape(24, 44, 3)[-1]
+    c.add(loop(edge, .017, 10), paint, 'head', CLOTH)
+    # The lining runs straight back from the edge until it meets the face.
+    inner = edge * [1, 1, 1] - [0, 0, .11]
+    c.add(grid(np.stack([edge, (edge + inner) / 2, inner])), lining, 'head', CLOTH)
+    return edge
+
+
+def swoop(center, radii, degrees, power=2.4, ring=40, count=26, lean=0.0):
+    """One great smooth mass of hair, tilted around the viewing axis."""
+    turn = rotation((0, 0, 1), degrees) @ rotation((0, 1, 0), lean)
+    form = wrap(ball((0, 0, 0), radii, power), (0, 0, 0), ring, count, max(radii) * 1.8, axis=0)
+    return form.turned(turn).moved(np.asarray(center, float))
+
+
+def smirk(face, y=.640, line='#7a2f2a'):
+    u = np.linspace(0, 1, 11)
+    points = np.c_[-.020 + .056 * u, y - .004 + .020 * u ** 2.2]
+
+    def open_(q):
+        return q + np.c_[np.zeros(len(q)), .010 * np.sin(np.pi * np.clip((q[:, 0] + .020) / .056, 0, 1))]
+    # Opened, the smirk drops a rounded lower lip and keeps its upper line.
+    t = np.linspace(0, np.pi, 11)[1:-1]
+    upper = open_(points)
+    lower = np.c_[.008 + .026 * np.cos(t), np.interp(.008 + .026 * np.cos(t), upper[:, 0], upper[:, 1]) - .030 * np.sin(t) ** .7]
+    face.blob(np.vstack([upper, lower]), '#8c2a33', .0014, 2, mouthOpen=lambda q: q,
+              rest=lambda q: np.c_[q[:, 0], np.interp(q[:, 0], points[:, 0], points[:, 1])])
+    face.stroke(points, [.003, .006, .006, .004], line, .0030, mouthOpen=open_, smile=lambda q: q + np.c_[np.zeros(len(q)), .006 * np.clip(q[:, 0] / .036, 0, 1)],
+                frown=lambda q: np.c_[q[:, 0], 2 * y - q[:, 1]])

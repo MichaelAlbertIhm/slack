@@ -7,14 +7,14 @@ import importlib
 import pathlib
 import sys
 
-import props
-
 OUT = pathlib.Path(__file__).resolve().parents[2] / 'apps/cowork-desktop/assets/characters3d'
-CHARACTERS = ['sora']
+# Four ids show the "gal" designs, as the 2D app does; the module name says which.
+DESIGNS = {'sora': 'sora_gal', 'ari': 'ari_gal', 'noah': 'noah_gal', 'rin': 'rin_gal'}
+CHARACTERS = ['sora', 'patch', 'ari', 'kai', 'echo', 'yuna', 'index', 'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip']
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[1:] or CHARACTERS:
         path = OUT / f'{name}.glb'
-        counts = importlib.import_module(name).build().write(path, props.all_props())
-        print(f'{path.name}: {sum(counts.values())} triangles {counts}, {path.stat().st_size // 1024} KB')
+        triangles = importlib.import_module(DESIGNS.get(name, name)).build().write(path)
+        print(f'{path.name}: {triangles} triangles, {path.stat().st_size // 1024} KB')

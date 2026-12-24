@@ -6,7 +6,7 @@ rotation come from the action clips, which place the hands around them.
 import numpy as np
 from scipy.spatial import ConvexHull
 
-from model import color
+from paint import color
 
 # name: (bone, translation in metres, rotation quaternion)
 SOCKETS = {
@@ -58,7 +58,7 @@ def parcel():
             slab((.080, .030, -.1000), (.034, .024, .002), '#ee6f5e', .001)]
 
 
-def all_props():
+def all_props(material):
     out = []
     for build in (laptop, tablet, parcel):
         v, n, f, rgb = zip(*build())
@@ -66,5 +66,5 @@ def all_props():
         bone, translation, rotation = SOCKETS[build.__name__]
         out.append(dict(name='prop_' + build.__name__, bone=bone, translation=translation, rotation=rotation,
                         position=np.vstack(v), normal=np.vstack(n), color=np.vstack(rgb),
-                        faces=np.vstack([p + s for p, s in zip(f, starts)]), material='body'))
+                        faces=np.vstack([p + s for p, s in zip(f, starts)]), material=material))
     return out

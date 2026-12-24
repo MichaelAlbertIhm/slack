@@ -1,0 +1,48 @@
+"""Patch: a stitched plush cat with a field vest and satchel."""
+import numpy as np
+
+import animals
+import faces
+import wardrobe as w
+from forms import spline
+from model import FUR_BODY, Character
+
+FUR, PINK, STITCH = '#ffdcb0', '#ff9a86', '#b9743f'
+VEST, VEST_DEEP, TRIM, LEATHER = '#4f7f78', '#3b645f', '#ecd49a', '#a8623a'
+TAIL = [(0, .285, -.075), (.02, .265, -.150), (.07, .300, -.205), (.105, .375, -.205), (.100, .430, -.180)]
+
+
+def build():
+    c = Character('patch', animals.ear_joints(.135, .945) + animals.tail_joints(TAIL))
+    canvas = animals.head(c, FUR, cheek=((.150, .690, .070), (.085, .070, .085), .06))
+    animals.add_ears(c, *animals.pointed_ear((.132, .900, -.005), (.205, 1.125, -.015), .100), FUR, PINK)
+    faces.dot_eyes(canvas, (.090, .750), (.026, .043))
+    animals.nose(c, canvas, .708, (.013, .009, .010), '#e2765e')
+    faces.animal_mouth(canvas, .686, .030, stem=.014)
+    for side in (1, -1):
+        for y0, y1 in ((.708, .716), (.682, .676)):
+            canvas.stroke(spline([(side * .150, y0), (side * .204, y1)], 5), [.005, .0045, .002], '#4a2b22', .003)
+    # The seam runs from the crown to between the eyes.
+    for i in range(7):
+        y = .985 - i * .030
+        x = .010 - .012 * np.sin(i * .5)
+        canvas.stroke(spline([(x, y), (x - .002, y - .016)], 4), [.006, .006], STITCH, .002)
+    w.neck(c, FUR, FUR_BODY)
+    vest = w.Body([(.235, .134, .106, 0), (.30, .130, .102, 0), (.38, .120, .096, 0), (.450, .108, .088, 0), (.500, .080, .070, 0),
+                   (.520, .054, .052, 0)])
+    w.top(c, VEST, .240, .505, 0, body=vest)
+    w.ring(c, vest, .246, VEST_DEEP, .010, .006)
+    w.trousers(c, FUR, low=.03, waist=.30, radii=(.058, .054, .048, .046), grow=-.004, material=FUR_BODY)
+    front = w.front_of(vest, 0)
+    w.badge(c, w.rectangle(.066, .316, .036, .032, .3), VEST_DEEP, front, .008)
+    w.badge(c, w.rectangle(.066, .344, .038, .008, .5), TRIM, front, .012)
+    w.badge(c, w.rectangle(-.004, .372, .0045, .120, .1, 12), TRIM, front, .004)
+    w.badge(c, faces.oval((.066, .430), (.024, .024), 20), '#f2a62b', front, .008)
+    w.badge(c, w.star(.066, .430, .016), '#ffdf75', front, .013)
+    w.sleeve(c, FUR, radii=(.042, .042, .040, .038, .037), end=.312, material=FUR_BODY)
+    w.mitts(c, FUR, material=FUR_BODY)
+    w.shoes(c, '#a8623a', '#6b3a24', shaft=.012, shaft_radius=.052)
+    w.satchel(c, LEATHER, '#9a5632', body=vest)
+    animals.tail(c, TAIL, [.026, .030, .032, .031, .024], FUR)
+    c.lower_head(.045)
+    return c
