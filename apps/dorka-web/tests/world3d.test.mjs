@@ -2,6 +2,7 @@ import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {Animator} from '../src/world3d/engine/animator.ts';
 import {resolveClip} from '../src/world3d/engine/contract.ts';
+import {Actor} from '../src/world3d/engine/actor.ts';
 import {AssetLibrary} from '../src/world3d/engine/library.ts';
 import {Gaze} from '../src/world3d/engine/gaze.ts';
 import {addCoarse,castCoarse,readSmall,showFar} from '../src/world3d/engine/lod.ts';
@@ -224,6 +225,20 @@ test('a model can bring a version with fewer triangles for small sizes',async()=
   assert.equal(geometry.drawRange.start,start);
   showFar(mesh,false);
   assert.deepEqual({...geometry.drawRange},{start:0,count:full});
+});
+test('props come out when a standing worker changes state',()=>{
+  const scene=clipScene(),laptop=new THREE.Object3D();
+  laptop.name='prop_laptop';
+  scene.getObjectByName('rightHand').add(laptop);
+  const worker=new Actor('a','sora'),place={x:0,z:0,heading:0,speed:0};
+  worker.wear({scene,clips:set(),height:1.6});
+  const run=()=>{for(let i=0;i<20;i++){worker.move(place,0.05);worker.animate(0.05,true);}};
+  run();
+  assert.equal(laptop.visible,false);
+  worker.play('work');run();
+  assert.equal(laptop.visible,true);
+  worker.play('inspect');run();
+  assert.equal(laptop.visible,false);
 });
 test('a broken rig names every problem',()=>{
   const scene=clipScene();

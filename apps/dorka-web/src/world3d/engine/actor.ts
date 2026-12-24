@@ -57,6 +57,8 @@ export class Actor {
   private standing=0;
   private small?:boolean;
   private cheered=false;
+  /** The clip whose props are out. */
+  private shown='';
   private time=0;
 
   constructor(id:string,character:string){
@@ -132,13 +134,13 @@ export class Actor {
     const body=this.body;
     if(!body)return;
     body.animator.setWalkSpeed(this.speed,body.scale);
-    const before=body.animator.current;
     body.gaze.release();
     body.animator.play(this.wanted(),this.speed>0);
     body.animator.update(seconds);
-    if(before!==body.animator.current){
+    // `play` may have changed the clip since the last frame, so compare with what was dressed.
+    if(this.shown!==body.animator.current){
       // One jump for one success, also when a walk follows.
-      if(before==='success')this.cheered=true;
+      if(this.shown==='success')this.cheered=true;
       this.showProps();
     }
     if(!visible){body.springs.reset();return;}
@@ -174,6 +176,7 @@ export class Actor {
   }
   private showProps(){
     const {props,animator}=this.body!;
+    this.shown=animator.current;
     for(const [name,node] of props)node.visible=animator.props.includes(name);
   }
 }
