@@ -1,16 +1,51 @@
 import * as THREE from 'three';
+import {lampAt} from './lamps.ts';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-export type Surface='matte'|'metal'|'glass'|'glow'|'screen'|'light'|'shadow'|'ink';
+export type Surface='matte'|'glass'|'glow'|'screen'|'light'|'shadow'|'ink';
 export type Materials=Record<Surface,THREE.Material>;
 export type Vec3=[number,number,number];
-type Options={surface?:Surface;outline?:boolean;round?:number;rotate?:Vec3};
+type Options={surface?:Surface|'metal';outline?:boolean;round?:number;rotate?:Vec3};
 export type ScreenKind='code'|'chart'|'radar'|'blueprint'|'space';
 // Rows from top to bottom; each number holds three bits.
 const glyphs:Record<string,number[]>={A:[2,5,7,5,5],B:[6,5,6,5,6],C:[3,4,4,4,3],D:[6,5,5,5,6],E:[7,4,6,4,7],K:[5,5,6,5,5],L:[4,4,4,4,7],O:[2,5,5,5,2],P:[6,5,6,4,4],
   Q:[2,5,5,6,3],R:[6,5,6,5,5],S:[3,4,2,1,6],V:[5,5,5,5,2],'<':[1,2,4,2,1],'>':[4,2,1,2,4],'/':[1,1,2,4,4],'+':[0,2,7,2,0],' ':[0,0,0,0,0]};
 const INK=.014;
+// The camera and the key light never turn, so faces that point away from them can be left out of still geometry.
+const VIEW=new THREE.Vector3(1,1,1),SUN=new THREE.Vector3(-16,38,20);
+const noRange=(mesh:THREE.Mesh)=>mesh.geometry.setDrawRange(0,0);
+
+/** Keep the triangles that `keep` accepts by their (unnormalised) face normal. */
+function filterFaces(geometry:THREE.BufferGeometry,keep:(normal:THREE.Vector3)=>boolean){
+  const position=geometry.getAttribute('position'),[a,b,c]=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()],chosen:number[]=[];
+  for(let i=0;i<position.count;i+=3){
+    a.fromBufferAttribute(position,i);b.fromBufferAttribute(position,i+1).sub(a);c.fromBufferAttribute(position,i+2).sub(a);
+    if(keep(b.cross(c)))chosen.push(i,i+1,i+2);
+  }
+  const result=new THREE.BufferGeometry();
+  for(const [name,{array,itemSize}] of Object.entries(geometry.attributes) as [string,THREE.BufferAttribute][]){
+    const values=new Float32Array(chosen.length*itemSize);
+    chosen.forEach((from,to)=>{for(let n=0;n<itemSize;n++)values[to*itemSize+n]=array[from*itemSize+n];});
+    result.setAttribute(name,new THREE.BufferAttribute(values,itemSize));
+  }
+  geometry.dispose();
+  return result;
+}
+
+/** A plain stand-in that throws nearly the same shadow, or null for parts too small to matter. */
+function shadowShape(source:THREE.BufferGeometry){
+  source.computeBoundingBox();
+  const {min,max}=source.boundingBox!,size=max.clone().sub(min),middle=max.clone().add(min).multiplyScalar(.5);
+  if(Math.max(size.x,size.y,size.z)<.3)return null;
+  if(/Box/.test(source.type))return new THREE.BoxGeometry(size.x,size.y,size.z).translate(middle.x,middle.y,middle.z).toNonIndexed();
+  if(source instanceof THREE.CylinderGeometry){
+    const {radiusTop,radiusBottom,height}=source.parameters;
+    return new THREE.CylinderGeometry(radiusTop,radiusBottom,height,size.x>.5?12:6).toNonIndexed();
+  }
+  if(source instanceof THREE.IcosahedronGeometry)return new THREE.IcosahedronGeometry(1,size.x>1?1:0).scale(size.x/2,size.y/2,size.z/2);
+  return source.index?source.toNonIndexed():source.clone();
+}
 const kinds:ScreenKind[]=['code','chart','radar','blueprint','space'];
 
 /**
@@ -19,6 +54,7 @@ const kinds:ScreenKind[]=['code','chart','radar','blueprint','space'];
  */
 export class Kit{
   private readonly parts=new Map<Surface,THREE.BufferGeometry[]>();
+  private readonly casters:THREE.BufferGeometry[]=[];
   private readonly frame=new THREE.Matrix4();
   private readonly room:number;
   private seed=1;
@@ -35,13 +71,19 @@ export class Kit{
     return this;
   }
 
-  private push(source:THREE.BufferGeometry,hex:number,at:Vec3,{surface='matte',rotate=[0,0,0],outline=true}:Options,screen?:number[]){
-    if(this.inked&&outline&&(surface==='matte'||surface==='metal'))this.shell(source,hex,at,rotate);
+  private push(source:THREE.BufferGeometry,hex:number,at:Vec3,{surface:wanted='matte',rotate=[0,0,0],outline=true}:Options,screen?:number[]){
+    // Metal is a darker matte: one material fewer, and nothing here reflects anything.
+    const surface:Surface=wanted==='metal'?'matte':wanted;
+    if(this.inked&&outline&&surface==='matte')this.shell(source,hex,at,rotate);
+    const place=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rotate)).setPosition(...at).premultiply(this.frame);
+    const caster=surface==='matte'?shadowShape(source)?.applyMatrix4(place):null;
+    caster?.computeBoundingBox();
+    // Floors and markings catch shadows and throw none.
+    if(caster&&caster.boundingBox!.max.y>.08){for(const name of ['uv','normal'])caster.deleteAttribute(name);this.casters.push(caster);}
     const geometry=source.index?source.toNonIndexed():source.clone();
     source.dispose();
-    const local=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rotate)).setPosition(...at);
-    geometry.applyMatrix4(local.premultiply(this.frame));
-    const count=geometry.getAttribute('position').count,{r,g,b}=new THREE.Color(hex);
+    geometry.applyMatrix4(place);
+    const count=geometry.getAttribute('position').count,{r,g,b}=new THREE.Color(hex).multiplyScalar(wanted==='metal'?.72:1);
     const fill=(values:number[])=>new THREE.Float32BufferAttribute(Array.from({length:count},()=>values).flat(),values.length);
     const flat=surface==='screen'||surface==='light'||surface==='shadow';
     if(flat){
@@ -51,7 +93,7 @@ export class Kit{
     }
     geometry.deleteAttribute('uv');
     if(flat||surface==='glow'||surface==='ink')geometry.deleteAttribute('normal');
-    if(flat||surface==='glow')geometry.setAttribute('room',fill([this.room]));
+    if(flat||surface==='glow'||surface==='matte')geometry.setAttribute('room',fill([this.room]));
     if(surface==='screen')geometry.setAttribute('screen',fill(screen!));
     geometry.setAttribute('color',fill([r,g,b]));
     this.parts.set(surface,[...(this.parts.get(surface)??[]),geometry]);
@@ -93,7 +135,7 @@ export class Kit{
     return this.push(new THREE.OctahedronGeometry(radius),hex,at,options);
   }
   ring(radius:number,thickness:number,at:Vec3,hex:number,options:Options={}){
-    return this.push(new THREE.TorusGeometry(radius,thickness,8,36),hex,at,{rotate:[Math.PI/2,0,0],...options});
+    return this.push(new THREE.TorusGeometry(radius,thickness,6,30),hex,at,{rotate:[Math.PI/2,0,0],...options});
   }
   /** Lit display facing +Z before rotation. `at` is its centre. */
   screen(width:number,height:number,at:Vec3,hex:number,kind:ScreenKind,rotate:Vec3=[0,0,0]){
@@ -143,21 +185,66 @@ export class Kit{
     return this.push(new THREE.PlaneGeometry(width,depth),hex,[x,surface==='light'?.034:.03,z],{surface,rotate:[-Math.PI/2,0,0]});
   }
 
+  private merged(surface:Surface){
+    const parts=this.parts.get(surface)!,geometry=mergeGeometries(parts);
+    if(!geometry)throw new Error('Cannot merge '+surface);
+    parts.forEach(p=>p.dispose());
+    return geometry;
+  }
+
+  /** One mesh per surface, for things that move. */
   build(materials:Materials,name:string){
     const group=new THREE.Group();
     group.name=name;
-    for(const [surface,parts] of this.parts){
-      const geometry=mergeGeometries(parts);
-      if(!geometry)throw new Error(`Cannot merge ${name}/${surface}`);
-      parts.forEach(p=>p.dispose());
-      const mesh=new THREE.Mesh(geometry,materials[surface]);
-      mesh.name=`${name}:${surface}`;
-      const solid=surface==='matte'||surface==='metal';
-      mesh.castShadow=solid;mesh.receiveShadow=solid;
-      mesh.renderOrder=surface==='shadow'?1:surface==='light'?2:surface==='glass'?3:0;
-      group.add(mesh);
+    for(const surface of this.parts.keys()){
+      const geometry=this.merged(surface);
+      if(surface==='matte')lampAt(geometry,this.room,true);
+      group.add(makeMesh(geometry,materials,surface,`${name}:${surface}`,surface==='matte'));
     }
-    this.parts.clear();
+    this.casters.forEach(g=>g.dispose());
+    this.clear();
     return group;
   }
+  private clear(){this.parts.clear();this.casters.length=0;}
+
+  /**
+   * Bakes things that never move. Hidden faces are dropped, and one mesh of simple stand-ins throws every shadow.
+   * Solid parts stay one mesh per kit, so a view of one room skips the others; the small remaining surfaces are shared.
+   */
+  static assemble(kits:readonly (readonly [string,Kit])[],materials:Materials){
+    const group=new THREE.Group(),shared=new Map<Surface,THREE.BufferGeometry[]>(),casters:THREE.BufferGeometry[]=[];
+    for(const [name,kit] of kits){
+      for(const surface of kit.parts.keys()){
+        // Ink shells show their inner side, so there the faces turned away are the visible ones.
+        let geometry=kit.merged(surface);
+        if(surface!=='glass')geometry=filterFaces(geometry,n=>surface==='ink'?n.dot(VIEW)<0:n.dot(VIEW)>0);
+        if(surface==='matte')lampAt(geometry,kit.room,false);
+        if(surface==='matte'||surface==='ink')group.add(makeMesh(geometry,materials,surface,`${name}:${surface}`,false));
+        else shared.set(surface,[...(shared.get(surface)??[]),geometry]);
+      }
+      casters.push(...kit.casters);
+      kit.clear();
+    }
+    for(const [surface,parts] of shared){
+      group.add(makeMesh(mergeGeometries(parts)!,materials,surface,`room:${surface}`,false));
+      parts.forEach(p=>p.dispose());
+    }
+    // three.js draws back faces into the shadow map, so only faces turned away from the light are needed.
+    const caster=new THREE.Mesh(filterFaces(mergeGeometries(casters)!,n=>n.dot(SUN)<0),materials.matte);
+    casters.forEach(g=>g.dispose());
+    caster.name='room:caster';caster.castShadow=true;
+    // Drawn in the shadow pass alone.
+    noRange(caster);
+    caster.onBeforeShadow=()=>{caster.geometry.setDrawRange(0,Infinity);};
+    caster.onAfterShadow=()=>noRange(caster);
+    group.add(caster);
+    return group;
+  }
+}
+
+function makeMesh(geometry:THREE.BufferGeometry,materials:Materials,surface:Surface,name:string,castShadow:boolean){
+  const mesh=new THREE.Mesh(geometry,materials[surface]);
+  mesh.name=name;mesh.castShadow=castShadow;mesh.receiveShadow=surface==='matte';
+  mesh.renderOrder=surface==='shadow'?1:surface==='light'?2:surface==='glass'?3:0;
+  return mesh;
 }

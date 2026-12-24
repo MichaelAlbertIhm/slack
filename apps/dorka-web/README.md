@@ -119,6 +119,9 @@ All geometry and shaders are procedural, so no model or texture files are fetche
 - `life.ts` holds things that move on their own. Doors light up when `effects.footstep` is called nearby,
   and desks when `effects.work` is called at their seat.
 - `Kit.inked` adds dark shells around solid parts, which match the character outlines.
+- `Kit.assemble` bakes everything that never moves. It drops faces that point away from the camera, whose
+  direction is fixed, and one mesh of simple shapes throws all shadows. `lamps.ts` stores the room lamps in
+  the vertices, so the scene has one real light and a hemisphere. If the camera ever turns, change `VIEW` there.
 - `navigation.ts` is a port of `cowork-desktop/src/navigation.rs`. Change the two together.
 - `hidden` in the map lists cells behind tall furniture: workers walk through them but do not stop there.
 - `seats` in the map are the chairs. A worker synced with `seat: true` takes a free chair in its zone and
