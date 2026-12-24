@@ -89,7 +89,7 @@ enum Motion {
     Sheet,
     Hand,
     Strand,
-    Globe,
+    Earth,
     Fireflies(f32),
     /// Number of the flight.
     Shuttle(usize),
@@ -170,7 +170,7 @@ impl Moving {
                 "sheet" => Motion::Sheet,
                 "hand" => Motion::Hand,
                 "strand" => Motion::Strand,
-                "globe" => Motion::Globe,
+                "earth" => Motion::Earth,
                 "fireflies-0" => Motion::Fireflies(0.),
                 "fireflies-1" => Motion::Fireflies(1.),
                 "shuttle" => Motion::Shuttle(flights.next().unwrap_or(0)),
@@ -495,7 +495,7 @@ fn pose(motion: Motion, at: Vec3, t: f32, l: f32) -> Option<Mat4> {
         }
         Motion::Hand => turned(at, [0., 0., -t.floor() * PI / 30.]),
         Motion::Strand => turned(at, [0., t * (0.5 + l), 0.]),
-        Motion::Globe => turned(lift((t * 0.8).sin() * 0.05), [0., t * 0.4, 0.]),
+        Motion::Earth => turned(lift((t * 0.8).sin() * 0.05), [0., t * 0.4, 0.]),
         Motion::Fireflies(n) => {
             let bob = (t * 0.9 + n * 2.).sin() - (n * 2.).sin();
             let turn = if n > 0. { -t } else { t };
