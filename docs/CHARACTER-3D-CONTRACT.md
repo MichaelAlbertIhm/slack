@@ -109,6 +109,8 @@ Clips that must meet furniture or a prop exactly go in `clips/<character id>.glb
 
 At most 24,000 triangles, 6 materials and 1.2 MB. Use less where it looks the same: the outline and shadow draw each triangle again. The stage must hold 20 characters on a phone.
 
+A primitive may name a second index accessor for small sizes, `"extras":{"coarse":12}`, over the same vertices. It is drawn when the character is under 150 screen pixels tall, as in the view of the whole deck. Aim for 4,000 to 6,000 triangles per character.
+
 ## State mapping
 
 `worker_status.rs` stays the reference for which status plays which clip; `src/world3d/engine/status.ts` is its web counterpart. Movement on the grid overrides the status clip with `walk`.

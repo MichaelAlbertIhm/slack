@@ -6,6 +6,7 @@ import {Face} from './face.ts';
 import type {CharacterModel} from './library.ts';
 import {Gaze} from './gaze.ts';
 import type {Ground} from './gaze.ts';
+import {showFar} from './lod.ts';
 import {Springs} from './springs.ts';
 import {outline} from './toon.ts';
 
@@ -52,6 +53,7 @@ export class Actor {
   private readonly emote=new Emote();
   private head?:Object3D;
   private standing=0;
+  private small?:boolean;
   private time=0;
 
   constructor(id:string,character:string){
@@ -146,6 +148,12 @@ export class Actor {
     this.group.traverse(node=>{(node as {skeleton?:{dispose():void}}).skeleton?.dispose();});
     this.card?.material.map?.dispose();
     this.card?.material.dispose();
+  }
+  /** Draw the version for small sizes, where the model has one. */
+  shrink(small:boolean){
+    if(!this.body||small===this.small)return;
+    this.small=small;
+    this.group.traverse(node=>{if(node instanceof Mesh)showFar(node,small);});
   }
   private wanted(){
     if(this.speed>0)return 'walk';

@@ -4,6 +4,7 @@ import {Animator} from '../src/world3d/engine/animator.ts';
 import {resolveClip} from '../src/world3d/engine/contract.ts';
 import {AssetLibrary} from '../src/world3d/engine/library.ts';
 import {Gaze} from '../src/world3d/engine/gaze.ts';
+import {addCoarse,castCoarse,readSmall,showFar} from '../src/world3d/engine/lod.ts';
 import {fitClip,readRig} from '../src/world3d/engine/rig.ts';
 import {Springs,weighSprings} from '../src/world3d/engine/springs.ts';
 import {workerStatus} from '../src/world3d/engine/status.ts';
@@ -207,6 +208,22 @@ test('short characters still sit on top of the chair',()=>{
   assert.deepEqual(ends('on'),[0.4,0,0.44,0.2]);
   assert.deepEqual(ends('down'),[0.2,0,0.44,0.2]);
   assert.deepEqual(ends('off'),[0.4,0,0.22,0.1]);
+});
+test('a model can bring a version with fewer triangles for small sizes',async()=>{
+  const geometry=new THREE.BoxGeometry(),mesh=new THREE.Mesh(geometry),full=geometry.index.count;
+  geometry.userData.coarse=7;
+  await readSmall(mesh,async accessor=>new THREE.BufferAttribute(new Uint16Array(accessor===7?[0,1,2]:[]),1));
+  addCoarse(geometry);
+  showFar(mesh,true);
+  const {start,count}=geometry.drawRange;
+  assert.deepEqual(Array.from(geometry.index.array).slice(start,start+count),[0,1,2]);
+  castCoarse(mesh);
+  mesh.onBeforeShadow();
+  assert.notEqual(geometry.drawRange.start,start);
+  mesh.onAfterShadow();
+  assert.equal(geometry.drawRange.start,start);
+  showFar(mesh,false);
+  assert.deepEqual({...geometry.drawRange},{start:0,count:full});
 });
 test('a broken rig names every problem',()=>{
   const scene=clipScene();
