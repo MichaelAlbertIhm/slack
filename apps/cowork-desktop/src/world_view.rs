@@ -136,6 +136,14 @@ impl Desktop {
             .filter(|(_, c, (x, y))| *x > 0. && *x < c.width && *y > 0. && *y < c.height + 40.)
             .collect();
         actors.sort_by(|a, b| a.2.1.total_cmp(&b.2.1));
+        // Faces, which labels of others should not cover.
+        let faces: Vec<_> = actors
+            .iter()
+            .map(|(actor, camera, (x, y))| {
+                let (half, tall) = (0.6 * camera.scale, 2.6 * camera.scale);
+                (actor.id.clone(), x - half, y - tall, 2. * half, tall * 0.55)
+            })
+            .collect();
         for (actor, camera, (x, y)) in actors {
             let Some(member) = members.iter().find(|m| m["participant_id"] == actor.id) else {
                 continue;
@@ -174,23 +182,39 @@ impl Desktop {
             } else {
                 format!("{name} · {title}")
             };
-            let width = (badge.chars().count() as f32 * 10.5 + 16.).min(240.);
+            let width = (badge
+                .chars()
+                .map(|c| if c.is_ascii() { 6.2 } else { 11. })
+                .sum::<f32>()
+                + 18.)
+                .min(240.);
             let w = camera.width;
             let base_x = x - width / 2.;
             let base_y = y - tall - 26.;
-            let mut pos = (base_x.clamp(6., (w - width - 6.).max(6.)), base_y.max(58.));
-            'position: for dy in [0., -26., -52., -78., -104., 26., 52.] {
-                for dx in [0., -width / 2., width / 2.] {
+            // The nearest place that covers no other label and as few faces as possible.
+            let mut pos = (base_x, base_y);
+            let mut least = f32::MAX;
+            for dy in [0., 26., -26., -52., -78., -104., 52.] {
+                for dx in [0., -width * 0.6, width * 0.6] {
                     let px = (base_x + dx).clamp(6., (w - width - 6.).max(6.));
                     let py = (base_y + dy).max(58.);
-                    if !label_boxes.iter().any(|(bx, by, bw)| {
+                    let labels = label_boxes.iter().filter(|(bx, by, bw)| {
                         px < bx + bw + 3.
                             && px + width + 3. > *bx
                             && py < by + 25.
                             && py + 25. > *by
-                    }) {
+                    });
+                    let faces = faces.iter().filter(|(id, bx, by, bw, bh)| {
+                        px < bx + bw && px + width > *bx && py < by + bh && py + 24. > *by
+                            || *id == actor.id && dy > 0. && dx == 0.
+                    });
+                    let cost = labels.count() as f32 * 1000.
+                        + faces.count() as f32 * 90.
+                        + (px - base_x).abs() * 0.7
+                        + (py - base_y).abs();
+                    if cost < least {
+                        least = cost;
                         pos = (px, py);
-                        break 'position;
                     }
                 }
             }
