@@ -19,7 +19,7 @@ export const PROP_PREFIX='prop_';
 export const LIMITS={bones:48,triangles:24000,materials:6,bytes:1200*1024,clipBytes:1500*1024,minHeight:1.3,maxHeight:1.9};
 
 export const requiredClips=['idle','walk','work','talk','inspect','blocked','success'] as const;
-export const clipFallback={wait:'idle',deliver:'talk',offline:'idle',desk:'work',chat:'talk',rest:'idle',nap:'offline',listen:'chat',greet:'idle',clap:'idle',play:'idle'} as const;
+export const clipFallback={wait:'idle',deliver:'talk',offline:'idle',desk:'work',chat:'talk',rest:'idle',nap:'offline',listen:'chat',greet:'idle',clap:'idle',play:'idle',drink:'idle'} as const;
 export type ClipName=typeof requiredClips[number]|keyof typeof clipFallback;
 /** What a state looks like on a chair. Other states stand up. */
 export const SEATED:Readonly<Record<string,ClipName>>={work:'desk',talk:'chat',idle:'rest',wait:'rest',offline:'nap'};

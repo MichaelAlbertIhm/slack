@@ -14,8 +14,8 @@ import {outline} from './toon.ts';
 export type Placement={x:number;z:number;heading:number;speed:number;
   /** `waiting` has not reached its place yet and `seated` is on a chair. */
   at?:'waiting'|'seated';
-  /** `listen` leaves the talking at a table to someone else, `greet` waves to a passer-by, `clap` is for a colleague's success, and `play` is for the arcade. */
-  aside?:'listen'|'greet'|'clap'|'play';
+  /** `listen` leaves the talking at a table to someone else, `greet` waves to a passer-by, `clap` is for a colleague's success, `play` is for the arcade, and `drink` needs a model with a mug. */
+  aside?:'listen'|'greet'|'clap'|'play'|'drink';
   /** The seat, where it is a step away from the place to stand. Sitting down moves the body there. */
   seat?:{x:number;z:number}};
 export type Portrait={url:string;x?:number;y?:number;size?:number};
@@ -169,7 +169,7 @@ export class Actor {
   private wanted(){
     if(this.speed>0)return 'walk';
     if(this.at==='waiting'||this.cheered&&this.clip==='success')return 'idle';
-    if(this.aside)return this.aside;
+    if(this.aside&&(this.aside!=='drink'||this.body?.props.has('mug')))return this.aside;
     return this.at==='seated'?SEATED[this.clip]??this.clip:this.clip;
   }
   private showProps(){
