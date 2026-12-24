@@ -157,8 +157,9 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     /** An empty id shows the whole deck. */
     focus(zone:string){
       if(!zone){rig.overview();return;}
-      // Those on the way in or out would drag the view along.
-      rig.focusRoom(zone,()=>navigation.actors.filter(a=>a.zone===zone&&rests(a)).map(place));
+      // Those on the way, or in another room because this one is full, would drag the view along.
+      const cells=new Set(officeMap.rooms.find(room=>room.id===zone)?.cells);
+      rig.focusRoom(zone,()=>navigation.actors.filter(a=>cells.has(a.cell)&&rests(a)).map(place));
     },
     label:stage.label.bind(stage),
     /** Draws one frame by hand, for captures with `autoplay` off. */
