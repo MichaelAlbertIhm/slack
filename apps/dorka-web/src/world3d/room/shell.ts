@@ -17,10 +17,10 @@ export function deck(){
   for(let y=0;y<rows;y++)for(let x=0;x<columns;x++){
     if(roomRects.some(({rect:[l,t,r,b]})=>x>=l&&x<=r&&y>=t&&y<=b))continue;
     const at=gridToWorld(x,y),path=corridor(x,y);
-    k.box([CELL-.05,.06,CELL-.05],[at.x,-.06,at.z],path?((x+y)%2?c.corridor:0x567090):((x*5+y*3)%4?c.floor:c.floorAlt),{round:0});
+    k.box([CELL-.05,.06,CELL-.05],[at.x,-.06,at.z],path?((x+y)%2?c.corridor:0x5e7698):((x*5+y*3)%4?c.floor:c.floorAlt),{round:0});
   }
   // Flush grilles, hatches and landing marks break up the plain plates between the rooms.
-  for(const [x,y] of [[10.5,3],[20.5,6],[10.5,19],[20.5,17],[5,11],[26,11]] as const){
+  for(const [x,y] of [[10.5,3],[20.5,6],[10.5,19],[20.5,17],[9,11],[22,11]] as const){
     const at=gridToWorld(x,y);
     k.decal(1.9,1.1,at.x,at.z,c.hullDark,1);
     for(let i=0;i<6;i++)k.decal(1.66,.07,at.x,at.z-.42+i*.168,c.trim,2);
@@ -36,11 +36,14 @@ export function deck(){
     const at=gridToWorld(x,row);
     k.box([.9,.03,.07],[at.x,0,at.z+(row<10?.12:-.12)],c.cyan,{surface:'glow',round:0});
   }
-  k.pool('light',width*1.05,11,0,gridToWorld(0,11).z,0x5f86c8);
+  k.pool('light',width*1.05,13,0,gridToWorld(0,11).z,0x6a8cc4);
+  // Side aisles and the open edge get their own soft light.
+  for(const x of [10.5,20.5])for(const y of [4.5,17.5])k.pool('light',6.5,17,gridToWorld(x,0).x,gridToWorld(0,y).z,0x5f7cae);
+  k.pool('light',width,5,0,gridToWorld(0,22.4).z,0x5673a6).pool('light',5,depth,gridToWorld(30.4,0).x,0,0x5673a6);
 
   // Painted lanes lead from the main corridor to each door in that room's colour.
   const lane=gridToWorld(0,11).z;
-  k.decal(width-6,3.1,0,lane,0x6a84a8,1).decal(width-6,.1,0,lane-1.45,c.cream,2).decal(width-6,.1,0,lane+1.45,c.cream,2);
+  k.decal(width-6,3.1,0,lane,0x7590b5,1).decal(width-6,.1,0,lane-1.45,c.cream,2).decal(width-6,.1,0,lane+1.45,c.cream,2);
   roomRects.forEach(({id,rect:[l,t,r]})=>{
     const door=gridToWorld((l+r)/2,t<10?8.6:13.4),side=t<10?-1:1,{accent}=roomTheme[id],from=lane+side*1.45;
     k.decal(1.5,Math.abs(door.z-from),door.x,(door.z+from)/2,accent,1);

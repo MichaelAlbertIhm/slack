@@ -17,31 +17,39 @@ float roomActivity(){
 // Shader includes are only recognised on a line of their own.
 const output='\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
-/** Floors get slight differences between tiles, a fine grain and soft bands of sheen. Other surfaces stay plain. */
-function polished(material:THREE.MeshStandardMaterial){
+/**
+ * Everything solid: one real light, the lamp light stored in the vertices, and floors with slight differences
+ * between tiles, a fine grain and soft bands of sheen.
+ */
+function solid(u:RoomUniforms,rooms:number){
+  const material=new THREE.MeshLambertMaterial({vertexColors:true});
   material.onBeforeCompile=shader=>{
-    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec4 vFloor;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 floorAt=modelMatrix*vec4(position,1.);vFloor=vec4(floorAt.xyz,step(.9,normal.y)*step(floorAt.y,.03));');
+    Object.assign(shader.uniforms,u);
+    shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+${activity(rooms)}
+attribute vec3 lamp;varying vec3 vLamp;varying vec4 vFloor;`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+vLamp=lamp*(7.+8.*roomActivity());
+vec4 floorAt=modelMatrix*vec4(position,1.);vFloor=vec4(floorAt.xyz,step(.9,normal.y)*step(floorAt.y,.03));`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
-varying vec4 vFloor;
+varying vec4 vFloor;varying vec3 vLamp;
 float floorHash(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5453);}`)
       .replace('#include <color_fragment>',`#include <color_fragment>
 if(vFloor.w>.99){
-  vec2 at=vFloor.xz,tile=floor(at/${CELL.toFixed(2)}),in1=fract(at/${CELL.toFixed(2)});
+  vec2 at=vFloor.xz,tile=floor(at/${CELL.toFixed(2)}),spot=fract(at/${CELL.toFixed(2)});
   float tone=(floorHash(tile)-.5)*.13+(floorHash(floor(at*vec2(5.,60.)))-.5)*.035;
   float band=sin((at.x-at.y)*.42+sin((at.x+at.y)*.13)*1.4);
-  float sheen=smoothstep(.45,1.,band)*.10+(in1.x+1.-in1.y)*.035;
+  float sheen=smoothstep(.45,1.,band)*.10+(spot.x+1.-spot.y)*.035;
   diffuseColor.rgb*=1.+tone+sheen;
-}`);
+}`)
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vLamp;');
   };
   return material;
 }
 
-/** Solid parts share three materials; colour lives in the vertices. */
-export const solidMaterials=()=>({
-  matte:polished(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:0})),
-  metal:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.35}),
-  glass:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.12,metalness:.1,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide}),
+export const solidMaterials=(u:RoomUniforms,rooms:number)=>({
+  matte:solid(u,rooms),
+  glass:new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide}),
   ink:new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})
 });
 

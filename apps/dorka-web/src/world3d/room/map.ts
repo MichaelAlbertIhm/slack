@@ -7,7 +7,7 @@ export type OfficeMap={
   walkable:number[];points:number[][];doors:number[];spawn:number[];inaccessible:number[];
   rooms:{id:string;name:string;cells:number[];label_px:number[]}[];
   seats:{room:string;cell:number;facing:string}[];
-  /** Walkable cells behind tall furniture, where nobody should stop. */
+  /** Walkable cells behind tall furniture or in front of a seated worker, where nobody should stop. */
   hidden:number[];
   furniture:{asset:string;cell:number[];blocked:number[][]}[];
 };

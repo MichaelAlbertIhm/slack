@@ -91,7 +91,7 @@ export const furniture:Record<string,Piece>={
       k.box([2.66,.06,.34],[0,y,.22],c.lilac,{round:.01});
       for(let i=0,x=-1.22;x<1.2;i++){
         const width=.09+(i*7+shelf*3)%4*.025;
-        if((i+shelf*2)%8<6)k.box([width,.34+(i*5+shelf)%3*.05,.22],[x+width/2,y+.06,.24],spine[(i*3+shelf)%6],{round:.01});
+        if((i+shelf*2)%8<6)k.box([width,.34+(i*5+shelf)%3*.05,.22],[x+width/2,y+.06,.24],spine[(i*3+shelf)%6],{round:.01,outline:false});
         x+=width+.02;
       }
     }
@@ -99,14 +99,15 @@ export const furniture:Record<string,Piece>={
     plant(k,1,2.74,-.2,.42);
   }},
   sample_chamber:{build(k,glow){
+    // Waist high for the actors, so that it hides nobody.
     k.pool('shadow',2.9,2.9,0,0);
-    k.tube(1,1.1,.4,[0,0,0],c.steelDark,{surface:'metal'}).tube(.92,.92,.14,[0,.4,0],c.cream).ring(.94,.035,[0,.48,0],glow,{surface:'glow'})
-      .tube(.98,.9,.26,[0,2.5,0],c.violet).tube(.66,.94,.14,[0,2.76,0],c.lilac).ring(.5,.03,[0,2.91,0],glow,{surface:'glow'})
-      .tube(.72,.72,1.98,[0,.53,0],c.cyan,{surface:'glass',sides:28});
-    for(let i=0;i<4;i++){const a=i*Math.PI/2;k.tube(.05,.05,2,[Math.cos(a)*.85,.52,Math.sin(a)*.85],c.cream,{sides:10});}
-  },moving:glow=>[{at:[0,1.25,0],build:k=>{
-    k.gem(.4,[0,0,0],c.cyan).gem(.2,[.42,-.2,.1],c.lilac).gem(.17,[-.36,.24,-.16],c.white).ring(.6,.018,[0,0,0],glow,{surface:'glow',rotate:[Math.PI/2+.35,0,0]});
-  },pose:(p,t,l)=>{p.rotation.y=t*(.4+l);p.position.y=1.25+Math.sin(t*1.3)*.1;}}]},
+    k.tube(1,1.1,.36,[0,0,0],c.steelDark,{surface:'metal'}).tube(.92,.92,.1,[0,.36,0],c.cream).ring(.94,.035,[0,.42,0],glow,{surface:'glow'})
+      .tube(.92,.86,.14,[0,1.5,0],c.violet).tube(.66,.88,.08,[0,1.64,0],c.lilac).ring(.5,.03,[0,1.73,0],glow,{surface:'glow'})
+      .tube(.72,.72,1.04,[0,.46,0],c.cyan,{surface:'glass',sides:28});
+    for(let i=0;i<4;i++){const a=i*Math.PI/2;k.tube(.05,.05,1.06,[Math.cos(a)*.82,.45,Math.sin(a)*.82],c.cream,{sides:10});}
+  },moving:glow=>[{at:[0,.9,0],build:k=>{
+    k.gem(.32,[0,0,0],c.cyan).gem(.15,[.42,-.12,.1],c.lilac).gem(.13,[-.36,.14,-.16],c.white).ring(.56,.018,[0,0,0],glow,{surface:'glow',rotate:[Math.PI/2+.25,0,0]});
+  },pose:(p,t,l)=>{p.rotation.y=t*(.4+l);p.position.y=.9+Math.sin(t*1.3)*.06;}}]},
   whiteboard:{build(k,glow){
     k.pool('shadow',3.6,1.7,0,0);
     for(const x of [-1.2,1.2])k.box([.12,2.5,.12],[x,.05,0],c.steel,{surface:'metal'}).box([.14,.08,.85],[x,0,0],c.steelDark,{surface:'metal'});
@@ -136,6 +137,7 @@ export const furniture:Record<string,Piece>={
     k.box([1.02,.185,2],[-2.34,.34,.5],c.coral,{round:.07});
     k.box([.52,.46,.18],[-2.55,.52,-.72],c.amber,{round:.08,rotate:[-.3,.5,0]}).box([.46,.18,.46],[-2.4,.52,1.1],c.teal,{round:.08,rotate:[0,.4,.1]});
     k.tube(.72,.72,.1,[.8,.52,2.35],c.wood,{sides:32}).tube(.12,.32,.5,[.8,.03,2.35],c.woodDark);
+    for(const [x,z,hex] of [[-.75,2.55,c.teal],[2.3,2.3,c.amber]])k.ball(.46,[x,.27,z],hex,{squash:.6,detail:1}).tube(.2,.2,.03,[x,.52,z],c.cream,{sides:12});
     mug(k,.6,.62,2.2,c.white);mug(k,1.05,.62,2.5,c.teal);k.box([.34,.05,.26],[.9,.62,2.05],c.lilac,{rotate:[0,.5,0],round:.01});
     k.tube(.26,.32,.06,[3.35,.02,-1.6],c.steelDark).tube(.035,.035,2.2,[3.35,.06,-1.6],c.steel,{sides:8}).tube(.2,.42,.42,[3.35,2.15,-1.6],c.cream).ball(.16,[3.35,2.16,-1.6],c.warm,{surface:'glow'});
     k.pool('light',4,4,2.4,-.6,glow);
@@ -177,6 +179,19 @@ export const furniture:Record<string,Piece>={
     {parent:0,at:[0,.34,0],build:k=>{k.box([.24,1.25,.24],[0,0,0],c.orange,{round:.08}).ball(.19,[0,1.25,0],c.dark);},pose:(p,t,l)=>{p.rotation.z=-.55+Math.sin(t*(.8+l)+1)*.16;}},
     {parent:1,at:[0,1.25,0],build:k=>{k.box([.18,.95,.18],[0,0,0],c.amber,{round:.06}).tube(.05,.13,.22,[0,.9,0],c.steel,{sides:10}).ball(.06,[0,1.13,0],c.cyan,{surface:'glow'});},pose:(p,t,l)=>{p.rotation.z=-1.75+Math.sin(t*(1.1+l))*.22;}}
   ]},
+  // Planter with benches in the middle of the main corridor.
+  garden:{build(k,glow){
+    k.pool('shadow',4.8,2.9,0,0).pool('light',6.4,4.6,0,0,c.warm);
+    k.box([3.7,.1,1.7],[0,0,0],c.steelDark,{round:.03}).box([3.5,.05,1.5],[0,.1,0],glow,{surface:'glow',round:0}).box([1.9,.5,1.6],[0,.15,0],c.cream,{round:.08}).box([1.66,.04,1.36],[0,.64,0],c.soil,{round:0});
+    for(const x of [-1,1]){
+      k.box([.82,.3,1.4],[x*1.37,.15,0],c.white,{round:.05});
+      for(let i=0;i<4;i++)k.box([.86,.07,.3],[x*1.37,.45,-.51+i*.34],c.wood,{round:.02});
+    }
+    k.tube(.07,.11,1.1,[-.15,.66,-.1],c.woodDark,{sides:8});
+    k.ball(.62,[-.15,1.95,-.1],c.leaf,{squash:.8,detail:1}).ball(.42,[.3,1.7,.15],c.leafLight,{squash:.8,detail:1}).ball(.38,[-.55,1.65,.1],c.leafDark,{squash:.8,detail:1});
+    plant(k,.55,.66,.4,.42);plant(k,-.6,.66,.42,.36);
+    for(const [x,z,hex] of [[.1,.5,c.coral],[.72,-.35,c.amber],[-.65,-.4,c.lilac],[-.2,.52,c.amber]])k.ball(.09,[x,.8,z],hex);
+  }},
   power_cell:{build(k,glow){
     k.pool('shadow',3.4,3,.35,0);
     k.box([2.5,.2,1.7],[.35,0,0],c.steelDark,{surface:'metal'});

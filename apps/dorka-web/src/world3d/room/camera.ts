@@ -6,6 +6,8 @@ export type ScreenPoint={x:number;y:number;visible:boolean};
 const VIEW=new THREE.Vector3(1,1,1).normalize();
 const DISTANCE=90,ZOOM_MIN=.8,ZOOM_MAX=4;
 const ACTOR_HEIGHT=2.8;
+/** Metres kept free around people, and the smallest share of a room's width to show. */
+const MARGIN=2,CLOSEST=0.55;
 
 /** Orthographic camera with smooth framing of the deck, one room or one worker. */
 export class CameraRig{
@@ -20,6 +22,7 @@ export class CameraRig{
   private whole=true;
   private readonly pan=new THREE.Vector3();
   private target:(()=>{x:number;z:number}|null)|null=null;
+  private people:(()=>{x:number;z:number}[])|null=null;
 
   constructor(reducedMotion=false){this.reducedMotion=reducedMotion;this.overview();this.snap();}
 
@@ -29,15 +32,17 @@ export class CameraRig{
   overview(){
     this.reset();this.whole=true;
   }
-  focusRoom(id:string){
+  /** In a tall window a whole room leaves its people tiny, so there the view closes in on `people`. */
+  focusRoom(id:string,people:(()=>{x:number;z:number}[])|null=null){
     const room=roomRects.find(r=>r.id===id);
     if(!room)return;
     const [left,top,right,bottom]=room.rect,a=gridToWorld(left,top),b=gridToWorld(right,bottom);
     this.frame(new THREE.Box3(new THREE.Vector3(a.x,0,a.z),new THREE.Vector3(b.x,ACTOR_HEIGHT,b.z)));
+    this.people=people;
   }
   /** Track a moving worker until another framing is chosen. Return null to hold the last position. */
   follow(position:()=>{x:number;z:number}|null){this.reset();this.target=position;this.track();}
-  private reset(){this.target=null;this.whole=false;this.zoomLevel=1;this.pan.set(0,0,0);}
+  private reset(){this.target=this.people=null;this.whole=false;this.zoomLevel=1;this.pan.set(0,0,0);}
   private frame(box:THREE.Box3){this.reset();this.frameBox=box;}
   private track(){
     const at=this.target?.();
@@ -66,6 +71,19 @@ export class CameraRig{
       corner.set(i&1?max.x:min.x,i&2?max.y:min.y,i&4?max.z:min.z);
       const u=corner.dot(this.right),v=corner.dot(this.up);
       left=Math.min(left,u);right=Math.max(right,u);low=Math.min(low,v);high=Math.max(high,v);
+    }
+    const crowd=this.aspect<1?this.people?.()??[]:[];
+    if(crowd.length){
+      const middle=(left+right)/2,least=(right-left)*CLOSEST/2,centre=new THREE.Vector3();
+      let near=Infinity,far=-Infinity,feet=Infinity,heads=-Infinity;
+      for(const {x,z} of crowd){
+        const u=centre.set(x,0,z).dot(this.right),v=centre.dot(this.up);
+        near=Math.min(near,u-MARGIN);far=Math.max(far,u+MARGIN);feet=Math.min(feet,v-MARGIN/2);heads=Math.max(heads,v+ACTOR_HEIGHT+MARGIN/2);
+      }
+      // Never closer than part of the room, never wider than all of it.
+      const at=(near+far)/2,reach=Math.min((right-left)/2,Math.max(least,(far-near)/2));
+      left=THREE.MathUtils.clamp(at,middle-(right-left)/2+reach,middle+(right-left)/2-reach)-reach;right=left+2*reach;
+      low=feet;high=heads;
     }
     const half=Math.max((high-low)/2,(right-left)/2/this.aspect)*(this.whole&&this.aspect>=1?1.05:1.01)/this.zoomLevel;
     const center=new THREE.Vector3().addScaledVector(this.right,(left+right)/2).addScaledVector(this.up,(low+high)/2).add(this.pan);
