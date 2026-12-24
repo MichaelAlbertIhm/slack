@@ -811,7 +811,7 @@ def rin_wait(p, t):
     """Dances to the tune in her head."""
     sway = wave(t, 1.0)
     for side, s in SIDES:
-        p[f"hand.{side}"] = (0.34, -0.36 + 0.14 * s * sway, 0.60)
+        p[f"hand.{side}"] = (0.84, -0.06 + 0.24 * s * sway, 0.52)
         p[f"elbow.{side}"] = (1, -0.5, -0.4)
         p[f"pitch.{side}"] += 10 * max(0.0, s * sway)
     nudge(p, "hips", (0, 0, 4 * sway))

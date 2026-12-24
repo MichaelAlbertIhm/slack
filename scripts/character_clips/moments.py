@@ -1,8 +1,8 @@
-"""A second moment of its own for every idle, and a clear reaction for quiet listeners."""
+"""A second moment of its own for every idle, and a clear one for quiet listeners and people who wait."""
 
 from __future__ import annotations
 
-from . import quiet  # noqa: F401  registers the listeners
+from . import quiet, social  # noqa: F401  register the listeners and those who wait
 from .actions import CLIPS, IDLE
 from .motion import SIDES, curve, nudge, wave
 from .signatures import beats, raised, span
@@ -239,3 +239,110 @@ def muse_reacts(p, t, k):
         raised(p, side, (0.20 + 0.70 * wide, 0.02, 0.74), k, palm=0.0, elbow=(1, -0.5, -0.3), lift=0.0)
     nudge(p, "chest", (-6 * wide, 0, 0))
     nudge(p, "head", (-6 * wide, 0, 6 * wide))
+
+
+@moments("bolt", 6.4, 9.2, clip="listen")
+def bolt_reacts(p, t, k):
+    """Can be done! A big thumb up."""
+    raised(p, "right", (0.90, 0.24 + 0.08 * beats(t, 7.3, 8.0), 0.54), k, palm=-10.0)
+    nudge(p, "chest", (-6 * k, 0, 5 * k))
+
+
+@moments("kai", 6.0, 8.8, 0.35, clip="listen")
+def kai_reacts(p, t, k):
+    """Yes, that! Points at whoever said it."""
+    shot = beats(t, 6.7, 7.4, rise=0.14, fall=0.24)
+    raised(p, "right", (0.84 + 0.12 * shot, 0.14 + 0.08 * shot, 0.60), k, palm=-30.0)
+    nudge(p, "chest", (5 * shot - 6 * k, 0, 0))
+
+
+@moments("patch", 6.2, 8.8, clip="listen")
+def patch_reacts(p, t, k):
+    """Me too, me too: a paw goes up."""
+    raised(p, "right", (0.90 + 0.08 * wave(t, 0.4) * k, 0.34, 0.50), k, palm=-60.0)
+    nudge(p, "head", (0, 0, -8 * k))
+
+
+@moments("rin", 5.6, 9.0, clip="listen")
+def rin_reacts(p, t, k):
+    """Conducts the meeting."""
+    beat = wave(t, 0.8) * k
+    for side, s in SIDES:
+        raised(p, side, (0.92, 0.12 + 0.20 * s * beat, 0.56), k, palm=-40.0)
+    nudge(p, "chest", (-5 * k, 0, 5 * beat))
+    nudge(p, "head", (0, 0, -8 * beat))
+
+
+# ---------------------------------------------------- one thing to do while waiting
+
+
+@moments("sora", 4.8, 7.2, 0.35, clip="wait")
+def sora_waits(p, t, k):
+    """Well? Both arms fly open."""
+    for side, _ in SIDES:
+        raised(p, side, (0.94, 0.04, 0.54), k, palm=70.0, elbow=(1, -0.5, -0.4), lift=0.05)
+        nudge(p, f"shoulder.{side}", (0, 0, -9 * k))
+    nudge(p, "chest", (-6 * k, 0, 0))
+    nudge(p, "head", (-4 * k, 0, 9 * k))
+
+
+@moments("bolt", 6.3, 7.7, 0.35, clip="wait")
+def bolt_waits(p, t, k):
+    """Nothing in sight: a stretch to both sides."""
+    for side, _ in SIDES:
+        raised(p, side, (0.96, 0.20, 0.44), k)
+    nudge(p, "chest", (-7 * k, 0, 0))
+
+
+@moments("noah", 5.0, 7.4, 0.4, clip="wait")
+def noah_waits(p, t, k):
+    """You go first! Waves everybody through with both sleeves."""
+    sweep = wave(t, 0.7) * k
+    for side, _ in SIDES:
+        raised(p, side, (0.90 + 0.08 * sweep, 0.16 + 0.12 * sweep, 0.54), k)
+    nudge(p, "chest", (-6 * k, 0, 0))
+    nudge(p, "head", (-7 * k, 0, 6 * k))
+
+
+@moments("yuna", 4.4, 7.2, clip="wait")
+def yuna_waits(p, t, k):
+    """A turn of the hands like a dancer."""
+    turn = wave(t, 1.4) * k
+    for side, s in SIDES:
+        raised(p, side, (0.92, 0.10 + 0.20 * s * turn, 0.50), k)
+    nudge(p, "chest", (-4 * k, 0, 7 * turn))
+    nudge(p, "head", (0, 0, -5 * turn))
+
+
+@moments("index", 4.6, 7.2, 0.35, clip="wait")
+def index_waits(p, t, k):
+    """Me! Me! Both paws up."""
+    for side, phase in (("left", 0.0), ("right", 0.5)):
+        raised(p, side, (0.90, 0.30 + 0.18 * wave(t, 0.4, phase) * k, 0.50), k)
+    nudge(p, "chest", (-6 * k, 0, 0))
+
+
+@moments("muse", 0.5, 3.4, 0.35, clip="wait")
+def muse_waits(p, t, k):
+    """Counts the people in front with a stretched arm."""
+    count = beats(t, 1.1, 1.7, 2.3, 2.9, rise=0.16, fall=0.2)
+    raised(p, "right", (0.90, 0.02 + 0.24 * count, 0.58), k, palm=-40.0)
+    nudge(p, "chest", (-4 * k, 0, 4 * k))
+
+
+@moments("patch", 4.9, 7.2, clip="wait")
+def patch_waits(p, t, k):
+    """A yawn with both arms out."""
+    for side, _ in SIDES:
+        raised(p, side, (0.96, 0.44, 0.46), k)
+    nudge(p, "chest", (0, 0, 6 * wave(t, 1.5) * k))
+
+
+@moments("pip", 4.4, 6.8, 0.35, clip="wait")
+def pip_waits(p, t, k):
+    """A test flight, still on the ground."""
+    flap = wave(t, 0.3) * k
+    for side, _ in SIDES:
+        raised(p, side, (0.96, -0.06 + 0.26 * flap, 0.14), k, palm=-10.0, elbow=(0.2, -0.6, -1), lift=0.0)
+    nudge(p, "chest", (-7 * k, 0, 0))
+    nudge(p, "head", (-7 * k, 0, 0))
