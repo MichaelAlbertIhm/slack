@@ -1,4 +1,4 @@
-import {BackSide,BufferAttribute,Color,DoubleSide,Mesh,MeshBasicMaterial,MeshStandardMaterial,MeshToonMaterial,SkinnedMesh} from 'three';
+import {BackSide,BufferAttribute,Color,DoubleSide,Mesh,MeshBasicMaterial,MeshDepthMaterial,MeshStandardMaterial,MeshToonMaterial,SkinnedMesh} from 'three';
 import {addCoarse,castCoarse,gridKey} from './lod.ts';
 import type {BufferGeometry,Material,Object3D} from 'three';
 
@@ -99,28 +99,43 @@ function convert(material:Material):Material{
   return toon;
 }
 const inks=new WeakMap<Material,Material>();
+/**
+ * What makes three.js pick another shader for the same material. It compares only with the last
+ * mesh drawn, so a material shared by unlike meshes would search for its shader again on every draw.
+ */
+const kindOf=(mesh:Mesh)=>`${mesh instanceof SkinnedMesh}/${mesh.geometry.morphAttributes.position?.length??0}`;
+const depths=new Map<string,MeshDepthMaterial>();
+function depthFor(kind:string){
+  let depth=depths.get(kind);
+  if(!depth){depth=new MeshDepthMaterial();depths.set(kind,depth);}
+  return depth;
+}
 /** Once per loaded character: swaps PBR materials for the toon look and prepares outline normals. */
 export function stylize(root:Object3D){
-  const converted=new Map<Material,Material>();
-  const swap=(material:Material)=>{
-    let next=converted.get(material);
+  const converted=new Map<string,Material>(),sources=new Set<Material>();
+  const swap=(material:Material,kind:string)=>{
+    const key=material.uuid+kind;
+    let next=converted.get(key);
     if(!next){
       next=convert(material);
       if(!material.name.startsWith(FLAT)&&!material.name.endsWith(NO_LINE))inks.set(next,inkFor(next as MeshToonMaterial));
-      converted.set(material,next);
-      material.dispose();
+      converted.set(key,next);
+      sources.add(material);
     }
     return next;
   };
   root.traverse(node=>{
     if(!(node instanceof Mesh))return;
-    node.material=Array.isArray(node.material)?node.material.map(swap):swap(node.material);
+    const kind=kindOf(node);
+    node.material=Array.isArray(node.material)?node.material.map(m=>swap(m,kind)):swap(node.material,kind);
+    node.customDepthMaterial=depthFor(kind);
     node.castShadow=node.receiveShadow=true;
     // The stage culls whole actors; bind-pose bounds of single meshes are wrong in motion.
     node.frustumCulled=false;
     addInkNormals(node.geometry);
     addCoarse(node.geometry);
   });
+  sources.forEach(material=>material.dispose());
   return [...converted.values()].flatMap(material=>[material,inks.get(material)??[]].flat());
 }
 /** Once per actor: adds an inverted shell that shares geometry, skeleton and morph weights with its mesh. */
