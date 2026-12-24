@@ -5,7 +5,7 @@ import faces
 import gals
 import rig
 import wardrobe as w
-from forms import ball, both, join, loop, strand, tube, wrap
+from forms import ball, capsule, both, join, loop, strand, tube, wrap
 from hair import add_hair
 from model import CLOTH, Character
 from paint import mix
@@ -26,7 +26,7 @@ def build():
                     frown=lambda q: np.c_[q[:, 0], np.minimum(q[:, 1], .770 - .30 * (np.abs(q[:, 0]) - .060))])
     canvas.blob(faces.oval((0, .632), (.017, .021), 18), BLACK, .003, 2, mouthOpen=lambda q: np.c_[q[:, 0] * 1.25, .630 + (q[:, 1] - .630) * 1.5],
                 smile=lambda q: np.c_[q[:, 0] * 1.35, .632 + (q[:, 1] - .632) * .8], frown=lambda q: np.c_[q[:, 0] * .8, q[:, 1] - .004])
-    gals.hood(c, RED, RED_DEEP)
+    gals.hood(c, RED, RED_DEEP, '#3b2630', tail=(capsule((0, .76, -.200), (0, .640, -.330), .110, .034), .10))
     paint = lambda f: mix(TEAL, TEAL_DEEP, np.clip((f.s - .5) / .5, 0, 1) * .6)
     shape = ((-.088, .868, .086), (.206, .150, .186), 38)
     sweep = gals.swoop(*shape)
@@ -56,7 +56,7 @@ def build():
     w.badge(c, w.rectangle(0, .335, .019, .010, .15, 16), BLACK, front, .015)
     # A thick scarf, wound twice and higher at her left.
     a = np.linspace(0, 2 * np.pi, 36, endpoint=False)
-    for y, rx, rz, r, tip, paint_ in ((.492, .108, .096, .036, -.012, RED_DEEP), (.545, .112, .106, .043, .020, RED)):
+    for y, rx, rz, r, tip, paint_ in ((.492, .108, .096, .036, -.012, RED_DEEP), (.556, .124, .122, .052, .024, RED)):
         c.add(loop(np.c_[rx * np.sin(a), y + tip * np.sin(a + .5), rz * np.cos(a) + .014], r, 14, up=(0, 1, 0)), paint_, 'chest')
     w.sleeve(c, RED, radii=(.050, .060, .064, .064, .058), end=.296, cuff=RED_DEEP, cuff_radius=.056)
     w.mitts(c, RED, 1.05, CLOTH)
