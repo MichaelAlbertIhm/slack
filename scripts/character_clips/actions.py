@@ -232,6 +232,117 @@ def gesture(rest, out, amount, lift=0.22):
     return add(blend(rest, out, amount), (0.10 * arc, 0, lift * arc))
 
 
+# Where work happens at a desk, in model metres from the centre of the seat cell.
+# The room builds its furniture from the same numbers, see docs/ACTION-CLIPS.md.
+SEAT = {"height": 0.30, "forward": 0.10}
+DESK = {"height": 0.52, "edge": 0.42}
+
+
+def seated(t, swing=0.0):
+    """On a chair that is a little too high: the feet hang and swing."""
+    p = stand()
+    p["move"] = (0, 0.14, 0.66)
+    p["hips"] = (4, 0, 0)
+    p["spine"] = (8, 0, 0)
+    p["chest"] = (8, 0, 0)
+    p["head"] = (-12, 0, 0)
+    for side, phase in (("left", 0.0), ("right", 0.5)):
+        kick = wave(t, 1.0, phase) * swing
+        p[f"foot.{side}"] = (0.05, 0.56 + 0.05 * kick, 1.20 + 0.20 * kick)
+        p[f"pitch.{side}"] = 14.0 - 16 * kick
+        p[f"toe.{side}"] = 6.0
+        p[f"knee.{side}"] = (1, 0, -0.05)
+        p[f"hand.{side}"] = (-0.14, -0.21, 0.93)
+        p[f"elbow.{side}"] = (1, -0.6, -0.2)
+        p[f"wrist.{side}"] = (0, 0, 6)
+    return p
+
+
+@clip("desk", 12.0, loose=0.0, enter="desk_in", exit="desk_out")
+def desk(t):
+    """Types, leans in to read, thinks with swinging feet, stretches, types on."""
+    think = curve(t, [(4.4, 0), (5.0, 1), (6.6, 1), (7.0, 0)], 12.0)
+    stretch = curve(t, [(7.3, 0), (8.0, 1), (8.6, 1), (9.2, 0)], 12.0)
+    typing = curve(t, [(0, 1), (2.8, 1), (3.1, 0), (9.4, 0), (9.65, 1), (11.99, 1)], 12.0)
+    read = curve(t, [(2.9, 0), (3.3, 1), (4.2, 1), (4.7, 0)], 12.0)
+    final = curve(t, [(11.0, 0), (11.12, 1), (11.3, 0)], 12.0)
+    p = seated(t, 0.25 + 0.75 * think - 0.25 * stretch)
+    breathe(p, t, 4.0, 0.8)
+    scan = curve(t, [(0, -4), (0.9, 5), (1.7, -4), (2.6, 5), (3.2, -9), (3.7, 8), (4.3, -5), (5.0, 0), (9.2, 0), (9.9, 5), (10.7, -4), (11.4, 3)], 12.0)
+    nudge(p, "chest", (5 * read - 5 * think - 13 * stretch, 0.3 * scan + 6 * think, -4 * think))
+    nudge(p, "spine", (3 * read - 4 * think - 7 * stretch, 0, 0))
+    nudge(p, "head", (3 * read - 4 * think - 9 * stretch + 1.3 * wave(t, 0.5) * typing + 6 * final, scan + 12 * think, 9 * think - 3 * read + 5 * stretch))
+    for side, phase in (("left", 0.0), ("right", 0.5)):
+        tap = max(0.0, wave(t, 0.25, phase)) * typing
+        reach = curve(t, [(0, 0.02), (0.7, 0.09), (1.3, -0.04), (2.1, 0.06), (2.9, 0), (9.7, 0.08), (10.3, -0.04), (11.0, 0.08), (11.6, 0)], 12.0)
+        nudge(p, f"hand.{side}", (reach if side == "left" else -reach, 0.10 * tap, 0))
+        nudge(p, f"wrist.{side}", (0, 0, -22 * tap))
+        p[f"hand.{side}"] = gesture(p[f"hand.{side}"], (0.94, 0.36, 0.36), stretch, 0.30)
+        layer(p, stretch, **{f"elbow_{side}": (1, -0.6, -0.3), f"palm_{side}": -60.0})
+        nudge(p, f"shoulder.{side}", (0, 0, -14 * stretch))
+    nudge(p, "hand.right", (0, 0.36 * final, 0))
+    layer(p, think, hand_right=(-0.44, 0.24, 0.70), elbow_right=(0.6, -1, -0.1), wrist_right=(0, 0, -25), palm_right=-50.0)
+    return p
+
+
+@clip("desk_in", 0.95, loop=False, loose=0.0)
+def desk_in(t):
+    """Dips, hops onto the chair, bounces, reaches for the keys."""
+    late = curve(t, [(0.55, 0), (0.93, 1)])
+    p = between(
+        idle(0.0),
+        desk(0.0),
+        {
+            "": curve(t, [(0.18, 0), (0.60, 1)]),
+            "move": curve(t, [(0.16, 0), (0.50, 1)]),
+            "head": curve(t, [(0.30, 0), (0.90, 1)]),
+            "hand.left": late,
+            "hand.right": late,
+        },
+    )
+    dip = curve(t, [(0, 0), (0.15, 1), (0.28, 0)])
+    bounce = curve(t, [(0.46, 0), (0.56, 1), (0.70, -0.35), (0.84, 0)])
+    nudge(p, "move", (0, 0.42 * hop(t, 0.17, 0.52, 1) - 0.16 * dip - 0.03 * bounce, 0))
+    nudge(p, "hips", (12 * dip, 0, 0))
+    nudge(p, "chest", (12 * dip + 7 * bounce, 0, 0))
+    nudge(p, "head", (-12 * dip + 10 * bounce, 0, 0))
+    air = hop(t, 0.17, 0.52, 1)
+    for side, s in SIDES:
+        nudge(p, f"hand.{side}", (0.30 * air, 0.30 * air, -0.35 * dip))
+        nudge(p, f"foot.{side}", (0, (0.34 if s > 0 else 0.24) * air, -0.10 * air))
+        nudge(p, f"shoulder.{side}", (0, 0, 9 * bounce - 8 * air))
+        p[f"pitch.{side}"] += 18 * air - 14 * bounce
+    return p
+
+
+@clip("desk_out", 0.9, loop=False, loose=0.0)
+def desk_out(t):
+    """Pushes off the desk, slides down, lands softly."""
+    p = between(
+        desk(0.0),
+        idle(0.0),
+        {
+            "": curve(t, [(0.16, 0), (0.70, 1)]),
+            "move": curve(t, [(0.18, 0), (0.54, 1)]),
+            "foot.left": curve(t, [(0.18, 0), (0.52, 1)]),
+            "foot.right": curve(t, [(0.18, 0), (0.54, 1)]),
+            "pitch.left": curve(t, [(0.20, 0), (0.60, 1)]),
+            "pitch.right": curve(t, [(0.20, 0), (0.62, 1)]),
+        },
+    )
+    push = curve(t, [(0, 0), (0.18, 1), (0.36, 0)])
+    land = curve(t, [(0.48, 0), (0.60, 1), (0.86, 0)])
+    nudge(p, "move", (0, 0.24 * hop(t, 0.16, 0.54, 1) - 0.15 * land, 0))
+    nudge(p, "chest", (10 * push + 10 * land, 0, 0))
+    nudge(p, "head", (-6 * push - 6 * land, 0, 0))
+    air = hop(t, 0.16, 0.54, 1)
+    for side, _ in SIDES:
+        nudge(p, f"hand.{side}", (0.26 * air, 0.22 * air, 0))
+        nudge(p, f"foot.{side}", (0, 0.22 * air, 0))
+        p[f"pitch.{side}"] += 14 * air
+    return p
+
+
 @clip("talk", 8.0)
 def talk(t):
     """Offers a point with one hand, weighs it with the other, sums up with both."""

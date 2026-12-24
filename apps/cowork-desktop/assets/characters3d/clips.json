@@ -22,6 +22,17 @@
   "work_out": {
    "loop": false
   },
+  "desk": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_in": {
+   "loop": false
+  },
+  "desk_out": {
+   "loop": false
+  },
   "talk": {
    "loop": true
   },
