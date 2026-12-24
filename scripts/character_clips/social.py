@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .actions import CLIPS, clip, deliver, gesture
-from .motion import SIDES, breathe, curve, drift, hop, layer, lean, nudge, stand, wave
+from .motion import SIDES, blend, breathe, curve, drift, hop, layer, lean, nudge, stand, wave
 from .signatures import ELBOW_IN, MUFF, arms, raised
 
 
@@ -773,13 +773,18 @@ def sora_wait(p, t):
 
 @queues("ari", side=1.0)
 def ari_wait(p, t):
-    """Hands in the pocket; kicks at a stone that is not there."""
+    """Hands in the pocket; kicks at a stone that is not there, then throws up the arms: how long?"""
     arms(p, 1.0, **MUFF)
     kick = curve(t, [(1.6, 0), (2.0, -0.5), (2.25, 1), (2.8, 0)], QUEUE)
     nudge(p, "foot.right", (0, 0.05 * abs(kick), 0.12 * kick))
     nudge(p, "chest", (6, 0, 0))
     nudge(p, "head", (5 * during(t, 1.2, 3.4), 0, -7))
     glances(p, t, (3.8, 0), (4.4, -22), (6.4, -20), (7.1, 0))
+    k = during(t, 5.0, 7.2, 0.35)
+    for side, _ in SIDES:
+        raised(p, side, (0.90, -0.10, 0.54), k, palm=70.0, elbow=(1, -0.6, -0.4), lift=0.0)
+    nudge(p, "chest", (-10 * k, 0, 0))
+    nudge(p, "head", (-7 * k, 0, 7 * k))
 
 
 @queues("noah", side=0.3)
@@ -833,10 +838,17 @@ def kai_wait(p, t):
 
 @queues("echo", side=0.0)
 def echo_wait(p, t):
-    """Stands by. Counts. The head moves one notch per second."""
+    """Stands by. Counts on both arms, one notch per second."""
     notch = curve(t, [(k + d, v) for k, v in ((0, 0), (1, 10), (2, 20), (3, 10), (4, 0), (5, -10), (6, -20), (7, -10)) for d in (0.0, 0.88)], QUEUE)
     nudge(p, "head", (0, notch, 0))
     nudge(p, "head", (8 * pulse(t, 3.94, 7.6, rise=0.08, fall=0.1, period=QUEUE), 0, 0))
+    swap = curve(t, [(k + d, v) for k, v in ((0, -1), (1, 1), (2, -1), (3, 1), (4, -1), (5, 1), (6, -1), (7, 1)) for d in (0.0, 0.84)], QUEUE)
+    for side, s in SIDES:
+        up = 0.5 + 0.5 * s * swap
+        p[f"hand.{side}"] = blend((0.36, -0.72, 0.36), (0.80, -0.06, 0.60), up)
+        p[f"elbow.{side}"] = (1, -0.4, -0.4)
+        p[f"palm.{side}"] = -40.0 * up
+    nudge(p, "chest", (0, 0, -3 * swap))
 
 
 @queues("index", side=0.4)
@@ -855,14 +867,18 @@ def index_wait(p, t):
 
 @queues("min", side=0.8)
 def min_wait(p, t):
-    """Hands behind the back, reads whatever hangs on the wall."""
+    """Reads whatever hangs on the wall and follows it with a finger."""
     for side, _ in SIDES:
-        p[f"hand.{side}"] = (-0.14, -0.58, -0.58)
-        p[f"elbow.{side}"] = (1, 0.1, -0.8)
+        p[f"hand.{side}"] = (0.30, -0.84, 0.16)
+        p[f"elbow.{side}"] = (0.4, 0, -1)
     read = curve(t, [(0.4, 0), (1.0, 20), (2.2, 6), (2.5, 20), (3.7, 6), (4.6, -16), (6.8, -14), (7.6, 0)], QUEUE)
     closer = during(t, 0.8, 3.8, 0.5)
     nudge(p, "chest", (6 * closer, 0.3 * read, 0))
     nudge(p, "head", (-7 * closer, read, 4 * closer))
+    finger = during(t, 1.0, 4.0, 0.4)
+    raised(p, "left", (0.62 + 0.014 * read, 0.22, 0.70), finger, palm=-40.0)
+    glasses = during(t, 4.8, 6.8, 0.4)
+    raised(p, "right", (-0.06, 0.32, 0.84), glasses, palm=-20.0, elbow=(0.9, -0.8, 0), lift=0.08)
 
 
 @queues("orbit", side=0.2)
@@ -878,15 +894,21 @@ def orbit_wait(p, t):
 
 @queues("jin", side=0.5)
 def jin_wait(p, t):
-    """Hands behind the back, rocking on the heels; he has seen longer queues."""
+    """Hands folded, rocking on the heels; looks at the watch, no hurry."""
     rock = wave(t, 4.0)
     for side, _ in SIDES:
-        p[f"hand.{side}"] = (-0.14, -0.58, -0.58)
-        p[f"elbow.{side}"] = (1, 0.1, -0.8)
+        p[f"hand.{side}"] = (-0.24, -0.52, 0.68)
+        p[f"elbow.{side}"] = (1, -0.3, -0.5)
         p[f"pitch.{side}"] += 9 * max(rock, 0)
     nudge(p, "move", (0, 0.022 * max(rock, 0), 0.025 * rock))
     nudge(p, "chest", (-4 - 2 * rock, 0, 0))
     nudge(p, "head", (7 * pulse(t, 5.4, 5.9, rise=0.2, fall=0.3, period=QUEUE), 9 * wave(t, 8.0), 0))
+    k = during(t, 1.4, 4.6, 0.45)
+    raised(p, "left", (0.16, -0.06, 0.82), k, palm=30.0, elbow=(1, -0.4, -0.2), lift=0.1)
+    nudge(p, "head", (5 * k, 10 * k, 5 * k))
+    shrug = during(t, 4.7, 6.6, 0.4)
+    for side, _ in SIDES:
+        raised(p, side, (0.84, -0.20, 0.50), shrug, palm=70.0, elbow=(1, -0.6, -0.4), lift=0.0)
 
 
 @queues("muse", side=0.9)
@@ -904,7 +926,7 @@ def muse_wait(p, t):
 
 @queues("bolt", side=0.2)
 def bolt_wait(p, t):
-    """Stands like a lighthouse; the helmet sweeps once around."""
+    """Stands like a lighthouse; one hand over the lens, the helmet sweeps once around."""
     for side, _ in SIDES:
         p[f"hand.{side}"] = (0.16, -0.66, 0.24)
         p[f"elbow.{side}"] = (1, 0, -0.35)
@@ -912,6 +934,8 @@ def bolt_wait(p, t):
     sweep = curve(t, [(0.6, 0), (2.0, 32), (2.6, 32), (5.2, -32), (5.8, -32), (7.4, 0)], QUEUE)
     nudge(p, "chest", (-5, 0.3 * sweep, 0))
     nudge(p, "head", (0, sweep, 0))
+    k = during(t, 1.0, 6.6, 0.6)
+    raised(p, "left", (0.60, 0.30, 0.68), k, palm=-10.0, elbow=(1, -0.2, -0.2))
 
 
 @queues("patch", side=0.7)
