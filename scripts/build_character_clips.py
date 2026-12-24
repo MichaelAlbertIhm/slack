@@ -7,6 +7,7 @@ and character_clips/signatures.py (walks and idles of single characters).
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import math
 import struct
@@ -43,6 +44,7 @@ def moving(spec, t):
     return pose
 
 
+@functools.cache
 def bake(rig, name):
     """Sample a clip. Loops repeat their first frame at the end."""
     spec = CLIPS[name]
@@ -116,9 +118,14 @@ def build(rig):
 
     def store(rows, kind):
         flat = [x for row in rows for x in (row if isinstance(row, tuple) else (row,))]
-        views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": 4 * len(flat)})
-        blob.extend(struct.pack(f"<{len(flat)}f", *flat))
-        accessor = {"bufferView": len(views) - 1, "componentType": 5126, "count": len(rows), "type": kind}
+        start = len(blob)
+        accessor = {"bufferView": len(views), "componentType": 5126, "count": len(rows), "type": kind}
+        if kind == "VEC4":  # quaternions as normalized shorts: half the size, exact to 0.01 degrees
+            accessor |= {"componentType": 5122, "normalized": True}
+            blob.extend(struct.pack(f"<{len(flat)}h", *(round(32767 * x) for x in flat)))
+        else:
+            blob.extend(struct.pack(f"<{len(flat)}f", *flat))
+        views.append({"buffer": 0, "byteOffset": start, "byteLength": len(blob) - start})
         if kind == "SCALAR":
             accessor |= {"min": [struct.unpack("<f", struct.pack("<f", min(rows)))[0]],
                          "max": [struct.unpack("<f", struct.pack("<f", max(rows)))[0]]}
