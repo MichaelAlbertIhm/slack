@@ -1,0 +1,28 @@
+//! Animated 3D characters for the desktop workroom.
+//!
+//! GPUI draws images, not triangles. The room is therefore rendered once by the
+//! web engine (`apps/dorka-web/tests/world3d/bake-desktop.mjs`) into a picture
+//! and a depth map, and only the characters are drawn live, on the CPU, into one
+//! small image each. The depth map hides them behind walls and furniture. Models
+//! and clips follow `docs/CHARACTER-3D-CONTRACT.md` and look the same as on the web.
+mod animator;
+mod clips;
+mod face;
+mod model;
+mod raster;
+mod springs;
+mod stage;
+mod world;
+
+pub use clips::ClipSet;
+pub use model::Model;
+pub use raster::Sprite;
+pub use stage::{Library, Placement, Ring, Stage, Tile};
+pub use world::{World, project};
+
+/// The stage draws characters larger than the furniture, as the web does.
+pub const ACTOR_SCALE: f32 = 1.75;
+pub const NOMINAL_HEIGHT: f32 = 1.6;
+
+#[cfg(test)]
+mod tests;

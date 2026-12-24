@@ -10,6 +10,7 @@ serde_json.workspace = true
 anyhow.workspace = true
 workspace-gpui.workspace = true
 cowork-client = { path = "../../crates/cowork-client" }
+dorka-stage3d = { path = "../../crates/dorka-stage3d" }
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 unicode-segmentation = "1"

@@ -77,42 +77,19 @@ impl Desktop {
         cards.into_any_element()
     }
 
-    pub(super) fn scene(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let w = (f32::from(window.viewport_size().width) - 225.).max(1.);
-        let h = (f32::from(window.viewport_size().height) - 64.).max(1.);
-        let scale = (w / 1920.).min(h / 1120.) * self.world_zoom;
-        let left = (w - 1920. * scale) / 2.;
-        let top = 0.;
-        let room = self
-            .images
-            .get("office-world.png")
-            .cloned()
-            .map(ImageSource::from)
-            .unwrap_or_else(|| self.assets.join("office-world.png").into());
-        let mut stage = div()
-            .id("office-world")
-            .relative()
-            .w(px(w))
-            .h(px(h))
-            .overflow_hidden()
-            .bg(rgb(0x333d48))
-            .child(
-                img(room)
-                    .absolute()
-                    .left(px(left))
-                    .top(px(top))
-                    .w(px(1920. * scale))
-                    .h(px(1280. * scale)),
-            );
+    pub(super) fn scene(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let camera = self.camera(window);
+        let mut stage = self.world_stage(camera, window, cx);
         for zone in self.navigation.map["rooms"].as_array().unwrap() {
+            let Some(camera) = camera else { break };
             let id = text(zone, "id");
             let label = text(zone, "name");
-            let x = zone["label_px"][0].as_f64().unwrap() as f32 * scale + left;
-            let y = zone["label_px"][1].as_f64().unwrap() as f32 * scale + top;
+            let (x, z) = self.navigation.label_point(zone);
+            let (x, y) = camera.place(x, 1.6, z);
             let marker = div().absolute().left(px(x - 30.)).top(px(y - 34.));
             stage = stage.child(if self.disclosure == Disclosure::World {
                 marker.child(
-                    button(SharedString::from(format!("zone-{id}")), label)
+                    panel_button(button(SharedString::from(format!("zone-{id}")), label))
                         .px_2()
                         .py_1()
                         .text_size(px(11.))
@@ -145,15 +122,19 @@ impl Desktop {
             .as_ref()
             .map(|r| array(r, "members"))
             .unwrap_or_default();
-        let mut actors: Vec<_> = self.navigation.actors.iter().collect();
-        actors.sort_by(|a, b| {
-            self.navigation
-                .point(a)
-                .1
-                .total_cmp(&self.navigation.point(b).1)
-        });
+        let mut actors: Vec<_> = self
+            .navigation
+            .actors
+            .iter()
+            .filter_map(|actor| {
+                let (x, z) = self.navigation.ground(actor);
+                Some((actor, camera?, camera?.place(x, 0., z)))
+            })
+            .filter(|(_, c, (x, y))| *x > 0. && *x < c.width && *y > 0. && *y < c.height + 40.)
+            .collect();
+        actors.sort_by(|a, b| a.2.1.total_cmp(&b.2.1));
         let mut label_boxes: Vec<(f32, f32, f32)> = Vec::new();
-        for actor in actors {
+        for (actor, camera, (x, y)) in actors {
             let Some(member) = members.iter().find(|m| m["participant_id"] == actor.id) else {
                 continue;
             };
@@ -161,26 +142,17 @@ impl Desktop {
             let id = actor.id.clone();
             let s = status(&tasks, &id, &text(a, "role"), self.online);
             let moving = self.online && actor.cell != actor.next;
-            let (x, y) = self.navigation.point(actor);
-            let sprite_scale = scale * 1.05;
-            let sprite = self.character_image(
-                &text(a, "character_id"),
-                if moving { "walk" } else { s.clip },
-                self.online,
-            );
+            // The figure itself is part of the stage. This is where it can be clicked.
+            let (half, tall) = (0.75 * camera.scale, 2.6 * camera.scale);
             stage = stage.child(
                 div()
                     .id(SharedString::from(format!("walker-{id}")))
                     .absolute()
-                    .left(px(left + x * scale - 48. * sprite_scale))
-                    .top(px(top + y * scale - 104. * sprite_scale))
-                    .w(px(96. * sprite_scale))
-                    .h(px(112. * sprite_scale))
+                    .left(px(x - half))
+                    .top(px(y - tall))
+                    .w(px(half * 2.))
+                    .h(px(tall + 0.2 * camera.scale))
                     .cursor_pointer()
-                    .when(self.selected_agent == id, |s| {
-                        s.rounded_lg().bg(hsla(0.43, 0.5, 0.7, 0.18))
-                    })
-                    .child(img(sprite).size_full())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.selected_agent = id.clone();
                         cx.notify();
@@ -192,14 +164,18 @@ impl Desktop {
                 s.label.into()
             };
             let name: String = text(a, "name").chars().take(5).collect();
-            let badge = if moving {
+            // From afar the full text would cover the crew: only the colour tells the state.
+            let badge = if self.selected_agent != actor.id && self.world_zoom < 1.5 {
+                name
+            } else if moving {
                 format!("{name} · 이동 중 · {}", s.label)
             } else {
                 format!("{name} · {title}")
             };
             let width = (badge.chars().count() as f32 * 10.5 + 16.).min(240.);
-            let base_x = left + x * scale - width / 2.;
-            let base_y = top + y * scale - 108. * sprite_scale - 22.;
+            let w = camera.width;
+            let base_x = x - width / 2.;
+            let base_y = y - tall - 26.;
             let mut pos = (base_x.clamp(6., (w - width - 6.).max(6.)), base_y.max(58.));
             'position: for dy in [0., -26., -52., -78., -104., 26., 52.] {
                 for dx in [0., -width / 2., width / 2.] {
@@ -241,7 +217,12 @@ impl Desktop {
             .flex_col()
             .items_end()
             .gap_2()
-            .child(self.disclosure("world-tools", "작업실 도구", Disclosure::World, cx));
+            .child(panel_button(self.disclosure(
+                "world-tools",
+                "작업실 도구",
+                Disclosure::World,
+                cx,
+            )));
         if self.disclosure == Disclosure::World {
             tools = tools.child(
                 div()
@@ -260,7 +241,7 @@ impl Desktop {
                             .gap_2()
                             .child(button("world-zoom-out", "−").on_click(cx.listener(
                                 |this, _, _, cx| {
-                                    this.world_zoom = (this.world_zoom - 0.1).max(0.8);
+                                    this.zoom_world(0.8, None);
                                     cx.notify();
                                 },
                             )))
@@ -271,19 +252,19 @@ impl Desktop {
                                 )
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
-                                        this.world_zoom = 1.;
+                                        this.reset_world_camera();
                                         cx.notify();
                                     },
                                 )),
                             )
                             .child(button("world-zoom-in", "+").on_click(cx.listener(
                                 |this, _, _, cx| {
-                                    this.world_zoom = (this.world_zoom + 0.1).min(1.3);
+                                    this.zoom_world(1.25, None);
                                     cx.notify();
                                 },
                             ))),
                     )
-                    .child(caption("작업자를 선택한 뒤 구역 이름을 눌러 이동"))
+                    .child(caption("끌어서 둘러보고 휠로 확대합니다. 작업자를 선택한 뒤 구역 이름을 누르면 이동합니다."))
                     .child(
                         button(
                             "crew-overview",
@@ -311,7 +292,9 @@ impl Desktop {
                     ),
             );
         }
-        stage = stage.child(self.mission_hud(cx)).child(tools);
+        stage = stage
+            .child(self.mission_hud(cx).occlude())
+            .child(tools.occlude());
         if !members.iter().any(|m| m["kind"] == "agent")
             && (self.room.is_some() || array(&self.catalog, "rooms").is_empty())
         {

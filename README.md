@@ -33,6 +33,16 @@ python scripts/package_cowork.py --exe target/debug/cowork-desktop.exe
 .\dist\cowork-desktop\Run-Cowork.cmd
 ```
 
+The Windows executable can also be cross-built on Linux with `mingw-w64` and Rust's `x86_64-pc-windows-gnu` target:
+
+```sh
+rustup target add x86_64-pc-windows-gnu
+CARGO_NET_GIT_FETCH_WITH_CLI=true cargo build --locked --release --target x86_64-pc-windows-gnu -p cowork-desktop
+python3 scripts/package_cowork.py --exe target/x86_64-pc-windows-gnu/release/cowork-desktop.exe
+```
+
+This build compiles its shaders at start-up with `d3dcompiler_47.dll`, which is part of Windows 10 and later. It has been exercised under Wine only.
+
 Open Orca locally before connecting a conversation. The default database lives under `%LOCALAPPDATA%/CoworkDesktop/data`; `--data` selects another directory. `--python` selects a Python executable. Data, credentials, build output and research worktrees are excluded from version control.
 
 Configure the application's Desktop OAuth client once using the login screen or `DORKA_GOOGLE_CLIENT_FILE`. End users sign in with their own Google accounts; they do not create their own OAuth clients. See [Google login setup and limits](docs/GOOGLE-LOGIN.md). The legacy data path and executable name remain compatible; existing anonymous `desktop_owner` data is preserved without automatically assigning it to the first Google user.
@@ -57,7 +67,7 @@ the existing data directory and backs up SQLite before switching the managed rel
 ```powershell
 python -m pip install -r apps/cowork-desktop/host/tests/requirements.txt
 python -m pytest apps/cowork-desktop/host/tests -q
-cargo test --locked -p cowork-client
+cargo test --locked -p cowork-client -p dorka-stage3d
 cargo fmt --all --check
 ```
 

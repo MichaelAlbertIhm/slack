@@ -207,21 +207,26 @@ impl Desktop {
                     primary_button("worker-request", "작업 요청")
                         .on_click(cx.listener(|this, _, _, cx| this.begin_worker_request(cx))),
                 )
-                .child(self.disclosure("worker-settings", "작업자 설정", Disclosure::Worker, cx)),
+                .child(panel_button(self.disclosure(
+                    "worker-settings",
+                    "작업자 설정",
+                    Disclosure::Worker,
+                    cx,
+                ))),
         );
         if self.disclosure == Disclosure::Worker {
             let mut details = div().flex().flex_col().gap_2().child(
-                button("worker-profile", "프로필 · 스킬")
+                panel_button(button("worker-profile", "프로필 · 스킬"))
                     .on_click(cx.listener(|this, _, _, cx| this.open("edit", cx))),
             );
             if a["owner_id"] == self.auth["me"]["id"] {
                 details = details
                     .child(
-                        button("worker-connect", "계정 · 대화 연결")
+                        panel_button(button("worker-connect", "계정 · 대화 연결"))
                             .on_click(cx.listener(|this, _, _, cx| this.open_connections(cx))),
                     )
                     .child(
-                        button("worker-look", "캐릭터 변경")
+                        panel_button(button("worker-look", "캐릭터 변경"))
                             .on_click(cx.listener(|this, _, _, cx| this.open("appearance", cx))),
                     );
             }
@@ -229,7 +234,7 @@ impl Desktop {
                 ("worker-drain", "수신 중지", "drain"),
                 ("worker-ready", "수신 재개", "ready"),
             ] {
-                details = details.child(button(id, title).on_click(cx.listener(
+                details = details.child(panel_button(button(id, title)).on_click(cx.listener(
                     move |this, _, _, cx| {
                         this.request(
                             "POST",
@@ -246,7 +251,7 @@ impl Desktop {
                 )));
             }
             details = details.child(
-                button("worker-remove", "방에서 제외")
+                panel_button(button("worker-remove", "방에서 제외"))
                     .text_color(rgb(0xa33e36))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.request(

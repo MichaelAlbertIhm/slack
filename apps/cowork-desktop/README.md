@@ -23,19 +23,22 @@ Stopping collection after remote acceptance does not cancel execution in Orca. S
 
 The six-room office fills the workroom viewport with a continuous foreground floor.
 Development, research, review, meeting, lounge and operations rooms connect through
-two-cell doors and a corridor loop. The pre-rendered background and 385-cell navigation
-grid are generated together from original procedural Blender assets. Character movement
+two-cell doors and a corridor loop. The background is a picture of the 3D workroom in
+`apps/dorka-web`, stored with its depth in `assets/world3d`; the 385-cell navigation grid
+comes from the original procedural Blender assets. A character with a model in
+`assets/characters3d/<id>.glb` is drawn live in 3D by `crates/dorka-stage3d`; any other
+character stands in the same room as its 2D sprite. Furniture and walls hide both. Moving
+parts of the web room, such as its screens, stand still here. Character movement
 uses shortest-path routing, exclusive cell reservations and waiting/replanning; occupied
 cells cannot be swapped or crossed. A six-worker parking limit per room sends overflow
 to other free rooms. Clicking a room label moves the selected worker without submitting
-an LLM task. The view supports zoom and a separate worker-card overlay.
+an LLM task. Drag to pan and use the wheel to zoom; a worker-card overlay is separate.
 
 The 15 character choices use Sora v11 and v10 modular artwork (191 transparent frames).
 Movement, working, speaking, delivery, searching and waiting appear as status chips on
 actors and cards. Search/speaking require explicit provider events, never role-name
 guesses. Orca's coarse receipt interface only exposes sending/running/completion.
-Reduced motion freezes pose animation; navigation still advances. The scene uses low
-partitions rather than full 3D sprite occlusion. This is presentation movement, not a
+Reduced motion freezes pose animation; navigation still advances. This is presentation movement, not a
 remote service's execution location or a change to its task schedule.
 Appearance is owned by the profile owner and persists across workrooms and restarts.
 Closing the picker discards its draft. Older profiles default to Sora.
@@ -43,7 +46,7 @@ Closing the picker discards its draft. Older profiles default to Sora.
 Artwork is bundled in `assets/characters`, with the catalog in `assets/characters.json`.
 The optional `scripts/build_workroom_assets.py` exporter rebuilds from the local art lab;
 normal builds and installations do not require that lab, Blender or a browser.
-`scripts/build_office_world.py` rebuilds the room image and navigation map together.
+`scripts/build_office_world.py` rebuilds the navigation map and the earlier 2D room image.
 
 The visual test uses `--workroom-smoke` with `scripts/workroom_fixture_host.py` and a
 separate `workroom-fixture-*` data directory. It captures the real GPUI renderer and

@@ -9,6 +9,8 @@ Shared by the engine, the character models, the action clips and the 3D workroom
 - sRGB output, `NeutralToneMapping`, exposure 1, PCF soft shadows. The room supplies the lights.
 - The page CSP blocks `blob:` and `data:` fetches, so runtime GLBs cannot embed textures. See Materials.
 
+- The desktop app does not run three.js. `crates/dorka-stage3d` reads the same GLBs and clips, draws the characters on the CPU and hides them behind the baked room by its depth map (`assets/world3d`, see ASSETS.md).
+
 ## Space
 
 - 1 unit = 1 metre, Y up, right-handed. Floor at y = 0.

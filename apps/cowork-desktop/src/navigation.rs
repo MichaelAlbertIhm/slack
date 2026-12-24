@@ -3,6 +3,12 @@
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet, VecDeque};
 
+/// Metres per grid cell, `cell_world_size` in the map.
+const CELL: f32 = 1.6;
+/// Seconds to cross one cell.
+const STEP_SECONDS: f32 = 0.48;
+pub const WALK_SPEED: f32 = CELL / STEP_SECONDS;
+
 pub struct Actor {
     pub id: String,
     pub cell: usize,
@@ -228,7 +234,7 @@ impl Navigation {
     }
 
     pub fn tick(&mut self, seconds: f32) {
-        self.phase += (seconds.max(0.).min(0.2)) / 0.48;
+        self.phase += (seconds.max(0.).min(0.2)) / STEP_SECONDS;
         if self.phase < 1. {
             return;
         }
@@ -355,13 +361,41 @@ impl Navigation {
         }
     }
 
-    pub fn point(&self, a: &Actor) -> (f32, f32) {
-        let from = &self.map["points"][a.cell];
-        let to = &self.map["points"][a.next];
+    /// Metres on the floor, with the grid centre as the origin.
+    pub fn ground(&self, a: &Actor) -> (f32, f32) {
+        let (from, to) = (self.cell_centre(a.cell), self.cell_centre(a.next));
         let f = self.phase.min(1.);
+        (from.0 + (to.0 - from.0) * f, from.1 + (to.1 - from.1) * f)
+    }
+
+    /// Turn about the vertical axis of a walking actor; 0 faces the front of the deck.
+    pub fn heading(&self, a: &Actor) -> Option<f32> {
+        let (from, to) = (self.cell_centre(a.cell), self.cell_centre(a.next));
+        (a.cell != a.next).then(|| (to.0 - from.0).atan2(to.1 - from.1))
+    }
+
+    /// Above the rear wall of a room, for its name.
+    pub fn label_point(&self, room: &Value) -> (f32, f32) {
+        let columns = self.map["columns"].as_u64().unwrap() as usize;
+        let cells = room["cells"].as_array().unwrap();
+        let cells: Vec<_> = cells.iter().map(|v| v.as_u64().unwrap() as usize).collect();
+        let row = cells.iter().map(|c| c / columns).min().unwrap();
+        let left = cells.iter().map(|c| c % columns).min().unwrap();
+        let right = cells.iter().map(|c| c % columns).max().unwrap();
+        let (a, b) = (
+            self.cell_centre(row * columns + left),
+            self.cell_centre(row * columns + right),
+        );
+        ((a.0 + b.0) / 2., a.1 - CELL / 2.)
+    }
+
+    fn cell_centre(&self, cell: usize) -> (f32, f32) {
+        let columns = self.map["columns"].as_u64().unwrap() as usize;
+        let rows = self.map["rows"].as_u64().unwrap() as usize;
+        let from_centre = |v: usize, count: usize| (v as f32 - (count - 1) as f32 / 2.) * CELL;
         (
-            from[0].as_f64().unwrap() as f32 * (1. - f) + to[0].as_f64().unwrap() as f32 * f,
-            from[1].as_f64().unwrap() as f32 * (1. - f) + to[1].as_f64().unwrap() as f32 * f,
+            from_centre(cell % columns, columns),
+            from_centre(cell / columns, rows),
         )
     }
 

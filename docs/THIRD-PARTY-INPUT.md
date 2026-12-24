@@ -1,7 +1,7 @@
 # Native input source attribution
 
 `apps/cowork-desktop/src/editor.rs`, `field.rs` and `editor_buffer.rs` adapt the user's
-`MichaelAlbertIhm/gpui` repository, revision `c40eb146ea2797ecdfbace3d443c5c72e58dba27`,
+`MichaelAlbertIhm/gpui` repository, revision `5a08c7b328eebeafa0e5269f5145867dba043949`,
 from `crates/workspace-gpui/src/input.rs` and `text_edit.rs`.
 
 The upstream input adapter traces to GPUI 0.2.2 `examples/input.rs`, copyright

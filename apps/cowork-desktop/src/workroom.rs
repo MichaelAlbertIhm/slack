@@ -70,20 +70,25 @@ impl Desktop {
         }
     }
 
-    pub(super) fn character_image(&self, id: &str, clip: &str, animate: bool) -> ImageSource {
+    /// Name of the 2D picture for this moment in `self.images`, or a path below `self.assets`.
+    pub(super) fn character_key(&self, id: &str, clip: &str, animate: bool) -> String {
         if self.portraits.contains_key(id) {
             let pose = match clip {
                 "walk" if animate && !self.reduced_motion => 1 + self.frame % 2,
                 "work" | "inspect" => 3,
                 _ => 0,
             };
-            if let Some(tile) = self.images.get(&format!("gal/{id}/{pose}")) {
-                return tile.clone().into();
+            let key = format!("gal/{id}/{pose}");
+            if self.images.contains_key(&key) {
+                return key;
             }
         }
-        let path = self
-            .characters
-            .frame(id, clip, self.frame, animate && !self.reduced_motion);
+        self.characters
+            .frame(id, clip, self.frame, animate && !self.reduced_motion)
+    }
+
+    pub(super) fn character_image(&self, id: &str, clip: &str, animate: bool) -> ImageSource {
+        let path = self.character_key(id, clip, animate);
         self.images
             .get(&path)
             .cloned()
@@ -112,7 +117,9 @@ impl Desktop {
         let mut grid = div().flex().flex_wrap().gap_2();
         let mut entries: Vec<_> = self.characters.entries().iter().collect();
         entries.sort_by_key(|entry| {
-            characters::PORTRAITS.iter().position(|(slot, _)| entry["id"] == *slot)
+            characters::PORTRAITS
+                .iter()
+                .position(|(slot, _)| entry["id"] == *slot)
                 .unwrap_or(usize::MAX)
         });
         for character in entries {
@@ -172,7 +179,10 @@ impl Desktop {
         } else {
             self.character_image(&self.selected_character, &self.preview_clip, true)
         };
-        let kind = if self.portraits.contains_key(self.selected_character.as_str()) {
+        let kind = if self
+            .portraits
+            .contains_key(self.selected_character.as_str())
+        {
             "프로필 · 동작은 작업실 모습".to_owned()
         } else {
             text(self.characters.get(&self.selected_character), "kind")

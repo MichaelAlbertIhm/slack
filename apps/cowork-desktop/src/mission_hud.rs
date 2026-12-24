@@ -97,13 +97,13 @@ impl Desktop {
             .flex_col()
             .gap_2()
             .child(
-                button(
+                panel_button(button(
                     "mission-tray",
                     format!(
                         "임무 {active}   ·   확인 {alerts}   {}",
                         if self.chat.mission_open { "▴" } else { "▾" }
                     ),
-                )
+                ))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.chat.mission_open = !this.chat.mission_open;
                     cx.notify();
@@ -188,13 +188,15 @@ impl Desktop {
                         })),
                 );
             }
-            hud = hud.child(button("mission-chat", "대화 · 임무 전체 보기 →").on_click(
-                cx.listener(|this, _, _, cx| {
-                    this.selected_task.clear();
-                    this.view = "chat".into();
-                    cx.notify();
-                }),
-            ));
+            hud = hud.child(
+                panel_button(button("mission-chat", "대화 · 임무 전체 보기 →")).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        this.selected_task.clear();
+                        this.view = "chat".into();
+                        cx.notify();
+                    }),
+                ),
+            );
         }
         hud
     }

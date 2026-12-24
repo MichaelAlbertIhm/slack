@@ -1,0 +1,152 @@
+use super::*;
+use std::path::{Path, PathBuf};
+
+fn assets() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/cowork-desktop/assets")
+}
+fn library() -> Library {
+    let (library, problems) = Library::load(&assets().join("characters3d")).unwrap();
+    assert!(problems.is_empty(), "{problems:?}");
+    library
+}
+fn worker(clip: &'static str, x: f32, z: f32) -> Placement {
+    Placement {
+        id: "a".into(),
+        character: "sora".into(),
+        clip,
+        x,
+        z,
+        heading: 0.8,
+        speed: 0.,
+        ring: None,
+        sprite: None,
+    }
+}
+fn solid(tile: &Tile) -> usize {
+    tile.pixels.chunks_exact(4).filter(|p| p[3] == 255).count()
+}
+
+#[test]
+fn every_clip_draws_a_complete_moving_body() {
+    let clips: Vec<String> = library().clips.names().map(str::to_owned).collect();
+    for name in [
+        "idle", "walk", "work", "talk", "inspect", "success", "blocked", "wait", "deliver",
+        "offline",
+    ] {
+        assert!(clips.iter().any(|c| c == name), "missing {name}");
+    }
+    for clip in [
+        "idle", "work", "talk", "inspect", "success", "blocked", "deliver",
+    ] {
+        let mut stage = Stage::new(World::empty(), library());
+        stage.frame(0., &[worker("idle", 0., 0.)], 40., false);
+        let mut frames = vec![];
+        for _ in 0..24 {
+            let tile = stage
+                .frame(1. / 24., &[worker(clip, 0., 0.)], 40., false)
+                .remove(0);
+            assert!(
+                tile.three_d && solid(&tile) > 1500,
+                "{clip}: {}",
+                solid(&tile)
+            );
+            frames.push(tile.pixels);
+        }
+        frames.dedup();
+        assert!(frames.len() > 10, "{clip} does not move");
+    }
+}
+
+#[test]
+fn reduced_motion_holds_one_pose() {
+    let mut stage = Stage::new(World::empty(), library());
+    let first = stage
+        .frame(0.1, &[worker("work", 0., 0.)], 30., true)
+        .remove(0);
+    let later = stage
+        .frame(0.7, &[worker("work", 0., 0.)], 30., true)
+        .remove(0);
+    assert_eq!(first.pixels, later.pixels);
+}
+
+#[test]
+fn walls_hide_workers_behind_them_but_not_in_front() {
+    let world = || World::load(&assets().join("world3d")).unwrap();
+    let mut open = Stage::new(World::empty(), library());
+    let mut room = Stage::new(world(), library());
+    let mut share = |x, z| {
+        let at = [worker("idle", x, z)];
+        let whole = solid(&open.frame(0., &at, 40., true)[0]);
+        solid(&room.frame(0., &at, 40., true)[0]) as f32 / whole as f32
+    };
+    // The corridor is open floor. Cell (5, 1) lies behind the tall rear wall of the first room.
+    let open_floor = share(0., -0.8);
+    let behind = share((5. - 15.5) * 1.6, (1. - 11.5) * 1.6);
+    assert!(open_floor > 0.98, "{open_floor}");
+    assert!(behind < 0.5, "{behind}");
+}
+
+#[test]
+fn a_worker_without_a_model_shows_its_picture() {
+    let mut stage = Stage::new(World::empty(), library());
+    let mut p = worker("idle", 1., 2.);
+    p.character = "nobody".into();
+    assert!(
+        stage
+            .frame(0., std::slice::from_ref(&p), 40., false)
+            .is_empty()
+    );
+    p.sprite = Some(Sprite {
+        width: 2,
+        height: 4,
+        pixels: [10u8, 20, 30, 255].repeat(8).into(),
+        foot: (1., 4.),
+        pixels_per_metre: 2.,
+    });
+    let tile = stage.frame(0., &[p], 40., false).remove(0);
+    assert!(!tile.three_d);
+    // 1 x 2 metres at 40 pixels per metre.
+    let count = tile
+        .pixels
+        .chunks_exact(4)
+        .filter(|p| p == &[10, 20, 30, 255])
+        .count();
+    assert!((3000..3400).contains(&count), "{count}");
+}
+
+#[test]
+fn feet_stay_at_the_placed_point() {
+    let world = World::empty();
+    let (x, y) = world.place([3.2, 0., -4.]);
+    let mut stage = Stage::new(world, library());
+    let tile = stage
+        .frame(0., &[worker("idle", 3.2, -4.)], 40., true)
+        .remove(0);
+    let (x, y) = (x * 40. - tile.left as f32, y * 40. - tile.top as f32);
+    assert!(
+        x > 0. && x < tile.width as f32 && y > tile.height as f32 * 0.5 && y < tile.height as f32
+    );
+}
+
+#[test]
+fn a_broken_rig_names_every_problem() {
+    let bytes = std::fs::read(assets().join("characters3d/clips.glb")).unwrap();
+    // The clip file has the skeleton but nothing to draw.
+    assert!(
+        Model::from_glb(&bytes)
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("no triangle meshes")
+    );
+    let text = String::from_utf8_lossy(&bytes).contains("leftHand");
+    assert!(text);
+    let mut renamed = bytes.clone();
+    let at = bytes
+        .windows(10)
+        .position(|w| w == b"\"leftHand\"")
+        .unwrap();
+    renamed[at + 1] = b'X';
+    let problem = Model::from_glb(&renamed).err().unwrap().to_string();
+    assert!(problem.contains("missing joint leftHand"), "{problem}");
+}

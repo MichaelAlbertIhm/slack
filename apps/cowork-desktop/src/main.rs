@@ -32,6 +32,7 @@ mod theme;
 mod ui;
 mod worker_status;
 mod workroom;
+mod world3d;
 mod world_view;
 use characters::Characters;
 use ui::{Disclosure, primary_button, quiet_button};
@@ -59,6 +60,10 @@ fn button(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Stateful<
                 .border_color(rgb(theme::current().border))
         })
         .hover(|s| s.bg(rgb(theme::current().hover)))
+}
+/// A button that stays readable on the dark panels over the workroom.
+fn panel_button(button: Stateful<Div>) -> Stateful<Div> {
+    button.bg(rgb(0xf5f8f6))
 }
 fn button_base(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Stateful<Div> {
     div()
@@ -256,6 +261,7 @@ struct Desktop {
     navigation: navigation::Navigation,
     last_navigation: Instant,
     world_zoom: f32,
+    world3d: world3d::Workroom3d,
     document: Option<String>,
     tx: mpsc::SyncSender<Command>,
     rx: mpsc::Receiver<Update>,
@@ -387,16 +393,20 @@ impl Desktop {
                                 pixel.0.swap(0, 2);
                             }
                             if file.path() == assets.join("gal-world.png") {
-                                for (key,tile) in characters::world_tiles(&pixels) {
-                                    images.insert(key,Arc::new(RenderImage::new(vec![image::Frame::new(tile)])));
+                                for (key, tile) in characters::world_tiles(&pixels) {
+                                    images.insert(
+                                        key,
+                                        Arc::new(RenderImage::new(vec![image::Frame::new(tile)])),
+                                    );
                                 }
                                 continue;
                             }
                             if file.path() == assets.join("gal-portraits.png") {
                                 for (id, tile) in characters::split_portraits(&pixels) {
-                                    portraits.insert(id, Arc::new(RenderImage::new(vec![
-                                        image::Frame::new(tile),
-                                    ])));
+                                    portraits.insert(
+                                        id,
+                                        Arc::new(RenderImage::new(vec![image::Frame::new(tile)])),
+                                    );
                                 }
                                 continue;
                             }
@@ -417,6 +427,7 @@ impl Desktop {
             navigation: navigation::Navigation::new(),
             last_navigation: Instant::now(),
             world_zoom: 1.0,
+            world3d: Default::default(),
             collaboration_smoke: std::env::args().any(|a| a == "--collaboration-smoke"),
             workroom_smoke: std::env::args().any(|a| a == "--workroom-smoke"),
             characters,
@@ -1013,13 +1024,9 @@ impl Desktop {
             })
             .collect();
         self.navigation.sync(&self.room_id(), &requests);
-        let elapsed = self.last_navigation.elapsed().as_secs_f32();
-        self.last_navigation = Instant::now();
-        if self.online && self.auth["authenticated"] == true {
-            self.navigation.tick(elapsed);
-            if self.view == "scene" {
-                cx.notify();
-            }
+        self.advance_navigation();
+        if self.online && self.auth["authenticated"] == true && self.view == "scene" {
+            cx.notify();
         }
         let active = self
             .tasks()
@@ -1066,7 +1073,7 @@ impl Desktop {
             let report = json!({"online":self.online,"authenticated":self.auth["authenticated"],"view":self.view,"modal":self.modal,"rooms":array(&self.catalog,"rooms").len(),
                 "agents":array(&self.catalog,"agents").len(),"tasks":self.tasks(),"orca_sessions":self.session_rows.len(),
                 "ui_style":theme::style().name(),"trace":self.trace,"smoke_stage":self.smoke_stage,"notice":self.notice,"native_frames":self.feed.read(cx).paints,"captured_stages":self.captured,
-                "characters":self.characters.evidence(),"selected_character":self.selected_character,"navigation":self.navigation.evidence()});
+                "characters":self.characters.evidence(),"selected_character":self.selected_character,"navigation":self.navigation.evidence(),"world3d":self.world3d.evidence()});
             if let Ok(s) = serde_json::to_string_pretty(&report) {
                 let _ = std::fs::write(path, s);
             }
@@ -1852,6 +1859,7 @@ fn main() {
             },
             |window, cx| {
                 let entity = cx.new(|cx| Desktop::new(client, assets, smoke, evidence, cx));
+                entity.update(cx, |this, cx| this.start_workroom3d(cx));
                 let weak = entity.downgrade();
                 window.on_window_should_close(cx, move |_, cx| {
                     weak.update(cx, |this, cx| {

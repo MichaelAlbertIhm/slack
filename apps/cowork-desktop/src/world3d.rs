@@ -1,0 +1,520 @@
+//! The 3D workroom: loads the baked room, runs the character stage off the UI
+//! thread and keeps the camera. `world_view.rs` lays the result out.
+use super::*;
+use dorka_stage3d::{Library, Placement, Ring, Sprite, Stage, Tile, World};
+use std::{cell::Cell, collections::HashSet, path::Path, rc::Rc};
+
+const FRAME: Duration = Duration::from_millis(33);
+/// Another window has the focus: keep moving, but leave the processor alone.
+const BACKGROUND_FRAME: Duration = Duration::from_millis(66);
+/// The rooms and corridors with their walls, in metres. Zoom 1 fits this in the window.
+const ROOMS: ([f32; 2], f32) = ([22.4, 16.], 3.3);
+pub const ZOOM: (f32, f32) = (0.8, 4.);
+
+/// A loaded picture with smaller copies, because GPUI has no mipmaps.
+struct Picture(Vec<Arc<RenderImage>>);
+impl Picture {
+    fn load(path: &Path, levels: usize) -> anyhow::Result<Self> {
+        let mut image = image::open(path)?.to_rgba8();
+        for p in image.pixels_mut() {
+            p.0.swap(0, 2);
+        }
+        let mut out = vec![];
+        for level in 0..levels {
+            if level > 0 {
+                let (w, h) = image.dimensions();
+                image = image::imageops::thumbnail(&image, w / 2, h / 2);
+            }
+            out.push(image.clone());
+        }
+        Ok(Self(out.into_iter().map(render_image).collect()))
+    }
+    /// The smallest copy that is still sharp at this many device pixels across.
+    fn at(&self, width: f32) -> Arc<RenderImage> {
+        let wide = |i: &&Arc<RenderImage>| i32::from(i.size(0).width) as f32 >= width * 0.9;
+        self.0.iter().rev().find(wide).unwrap_or(&self.0[0]).clone()
+    }
+}
+fn render_image(image: image::RgbaImage) -> Arc<RenderImage> {
+    Arc::new(RenderImage::new(vec![image::Frame::new(image)]))
+}
+
+struct Loaded {
+    deck: Picture,
+    space: Arc<RenderImage>,
+    /// Metres across and down the deck picture.
+    size: (f32, f32),
+    /// Middle of the rooms, in metres from the top left of the picture.
+    middle: (f32, f32),
+    /// Metres across and down the rooms.
+    rooms: (f32, f32),
+    corner: (f32, f32),
+    stage: Arc<Mutex<Stage>>,
+    /// Characters that have a 3D model.
+    modelled: HashSet<String>,
+    problems: Vec<String>,
+}
+fn load(assets: &Path) -> anyhow::Result<Loaded> {
+    let folder = assets.join("world3d");
+    let world = World::load(&folder)?;
+    let (library, problems) = Library::load(&assets.join("characters3d"))?;
+    let ([x, z], wall) = ROOMS;
+    let corners = [[-x, wall, -z], [x, 0., z], [-x, 0., z], [x, 0., -z]].map(|p| world.place(p));
+    let (top, bottom) = (corners[0].1, corners[1].1);
+    let (left, right) = (corners[2].0, corners[3].0);
+    let deck = Picture::load(&folder.join("deck.png"), 3)?;
+    let space = Picture::load(&folder.join("space.png"), 1)?.at(0.);
+    Ok(Loaded {
+        deck,
+        space,
+        size: world.size(),
+        middle: ((left + right) / 2., (top + bottom) / 2.),
+        rooms: (right - left, bottom - top),
+        corner: (world.left, world.top),
+        modelled: library.characters().map(str::to_owned).collect(),
+        stage: Arc::new(Mutex::new(Stage::new(world, library))),
+        problems,
+    })
+}
+
+/// One character image on screen, in metres from the top left of the deck picture.
+struct Shown {
+    left: f32,
+    top: f32,
+    width: f32,
+    height: f32,
+    image: Arc<RenderImage>,
+}
+#[derive(Default)]
+pub struct Workroom3d {
+    loaded: Option<Loaded>,
+    error: Option<String>,
+    tiles: Vec<Shown>,
+    /// Images already replaced. They must be freed from the GPU by the window.
+    stale: Vec<Arc<RenderImage>>,
+    sprites: HashMap<String, Sprite>,
+    last: Option<Instant>,
+    /// What the present images show, to skip drawing when nothing moves.
+    drawn: Option<(Vec<Placement>, f32)>,
+    /// Device pixels per metre on screen.
+    density: f32,
+    /// Shift of the camera from the middle of the rooms, in metres.
+    pan: (f32, f32),
+    drag: Option<Point<Pixels>>,
+    bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    frames: usize,
+    three_d: usize,
+    slowest_ms: f32,
+}
+
+/// Where the camera puts the room for one layout of the window.
+#[derive(Clone, Copy)]
+pub struct Camera {
+    pub width: f32,
+    pub height: f32,
+    /// Window pixels per metre.
+    pub scale: f32,
+    left: f32,
+    top: f32,
+    corner: (f32, f32),
+}
+impl Camera {
+    /// Window pixels for a point in the room, in metres.
+    pub fn place(&self, x: f32, y: f32, z: f32) -> (f32, f32) {
+        let [right, up, _] = dorka_stage3d::project([x, y, z]);
+        (
+            self.left + (right - self.corner.0) * self.scale,
+            self.top + (self.corner.1 - up) * self.scale,
+        )
+    }
+}
+
+impl Desktop {
+    /// Loads the room in the background, then draws the cast for as long as the app runs.
+    pub(super) fn start_workroom3d(&self, cx: &mut Context<Self>) {
+        let assets = self.assets.clone();
+        cx.spawn(async move |this, cx| {
+            let loaded = cx
+                .background_executor()
+                .spawn(async move { load(&assets) })
+                .await;
+            let ready = loaded.is_ok();
+            let shown = this.update(cx, |this, cx| {
+                match loaded {
+                    Ok(loaded) => this.world3d.loaded = Some(loaded),
+                    Err(error) => this.world3d.error = Some(format!("{error:#}")),
+                }
+                cx.notify();
+            });
+            if shown.is_err() || !ready {
+                return;
+            }
+            loop {
+                let begun = Instant::now();
+                let Ok(job) = this.update(cx, |this, cx| this.next_frame(cx)) else {
+                    return;
+                };
+                if let Some((stage, seconds, cast, density, still)) = job {
+                    let (tiles, cast) = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let mut stage = stage.lock().unwrap_or_else(|e| e.into_inner());
+                            (stage.frame(seconds, &cast, density, still), cast)
+                        })
+                        .await;
+                    let spent = begun.elapsed();
+                    let applied = this.update(cx, |this, cx| {
+                        this.world3d.show(tiles, cast, density, spent);
+                        cx.notify();
+                    });
+                    if applied.is_err() {
+                        return;
+                    }
+                }
+                let Ok(frame) = cx.update(|cx| {
+                    if cx.active_window().is_some() {
+                        FRAME
+                    } else {
+                        BACKGROUND_FRAME
+                    }
+                }) else {
+                    return;
+                };
+                let pause = frame
+                    .saturating_sub(begun.elapsed())
+                    .max(Duration::from_millis(4));
+                cx.background_executor().timer(pause).await;
+            }
+        })
+        .detach();
+    }
+
+    /// Moves the workers along the shared clock. Safe to call at any rate.
+    pub(super) fn advance_navigation(&mut self) {
+        let elapsed = self.last_navigation.elapsed().as_secs_f32();
+        self.last_navigation = Instant::now();
+        if self.online && self.auth["authenticated"] == true {
+            self.navigation.tick(elapsed);
+        }
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn next_frame(
+        &mut self,
+        _: &mut Context<Self>,
+    ) -> Option<(Arc<Mutex<Stage>>, f32, Vec<Placement>, f32, bool)> {
+        if self.view != "scene" || self.world3d.density <= 0. {
+            self.world3d.last = None;
+            return None;
+        }
+        self.advance_navigation();
+        let cast = self.placements();
+        let world = &mut self.world3d;
+        let still = self.reduced_motion || !self.online;
+        let density = world.density;
+        if still
+            && world
+                .drawn
+                .as_ref()
+                .is_some_and(|(old, scale)| *old == cast && *scale == density)
+        {
+            world.last = None;
+            return None;
+        }
+        let seconds = world
+            .last
+            .map_or(0., |t| t.elapsed().as_secs_f32().min(0.1));
+        world.last = Some(Instant::now());
+        let stage = world.loaded.as_ref()?.stage.clone();
+        Some((stage, seconds, cast, density, still))
+    }
+
+    fn placements(&mut self) -> Vec<Placement> {
+        let tasks = self.tasks();
+        let members = self
+            .room
+            .as_ref()
+            .map(|r| array(r, "members"))
+            .unwrap_or_default();
+        let mut cast = vec![];
+        for member in &members {
+            let profile = &member["profile"];
+            let id = text(member, "participant_id");
+            let Some(actor) = self.navigation.actors.iter().find(|a| a.id == id) else {
+                continue;
+            };
+            let state = worker_status::status(&tasks, &id, &text(profile, "role"), self.online);
+            let (x, z) = self.navigation.ground(actor);
+            let heading = self.navigation.heading(actor).filter(|_| self.online);
+            let character = text(profile, "character_id");
+            let ring = if self.selected_agent == id {
+                Some(Ring::Selected)
+            } else if state.clip == "blocked" {
+                Some(Ring::Alert)
+            } else if state.clip == "work" && heading.is_none() {
+                Some(Ring::Work)
+            } else {
+                None
+            };
+            let modelled = |l: &Loaded| l.modelled.contains(&character);
+            let modelled = self.world3d.loaded.as_ref().is_some_and(modelled);
+            let sprite = if modelled {
+                None
+            } else {
+                let clip = if heading.is_some() {
+                    "walk"
+                } else {
+                    state.clip
+                };
+                self.sprite(&character, clip)
+            };
+            cast.push(Placement {
+                id,
+                character,
+                clip: state.motion,
+                x,
+                z,
+                // Workers turn to the viewer when they stop.
+                heading: heading.unwrap_or(std::f32::consts::FRAC_PI_4),
+                speed: if heading.is_some() {
+                    navigation::WALK_SPEED
+                } else {
+                    0.
+                },
+                ring,
+                sprite,
+            });
+        }
+        cast
+    }
+
+    /// The 2D picture that stands in for a character without a 3D model.
+    fn sprite(&mut self, id: &str, clip: &str) -> Option<Sprite> {
+        let key = self.character_key(id, clip, self.online);
+        if let Some(sprite) = self.world3d.sprites.get(&key) {
+            return Some(sprite.clone());
+        }
+        let image = self.images.get(&key)?;
+        let size = image.size(0);
+        let sprite = Sprite {
+            width: i32::from(size.width) as usize,
+            height: i32::from(size.height) as usize,
+            pixels: image.as_bytes(0)?.into(),
+            // The floor anchor of every frame, see docs/ASSETS.md.
+            foot: (48., 104.),
+            pixels_per_metre: 34.,
+        };
+        self.world3d.sprites.insert(key, sprite.clone());
+        Some(sprite)
+    }
+
+    /// Fits the room to the space it was given in the last layout.
+    pub(super) fn camera(&mut self, window: &Window) -> Option<Camera> {
+        let zoom = self.world_zoom;
+        let world = &mut self.world3d;
+        let loaded = world.loaded.as_ref()?;
+        let (width, height) = match world.bounds.get() {
+            Some(b) => (f32::from(b.size.width), f32::from(b.size.height)),
+            None => {
+                let size = window.viewport_size();
+                (
+                    (f32::from(size.width) - 248.).max(1.),
+                    (f32::from(size.height) - 52.).max(1.),
+                )
+            }
+        };
+        let scale = (width / loaded.rooms.0).min(height / loaded.rooms.1) * zoom;
+        // Keep some of the rooms in view.
+        let limit = |pan: f32, rooms: f32, view: f32| {
+            let most = ((rooms - view / scale) / 2.).max(0.) + 2.;
+            pan.clamp(-most, most)
+        };
+        world.pan = (
+            limit(world.pan.0, loaded.rooms.0, width),
+            limit(world.pan.1, loaded.rooms.1, height),
+        );
+        let device = window.scale_factor();
+        world.density = scale * device;
+        let snap = |v: f32| (v * device).round() / device;
+        Some(Camera {
+            width,
+            height,
+            scale,
+            left: snap(width / 2. - (loaded.middle.0 + world.pan.0) * scale),
+            top: snap(height / 2. - (loaded.middle.1 + world.pan.1) * scale),
+            corner: loaded.corner,
+        })
+    }
+
+    /// Changes the zoom and keeps the point under `at` in place, in window pixels.
+    pub(super) fn zoom_world(&mut self, factor: f32, at: Option<Point<Pixels>>) {
+        let old = self.world_zoom;
+        self.world_zoom = (old * factor).clamp(ZOOM.0, ZOOM.1);
+        let world = &mut self.world3d;
+        if let (Some(at), Some(bounds), Some(loaded)) = (at, world.bounds.get(), &world.loaded) {
+            let size = bounds.size;
+            let fit = (f32::from(size.width) / loaded.rooms.0)
+                .min(f32::from(size.height) / loaded.rooms.1);
+            let from = at - bounds.center();
+            let shift = 1. / (fit * old) - 1. / (fit * self.world_zoom);
+            world.pan.0 += f32::from(from.x) * shift;
+            world.pan.1 += f32::from(from.y) * shift;
+        }
+    }
+    pub(super) fn reset_world_camera(&mut self) {
+        self.world_zoom = 1.;
+        self.world3d.pan = (0., 0.);
+    }
+
+    /// Everything drawn in 3D: space, the deck and the workers, with drag and wheel control.
+    pub(super) fn world_stage(
+        &mut self,
+        camera: Option<Camera>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        for old in std::mem::take(&mut self.world3d.stale) {
+            let _ = window.drop_image(old);
+        }
+        let known = self.world3d.bounds.clone();
+        let view = cx.entity().downgrade();
+        let measure = canvas(
+            move |bounds, window, _| {
+                if known
+                    .replace(Some(bounds))
+                    .is_none_or(|old| old.size != bounds.size)
+                {
+                    window.on_next_frame(move |_, cx| {
+                        let _ = view.update(cx, |_, cx| cx.notify());
+                    });
+                }
+            },
+            |_, _, _, _| {},
+        );
+        let stage = div()
+            .id("office-world")
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .overflow_hidden()
+            .bg(rgb(0x0a1226))
+            .child(measure.absolute().size_full());
+        let world = &self.world3d;
+        let (Some(loaded), Some(camera)) = (&world.loaded, camera) else {
+            let message = match &world.error {
+                Some(error) => format!(
+                    "3D 작업실 파일을 읽지 못했습니다. 앱 폴더의 assets를 확인하세요. ({error})"
+                ),
+                None => "작업실을 준비하는 중…".into(),
+            };
+            return stage.child(
+                div()
+                    .absolute()
+                    .size_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(rgb(0xd0e9e2))
+                    .child(message),
+            );
+        };
+        let place = |image: Arc<RenderImage>, left: f32, top: f32, width: f32, height: f32| {
+            img(ImageSource::from(image))
+                .absolute()
+                .left(px(left))
+                .top(px(top))
+                .w(px(width))
+                .h(px(height))
+        };
+        let (deck_w, deck_h) = (loaded.size.0 * camera.scale, loaded.size.1 * camera.scale);
+        // Space covers the window; the pictures are 8:5.
+        let cover = camera.width.max(camera.height * 1.6);
+        let mut stage = stage
+            .cursor(if world.drag.is_some() {
+                CursorStyle::ClosedHand
+            } else {
+                CursorStyle::OpenHand
+            })
+            .child(place(loaded.space.clone(), 0., 0., cover, cover / 1.6))
+            .child(place(
+                loaded.deck.at(deck_w * window.scale_factor()),
+                camera.left,
+                camera.top,
+                deck_w,
+                deck_h,
+            ));
+        for tile in &world.tiles {
+            stage = stage.child(place(
+                tile.image.clone(),
+                camera.left + tile.left * camera.scale,
+                camera.top + tile.top * camera.scale,
+                tile.width * camera.scale,
+                tile.height * camera.scale,
+            ));
+        }
+        let scale = camera.scale;
+        stage
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, _, _| {
+                    this.world3d.drag = Some(event.position);
+                }),
+            )
+            .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
+                let Some(from) = this.world3d.drag else {
+                    return;
+                };
+                if event.pressed_button != Some(MouseButton::Left) {
+                    this.world3d.drag = None;
+                    return;
+                }
+                let moved = event.position - from;
+                this.world3d.drag = Some(event.position);
+                this.world3d.pan.0 -= f32::from(moved.x) / scale;
+                this.world3d.pan.1 -= f32::from(moved.y) / scale;
+                cx.notify();
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.world3d.drag = None;
+                    cx.notify();
+                }),
+            )
+            .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, _, cx| {
+                let lines = f32::from(event.delta.pixel_delta(px(40.)).y) / 40.;
+                this.zoom_world((lines.clamp(-4., 4.) * 0.06).exp(), Some(event.position));
+                cx.notify();
+            }))
+    }
+}
+
+impl Workroom3d {
+    fn show(&mut self, tiles: Vec<Tile>, cast: Vec<Placement>, density: f32, spent: Duration) {
+        self.three_d = tiles.iter().filter(|t| t.three_d).count();
+        let fresh = tiles
+            .into_iter()
+            .filter_map(|t| {
+                let image = image::RgbaImage::from_raw(t.width as u32, t.height as u32, t.pixels)?;
+                Some(Shown {
+                    left: t.left as f32 / density,
+                    top: t.top as f32 / density,
+                    width: t.width as f32 / density,
+                    height: t.height as f32 / density,
+                    image: render_image(image),
+                })
+            })
+            .collect();
+        let old = std::mem::replace(&mut self.tiles, fresh);
+        self.stale.extend(old.into_iter().map(|t| t.image));
+        self.drawn = Some((cast, density));
+        self.frames += 1;
+        self.slowest_ms = self.slowest_ms.max(spent.as_secs_f32() * 1000.);
+    }
+    pub fn evidence(&self) -> Value {
+        json!({"ready":self.loaded.is_some(),"error":self.error,"frames":self.frames,"workers":self.tiles.len(),
+            "workers_3d":self.three_d,"slowest_frame_ms":self.slowest_ms,
+            "problems":self.loaded.as_ref().map(|l|l.problems.clone())})
+    }
+}

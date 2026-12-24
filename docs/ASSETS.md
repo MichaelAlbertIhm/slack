@@ -7,3 +7,5 @@ The spacecraft background is a rendering of original procedural Blender meshes a
 `apps/cowork-desktop/assets/provenance.json` records source snapshot hashes and clip mapping. The optional `scripts/prepare_cowork.py` importer accepts explicit source paths and does not modify its inputs. The checked-in assets are sufficient for building; the original research directories are not required.
 
 The 3D workroom in `apps/dorka-web/src/world3d/room` is original procedural geometry and shader code written for this project. It uses the MIT-licensed three.js library and no third-party models or textures.
+
+`apps/cowork-desktop/assets/world3d` is that 3D workroom rendered once for the desktop app: the picture (`deck.png`), its depth (`depth.png`, 16 bits in red and green), the backdrop (`space.png`) and the camera (`world.json`). Rebuild it after a change to the room by running `node tests/world3d/bake-desktop.mjs` in `apps/dorka-web`, with Playwright available to Node.
