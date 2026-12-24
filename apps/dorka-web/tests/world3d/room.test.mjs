@@ -263,3 +263,8 @@ test('someone stuck turns the lights of that room red until it is solved',()=>{
   room.effects.ring('a','work',cellToWorld(seats[4].cell));for(let i=0;i<60;i++)room.update(.05);assert.ok(alarm().every(v=>v<.01));room.dispose();
  }
 });
+test('the world below follows the time of day',()=>{
+ const at=hour=>{const room=createWorkroom({hour}),{uNight,uDusk}=room.group.getObjectByName('backdrop').material.uniforms,seen=[uNight.value,uDusk.value];room.dispose();return seen;};
+ assert.deepEqual(at(12),[0,0]);assert.deepEqual(at(0),[1,0]);assert.deepEqual(at(23.9),[1,0]);
+ for(const h of [6.5,18.2]){const [night,dusk]=at(h);assert.ok(night>.2&&night<.8&&dusk===1);}
+});

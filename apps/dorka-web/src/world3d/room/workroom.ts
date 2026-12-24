@@ -10,7 +10,9 @@ import {Effects} from './effects.ts';
 import {createLife} from './life.ts';
 import {CameraRig} from './camera.ts';
 
-export type WorkroomOptions={quality?:'high'|'low';reducedMotion?:boolean};
+export type WorkroomOptions={quality?:'high'|'low';reducedMotion?:boolean;
+  /** Hour of the day, 0 to 24, for the world below. Left out, it follows the viewer's clock. */
+  hour?:number};
 export type Workroom={
   group:THREE.Group;rig:CameraRig;camera:THREE.OrthographicCamera;effects:Effects;
   /** 0 is a quiet room, 1 is a room with people working in it. */
@@ -26,7 +28,7 @@ const roomAt=(column:number,row:number)=>roomRects.find(({rect:[l,t,r,b]})=>colu
 const roomUnder=(at:{x:number;z:number})=>roomRects.findIndex(({rect:[l,t,r,b]})=>{const a=gridToWorld(l,t),z=gridToWorld(r,b);return at.x>=a.x&&at.x<=z.x&&at.z>=a.z&&at.z<=z.z;});
 
 /** The whole environment: deck, six rooms, lights, backdrop, camera and effects. No files are fetched. */
-export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOptions={}):Workroom{
+export function createWorkroom({quality='high',reducedMotion=false,hour}:WorkroomOptions={}):Workroom{
   const rooms=roomRects.length,uniforms=roomUniforms(rooms);
   const materials:Materials={...solidMaterials(uniforms,rooms),glow:glowMaterial(uniforms,rooms),screen:screenMaterial(uniforms,rooms),
     light:poolMaterial(uniforms,rooms,'light'),shadow:poolMaterial(uniforms,rooms,'shadow')};
@@ -105,6 +107,13 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
   const alarm=uniforms.uAlarm.value,stuck=new Array<number>(rooms).fill(0);
   let calm=reducedMotion,steam=0;
   const galley=gridToWorld(15.5,15.5);
+  const clock=()=>{
+    const now=new Date(),h=hour??now.getHours()+now.getMinutes()/60,{smoothstep}=THREE.MathUtils;
+    uniforms.uNight.value=1-smoothstep(h,5.5,7.5)*(1-smoothstep(h,17,19.5));
+    uniforms.uDusk.value=Math.max(0,1-Math.abs(h-6.5)/1.5,1-Math.abs(h-18.2)/1.7);
+  };
+  clock();
+  let minute=0;
   const pose=()=>{
     for(const {node,part,room} of moving)part.pose(node,uniforms.uTime.value,calm?0:level[room]??0);
   };
@@ -119,6 +128,7 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
     setReducedMotion(reduced:boolean){calm=effects.reducedMotion=rig.reducedMotion=reduced;},
     update(dt:number){
       const step=Math.min(Math.max(dt,0),.1);
+      if((minute+=step)>30){minute=0;clock();}
       // Someone who is stuck turns the lights of the room red, slowly pulsing, so the room is found from the overview.
       const calls=new Set(effects.alerts().map(roomUnder)),beat=calm?.8:.55+.4*Math.sin(uniforms.uTime.value*2.6);
       wanted.forEach((value,i)=>{
