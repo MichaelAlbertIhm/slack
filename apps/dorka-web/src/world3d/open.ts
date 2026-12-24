@@ -56,7 +56,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   const place=(a:NavActor):Placement=>{
     const {x,z,heading,state}=navigation.pose(a),walking=!still&&state==='walking';
     // Workers turn to the viewer when they stop.
-    return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?CELL/STEP_SECONDS:0};
+    return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?CELL/STEP_SECONDS:0,at:a.cell===a.goal?undefined:'waiting'};
   };
   const route=()=>{
     held.clear();

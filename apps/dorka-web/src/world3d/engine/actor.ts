@@ -9,7 +9,9 @@ import {Springs} from './springs.ts';
 import {outline} from './toon.ts';
 
 /** Where an actor is. `heading` is a rotation about Y; 0 faces +Z. `speed` is in m/s, 0 when standing. */
-export type Placement={x:number;z:number;heading:number;speed:number};
+export type Placement={x:number;z:number;heading:number;speed:number;
+  /** `waiting` has not reached its place yet and `seated` is on a chair. */
+  at?:'waiting'|'seated'};
 export type Portrait={url:string;x?:number;y?:number;size?:number};
 const TURN_RATE=11,TELEPORT=1.5;
 
@@ -35,6 +37,7 @@ export class Actor {
   height=NOMINAL_HEIGHT*ACTOR_SCALE;
   private clip='idle';
   private speed=0;
+  private at:Placement['at'];
   private target:Ground|null=null;
   private placed=false;
   private still=false;
@@ -83,7 +86,7 @@ export class Actor {
   }
   play(clip:string){
     this.clip=clip;
-    if(this.speed===0)this.body?.animator.play(clip);
+    if(this.speed===0)this.body?.animator.play(this.wanted());
   }
   /** Still finishing an exit clip, such as standing up. */
   get leaving(){return !!this.body?.animator.leaving;}
@@ -99,6 +102,7 @@ export class Actor {
     rotation.y+=jump||this.still?turn:turn*(1-Math.exp(-TURN_RATE*seconds));
     if(jump)this.body?.springs.reset();
     this.speed=to.speed;
+    this.at=to.at;
     this.placed=true;
   }
   /** Skip `animate` for actors off screen, but keep one-shots advancing with `visible` false. */
@@ -129,7 +133,11 @@ export class Actor {
     this.card?.material.map?.dispose();
     this.card?.material.dispose();
   }
-  private wanted(){return this.speed>0?'walk':this.clip;}
+  private wanted(){
+    if(this.speed>0)return 'walk';
+    if(this.at==='waiting')return 'idle';
+    return this.at==='seated'&&this.clip==='work'?'desk':this.clip;
+  }
   private showProps(){
     const {props,animator}=this.body!;
     for(const [name,node] of props)node.visible=animator.props.includes(name);
