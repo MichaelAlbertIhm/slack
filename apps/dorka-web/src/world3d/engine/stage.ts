@@ -30,6 +30,10 @@ export type StageOptions={
   autoplay?:boolean;
 };
 const SLOW_FRAME=1/28,SLOW_FRAMES=45;
+/** Milliseconds. A little under 1/60 s, so that a 60 Hz display never skips a frame. */
+const MIN_FRAME=12;
+/** What to give up on a slow device, mildest first: pixels per CSS pixel, and frames between shadows (0 for none). */
+const LEVELS:readonly {pixels:number;shadows:number}[]=[{pixels:2,shadows:2},{pixels:2,shadows:4},{pixels:1.5,shadows:4},{pixels:1.5,shadows:0},{pixels:1,shadows:0}];
 
 export class Stage {
   readonly renderer:WebGLRenderer;
@@ -48,7 +52,8 @@ export class Stage {
   private onScreen=true;
   private frame=0;
   private slow=0;
-  private quality:number;
+  private level=0;
+  private drawn=0;
   private still:boolean;
   private disposed=false;
   private down:{x:number;y:number}|null=null;
@@ -61,7 +66,7 @@ export class Stage {
     this.renderer.toneMapping=NeutralToneMapping;
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=PCFShadowMap;
-    this.quality=Math.min(window.devicePixelRatio||1,2);
+    this.renderer.shadowMap.autoUpdate=false;
     this.still=!!options.reducedMotion;
     this.room=options.room;
     this.scene.add(this.room.group);
@@ -144,8 +149,9 @@ export class Stage {
     // 2 cm on the floor, but never thinner than about one CSS pixel.
     inkWidth.value=Math.min(0.05,Math.max(0.02,1.1/pixelsPerMetre))/ACTOR_SCALE;
     this.placeLabels();
-    // On a slow device shadows follow a few frames behind before they go altogether.
-    if(!this.renderer.shadowMap.autoUpdate&&this.renderer.info.render.frame%3===0)this.renderer.shadowMap.needsUpdate=true;
+    // Shadows cost as much as a second picture, and nobody sees them follow a frame behind.
+    const {shadows}=LEVELS[this.level];
+    if(shadows&&this.drawn++%shadows===0)this.renderer.shadowMap.needsUpdate=true;
     this.renderer.render(this.scene,camera);
   }
   dispose(){
@@ -171,7 +177,7 @@ export class Stage {
     const {clientWidth,clientHeight}=this.options.canvas;
     if(!clientWidth||!clientHeight)return;
     this.width=clientWidth;this.height=clientHeight;
-    this.renderer.setPixelRatio(this.quality);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,LEVELS[this.level].pixels));
     this.renderer.setSize(clientWidth,clientHeight,false);
     this.rig.resize(clientWidth,clientHeight);
   }
@@ -179,9 +185,13 @@ export class Stage {
     cancelAnimationFrame(this.frame);
     if(this.disposed||this.options.autoplay===false||document.hidden||!this.onScreen)return;
     this.timer.reset();
+    let last=0;
     const run=(now:number)=>{
       if(this.renderer.getContext().isContextLost())return;
       this.frame=requestAnimationFrame(run);
+      // Displays with 90 or 120 Hz would only cost battery here.
+      if(now-last<MIN_FRAME)return;
+      last=now;
       this.timer.update(now);
       const seconds=this.timer.getDelta();
       this.watchSpeed(seconds);
@@ -189,14 +199,18 @@ export class Stage {
     };
     this.frame=requestAnimationFrame(run);
   }
-  /** Lowers the resolution, then drops shadows, when the device cannot keep up. */
+  /** Goes down one level when the device cannot keep up. */
   private watchSpeed(seconds:number){
     this.slow=seconds>SLOW_FRAME?this.slow+1:Math.max(0,this.slow-2);
-    if(this.slow<SLOW_FRAMES)return;
+    if(this.slow<SLOW_FRAMES||this.level>=LEVELS.length-1)return;
     this.slow=0;
-    if(this.quality>1){this.quality=Math.max(1,this.quality-0.5);this.measure();}
-    else if(this.renderer.shadowMap.autoUpdate)this.renderer.shadowMap.autoUpdate=false;
-    else if(this.renderer.shadowMap.enabled){
+    this.lower();
+  }
+  /** Public for checks. */
+  lower(){
+    const {shadows,pixels}=LEVELS[++this.level];
+    if(pixels!==LEVELS[this.level-1].pixels)this.measure();
+    if(!shadows&&this.renderer.shadowMap.enabled){
       this.renderer.shadowMap.enabled=false;
       this.scene.traverse(node=>{if(node instanceof Mesh)for(const m of [node.material].flat())m.needsUpdate=true;});
     }
