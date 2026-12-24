@@ -254,19 +254,19 @@ def sora_win(p, t, k):
 
 @wins("ari", sway=0.35)
 def ari_win(p, t, k):
-    """One small fist at the hip. Nobody saw it."""
-    pump = pulse(t, 6.4, rise=0.16, fall=0.4)
-    raised(p, "right", (0.42, -0.30 - 0.24 * pump, 0.46), k, palm=0.0, elbow=(0.8, -0.4, -1), lift=0.05)
-    nudge(p, "chest", (5 * pump, 0, 0))
-    nudge(p, "head", (5 * pump, 0, 0))
+    """One arm up, coolly. Fine, that was good."""
+    pump = pulse(t, 6.55, 7.05, rise=0.16, fall=0.24)
+    raised(p, "right", (0.94, 0.30 - 0.24 * pump, 0.50), k, palm=0.0, elbow=(1, -0.4, -0.3), lift=0.05)
+    nudge(p, "chest", (-6 * k + 4 * pump, 0, 6 * k))
+    nudge(p, "head", (-4 * k, 0, 0))
 
 
 @wins("noah", sway=0.7)
 def noah_win(p, t, k):
-    """Cannot believe it: hands to the hood, then little jumps."""
-    arms(p, k, hand=(0.66, 0.30, 0.34), elbow=(1, 0.1, -0.2), palm=60.0)
-    nudge(p, "move", (0, hop(t, 6.4, 6.7, 0.12) + hop(t, 6.8, 7.1, 0.12), 0))
-    nudge(p, "head", (-6 * k, 0, 7 * wave(t, 0.5) * k))
+    """Cannot believe it: sleeves in the air and little jumps."""
+    arms(p, k, hand=(0.92, 0.44 + 0.10 * wave(t, 0.4), 0.46), elbow=(1, -0.4, -0.2), palm=-60.0)
+    nudge(p, "move", (0, hop(t, 6.4, 6.7, 0.18) + hop(t, 6.8, 7.1, 0.18), 0))
+    nudge(p, "head", (-6 * k, 0, 6 * wave(t, 0.5) * k))
 
 
 @wins("rin", sway=1.3)
@@ -310,19 +310,19 @@ def echo_win(p, t, k):
 @wins("index", sway=1.2)
 def index_win(p, t, k):
     """Bounces like a rabbit, of course."""
-    arms(p, k, hand=(0.46, 0.02, 0.66), elbow=(1, -0.8, -0.2), palm=-90.0)
-    nudge(p, "move", (0, hop(t, 6.1, 6.4, 0.22) + hop(t, 6.48, 6.78, 0.22) + hop(t, 6.86, 7.16, 0.22), 0))
-    nudge(p, "head", (-6 * k, 0, 7 * wave(t, 0.76) * k))
+    arms(p, k, hand=(0.92, 0.36, 0.50), elbow=(1, -0.6, -0.2), palm=-80.0)
+    nudge(p, "move", (0, hop(t, 6.1, 6.4, 0.24) + hop(t, 6.48, 6.78, 0.24) + hop(t, 6.86, 7.16, 0.24), 0))
+    nudge(p, "head", (-6 * k, 0, 6 * wave(t, 0.76) * k))
 
 
 @wins("min", sway=0.4)
 def min_win(p, t, k):
-    """As calculated: one finger up, a small bow to the machine."""
-    raised(p, "right", (0.66, 0.40, 0.44), k, palm=-60.0, elbow=(1, -0.6, -0.3))
-    raised(p, "left", (0.16, -0.66, 0.24), k, palm=30.0, elbow=(1, 0, -0.35), lift=0.05)
-    bow = pulse(t, 6.9, rise=0.24, fall=0.36)
-    nudge(p, "chest", (-5 * k + 13 * bow, 0, 0))
-    nudge(p, "head", (-4 * k + 6 * bow, 0, 6 * k))
+    """As calculated! Both arms up, then a small bow to the audience."""
+    bow = pulse(t, 7.15, rise=0.24, fall=0.3)
+    arms(p, k, hand=(0.94, 0.46 - 0.30 * bow, 0.46), elbow=(1, -0.5, -0.3), palm=-60.0)
+    nudge(p, "move", (0, hop(t, 6.4, 6.72, 0.16), 0))
+    nudge(p, "chest", (-7 * k + 15 * bow, 0, 0))
+    nudge(p, "head", (-5 * k + 6 * bow, 0, 4 * k))
 
 
 @wins("orbit", sway=0.8)
@@ -338,22 +338,21 @@ def orbit_win(p, t, k):
 
 @wins("jin", sway=0.35)
 def jin_win(p, t, k):
-    """Straightens the waistcoat. It was never in doubt."""
-    tug = pulse(t, 6.5, 6.9, rise=0.16, fall=0.2)
-    arms(p, k, hand=(0.02, -0.36 - 0.12 * tug, 0.56), elbow=(1, -0.2, -0.4), palm=0.0)
-    nudge(p, "chest", (-7 * k, 0, 0))
-    nudge(p, "head", (-7 * k, 0, 5 * k))
-
-
-@wins("muse", sway=1.1)
-def muse_win(p, t, k):
-    """Rubs the paws and looks who was watching."""
-    rub = wave(t, 0.28)
+    """Still got it: arms wide and a sway like at a dance."""
+    turn = wave(t, 0.8) * k
     for side, s in SIDES:
-        raised(p, side, (-0.24, -0.28 + 0.07 * s * rub, 0.72), k, palm=-75.0, elbow=(1, -0.5, -0.3), lift=0.1)
-        nudge(p, f"shoulder.{side}", (0, 0, -9 * k))
-    nudge(p, "head", (0, 34 * curve(t, [(6.2, 0), (6.4, 1), (6.75, 1), (7.0, -1), (7.3, -1), (7.6, 0)]), 0))
-    nudge(p, "chest", (5 * k, 0, 0))
+        raised(p, side, (0.94, 0.20 + 0.20 * s * turn, 0.50), k, palm=-60.0)
+    nudge(p, "chest", (-7 * k, 0, 7 * turn))
+    nudge(p, "head", (-5 * k, 0, -5 * turn))
+
+
+@wins("muse", sway=0.8)
+def muse_win(p, t, k):
+    """Laughs with open arms: all mine!"""
+    shake = wave(t, 0.24) * k
+    arms(p, k, hand=(0.94, 0.26 + 0.04 * shake, 0.52), elbow=(1, -0.5, -0.3), palm=60.0)
+    nudge(p, "chest", (-9 * k, 0, 0))
+    nudge(p, "head", (-7 * k + 3 * shake, 0, 6 * k))
 
 
 @wins("bolt", sway=0.9)
