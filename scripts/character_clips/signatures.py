@@ -1,11 +1,11 @@
-"""Walks and idles that belong to one character, named <clip>_<character id>.
+"""Clips that belong to one character, named <clip>_<character id>.
 
 A character without its own version plays the shared clip.
 """
 
 from __future__ import annotations
 
-from .actions import IDLE, WALK, clip, gesture, linger, trot
+from .actions import IDLE, WALK, blocked, clip, gesture, linger, success, trot
 from .motion import SIDES, curve, hop, layer, nudge, wave
 
 
@@ -355,3 +355,16 @@ def pip(p, t):
     shake = wave(t, 0.25) * span(t, 10.0, 11.0, 0.25)
     nudge(p, "hips", (0, 9 * shake, 0))
     nudge(p, "head", (0, -11 * shake, 0))
+
+
+# ------------------------------------- raised arms that clear broad heads and hair
+
+def cheers(character, wide):
+    clip(f"success_{character}", 2.8, loop=False)(lambda t: success(t, wide))
+
+
+cheers("sora", 0.5)
+cheers("patch", 1.0)
+cheers("pip", 1.0)
+for _character in ("patch", "pip"):
+    clip(f"blocked_{_character}", 8.0)(lambda t: blocked(t, wide=1.0))

@@ -153,6 +153,21 @@
   },
   "idle_pip": {
    "loop": true
+  },
+  "success_sora": {
+   "loop": false
+  },
+  "success_patch": {
+   "loop": false
+  },
+  "success_pip": {
+   "loop": false
+  },
+  "blocked_patch": {
+   "loop": true
+  },
+  "blocked_pip": {
+   "loop": true
   }
  }
 }
