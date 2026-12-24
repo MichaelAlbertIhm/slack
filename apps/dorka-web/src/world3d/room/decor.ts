@@ -99,7 +99,7 @@ const layout:Record<RoomId,[Wall,number,Prop][]>={
     ['west',1.9,cabinet(c.wood,trophies)],['west',8.4,pot(0,.72)],['north',6.2,neon('QA')]],
   meeting:[
     ['west',2.2,frames([c.coralDark,c.amber],[c.hullDark,c.cyan])],['west',5.8,display('chart',3.4)],['west',9.4,shelf],['west',.9,pot(1)],['west',7.9,cooler],['west',9.6,cabinet(c.teal,trophies)],
-    ['north',2.2,cabinet(c.teal)],['north',9.6,pot(0,.72)]],
+    ['north',2.2,cabinet(c.teal)]],
   lounge:[
     ['north',1.3,vending],['north',2.8,arcade],['west',1.9,cooler],['west',9.4,lamp],['north',9.2,cabinet(c.wood,trophies)],['north',10.6,pot(1)]],
   operations:[
