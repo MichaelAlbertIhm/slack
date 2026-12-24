@@ -94,7 +94,7 @@ class ContractTest(unittest.TestCase):
 
 class MotionTest(unittest.TestCase):
     def test_no_pops_inside_a_clip_or_across_the_loop(self):
-        fast = {"walk": 42, "success": 42, "work_in": 55, "offline_in": 55, "clap": 45, "high_five": 55}  # degrees per frame
+        fast = {"walk": 42, "carry": 42, "success": 42, "work_in": 55, "offline_in": 55, "clap": 45, "high_five": 55}  # degrees per frame
         for key, (_, _, turns, _) in BAKED.items():
             short = REFERENCE.leg / RIGS[key[0]].leg  # shorter limbs turn faster for the same move
             for bone, track in turns.items():

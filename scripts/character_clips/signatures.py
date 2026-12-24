@@ -7,13 +7,14 @@ from __future__ import annotations
 
 from .actions import (
     CLIPS, IDLE, WALK, at_desk, clip, gesture, get_up, laptop_in_hand, linger, on_sofa, seated, sit_down, stretch_up,
-    trot, ways_in_and_out, work,
+    loaded, trot, ways_in_and_out, work,
 )
 from .motion import SIDES, blend, breathe, curve, drift, hop, layer, lean, nudge, rotate, stand, turn, wave
 
 
 def walks(character, **manner):
     clip(f"walk_{character}", WALK, loose=0.35, speed=True)(lambda t: trot(t, **manner))
+    clip(f"carry_{character}", WALK, loose=0.35, speed=True, props=["parcel"])(lambda t: loaded(t, **manner))
 
 
 def idles(character, **notes):
@@ -66,7 +67,7 @@ def sora(p, t):
 
 # ------------------------------------------------ ari: grumpy in a hoodie
 
-walks("ari", roll=6, yaw=8, counter=7, hunch=13, bend=9, head=-8, nod=2, front=MUFF["hand"], back=MUFF["hand"], elbow=MUFF["elbow"], toe=12)
+walks("ari", roll=6, yaw=8, counter=7, hunch=13, bend=9, head=-14, nod=2, front=MUFF["hand"], back=MUFF["hand"], elbow=MUFF["elbow"], toe=12)
 
 
 @idles("ari")
@@ -87,7 +88,7 @@ def ari(p, t):
 
 # ------------------------------------------------------------ noah: shy
 
-walks("noah", roll=3, yaw=6, counter=6, bounce=0.05, hunch=9, head=-3, toe=-9, lift=0.20, front=(-0.24, -0.26, 0.80), back=(-0.24, -0.34, 0.74), elbow=(0.9, -0.8, -0.3))
+walks("noah", roll=3, yaw=6, counter=6, bounce=0.05, hunch=9, head=-9, toe=-9, lift=0.20, front=(-0.24, -0.26, 0.80), back=(-0.24, -0.34, 0.74), elbow=(0.9, -0.8, -0.3))
 
 
 @idles("noah")
@@ -100,7 +101,7 @@ def noah(p, t):
     nudge(p, "hand.left", (0.03 * fidget, 0.04 * fidget, 0))
     nudge(p, "hand.right", (0.03 * fidget, -0.04 * fidget, 0))
     nudge(p, "chest", (4, 0, 0))
-    nudge(p, "head", (5, 0, 0))
+    nudge(p, "head", (-1, 0, 0))
     hide = curve(t, [(7.7, 0), (8.1, 1), (9.0, 1), (9.3, 0.62), (10.1, 0.62), (10.3, 1), (10.8, 1), (11.4, 0)], IDLE)
     peek = curve(t, [(9.0, 0), (9.3, 1), (10.1, 1), (10.3, 0)], IDLE)
     arms(p, hide, (-0.22, 0.20, 0.92), (0.8, -1, -0.1), palm=60.0)

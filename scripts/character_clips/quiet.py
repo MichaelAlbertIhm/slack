@@ -143,7 +143,7 @@ def min_listen(p, t):
     raised(p, "left", (-0.24, -0.20, 0.84), k, palm=0.0, elbow=(1, -0.5, -0.3), lift=0.0)
     nudge(p, "hand.right", (0.02 * write, 0.02 * abs(write), 0))
     nudge(p, "chest", (5 * k - 6 * up, 0, 0))
-    nudge(p, "head", (9 * k - 13 * up, 5 * along * (1 - up), 5 * up))
+    nudge(p, "head", (1 * k - 7 * up, 5 * along * (1 - up), 5 * up))
 
 
 @listens("orbit", lift=8, swing=0.0, nods=(6.0,))
@@ -284,14 +284,14 @@ def sora_nap(p, t):
     raised(p, "right", (-0.30, -0.44, 0.58), 1.0, palm=0.0, elbow=(1, -0.3, -0.5), lift=0.0)
     raised(p, "left", (0.90, -0.24, 0.02), 1.0, palm=-10.0, elbow=(0.2, -0.6, -1), lift=0.0)
     nudge(p, "foot.right", (-0.30, 0.10, 0.02))
-    p["head"] = (-6 + 2 * wave(t, 4.0, 0.1), 0, 10)
+    p["head"] = (-13 + 2 * wave(t, 4.0, 0.1), 0, 10)
 
 
 @naps("ari")
 def ari_nap(p, t):
     """Sunk into the hoodie, hands in the pocket."""
     arms(p, 1.0, **MUFF)
-    upright(p, t, 14, -9)
+    upright(p, t, 7, -9)
     nudge(p, "hips", (-5, 0, 0))
     for side, _ in SIDES:
         nudge(p, f"shoulder.{side}", (0, 0, -12))
@@ -305,7 +305,7 @@ def noah_nap(p, t):
         p[f"pitch.{side}"], p[f"toe.{side}"] = -6.0, -6.0
         p[f"hand.{side}"], p[f"elbow.{side}"] = (-0.30, -0.42, 0.92), (1, -0.2, -0.2)
     nudge(p, "hips", (9, 0, 0))
-    upright(p, t, 12, 12)
+    upright(p, t, 6, 12)
 
 
 @naps("rin", floor=lambda p, t: propped(p, t, -2, -7))
@@ -341,7 +341,7 @@ def echo_nap(p, t):
     """Powered down; every now and then the system checks itself."""
     reboot = curve(t, [(3.4, 0), (3.52, 0.5), (3.9, 0.5), (4.02, 1), (4.7, 1), (4.95, 0)], NAP)
     p["spine"], p["chest"] = (-3, 0, 0), (6, 0, 0)
-    p["head"] = (24 - 24 * reboot, 0, 0)
+    p["head"] = (18 - 20 * reboot, 0, 0)
     for side, _ in SIDES:
         nudge(p, f"shoulder.{side}", (0, 0, 6 - 6 * reboot))
 
@@ -354,7 +354,7 @@ def index_nap(p, t):
     for side, phase in (("left", 0.0), ("right", 0.5)):
         p[f"hand.{side}"] = (-0.02, -0.34 + 0.08 * chase * wave(t, 0.4, phase), 0.72)
         p[f"elbow.{side}"] = (0.9, -0.5, -0.5)
-    nudge(p, "head", (0, 0, 2 * chase * wave(t, 0.4)))
+    nudge(p, "head", (-7, 0, 2 * chase * wave(t, 0.4)))
 
 
 @naps("min", props=["tablet"])
@@ -364,7 +364,7 @@ def min_nap(p, t):
     p["hand.left"], p["elbow.left"] = (-0.12, -0.52 - 0.12 * slip, 0.74), (0.9, -0.8, -0.3)
     p["palm.left"], p["wrist.left"] = -96.0, (0, 0, 40 - 12 * slip)
     p["hand.right"], p["elbow.right"], p["palm.right"] = (0.16, -0.62, 0.50), (1, 0, -0.6), 0.0
-    upright(p, t, 6 + 12 * slip, 7)
+    upright(p, t, -2 + 12 * slip, 7)
 
 
 @naps("orbit")
@@ -397,7 +397,7 @@ def muse_nap(p, t):
     glance = curve(t, [(3.9, 0), (4.2, 24), (4.8, 24), (5.1, -24), (5.8, -24), (6.2, 0)], NAP)
     for side, _ in SIDES:
         p[f"hand.{side}"], p[f"elbow.{side}"] = (-0.30, -0.42, 0.66), (0.9, -0.5, -0.4)
-    p["head"] = (8 - 13 * check, glance, 17 * (1 - check))
+    p["head"] = (1 - 7 * check, glance, 17 * (1 - check))
 
 
 @naps("bolt")
@@ -442,14 +442,17 @@ def pip_nap(p, t):
 CHECK = 10.0
 
 
-def verdicts(character):
-    """Register a reaction to what the tablet shows: change(pose, t, k), k is 1 from 6.2 to 8.3 s."""
+def verdicts(character, tilt=1.0, aside=0.0):
+    """Register a reaction to what the tablet shows: change(pose, t, k), k is 1 from 6.2 to 8.3 s.
+
+    aside turns the face, for those with one eye under the hair.
+    """
 
     def register(change):
         def pose_at(t):
-            pose = inspect(t, looks=0.0)
+            pose = inspect(t, looks=0.0, tilt=tilt)
             k = curve(t, [(5.8, 0), (6.2, 1), (8.3, 1), (8.7, 0)], CHECK)
-            nudge(pose, "head", (-9 * k, 0, 0))
+            nudge(pose, "head", (-4 * k, aside, 0))
             change(pose, t, k)
             return pose
 
@@ -463,7 +466,7 @@ def ticks(t, *at, rise=0.13, fall=0.18):
     return sum(curve(t, [(a - rise, 0), (a, 1), (a + fall, 0)], CHECK) for a in at)
 
 
-@verdicts("sora")
+@verdicts("sora", tilt=-0.8, aside=-12)
 def sora_inspect(p, t, k):
     """A hand on the hip and a single nod: that will do."""
     raised(p, "right", (0.40, -0.52, 0.10), k, palm=30.0, elbow=(1, 0, -0.5), lift=0.05)
@@ -471,7 +474,7 @@ def sora_inspect(p, t, k):
     nudge(p, "head", (9 * ticks(t, 7.4, rise=0.25, fall=0.35), -8 * k, 9 * k))
 
 
-@verdicts("ari")
+@verdicts("ari", tilt=-0.8, aside=-6)
 def ari_inspect(p, t, k):
     """A long sigh, a shrug, back to it."""
     sigh = curve(t, [(5.9, 0), (6.6, -1), (7.0, -1), (7.8, 1), (8.2, 1), (8.8, 0)], CHECK)
@@ -482,7 +485,7 @@ def ari_inspect(p, t, k):
     nudge(p, "head", (9 * sigh, 0, -10 * k))
 
 
-@verdicts("noah")
+@verdicts("noah", tilt=-0.8, aside=-6)
 def noah_inspect(p, t, k):
     """Alarmed by a number, a hand to the mouth, then relief: it was right all along."""
     fright = curve(t, [(5.8, 0), (6.0, 1), (7.0, 1), (7.4, 0)], CHECK)

@@ -396,7 +396,7 @@ def ari_blocked(p, t, ask, low):
     nudge(p, "wrist.left", (0, 0, 14 * wave(t, 0.8) * ask))
     arms(p, low, **MUFF)
     nudge(p, "chest", (5 + 9 * low, 0, -3 * ask))
-    nudge(p, "head", (3 + 12 * low, -9 * low, 8 * ask))
+    nudge(p, "head", (-2 + 8 * low, -9 * low, 8 * ask))
 
 
 @asks("noah")
@@ -410,7 +410,7 @@ def noah_blocked(p, t, ask, low):
         nudge(p, f"shoulder.{side}", (0, 0, -7 * ask - 9 * low))
     shake = wave(t, 0.5) * curve(t, [(5.3, 0), (5.6, 1), (6.4, 1), (6.7, 0)], ASK)
     nudge(p, "chest", (3 + 9 * low, 0, 0))
-    nudge(p, "head", (4 + 7 * low, 6 * shake, 0))
+    nudge(p, "head", (-1 + 4 * low, 6 * shake, 0))
 
 
 @asks("rin")
