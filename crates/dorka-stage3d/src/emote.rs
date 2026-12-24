@@ -1,0 +1,169 @@
+//! A comic sign beside the head for states that a small face cannot show.
+//! A port of `world3d/engine/emote.ts`.
+use crate::{
+    effects::{Mote, Shape, Sign},
+    portrait::Picture,
+};
+use std::f32::consts::PI;
+
+const SIZE: f32 = 0.8;
+
+fn sign(clip: &str, time: f32) -> Option<Sign> {
+    match clip {
+        "blocked" => Some(Sign::Alert),
+        "nap" | "offline" => Some(Sign::Sleep),
+        "talk" | "chat" => Some(Sign::Talk((time / 0.35) as usize % 3 + 1)),
+        _ => None,
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Emote {
+    clip: String,
+    time: f32,
+}
+impl Emote {
+    /// `top` is the top of the head on the room picture, in metres.
+    pub fn update(
+        &mut self,
+        seconds: f32,
+        clip: &str,
+        top: (f32, f32),
+        still: bool,
+    ) -> Option<Mote> {
+        if clip != self.clip {
+            clip.clone_into(&mut self.clip);
+            self.time = 0.;
+        }
+        if !still {
+            self.time += seconds;
+        }
+        let t = self.time;
+        let sign = sign(clip, t)?;
+        let (right, up, size) = if sign == Sign::Sleep {
+            // Rises, grows and starts again.
+            let cycle = if still { 0.35 } else { t % 2.4 / 2.4 };
+            (0.6 + cycle * 0.3, cycle * 0.75, 0.45 + cycle * 0.55)
+        } else {
+            // Pops out a little too large and settles.
+            let pop = if still { 1. } else { (t / 0.22).min(1.) };
+            let bob = if still { 0. } else { (t * 3.).sin() * 0.03 };
+            (0.86, bob, pop * (1. + 0.35 * (pop * PI).sin()))
+        };
+        // Heights shrink by the slope of the view.
+        let slope = (2f32 / 3.).sqrt();
+        Some(Mote {
+            x: top.0 + right,
+            y: top.1 - (up - 0.22) * slope,
+            size: SIZE * size.max(0.001),
+            color: 0xffffff,
+            alpha: 1.,
+            shape: Shape::Sign(sign),
+        })
+    }
+}
+
+/// Pixels across a drawn sign or star.
+const CANVAS: usize = 128;
+const INK: [f32; 3] = [29., 20., 36.];
+const WHITE: [f32; 3] = [255.; 3];
+
+/// Distance to a line, below 0 within `width` / 2.
+fn line((x, y): (f32, f32), a: (f32, f32), b: (f32, f32), width: f32) -> f32 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let share = ((x - a.0) * dx + (y - a.1) * dy) / (dx * dx + dy * dy).max(1e-6);
+    let share = share.clamp(0., 1.);
+    (x - a.0 - dx * share).hypot(y - a.1 - dy * share) - width / 2.
+}
+/// Distance to a rounded box.
+fn block((x, y): (f32, f32), [left, top, w, h]: [f32; 4], round: f32) -> f32 {
+    let across = (x - left - w / 2.).abs() - w / 2. + round;
+    let down = (y - top - h / 2.).abs() - h / 2. + round;
+    across.max(0.).hypot(down.max(0.)) + across.max(down).min(0.) - round
+}
+/// Distance to a triangle with its corners listed clockwise on the screen.
+fn triangle((x, y): (f32, f32), corners: [(f32, f32); 3]) -> f32 {
+    (0..3).fold(f32::MIN, |far, i| {
+        let (a, b) = (corners[i], corners[(i + 1) % 3]);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        far.max(((x - a.0) * dy - (y - a.1) * dx) / dx.hypot(dy))
+    })
+}
+/// Draws layers of a distance and a colour over each other, from the bottom up.
+fn paint(layers: impl Fn((f32, f32)) -> Vec<(f32, [f32; 3])>) -> Picture {
+    let mut pixels = Vec::with_capacity(CANVAS * CANVAS * 4);
+    for i in 0..CANVAS * CANVAS {
+        let at = ((i % CANVAS) as f32 + 0.5, (i / CANVAS) as f32 + 0.5);
+        let (mut color, mut alpha) = ([0f32; 3], 0f32);
+        for (distance, paint) in layers(at) {
+            let cover = (0.5 - distance).clamp(0., 1.);
+            let all = cover + alpha * (1. - cover);
+            if all > 0. {
+                for n in 0..3 {
+                    color[n] += (paint[n] - color[n]) * cover / all;
+                }
+            }
+            alpha = all;
+        }
+        let [r, g, b] = color.map(|v| v.round() as u8);
+        pixels.extend([b, g, r, (alpha * 255.).round() as u8]);
+    }
+    Picture {
+        width: CANVAS,
+        height: CANVAS,
+        pixels,
+    }
+}
+impl Sign {
+    pub const ALL: [Self; 5] = [
+        Self::Alert,
+        Self::Sleep,
+        Self::Talk(1),
+        Self::Talk(2),
+        Self::Talk(3),
+    ];
+    /// The sign as in `emote.ts`.
+    pub fn picture(self) -> Picture {
+        paint(|at| {
+            if self == Self::Sleep {
+                let ends = [(40., 36.), (88., 36.), (40., 92.), (88., 92.)];
+                let letter = |width| {
+                    let strokes = ends.windows(2).map(|e| line(at, e[0], e[1], width));
+                    strokes.fold(f32::MAX, f32::min)
+                };
+                return vec![(letter(30.), INK), (letter(15.), [207., 228., 255.])];
+            }
+            let tail = triangle(at, [(30., 78.), (58., 86.), (18., 114.)]);
+            let bubble = block(at, [14., 14., 100., 78.], 30.).min(tail);
+            let alert = self == Self::Alert;
+            let body = if alert { [255., 90., 95.] } else { WHITE };
+            let mut layers = vec![(bubble - 6., INK), (bubble, body)];
+            if let Self::Talk(dots) = self {
+                let dot = |i| {
+                    line(
+                        at,
+                        (38. + i as f32 * 26., 53.),
+                        (38. + i as f32 * 26., 53.),
+                        16.,
+                    )
+                };
+                layers.extend((0..dots).map(|i| (dot(i), INK)));
+            } else {
+                layers.push((line(at, (64., 32.), (64., 56.), 12.), WHITE));
+                layers.push((line(at, (64., 74.), (64., 74.), 12.), WHITE));
+            }
+            layers
+        })
+    }
+}
+/// A spark with four points, in an sRGB colour.
+pub fn star(color: u32) -> Picture {
+    let color = [16, 8, 0].map(|shift| (color >> shift & 255) as f32);
+    let middle = CANVAS as f32 / 2.;
+    paint(|(x, y)| {
+        let (x, y) = ((x - middle).abs() / middle, (y - middle).abs() / middle);
+        // Each point is a thin triangle from the middle to the edge.
+        let (long, short) = (x.max(y), x.min(y));
+        vec![((short - 0.16 * (1. - long)) * middle, color)]
+    })
+}

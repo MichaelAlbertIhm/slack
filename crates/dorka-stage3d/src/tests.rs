@@ -1,5 +1,6 @@
 use super::{animator::Animator, *};
 use std::{
+    collections::HashSet,
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -248,4 +249,78 @@ fn short_and_tall_characters_sit_at_the_same_height() {
             assert!((hips(model, &enter, end) - seat).abs() < 0.01);
         }
     }
+}
+
+#[test]
+fn people_take_turns_to_talk_and_wave_once_to_a_passer_by() {
+    let mut mingle = mingle::Mingle::default();
+    let person = |id: &str, clip, x, speed| Placement {
+        id: id.into(),
+        speed,
+        room: "meeting".into(),
+        ..worker(clip, x, 0.)
+    };
+    let table = [
+        person("a", "chat", 0., 0.),
+        person("b", "chat", 1., 0.),
+        person("c", "idle", 2., 0.),
+        person("d", "idle", 3., 3.),
+    ];
+    let (mut spoke, mut waved) = (HashSet::new(), 0);
+    for _ in 0..200 {
+        let mut cast = table.to_vec();
+        mingle.update(0.1, &mut cast);
+        let mut clips = [cast[0].clip, cast[1].clip];
+        let speaker = clips.iter().position(|c| *c == "chat").unwrap();
+        assert_eq!(cast[1 - speaker].look, Some((speaker as f32, 0.)));
+        spoke.insert(speaker);
+        clips.sort();
+        assert_eq!(clips, ["chat", "listen"]);
+        waved += (cast[2].clip == "greet") as usize;
+        assert_eq!(cast[3].clip, "idle");
+    }
+    assert_eq!(spoke.len(), 2);
+    assert!((15..=20).contains(&waved), "{waved}");
+}
+
+#[test]
+fn talking_changes_to_listening_without_standing_up() {
+    let clips = library().clips;
+    let mut animator = Animator::new("nobody", 0.3);
+    let mut seen: Vec<String> = vec![];
+    for name in ["idle", "chat", "listen", "chat", "idle"] {
+        animator.play(&clips, name);
+        for _ in 0..90 {
+            animator.update(&clips, 1. / 30., 1., false);
+            let top = animator.layers().last().unwrap().0.to_owned();
+            if seen.last() != Some(&top) {
+                seen.push(top);
+            }
+        }
+    }
+    assert_eq!(
+        seen,
+        [
+            "idle", "chat_in", "chat", "listen", "chat", "chat_out", "idle"
+        ]
+    );
+}
+
+#[test]
+fn a_sign_follows_the_head_down_to_a_chair() {
+    let mut stage = Stage::new(World::empty(), library());
+    let shot = Shot {
+        pixels_per_metre: 20.,
+        view: None,
+        still: true,
+        rest: 1,
+    };
+    let mut sign = |clip| stage.scene(0., &[worker(clip, 0., 0.)], shot).motes;
+    assert!(sign("idle").is_empty());
+    let (standing, asleep) = (sign("blocked"), sign("offline"));
+    assert_eq!(standing[0].shape, Shape::Sign(Sign::Alert));
+    assert_eq!(asleep[0].shape, Shape::Sign(Sign::Sleep));
+    // The z has drifted up by a fifth of a metre at this moment.
+    let fall = asleep[0].y - standing[0].y + 0.21;
+    assert!(fall > 0.25, "{fall}");
 }

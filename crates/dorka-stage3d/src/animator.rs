@@ -91,6 +91,22 @@ impl Animator {
                 .layers
                 .last()
                 .is_some_and(|l| l.time < clips.get(&l.clip).duration * 0.4);
+        let next = clips.get(clip);
+        if next.enter.is_some() && (&next.enter, &next.exit) == (&present.enter, &present.exit) {
+            if !leaving && state != self.state {
+                // Talking and listening share a chair: change over without standing up.
+                let seated = self
+                    .layers
+                    .last()
+                    .is_some_and(|l| clips.get(&l.clip).looped);
+                let from = std::mem::replace(&mut self.state, state.to_owned());
+                self.next = state.to_owned();
+                if seated {
+                    self.show_from(clips, clip, &from, state, 0., false);
+                }
+                return;
+            }
+        }
         // Whoever is already walking cannot stand up first.
         if state != "walk" && !entering {
             if leaving {

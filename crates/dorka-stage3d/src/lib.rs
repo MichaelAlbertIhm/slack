@@ -8,8 +8,10 @@
 mod animator;
 mod clips;
 mod effects;
+mod emote;
 mod face;
 mod gaze;
+mod mingle;
 mod model;
 mod moving;
 mod portrait;
@@ -19,7 +21,8 @@ mod stage;
 mod world;
 
 pub use clips::ClipSet;
-pub use effects::{Mote, Shape};
+pub use effects::{Mote, SPARKS, Shape, Sign};
+pub use emote::star;
 pub use model::Model;
 pub use moving::Moving;
 pub use portrait::{Framing, Picture};

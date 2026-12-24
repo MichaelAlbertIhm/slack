@@ -8,11 +8,29 @@ use crate::{
 use avatar3d::Vec3;
 use std::{collections::HashMap, f32::consts::TAU};
 
+/// Colours of the stars: the first two over desks, the last two for a finished task.
+pub const SPARKS: [u32; 3] = [0x7ff0e6, 0xf4f6f8, 0xffd49a];
 const MOST: usize = 600;
+/// What the room reacts to: points where a foot lands or somebody works, and rooms where a
+/// task was finished.
+#[derive(Default)]
+pub(crate) struct Events {
+    pub steps: Vec<(f32, f32)>,
+    pub works: Vec<(f32, f32)>,
+    pub finished: Vec<String>,
+}
+
 /// Seconds between puffs of dust, between sparks, and between wisps of steam.
 const EVERY: [f32; 3] = [0.24, 0.45, 0.35];
 const STEAM: Vec3 = [0.18, 1.5, 6.0];
 
+/// A sign beside a head: a red bubble, a drifting z, or a bubble with 1 to 3 dots.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Sign {
+    Alert,
+    Sleep,
+    Talk(usize),
+}
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Shape {
     /// A soft disc.
@@ -20,6 +38,8 @@ pub enum Shape {
     Star,
     /// A small rectangle, turned by this many radians.
     Chip(f32),
+    /// Has its own colours.
+    Sign(Sign),
 }
 /// One particle on the room picture, in metres from its top left corner.
 #[derive(Clone, Copy, Debug)]
@@ -95,9 +115,8 @@ impl Effects {
         }
     }
 
-    /// Moves the particles on and adds new ones. Returns the points where a foot
-    /// lands, and those where somebody works.
-    pub fn update(&mut self, seconds: f32, cast: &[Placement]) -> [Vec<(f32, f32)>; 2] {
+    /// Moves the particles on and adds new ones.
+    pub fn update(&mut self, seconds: f32, cast: &[Placement]) -> Events {
         for p in &mut self.particles {
             p.age += seconds;
         }
@@ -111,11 +130,11 @@ impl Effects {
             }
         }
         let [dust, spark, steam] = due;
-        let (mut steps, mut works) = (vec![], vec![]);
+        let mut events = Events::default();
         for p in cast {
             let at = [p.x, 0., p.z];
             if p.speed > 0. && dust {
-                steps.push((p.x, p.z));
+                events.steps.push((p.x, p.z));
                 self.spray(
                     at,
                     Spray {
@@ -133,13 +152,13 @@ impl Effects {
                 );
             }
             if p.speed == 0. && matches!(p.clip, "work" | "desk") && spark {
-                works.push((p.x, p.z));
+                events.works.push((p.x, p.z));
                 self.spray(
                     at,
                     Spray {
                         count: 2,
                         shape: Shape::Star,
-                        colors: &[0x7ff0e6, 0xf4f6f8],
+                        colors: &SPARKS[..2],
                         size: (0.3, 0.6),
                         life: (0.7, 1.2),
                         spread: 0.7,
@@ -153,6 +172,7 @@ impl Effects {
             let before = self.clips.insert(p.id.clone(), p.clip);
             if p.clip == "success" && before.is_some_and(|b| b != "success") {
                 self.success(at);
+                events.finished.push(p.room.clone());
             }
         }
         self.clips.retain(|id, _| cast.iter().any(|p| &p.id == id));
@@ -173,7 +193,7 @@ impl Effects {
                 },
             );
         }
-        [steps, works]
+        events
     }
     fn success(&mut self, at: Vec3) {
         self.spray(
@@ -196,7 +216,7 @@ impl Effects {
             Spray {
                 count: 12,
                 shape: Shape::Star,
-                colors: &[0xffd49a, 0xf4f6f8],
+                colors: &SPARKS[1..],
                 size: (0.5, 0.95),
                 life: (0.5, 1.),
                 spread: 0.9,

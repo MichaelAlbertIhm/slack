@@ -50,7 +50,8 @@ fn seated(name: &str, share: f32) -> f32 {
     ) {
         return 0.;
     }
-    let share = share.clamp(0., 1.);
+    // The change of height happens mid-way, while the feet are off the floor.
+    let share = ((share - 0.25) / 0.5).clamp(0., 1.);
     let eased = share * share * (3. - 2. * share);
     match words.next() {
         Some("in") => eased,
@@ -142,7 +143,8 @@ impl ClipSet {
     /// A clip named `<state>_<character>` is that character's own version of the state.
     pub(crate) fn resolve(&self, name: &str, character: &str) -> (&str, &str) {
         let fallback = match name {
-            "deliver" | "chat" | "listen" => "talk",
+            "deliver" | "chat" => "talk",
+            "listen" => "chat",
             "nap" => "offline",
             "desk" => "work",
             _ => "idle",

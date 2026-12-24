@@ -150,7 +150,7 @@ impl Desktop {
             .collect();
         actors.sort_by(|a, b| a.2.1.total_cmp(&b.2.1));
         // Faces, which labels of others should not cover.
-        let faces: Vec<_> = actors
+        let mut faces: Vec<_> = actors
             .iter()
             .map(|(actor, camera, (x, y))| {
                 let member = members.iter().find(|m| m["participant_id"] == actor.id);
@@ -163,6 +163,14 @@ impl Desktop {
                 (actor.id.clone(), x - half, y - tall, 2. * half, tall * 0.55)
             })
             .collect();
+        // The signs beside them are to be seen as well.
+        if let Some(camera) = camera {
+            let signs = self.world3d.signs(camera);
+            faces.extend(signs.map(|(x, y, size)| {
+                let half = size / 2.;
+                (String::new(), x - half, y - half, size, size)
+            }));
+        }
         for (actor, camera, (x, y)) in actors {
             let Some(member) = members.iter().find(|m| m["participant_id"] == actor.id) else {
                 continue;

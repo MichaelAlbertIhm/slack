@@ -4,8 +4,10 @@ use crate::{
     animator::Animator,
     clips::ClipSet,
     effects::{Effects, Mote},
+    emote::Emote,
     face::{Face, Seeded},
     gaze::Gaze,
+    mingle::Mingle,
     model::{Model, globals},
     moving::Moving,
     raster::{Canvas, Paint, Sprite, Surface, cast, to_view},
@@ -168,6 +170,9 @@ struct Body {
     model: Arc<Model>,
     animator: Animator,
     face: Face,
+    emote: Emote,
+    /// Metres from the floor to the top of the head in the present pose.
+    top: f32,
     gaze: Gaze,
     springs: Springs,
     /// Radians that the figure leans back, for pictures from the front.
@@ -191,6 +196,7 @@ pub struct Stage {
     actors: HashMap<String, Actor>,
     moving: Moving,
     effects: Effects,
+    mingle: Mingle,
     rest: usize,
     turn: usize,
 }
@@ -202,6 +208,7 @@ impl Stage {
             actors: HashMap::new(),
             moving: Moving::default(),
             effects: Effects::default(),
+            mingle: Mingle::default(),
             rest: 1,
             turn: 0,
         }
@@ -221,11 +228,13 @@ impl Stage {
         } = shot;
         self.rest = rest;
         self.turn += 1;
+        let mut cast = placements.to_vec();
         if still {
             self.effects.clear();
         } else {
-            let [steps, works] = self.effects.update(seconds, placements);
-            self.moving.light(&steps, &works);
+            self.mingle.update(seconds, &mut cast);
+            let events = self.effects.update(seconds, placements);
+            self.moving.react(&events);
         }
         let busy = |room: &str| {
             let works = |p: &Placement| {
@@ -239,17 +248,19 @@ impl Stage {
         let world = self.world.clone();
         let ((mut all, machines), mut tiles) = std::thread::scope(|scope| {
             let room = scope.spawn(|| moving.draw(&world, pixels_per_metre, view, still));
-            let tiles = self.frame(seconds, placements, pixels_per_metre, view, still);
+            let tiles = self.frame(seconds, &cast, pixels_per_metre, view, still);
             (room.join().unwrap_or_default(), tiles)
         });
         self.moving = moving;
         tiles.extend(machines);
         tiles.sort_by(|a, b| a.near.total_cmp(&b.near));
         all.extend(tiles);
-        Scene {
-            tiles: all,
-            motes: self.effects.motes(&self.world),
+        let mut motes = self.effects.motes(&self.world);
+        for p in &cast {
+            let sign = |a: &mut Actor| a.sign(&world, p, seconds, still);
+            motes.extend(self.actors.get_mut(&p.id).and_then(sign));
         }
+        Scene { tiles: all, motes }
     }
     /// Advances the cast to `placements` and draws it, furthest worker first. `view` is the
     /// visible part of the room picture in metres: left, top, right, bottom. Workers outside
@@ -362,6 +373,8 @@ impl Actor {
             model: model.clone(),
             animator: Animator::new(character, random.next()),
             face: Face::new(&mut random),
+            emote: Emote::default(),
+            top: model.height * ACTOR_SCALE,
             gaze: Gaze::default(),
             springs: Springs::new(model),
             lean: 0.,
@@ -378,6 +391,13 @@ impl Actor {
         }
     }
 
+    /// The sign beside the head, for whoever is in view.
+    fn sign(&mut self, world: &World, to: &Placement, seconds: f32, still: bool) -> Option<Mote> {
+        let body = self.body.as_mut().filter(|_| self.placed)?;
+        let top = world.place([to.x, body.top, to.z]);
+        let clip = body.animator.current();
+        body.emote.update(seconds, clip, top, still)
+    }
     pub(crate) fn lean(&mut self, angle: f32) {
         if let Some(body) = &mut self.body {
             body.lean = angle;
@@ -578,6 +598,10 @@ impl Body {
         if !still {
             self.springs.update(model, &mut pose, &mut world, seconds);
         }
+        // Low on a chair, and lower still for a nap on the floor.
+        let head = model.bones["head"];
+        self.top =
+            model.height * ACTOR_SCALE + world[head].0[3][1] - model.head_height * ACTOR_SCALE;
         // 2 cm on the floor, but never thinner than about one pixel.
         let ink = (1.1 / pixels_per_metre).clamp(0.02, 0.05) / ACTOR_SCALE;
         let props = &self.animator.clip(clips).props;

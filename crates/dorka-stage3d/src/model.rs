@@ -78,6 +78,7 @@ pub struct Model {
     /// Where the weight of a spring joint lies, from the joint itself.
     pub(crate) tails: HashMap<usize, Vec3>,
     pub(crate) hip_height: f32,
+    pub(crate) head_height: f32,
     /// Metres from the floor to the highest point of the rest pose.
     pub height: f32,
 }
@@ -87,6 +88,7 @@ pub(crate) struct Skeleton {
     pub order: Vec<usize>,
     pub bones: HashMap<String, usize>,
     pub hip_height: f32,
+    pub head_height: f32,
 }
 
 /// Reads the nodes and checks the contract skeleton. Reports every problem at once.
@@ -151,6 +153,7 @@ pub(crate) fn read_skeleton(document: &gltf::Document) -> Result<Skeleton> {
     let rest: Vec<Local> = nodes.iter().map(|n| n.rest).collect();
     let world = globals(&nodes, &order, &rest, &Mat4::IDENTITY);
     let hip_height = world[bones["hips"]].0[3][1] - world[bones["root"]].0[3][1];
+    let head_height = world[bones["head"]].0[3][1];
     ensure!(
         hip_height > 0.,
         "Invalid 3D character rig: hips must be above the root"
@@ -160,6 +163,7 @@ pub(crate) fn read_skeleton(document: &gltf::Document) -> Result<Skeleton> {
         order,
         bones,
         hip_height,
+        head_height,
     })
 }
 
@@ -316,6 +320,7 @@ impl Model {
             order,
             bones,
             hip_height,
+            head_height,
         } = skeleton;
         let springs = order
             .iter()
@@ -331,6 +336,7 @@ impl Model {
             springs,
             tails: HashMap::new(),
             hip_height,
+            head_height,
             height: 0.,
         };
         model.tails = model.weigh();

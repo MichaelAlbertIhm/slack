@@ -2,6 +2,7 @@
 //! shuttles, screens and the light in doorways. `moving.json` holds the shapes of the web
 //! room; the motion follows `room/furniture.ts`, `room/life.ts` and `room/materials.ts`.
 use crate::{
+    effects::Events,
     raster::{Canvas, Paint, Surface, cast, encode_linear, linear, look, smoothstep, to_view},
     stage::Tile,
     world::{World, project},
@@ -16,6 +17,8 @@ const BAKED: f32 = 0.7;
 /// Seconds until a doorway or a desk is dark again.
 const DOOR_FADE: f32 = 1.1;
 const DESK_FADE: f32 = 1.6;
+/// Seconds that a room celebrates a finished task.
+const CHEER: f32 = 1.8;
 /// Edge of a floor cell in metres.
 const CELL: f32 = 1.6;
 /// Every screen is redrawn once in this many frames.
@@ -125,6 +128,8 @@ pub struct Moving {
     lights: Vec<Light>,
     rooms: Vec<String>,
     activity: Vec<f32>,
+    /// 1 when a task was finished in the room, then falling to 0.
+    cheer: Vec<f32>,
     time: f32,
     turn: usize,
     /// Last picture of every screen, with the scale that it was drawn at.
@@ -190,18 +195,25 @@ impl Moving {
             screens,
             lights: file.lights,
             activity: vec![0.; rooms.len()],
+            cheer: vec![0.; rooms.len()],
             rooms,
             ..Self::default()
         })
     }
 
     /// Lights the doorways that somebody walks through and the desks where somebody works.
-    pub(crate) fn light(&mut self, steps: &[(f32, f32)], works: &[(f32, f32)]) {
+    /// Signs and screens swell for a moment where a task was finished.
+    pub(crate) fn react(&mut self, events: &Events) {
+        for (cheer, room) in self.cheer.iter_mut().zip(&self.rooms) {
+            if events.finished.contains(room) {
+                *cheer = 1.;
+            }
+        }
         for light in &mut self.lights {
             let (places, reach) = if light.round {
-                (works, 0.3)
+                (&events.works, 0.3)
             } else {
-                (steps, CELL * 1.25)
+                (&events.steps, CELL * 1.25)
             };
             let near = |(x, z): &(f32, f32)| (light.spot[0] - x).hypot(light.spot[1] - z) < reach;
             if places.iter().any(near) {
@@ -220,6 +232,13 @@ impl Moving {
                     1. - (-seconds * 3.).exp()
                 };
         }
+        for cheer in &mut self.cheer {
+            *cheer = if still {
+                0.
+            } else {
+                (*cheer - seconds / CHEER).max(0.)
+            };
+        }
         if !still {
             self.time += seconds;
         }
@@ -230,6 +249,10 @@ impl Moving {
         self.turn += 1;
     }
 
+    /// How lively a room is now.
+    fn level(&self, room: usize) -> f32 {
+        self.activity[room] + (self.cheer[room] * std::f32::consts::PI).sin() * 0.9
+    }
     /// Draws the lights and screens, then the machines and vehicles. Only one share of the
     /// screens is new.
     pub(crate) fn draw(
@@ -271,11 +294,11 @@ impl Moving {
                     self.drawn[i] = None;
                     continue;
                 }
+                let level = screen.room.map_or(BAKED, |r| self.level(r));
                 let old = &mut self.drawn[i];
                 if i % SCREEN_TURNS == self.turn % SCREEN_TURNS
                     || old.as_ref().is_none_or(|(at, _)| *at != pixels_per_metre)
                 {
-                    let level = screen.room.map_or(BAKED, |r| self.activity[r]);
                     let tile = screen.draw(world, pixels_per_metre, self.time, level);
                     *old = Some((pixels_per_metre, tile));
                 }
@@ -284,10 +307,7 @@ impl Moving {
         }
         let mut places: Vec<Option<Mat4>> = vec![];
         for part in &self.parts {
-            let level = part
-                .room
-                .filter(|_| !still)
-                .map_or(0., |r| self.activity[r]);
+            let level = part.room.filter(|_| !still).map_or(0., |r| self.level(r));
             let above = part.parent.map(|p| places[p]);
             let own = pose(part.motion, part.at, self.time, level);
             places.push(match above {

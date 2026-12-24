@@ -2,8 +2,8 @@
 //! thread and keeps the camera. `world_view.rs` lays the result out.
 use super::*;
 use dorka_stage3d::{
-    Framing, Library, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape, Shot, Sprite,
-    Stage, World,
+    Framing, Library, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape, Shot, Sign,
+    Sprite, Stage, World,
 };
 use std::{cell::Cell, collections::HashSet, path::Path, rc::Rc};
 
@@ -39,6 +39,14 @@ impl Picture {
         for p in image.pixels_mut() {
             p.0.swap(0, 2);
         }
+        Ok(Self::new(image, levels))
+    }
+    fn drawn(picture: Drawn, levels: usize) -> Option<Self> {
+        let (width, height) = (picture.width as u32, picture.height as u32);
+        let image = image::RgbaImage::from_raw(width, height, picture.pixels)?;
+        Some(Self::new(image, levels))
+    }
+    fn new(mut image: image::RgbaImage, levels: usize) -> Self {
         let mut out = vec![];
         for level in 0..levels {
             if level > 0 {
@@ -47,7 +55,7 @@ impl Picture {
             }
             out.push(image.clone());
         }
-        Ok(Self(out.into_iter().map(render_image).collect()))
+        Self(out.into_iter().map(render_image).collect())
     }
     /// The smallest copy that is still sharp at this many device pixels across.
     fn at(&self, width: f32) -> Arc<RenderImage> {
@@ -79,6 +87,9 @@ struct Loaded {
     modelled: HashSet<String>,
     /// Head and shoulders of each of them.
     busts: HashMap<String, Arc<RenderImage>>,
+    signs: HashMap<Sign, Picture>,
+    /// Sparks by colour.
+    stars: HashMap<u32, Picture>,
     problems: Vec<String>,
 }
 fn load(assets: &Path) -> anyhow::Result<Loaded> {
@@ -111,6 +122,14 @@ fn load(assets: &Path) -> anyhow::Result<Loaded> {
         corner: (world.left, world.top),
         modelled,
         busts,
+        signs: Sign::ALL
+            .into_iter()
+            .filter_map(|s| Some((s, Picture::drawn(s.picture(), 4)?)))
+            .collect(),
+        stars: dorka_stage3d::SPARKS
+            .into_iter()
+            .filter_map(|c| Some((c, Picture::drawn(dorka_stage3d::star(c), 4)?)))
+            .collect(),
         stage: Arc::new(Mutex::new(Stage::new(world, library.clone()).with(moving))),
         library,
         problems,
@@ -464,7 +483,7 @@ impl Desktop {
         }
         // Speakers look at whoever is nearest.
         for i in 0..cast.len() {
-            if matches!(cast[i].clip, "talk" | "deliver") && cast[i].speed == 0. {
+            if matches!(cast[i].clip, "talk" | "chat" | "deliver") && cast[i].speed == 0. {
                 let (x, z) = (cast[i].x, cast[i].z);
                 cast[i].look = cast
                     .iter()
@@ -688,7 +707,32 @@ impl Desktop {
                 tile.height * camera.scale,
             ));
         }
-        let motes = world.motes.clone();
+        // Sparks and signs are pictures, because every change between boxes and paths costs the
+        // graphics card a full pass.
+        let mut motes = vec![];
+        let mut signs = vec![];
+        for mote in &world.motes {
+            let picture = match mote.shape {
+                Shape::Star => loaded.stars.get(&mote.color),
+                Shape::Sign(sign) => loaded.signs.get(&sign),
+                Shape::Puff | Shape::Chip(_) => {
+                    motes.push(*mote);
+                    None
+                }
+            };
+            let Some(picture) = picture else { continue };
+            let size = mote.size * camera.scale;
+            let left = camera.left + mote.x * camera.scale - size / 2.;
+            let top = camera.top + mote.y * camera.scale - size / 2.;
+            let image = picture.at(size * window.scale_factor());
+            let image = place(image, left, top, size, size).opacity(mote.alpha);
+            if mote.shape == Shape::Star {
+                stage = stage.child(image);
+            } else {
+                signs.push(image);
+            }
+        }
+        motes.sort_by_key(|m| m.shape != Shape::Puff);
         if !motes.is_empty() {
             let dust = canvas(
                 |_, _, _| {},
@@ -696,6 +740,7 @@ impl Desktop {
             );
             stage = stage.child(dust.absolute().size_full());
         }
+        stage = stage.children(signs);
         let scale = camera.scale;
         stage
             .on_mouse_down(
@@ -772,17 +817,8 @@ fn paint_motes(motes: &[Mote], camera: Camera, origin: Point<Pixels>, window: &m
                     window.paint_quad(disc.corner_radii(px(size * radius)));
                 }
             }
-            Shape::Star => {
-                let waist = 0.14;
-                let points: Vec<_> = (0..8)
-                    .map(|i| {
-                        let (sin, cos) = (i as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
-                        let reach = if i % 2 == 0 { 1. } else { waist * 1.6 };
-                        at(cos * reach, sin * reach)
-                    })
-                    .collect();
-                polygon(&points, tint(mote.color, mote.alpha), window);
-            }
+            // Shown as pictures.
+            Shape::Star | Shape::Sign(_) => {}
             Shape::Chip(angle) => {
                 let (sin, cos) = angle.sin_cos();
                 let corners = [(-0.62, -0.39), (0.62, -0.39), (0.62, 0.39), (-0.62, 0.39)]
@@ -794,6 +830,18 @@ fn paint_motes(motes: &[Mote], camera: Camera, origin: Point<Pixels>, window: &m
 }
 
 impl Workroom3d {
+    /// Middle and size of the signs beside heads, in window pixels.
+    pub fn signs(&self, camera: Camera) -> impl Iterator<Item = (f32, f32, f32)> + '_ {
+        let signs = |m: &&Mote| matches!(m.shape, Shape::Sign(_));
+        self.motes.iter().filter(signs).map(move |m| {
+            let at = |edge: f32, v: f32| edge + v * camera.scale;
+            (
+                at(camera.left, m.x),
+                at(camera.top, m.y),
+                m.size * camera.scale,
+            )
+        })
+    }
     fn show(&mut self, scene: Scene, drawn: (Vec<Placement>, Shot), spent: Duration) {
         let density = drawn.1.pixels_per_metre;
         let tiles = scene.tiles;
