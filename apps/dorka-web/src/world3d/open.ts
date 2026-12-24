@@ -13,6 +13,8 @@ export type CastMember=ActorSpec&{zone:Zone};
 const SOFA_STEP=0.75;
 /** How far a room lights up for what goes on in it. */
 const ACTIVITY:Record<string,number>={work:1,talk:0.6,deliver:0.6,inspect:0.6};
+/** Seconds that the view stays where the last person of a room was. */
+const LINGER=3;
 const FACE_CAMERA=Math.PI/4,STEP_DUST=0.24,SPARKLE=0.45;
 
 const sofas=seats.filter(s=>s.front!==undefined);
@@ -63,7 +65,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   const workroom=createWorkroom({reducedMotion:still}),{rig,effects}=workroom;
   const library=new AssetLibrary({characters,clips,own,manifest:Object.values(manifests)[0]});
   const navigation=new Navigation(),input=new AbortController();
-  let cast=new Map<string,CastMember>(),dust=0,sparkle=0,room='';
+  let cast=new Map<string,CastMember>(),dust=0,sparkle=0,room='',time=0,seen=-LINGER;
   /** Where each worker was last sent, and those who must stand up first. */
   const sent=new Map<string,NavRequest>(),held=new Set<string>();
   const cheered=new Set<string>(),social=new Social();
@@ -131,6 +133,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   try{
     stage=new Stage({canvas,library,portrait,...options,room:workroom,rig,
       tick:seconds=>{
+        time+=seconds;
         if([...held].some(id=>!engaged(id)))route();
         if(!still){navigation.tick(seconds);mingle(seconds);}
         decorate(seconds);
@@ -159,7 +162,15 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       if(!zone){rig.overview();return;}
       // Those on the way, or in another room because this one is full, would drag the view along.
       const cells=new Set(officeMap.rooms.find(room=>room.id===zone)?.cells);
-      rig.focusRoom(zone,()=>navigation.actors.filter(a=>cells.has(a.cell)&&rests(a)).map(place));
+      let framed:Placement[]=[];
+      seen=-LINGER;
+      rig.focusRoom(zone,()=>{
+        const people=navigation.actors.filter(a=>cells.has(a.cell)&&rests(a)).map(place);
+        // While one leaves and the next is still walking in, the view waits for a moment.
+        if(people.length||time-seen>LINGER)framed=people;
+        if(people.length)seen=time;
+        return framed;
+      });
     },
     label:stage.label.bind(stage),
     /** Draws one frame by hand, for captures with `autoplay` off. */
