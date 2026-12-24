@@ -2,7 +2,7 @@ import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CameraRig} from '../../src/world3d/room/index.ts';
 import {furniture} from '../../src/world3d/room/furniture.ts';
-import {roomShell} from '../../src/world3d/room/shell.ts';
+import {deck,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
 
 const zones=officeMap.rooms.map(r=>r.id);
@@ -45,15 +45,16 @@ const obstacles=(group,offset,name)=>{
  for(const mesh of group.children){
   if(/:(shadow|light|ink)$/.test(mesh.name))continue;
   const p=mesh.geometry.getAttribute('position');
-  for(let i=0;i<p.count;i++)if(p.getY(i)>.15&&p.getY(i)<2.2)for(const {cell,x,z} of cells)
+  for(let i=0;i<p.count;i++)if(p.getY(i)>.06&&p.getY(i)<2.2)for(const {cell,x,z} of cells)
    assert.ok(Math.hypot(p.getX(i)+offset.x-x,p.getZ(i)+offset.z-z)>.4,`${name} reaches cell ${cell%32},${Math.floor(cell/32)}`);
  }
 };
-test('furniture, walls and decor leave room for a worker on every walkable cell',()=>{
+test('the deck, furniture, walls and decor leave room for a worker on every walkable cell',()=>{
  for(const {asset,cell} of officeMap.furniture){
   const kit=new Kit(0);furniture[asset].build(kit,0xffffff);
   obstacles(kit.build(plain(),asset),gridToWorld(...cell),asset);
  }
+ obstacles(deck().build(plain(),'deck'),{x:0,z:0},'deck');
  for(const {id,rect} of roomRects)obstacles(roomShell(id,rect).build(plain(),id),{x:0,z:0},id);
 });
 test('the workroom builds without a browser, shares few draw calls and disposes its geometry',()=>{

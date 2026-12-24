@@ -36,7 +36,7 @@ export function deck(){
     for(let i=0;i<3;i++)for(const s of [-1,1])k.at(door.x+s*.2,0,from+side*(.55+i*.55),s*side*.75,()=>k.decal(.62,.13,0,0,c.cream,2));
   });
   k.disc(0,2.3,0,lane,c.hullDark,3).disc(2.05,2.17,0,lane,c.cyan,4,'glow').disc(1.45,1.5,0,lane,c.trim,4);
-  for(let i=0;i<4;i++)k.at(0,0,lane,i*Math.PI/2,()=>k.leaf(2.1,.95,[0,.03,0],0,.02,i%2?c.amber:c.cream));
+  for(let i=0;i<4;i++)k.at(0,0,lane,i*Math.PI/2,()=>k.blade(1.9,.7,i%2?c.amber:c.cream,5));
 
   // Rear hull on the two far sides, with windows to space. It stands behind every walkable cell.
   const north=-depth/2-.1,west=-width/2-.1,height=4.6;

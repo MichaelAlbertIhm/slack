@@ -117,6 +117,11 @@ export class Kit{
   decal(width:number,depth:number,x:number,z:number,hex:number,level=0,surface:Surface='matte'){
     return this.push(new THREE.PlaneGeometry(width,depth),hex,[x,.006+level*.003,z],{surface,rotate:[-Math.PI/2,0,0]});
   }
+  /** Flat compass point from the origin toward +X. */
+  blade(length:number,width:number,hex:number,level=0){
+    const shape=new THREE.Shape([new THREE.Vector2(.12,0),new THREE.Vector2(length*.5,-width/2),new THREE.Vector2(length,0),new THREE.Vector2(length*.5,width/2)]);
+    return this.push(new THREE.ShapeGeometry(shape),hex,[0,.006+level*.003,0],{rotate:[-Math.PI/2,0,0]});
+  }
   disc(inner:number,outer:number,x:number,z:number,hex:number,level=0,surface:Surface='matte'){
     return this.push(new THREE.RingGeometry(inner,outer,56,1),hex,[x,.006+level*.003,z],{surface,rotate:[-Math.PI/2,0,0]});
   }
