@@ -19,7 +19,14 @@ export function deck(){
     const path=corridor(x,y);
     // Plates along the rim are cut to the edge.
     const cut=(low:number,high:number,at:number)=>[Math.max(at-.5,low),Math.min(at+.5,high)] as const;
-    const [l,r]=cut(deckEdge.left,deckEdge.right,x),[t,b]=cut(deckEdge.top,deckEdge.bottom,y);
+    const [l,r]=cut(deckEdge.left,deckEdge.right,x);
+    let [t,b]=cut(deckEdge.top,deckEdge.bottom,y);
+    // The lane of the main corridor has plates of its own, and seams under them would shine through as specks.
+    if(x>1&&x<columns-2){
+      if(y===10)continue;
+      if(y===9)b=10-.94;
+      if(y===11)t=10+.94;
+    }
     if(r-l<.05||b-t<.05)continue;
     const plate=gridToWorld((l+r)/2,(t+b)/2);
     k.box([(r-l)*CELL-.05,.06,(b-t)*CELL-.05],[plate.x,-.06,plate.z],path?((x+y)%2?c.corridor:0x5e7698):((x*5+y*3)%4?c.floor:c.floorAlt),{round:0});
@@ -49,7 +56,16 @@ export function deck(){
 
   // Painted lanes lead from the main corridor to each door in that room's colour.
   const lane=gridToWorld(0,10).z;
-  k.decal(width-1,3.1,middle.x,lane,0x7590b5,1).decal(width-1,.1,middle.x,lane-1.45,c.cream,2).decal(width-1,.1,middle.x,lane+1.45,c.cream,2);
+  k.decal(width-1,3.1,middle.x,lane,c.groove);
+  // Long plates, two abreast, with chevrons for the two directions. The pulses of the guide lights run through them.
+  const plates=Math.round((width-1)/4.8),plate=(width-1)/plates;
+  for(let i=0;i<plates;i++)for(const side of [-1,1])k.decal(plate-.05,1.5,middle.x-(width-1)/2+plate*(i+.5),lane+side*.775,(i+(side>0?1:0))%2?0x7590b5:0x6f8aaf,1);
+  for(const side of [-1,1])for(let x=-22.4;x<22.5;x+=1.6){
+    // Not under the emblem, the planters and the grilles.
+    if(Math.abs(x)<3||Math.abs(Math.abs(x)-16)<3||Math.abs(Math.abs(x)-10.4)<1.5)continue;
+    for(const arm of [-1,1])k.at(x,0,lane+side*.75,arm*side*-.785,()=>k.decal(.5,.1,-side*.18,0,0x9dbbe6,2,'glow'));
+  }
+  k.decal(width-1,.1,middle.x,lane-1.45,c.cream,2).decal(width-1,.1,middle.x,lane+1.45,c.cream,2);
   roomRects.forEach(({id,rect:[l,t,r]})=>{
     const door=gridToWorld((l+r)/2,t<10?8.6:11.4),side=t<10?-1:1,{accent}=roomTheme[id],from=lane+side*1.45,edge=lane+side*1.55;
     k.decal(1.5,Math.abs(door.z-edge),door.x,(door.z+edge)/2,accent,1);
