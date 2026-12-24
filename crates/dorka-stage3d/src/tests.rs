@@ -197,3 +197,31 @@ fn workers_outside_the_view_are_not_drawn() {
     assert_eq!(count([x - 5., y - 5., x + 5., y + 5.]), 1);
     assert_eq!(count([x + 9., y - 5., x + 19., y + 5.]), 0);
 }
+
+#[test]
+fn the_room_moves_and_reacts_to_people_at_work() {
+    let folder = assets().join("world3d");
+    let world = World::load(&folder).unwrap();
+    let moving = Moving::load(&folder, &world).unwrap();
+    let mut stage = Stage::new(world, library()).with(moving);
+    let shot = |still| Shot {
+        pixels_per_metre: 20.,
+        view: None,
+        still,
+    };
+    let mut scene = |clip, still| stage.scene(0.1, &[worker(clip, 0., 0.)], shot(still));
+    let pixels = |s: Scene| -> Vec<Vec<u8>> { s.tiles.into_iter().map(|t| t.pixels).collect() };
+    let still = pixels(scene("idle", true));
+    assert!(still.len() >= 6, "{} machines", still.len());
+    assert_eq!(still, pixels(scene("idle", true)));
+    // Screens join in, and nothing stays as it was.
+    let first = pixels(scene("idle", false));
+    assert!(first.len() > still.len() + 10);
+    assert_ne!(first, pixels(scene("idle", false)));
+    let finished = scene("success", false).motes;
+    let chips = finished
+        .iter()
+        .filter(|m| matches!(m.shape, Shape::Chip(_)));
+    assert!(chips.count() > 40);
+    assert!(scene("idle", true).motes.is_empty());
+}
