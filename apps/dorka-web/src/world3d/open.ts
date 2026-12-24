@@ -175,6 +175,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     label:stage.label.bind(stage),
     /** Draws one frame by hand, for captures with `autoplay` off. */
     step:stage.step.bind(stage),
+    /** The clip each worker shows, for checks. */
+    playing:stage.playing.bind(stage),
     setReducedMotion(value:boolean){
       still=value;
       if(still)settle();
