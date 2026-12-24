@@ -3,7 +3,7 @@ import type {Object3D} from 'three';
 
 export type Ground={x:number;z:number};
 // How far the head may turn on top of the clip, in radians. Busy hands need steady eyes.
-const FREEDOM:Record<string,number>={idle:0.7,wait:0.8,offline:0,nap:0,talk:0.75,deliver:0.5,blocked:0.35,success:0.2,walk:0.25,work:0.12,desk:0.2,chat:0.75,rest:0.6,inspect:0.1};
+const FREEDOM:Record<string,number>={idle:0.7,wait:0.8,offline:0,nap:0,talk:0.75,deliver:0.5,blocked:0.35,success:0.2,walk:0.25,carry:0.25,work:0.12,desk:0.2,chat:0.75,rest:0.6,inspect:0.1};
 /** The most that clip and gaze may turn the head together. */
 const REACH=0.8;
 /**

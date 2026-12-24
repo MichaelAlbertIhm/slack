@@ -7,8 +7,10 @@ import {chairShare} from './rig.ts';
 export type ClipSet=Map<string,{clip:AnimationClip;info:ClipInfo}>;
 type Layer={name:string;action:AnimationAction;info:ClipInfo;from:number};
 
-const FADE:Record<string,number>={walk:0.18,success:0.14,blocked:0.32};
-const fadeTime=(from:string,to:string,linked=false)=>linked?0.12:FADE[to]??(from==='walk'?0.2:0.28);
+const FADE:Record<string,number>={walk:0.18,carry:0.18,success:0.14,blocked:0.32};
+/** Clips whose feet follow the ground speed. */
+const WALKS:readonly string[]=['walk','carry'];
+const fadeTime=(from:string,to:string,linked=false)=>linked?0.12:FADE[to]??(WALKS.includes(from)?0.2:0.28);
 const smooth=(t:number)=>t*t*(3-2*t);
 
 /**
@@ -102,7 +104,7 @@ export class Animator {
       this.elapsed=Math.min(this.duration,this.elapsed+seconds);
       this.weigh(this.duration?smooth(this.elapsed/this.duration):1);
     }
-    for(const layer of this.layers)layer.action.setEffectiveTimeScale(layer.name==='walk'?this.rate:1);
+    for(const layer of this.layers)layer.action.setEffectiveTimeScale(WALKS.includes(layer.name)?this.rate:1);
     this.mixer.update(seconds);
     if(top.info.loop)return;
     const linked=this.queue.length>0,next=linked?this.queue:['idle'];
