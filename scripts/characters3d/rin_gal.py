@@ -32,7 +32,13 @@ def build():
         def sad(q, rim=0.0):
             return np.c_[q[:, 0], np.minimum(q[:, 1], .776 + rim - .28 * np.maximum(np.abs(q[:, 0]) - .03, 0))]
         canvas.blob(middle + (shape - middle) * 1.09, '#2a1a22', .0040, 3, blink=lid, smile=lambda q: happy(q, .006), frown=lambda q: sad(q, .007))
-        canvas.blob(shape, LENS, .0052, 3, blink=lid, smile=happy, frown=sad)
+        canvas.blob(shape, lambda q: mix(LENS, '#f0b85a', np.clip((q[:, 1] - .690) / .11, 0, 1)), .0052, 3, blink=lid, smile=happy, frown=sad)
+        # Two slanted glints say glass, not closed lids.
+        for x, half in ((.052, .010), (.080, .005)):
+            glint = np.array([(x - half - .010, .700), (x + half - .010, .700), (x + half + .016, .782), (x - half + .016, .782)]) + [side * .040 if side < 0 else 0, 0]
+            glint = glint if side > 0 else glint * [-1, 1] - [.030, 0]
+            glint = np.vstack([np.linspace(p, q, 4)[:-1] for p, q in zip(glint, np.roll(glint, -1, 0))])
+            canvas.blob(glint, '#ffffff', .0062, 2, blink=lid, smile=happy, frown=sad)
     # A wide laughing mouth with a lilac tongue.
     hole = faces.spline([(-.030, .650), (.004, .646), (.040, .656), (.034, .622), (.012, .596), (-.012, .618), (-.030, .650)], 25)[:-1]
     tongue = faces.spline([(-.006, .618), (.012, .624), (.026, .616), (.012, .599), (-.006, .618)], 17)[:-1]

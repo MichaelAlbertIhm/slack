@@ -9,26 +9,27 @@ from hair import Scalp, add_hair
 from model import Character, SKIN
 from paint import mix
 
-SKINTONE, HAIR, TIP = '#ffd4b4', '#efe4ea', '#cdb9c9'
+SKINTONE, HAIR, TIP = '#ffd4b4', '#ebe0ea', '#b09abf'
 LAVENDER, LAVENDER_DEEP, CREAM, CHAR, TIGHTS, NAVY = '#b79ad0', '#9878b6', '#fff0dc', '#4c4350', '#7a5648', '#2f3358'
 
 
 def hair(c):
     s = Scalp(center=(0, .815, -.012), radii=(.248, .250, .244), whorl=(150, 74))
-    locks = [s.cap(front=34, grow=.010)]
+    locks = [s.cap(front=34, side=-45, grow=.010)]
     # The long under-layer hangs to the shoulders and turns outwards at the tips.
     for i, a in enumerate((82, 112, 146, 180, 214, 248, 278)):
         turn, low = np.radians(a), .400 + .040 * (i % 2)
         ring = lambda r, y, more=0.0: (r * np.sin(turn + more), y, r * .97 * np.cos(turn + more) - .012)
-        locks.append(strand([ring(.195, .900), ring(.276, .745, .035 * (-1) ** i), ring(.268, .620, -.045 * (-1) ** i), ring(.312, .510, .035 * (-1) ** i), ring(.350, low, -.06 * (-1) ** i)], [.030, .094, .102, .074, 0],
+        locks.append(strand([ring(.195, .900), ring(.276, .745, .035 * (-1) ** i), ring(.268, .620, -.045 * (-1) ** i), ring(.312, .510, .035 * (-1) ** i), ring(.350, low, -.06 * (-1) ** i)], [.030, .100, .114, .086, 0],
                             [.010, .040, .042, .032, 0], (0, .74, -.01), 12, soften=((0, .78, 0), .35)))
-    for a, k in ((112, .03), (146, .06), (180, .08), (214, -.06), (248, -.03)):
-        locks.append(s.lock(a, -36, .084, .036, lift=.016, puff=.020, flick=.090, swirl=k, count=11))
+    for a, k in ((89, .02), (112, .03), (134, .05), (157, .05), (180, .0), (203, -.05), (226, -.05), (248, -.03), (271, -.02)):
+        raised = round((a - 89) / 22.7) % 2
+        locks.append(s.lock(a, -36 - 7 * raised, .058, .034 + .012 * raised, lift=.008 + .016 * raised, puff=.020, flick=.090, swirl=k, count=11))
     for a, e in ((-84, -46), (-54, -30)):
         locks.append(s.lock(a, e, .074, .028, lift=.004, puff=.008, flick=.010, count=11))
     # Loose waves in front of the shoulders, with tips that kick out.
     for side, low in ((1, .455), (-1, .430)):
-        locks.append(strand([(side * .205, .880, .075), (side * .262, .760, .100), (side * .246, .640, .112), (side * .270, .530, .110), (side * .340, low, .105)],
+        locks.append(strand([(side * .205, .880, .035), (side * .262, .760, .040), (side * .254, .640, .046), (side * .276, .530, .050), (side * .336, low, .055)],
                             [.050, .072, .072, .052, 0], [.026, .038, .036, .026, 0], (0, .74, .02), 12, soften=((0, .78, 0), .35)))
     # A deep side parting: one long sweep to her right, a short tuck to her left.
     part = (28, 58)
@@ -36,7 +37,7 @@ def hair(c):
         locks.append(s.lock(a, e, width, .034, lift=.014 + .10 * kick, puff=.024, flick=kick, start=part, swirl=-.08, begin=-.10))
     for a, e, width in ((46, -2, .050), (62, -34, .058), (80, -58, .062)):
         locks.append(s.lock(a, e, width, .030, lift=.014, puff=.018, flick=.018, start=part, swirl=.05, begin=-.12))
-    add_hair(c, locks, lambda f: mix(HAIR, TIP, np.clip((f.s - .5) / .5, 0, 1) * .8))
+    add_hair(c, locks, lambda f: mix(HAIR, TIP, np.clip(np.maximum((f.s - .35) / .65, (.30 - f.a) / .40), 0, 1) * .85))
 
 
 def build():
