@@ -5,6 +5,8 @@ import {furniture,DESK_EDGE,DESK_TOP,SEAT_TOP} from '../../src/world3d/room/furn
 import {deck,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
 import {decorate} from '../../src/world3d/room/decor.ts';
+import {Baker,boxShape} from '../../src/world3d/room/shapes.ts';
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const zones=officeMap.rooms.map(r=>r.id);
 const run=(nav,rounds,check)=>{for(let i=0;i<rounds;i++){for(let n=0;n<5;n++)nav.tick(.1);check?.(i);}};
@@ -283,4 +285,23 @@ test('whoever stands up takes a place where nobody hides them',()=>{
   // On the screen: metres to the side, and metres towards the viewer.
   at.forEach((o,i)=>{if(i===who)return;const side=Math.abs(o.x-me.x-(o.z-me.z))/Math.SQRT2,near=Math.abs(o.x-me.x+o.z-me.z)/Math.SQRT2;assert.ok(side>1.2||near>3.5,`${zone} ${who} behind ${i}: ${side} ${near}`);});
  }
+});
+test('the quick box shapes match the boxes of three.js',()=>{
+ for(const [size,round] of [[[1,2,3],0],[[1.5,.9,3.4],.35],[[.5,.12,2],.02]]){
+  const shape=boxShape(size,round),box=round?new RoundedBoxGeometry(...size,1,round):new THREE.BoxGeometry(...size).toNonIndexed();
+  for(const name of ['position','normal']){
+   const wanted=box.getAttribute(name).array;assert.equal(shape[name].length,wanted.length);
+   assert.ok(shape[name].every((v,i)=>Math.abs(v-wanted[i])<1e-6),`${name} of ${size}`);
+  }
+ }
+});
+test('baking places shapes and keeps only the faces that are asked for',()=>{
+ const baker=new Baker(['position','normal','color','room']),place=new THREE.Matrix4().makeRotationY(Math.PI/2).setPosition(5,1,0);
+ baker.add(boxShape([2,2,4],0),place,new THREE.Color(1,.5,0),3);
+ baker.add(boxShape([1,.1,1],0),new THREE.Matrix4(),new THREE.Color(),0,undefined,.08);
+ const all=baker.geometry(),up=baker.geometry(new THREE.Vector3(0,1,0));all.computeBoundingBox();
+ assert.equal(all.getAttribute('position').count,36);assert.equal(up.getAttribute('position').count,6);
+ const {min,max}=all.boundingBox;[3,0,-1].forEach((v,i)=>assert.ok(Math.abs(min.toArray()[i]-v)<1e-6));[7,2,1].forEach((v,i)=>assert.ok(Math.abs(max.toArray()[i]-v)<1e-6));
+ assert.ok(up.getAttribute('normal').array.every((v,i)=>Math.abs(v-(i%3===1?1:0))<1e-6));
+ assert.deepEqual([...up.getAttribute('color').array.slice(0,3)],[1,.5,0]);assert.equal(up.getAttribute('room').getX(0),3);
 });

@@ -188,16 +188,21 @@ export function noiseTexture(size=512){
   const random=()=>(seed=(seed*16807)%2147483647)/2147483647;
   for(let octave=0,cells=8,part=.5;octave<5;octave++,cells*=2,part/=2){
     const lattice=Float32Array.from({length:cells*cells},random),step=cells/size;
+    const ramp=Float32Array.from({length:size},(_,i)=>{const f=i*step%1;return f*f*(3-2*f);});
+    // Across first, once for each row of the lattice, then down between two such rows.
+    const across=new Float32Array(cells*size);
+    for(let row=0;row<cells;row++)for(let x=0;x<size;x++){
+      const at=Math.floor(x*step),left=lattice[row*cells+at];
+      across[row*size+x]=left+(lattice[row*cells+(at+1)%cells]-left)*ramp[x];
+    }
     for(let y=0;y<size;y++){
-      const v=y*step,row=Math.floor(v),a=row*cells,b=(row+1)%cells*cells,g=v-row,fy=g*g*(3-2*g);
-      for(let x=0;x<size;x++){
-        const u=x*step,at=Math.floor(u),next=(at+1)%cells,f=u-at,fx=f*f*(3-2*f);
-        const top=lattice[a+at]+(lattice[a+next]-lattice[a+at])*fx,low=lattice[b+at]+(lattice[b+next]-lattice[b+at])*fx;
-        sum[y*size+x]+=part*(top+(low-top)*fy);
-      }
+      const row=Math.floor(y*step),top=row*size,low=(row+1)%cells*size,down=ramp[y];
+      for(let x=0;x<size;x++)sum[y*size+x]+=part*(across[top+x]+(across[low+x]-across[top+x])*down);
     }
   }
-  const texture=new THREE.DataTexture(Uint8Array.from(sum,v=>v/.97*255),size,size,THREE.RedFormat);
+  const bytes=new Uint8Array(sum.length);
+  for(let i=0;i<sum.length;i++)bytes[i]=sum[i]/.97*255;
+  const texture=new THREE.DataTexture(bytes,size,size,THREE.RedFormat);
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
   texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps=true;texture.needsUpdate=true;
