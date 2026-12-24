@@ -21,6 +21,11 @@ const cabinet=(hex:number,top?:Prop):Prop=>(k,glow)=>{
 };
 const printer:Prop=(k,glow)=>{k.box([.85,.34,.5],[-.3,0,0],c.white,{round:.06}).box([.7,.05,.42],[-.3,.34,0],c.steel).box([.5,.02,.3],[-.3,.1,.32],c.white,{round:0}).box([.16,.05,.02],[0,.22,.26],glow,{surface:'glow',round:0}).box([.4,.16,.32],[.5,0,0],c.white,{round:.01}).box([.4,.1,.32],[.5,.16,.02],c.amber,{round:.01,rotate:[0,.1,0]});};
 const trophies:Prop=k=>{[[-.5,c.amber],[0,c.steel],[.45,c.amber]].forEach(([x,hex],i)=>k.box([.2,.1,.2],[x,0,0],c.woodDark).tube(.05,.03,.16,[x,.1,0],hex,{sides:10,surface:'metal'}).tube(.15,.07,.22+i%2*.08,[x,.26,0],hex,{sides:14,surface:'metal'}));};
+const refreshments:Prop=(k,glow)=>{
+  k.box([.62,.62,.42],[-.45,0,-.03],c.coralDark,{round:.05}).box([.4,.2,.03],[-.45,.08,.19],c.dark,{round:0}).box([.3,.06,.02],[-.45,.46,.19],glow,{surface:'glow',round:0});
+  for(const [x,z,hex] of [[.02,.1,c.white],[.18,-.05,c.white],[.08,-.18,c.amber]])k.tube(.075,.06,.15,[x,0,z],hex,{sides:10});
+  k.tube(.26,.16,.09,[.55,0,.02],c.white,{sides:16});[[.46,.02,c.coral],[.62,.08,c.leafLight],[.57,-.08,c.amber]].forEach(([x,z,hex])=>k.ball(.1,[x,.13,z],hex));
+};
 const specimens:Prop=(k,glow)=>{[c.cyan,c.coral,c.leafLight,glow].forEach((hex,i)=>k.tube(.13,.13,.42,[-.57+i*.38,.04,0],c.white,{surface:'glass',sides:14}).tube(.15,.15,.05,[-.57+i*.38,0,0],c.steelDark).tube(.15,.15,.06,[-.57+i*.38,.46,0],c.steelDark).ball(.09,[-.57+i*.38,.22,0],hex,{surface:'glow',detail:1}));};
 const pot=(kind:number,size=.95):Prop=>k=>{
   k.pool('shadow',1.4,1.4,0,.42).tube(.34,.26,.5,[0,.02,.42],[c.cream,c.coral,c.lilac][kind%3]).tube(.29,.29,.03,[0,.5,.42],c.soil);
@@ -99,7 +104,7 @@ const layout:Record<RoomId,[Wall,number,Prop][]>={
     ['west',1.9,cabinet(c.wood,trophies)],['west',8.4,pot(0,.72)],['north',6.2,neon('QA')]],
   meeting:[
     ['west',2.2,frames([c.coralDark,c.amber],[c.hullDark,c.cyan])],['west',5.8,display('chart',3.4)],['west',9.4,shelf],['west',.9,pot(1)],['west',7.9,cooler],['west',9.6,cabinet(c.teal,trophies)],
-    ['north',2.2,cabinet(c.teal)]],
+    ['north',2.2,cabinet(c.teal,refreshments)]],
   lounge:[
     ['north',1.3,vending],['north',2.8,arcade],['west',1.9,cooler],['west',9.4,lamp],['north',9.2,cabinet(c.wood,trophies)],['north',10.6,pot(1)]],
   operations:[

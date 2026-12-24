@@ -3,6 +3,7 @@ import {gridToWorld,officeMap,roomIndex,roomRects,seats,cellToWorld,type RoomId}
 import {Kit,type Materials} from './kit.ts';
 import {backdropMaterial,glowMaterial,poolMaterial,roomUniforms,screenMaterial,solidMaterials} from './materials.ts';
 import {furniture,workplace,type Moving} from './furniture.ts';
+import {details} from './details.ts';
 import {deck,roomShell} from './shell.ts';
 import {color as c,roomTheme} from './palette.ts';
 import {Effects} from './effects.ts';
@@ -62,6 +63,13 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
       nodes.push(node);moving.push({node,part,room:roomIndex(id)});
     }
   });
+  for(const {room,part} of details()){
+    const index=room?roomIndex(room):-1,kit=new Kit(index);
+    part.build(kit);
+    const node=kit.build(materials,`detail-${moving.length}`);
+    node.position.set(...part.at);machines.add(node);
+    moving.push({node,part,room:index});
+  }
   for(const {room,cell,heading} of seats){
     if(room==='lounge')continue; // the sofa is a map piece
     const shell=shells.get(room as RoomId)!,at=cellToWorld(cell),{accent,glow}=roomTheme[room as RoomId];
@@ -95,7 +103,7 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
   let calm=reducedMotion,steam=0;
   const galley=gridToWorld(15.5,15.5);
   const pose=()=>{
-    for(const {node,part,room} of moving)part.pose(node,uniforms.uTime.value,calm?0:level[room]);
+    for(const {node,part,room} of moving)part.pose(node,uniforms.uTime.value,calm?0:level[room]??0);
   };
   pose();
 

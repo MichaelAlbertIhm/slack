@@ -2,7 +2,7 @@ import type {Kit} from './kit.ts';
 import {color as c} from './palette.ts';
 
 /** A part that moves. It is built once at its pivot and posed every frame. */
-export type Moving={build:(kit:Kit)=>void;at:[number,number,number];parent?:number;pose:(part:{rotation:{x:number;y:number;z:number};position:{y:number}},time:number,level:number)=>void};
+export type Moving={build:(kit:Kit)=>void;at:[number,number,number];parent?:number;pose:(part:{rotation:{x:number;y:number;z:number};position:{x:number;y:number;z:number}},time:number,level:number)=>void};
 type Piece={build:(kit:Kit,glow:number)=>void;moving?:(glow:number)=>Moving[]};
 
 export function plant(k:Kit,x:number,y:number,z:number,size:number){
