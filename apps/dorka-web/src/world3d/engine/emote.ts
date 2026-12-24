@@ -57,7 +57,7 @@ export class Emote {
     sprite.material=materialFor(signs[Math.floor(t/0.35)%signs.length]);
     // Pops out a little too large and settles.
     const pop=still?1:Math.min(1,t/0.22),scale=SIZE*(sleeping?0.45+cycle*0.55:pop*(1+0.35*Math.sin(pop*Math.PI)));
-    this.offset.copy(RIGHT).multiplyScalar(0.86+(sleeping?cycle*0.35:0))
+    this.offset.copy(RIGHT).multiplyScalar(sleeping?0.6+cycle*0.3:0.86)
       .addScaledVector(UP,head-0.22+(sleeping?cycle*0.75:still?0:Math.sin(t*3)*0.03));
     sprite.position.copy(this.offset.applyAxisAngle(UP,-body.rotation.y)).divideScalar(body.scale.x);
     sprite.scale.setScalar(Math.max(scale,0.001)/body.scale.x);

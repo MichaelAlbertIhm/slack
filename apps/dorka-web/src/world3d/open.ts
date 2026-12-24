@@ -16,6 +16,13 @@ const models=import.meta.glob<string>('../../../cowork-desktop/assets/characters
 const manifests=import.meta.glob<ClipManifest>('../../../cowork-desktop/assets/characters3d/clips.json',{eager:true,import:'default'});
 const byName=Object.fromEntries(Object.entries(models).map(([file,url])=>[file.split('/').at(-1)!.replace('.glb',''),url]));
 const {clips,...characters}=byName;
+// Clips made for one character's body, next to the models as clips/<id>.glb and clips/<id>.json.
+const ownClips=import.meta.glob<string>('../../../cowork-desktop/assets/characters3d/clips/*.glb',{eager:true,query:'?url',import:'default'});
+const ownManifests=import.meta.glob<ClipManifest>('../../../cowork-desktop/assets/characters3d/clips/*.json',{eager:true,import:'default'});
+const own=Object.fromEntries(Object.entries(ownClips).flatMap(([file,url])=>{
+  const manifest=ownManifests[file.replace('.glb','.json')];
+  return manifest?[[file.split('/').at(-1)!.replace('.glb',''),{clips:url,manifest}]]:[];
+}));
 
 function portrait(character:string):Portrait{
   // The four featured faces share one 2x2 sheet; the fragment names the tile.
@@ -49,7 +56,7 @@ function controls(canvas:HTMLCanvasElement,rig:ReturnType<typeof createWorkroom>
 export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)=>void;reducedMotion:boolean;autoplay?:boolean}){
   let still=options.reducedMotion;
   const workroom=createWorkroom({reducedMotion:still}),{rig,effects}=workroom;
-  const library=new AssetLibrary({characters,clips,manifest:Object.values(manifests)[0]});
+  const library=new AssetLibrary({characters,clips,own,manifest:Object.values(manifests)[0]});
   const navigation=new Navigation(),input=new AbortController();
   let cast=new Map<string,CastMember>(),dust=0,sparkle=0,room='';
   /** Where each worker was last sent, and those who must stand up first. */

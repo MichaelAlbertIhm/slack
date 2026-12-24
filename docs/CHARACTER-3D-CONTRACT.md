@@ -83,6 +83,8 @@ A clip named `<clip>_<character id>`, such as `walk_pip`, replaces `<clip>` for 
 
 When a state begins on screen its loop starts at the first frame, so put the readable part first. Only `idle`, and whatever plays when the view opens, start at a random phase.
 
+Clips that must meet furniture or a prop exactly go in `clips/<character id>.glb` with their entries in `clips/<character id>.json`, solved on that character's own joints and under plain names such as `desk`. They replace the shared clips of the same name and are played unscaled. Aim for 200 KB each.
+
 ## Materials and faces
 
 - Base colour comes from the material `baseColorFactor`, optionally multiplied by vertex colours (`COLOR_0`). **No textures.** **[checked]**

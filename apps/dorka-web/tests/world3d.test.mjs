@@ -167,6 +167,15 @@ test('a signature clip replaces the shared one for its character only',async()=>
   assert.equal(pip.clips.has('walk_pip'),false);
   assert.equal(sora.clips.get('walk').info.speed,1.9);
 });
+test('clips made for one body replace the shared ones and are not scaled',async()=>{
+  const walk=clips()[1].clone();walk.duration=0.4;
+  const body=url(await glb(character())),motion=url(await glb(clipScene(),clips())),own=url(await glb(clipScene(),[walk]));
+  const library=new AssetLibrary({characters:{pip:body,sora:body},clips:motion,manifest,own:{pip:{clips:own,manifest:{version:1,clips:{walk:{loop:true,speed:1.2}}}}}});
+  const [pip,sora]=await Promise.all([library.character('pip'),library.character('sora')]);
+  assert.equal(pip.clips.get('walk').info.speed,1.2);
+  assert.equal(pip.clips.size,sora.clips.size);
+  assert.equal(sora.clips.get('walk').info.speed,1.9);
+});
 test('clips.json may only name one-shots around loops',()=>{
   const names=Object.keys(manifest.clips);
   assert.deepEqual(checkManifest(manifest,names),[]);
