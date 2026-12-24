@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {CELL,officeMap,roomRects,gridToWorld} from './map.ts';
+import {CELL,deckEdge,officeMap,roomRects,gridToWorld} from './map.ts';
 
 export type ScreenPoint={x:number;y:number;visible:boolean};
 // The desktop image used this direction too, so left, right and depth order match it.
@@ -60,8 +60,8 @@ export class CameraRig{
 
   /** Tall windows are too narrow for the empty deck around the rooms, so there the rooms fill the width. */
   private deckBox(){
-    const cut=this.aspect<1?1.5*CELL:0,x=officeMap.columns*CELL/2-cut,z=officeMap.rows*CELL/2-cut;
-    return new THREE.Box3(new THREE.Vector3(-x,-1.2,-z),new THREE.Vector3(x,4.6,z));
+    const {left,top,right,bottom,hull}=this.aspect<1?{left:1,top:1,right:30,bottom:22,hull:deckEdge.hull}:deckEdge,a=gridToWorld(left,top),b=gridToWorld(right,bottom);
+    return new THREE.Box3(new THREE.Vector3(a.x,-1.2,a.z),new THREE.Vector3(b.x,hull,b.z));
   }
   private goal(){
     // Fit the box on the view axes, so any window shape shows all of it.

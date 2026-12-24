@@ -155,14 +155,38 @@ void main(){
 }`
 });
 
+/** Five octaves of smooth noise that repeats after 8 units. The backdrop reads it, because phones cannot afford to compute it for every pixel. */
+export function noiseTexture(size=512){
+  const sum=new Float32Array(size*size);
+  let seed=7;
+  const random=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(let octave=0,cells=8,part=.5;octave<5;octave++,cells*=2,part/=2){
+    const lattice=Float32Array.from({length:cells*cells},random),step=cells/size;
+    for(let y=0;y<size;y++){
+      const v=y*step,row=Math.floor(v),a=row*cells,b=(row+1)%cells*cells,g=v-row,fy=g*g*(3-2*g);
+      for(let x=0;x<size;x++){
+        const u=x*step,at=Math.floor(u),next=(at+1)%cells,f=u-at,fx=f*f*(3-2*f);
+        const top=lattice[a+at]+(lattice[a+next]-lattice[a+at])*fx,low=lattice[b+at]+(lattice[b+next]-lattice[b+at])*fx;
+        sum[y*size+x]+=part*(top+(low-top)*fy);
+      }
+    }
+  }
+  const texture=new THREE.DataTexture(Uint8Array.from(sum,v=>v/.97*255),size,size,THREE.RedFormat);
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps=true;texture.needsUpdate=true;
+  return texture;
+}
+
 /** Space behind the deck, drawn in screen space so every camera framing has a full background. */
-export const backdropMaterial=(u:RoomUniforms)=>new THREE.ShaderMaterial({
-  uniforms:u,depthTest:false,depthWrite:false,
+export const backdropMaterial=(u:RoomUniforms,noise:THREE.Texture)=>new THREE.ShaderMaterial({
+  uniforms:{...u,uNoise:{value:noise}},depthTest:false,depthWrite:false,
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}',
-  fragmentShader:`varying vec2 vUv;uniform float uTime,uNight,uDusk;
+  fragmentShader:`varying vec2 vUv;uniform float uTime,uNight,uDusk;uniform sampler2D uNoise;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){return texture2D(uNoise,p/8.).r*.8+texture2D(uNoise,p*.66+.37).r*.2;}
 void main(){
   vec2 p=gl_FragCoord.xy;vec3 c=mix(vec3(.010,.016,.045),vec3(.022,.045,.095),vUv.y);
   float cloud=noise(vUv*3.)*.6+noise(vUv*7.+4.)*.3+noise(vUv*15.)*.1;
@@ -190,14 +214,20 @@ void main(){
     // The sun is over the left horizon at dawn and at dusk.
     vec3 sky=mix(vec3(.12,.34,.62),vec3(.05,.13,.34),uNight);sky=mix(sky,vec3(.92,.36,.10),uDusk*.9*smoothstep(.75,-.45,w.x));
     if(r<1.){
-      vec2 g=vec2((land+drift)*9.,sqrt(1.-r*r)*5.6*size);float ground=noise(g)*.6+noise(g*2.7+3.)*.3+noise(g*6.)*.1;
-      vec3 world=mix(vec3(.02,.10,.26),vec3(.05,.24,.25),smoothstep(.48,.6,ground));
-      world=mix(world,vec3(.55,.66,.78),smoothstep(.52,.8,noise(g*vec2(1.6,3.4)+vec2(drift*30.,8.)))*.55);
+      vec2 g=vec2((land+drift)*9.,sqrt(1.-r*r)*5.6*size);float ground=fbm(g*1.15+fbm(g*2.1)*.7);
+      // Deep sea, shallow water along clean coasts, then green, dry and high land.
+      vec3 world=mix(vec3(.012,.075,.23),vec3(.03,.25,.38),smoothstep(.43,.515,ground));
+      vec3 soil=mix(vec3(.05,.24,.15),vec3(.27,.27,.14),smoothstep(.4,.62,fbm(g*3.+11.)));
+      world=mix(world,mix(soil,vec3(.34,.31,.27),smoothstep(.68,.76,ground)),smoothstep(.515,.523,ground));
+      // Streaks of cloud with a shadow below them.
+      vec2 sky2=g*vec2(1.1,2.5)+vec2(drift*30.,8.);sky2+=fbm(sky2*.8)*1.1;
+      world*=1.-.4*smoothstep(.55,.6,fbm(sky2+vec2(.09,.16)));float cover=fbm(sky2);
+      world=mix(world,mix(vec3(.46,.58,.74),vec3(.86,.91,.96),smoothstep(.57,.72,cover)),smoothstep(.555,.585,cover)*.88);
       float rim=smoothstep(1.-.25/size,1.,r);
       world*=mix(vec3(1.),vec3(.12,.16,.3),uNight)*mix(vec3(1.),vec3(1.3,.8,.62),uDusk);
       // Towns light up on the land, in clusters and along the coast.
       vec2 town=g*13.;vec2 lamp=.25+.5*vec2(hash(floor(town)),hash(floor(town)+5.));
-      float lit=smoothstep(.3,.05,length(fract(town)-lamp))*step(.42,hash(floor(town)+2.))*smoothstep(.5,.75,noise(g*3.1+20.))*smoothstep(.47,.53,ground);
+      float lit=smoothstep(.3,.05,length(fract(town)-lamp))*step(.42,hash(floor(town)+2.))*smoothstep(.5,.75,noise(g*3.1+20.))*smoothstep(.515,.53,ground)*(1.-smoothstep(.55,.58,cover));
       world+=vec3(2.3,1.4,.6)*lit*uNight*(.8+.2*sin(uTime+hash(floor(town))*30.));
       c=mix(c,world*(.25+.75*rim)+sky*pow(r,21.*size)*.7,mix(.72,1.,tall));
     }else c+=sky*1.1*air*air*mix(.4,.6,tall);
