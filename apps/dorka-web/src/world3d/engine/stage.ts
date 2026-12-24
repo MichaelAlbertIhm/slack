@@ -5,6 +5,7 @@ import type {Placement,Portrait} from './actor.ts';
 import type {Ground} from './gaze.ts';
 import {ACTOR_SCALE,NOMINAL_HEIGHT} from './contract.ts';
 import type {AssetLibrary} from './library.ts';
+import {Pace} from './pace.ts';
 import {inkWidth} from './toon.ts';
 
 export type ActorSpec={id:string;character:string;clip:string};
@@ -29,7 +30,6 @@ export type StageOptions={
   /** False leaves the loop stopped; call `step` instead. */
   autoplay?:boolean;
 };
-const SLOW_FRAME=1/28,SLOW_FRAMES=45;
 /** Milliseconds. A little under 1/60 s, so that a 60 Hz display never skips a frame. */
 const MIN_FRAME=12;
 /** Where a name may stand: moved aside by a part of its width, below the feet, and how unwelcome that is. */
@@ -57,8 +57,9 @@ export class Stage {
   private height=1;
   private onScreen=true;
   private frame=0;
-  private slow=0;
-  private level=0;
+  private readonly pace=new Pace(LEVELS.length-1);
+  /** Models on their way. */
+  private loading=0;
   private drawn=0;
   private still:boolean;
   private disposed=false;
@@ -113,7 +114,8 @@ export class Stage {
         actor.freeze(this.still);
         this.actors.set(spec.id,actor);
         this.scene.add(actor.group);
-        void this.dress(actor);
+        this.loading++;
+        void this.dress(actor).finally(()=>{this.loading--;});
       }
       actor.play(spec.clip);
     }
@@ -158,7 +160,7 @@ export class Stage {
     for(const actor of this.actors.values())actor.shrink(small);
     this.placeLabels();
     // Shadows cost as much as a second picture, and nobody sees them follow a frame behind.
-    const {shadows}=LEVELS[this.level];
+    const {shadows}=LEVELS[this.pace.level];
     if(shadows&&this.drawn++%shadows===0)this.renderer.shadowMap.needsUpdate=true;
     this.renderer.render(this.scene,camera);
   }
@@ -187,7 +189,7 @@ export class Stage {
     const {clientWidth,clientHeight}=this.options.canvas;
     if(!clientWidth||!clientHeight)return;
     this.width=clientWidth;this.height=clientHeight;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,LEVELS[this.level].pixels));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,LEVELS[this.pace.level].pixels));
     this.renderer.setSize(clientWidth,clientHeight,false);
     this.rig.resize(clientWidth,clientHeight);
   }
@@ -204,26 +206,23 @@ export class Stage {
       last=now;
       this.timer.update(now);
       const seconds=this.timer.getDelta();
-      this.watchSpeed(seconds);
+      if(this.pace.frame(seconds,this.loading>0))this.setLevel();
       this.step(Math.min(seconds,0.1));
     };
     this.frame=requestAnimationFrame(run);
   }
-  /** Goes down one level when the device cannot keep up. */
-  private watchSpeed(seconds:number){
-    this.slow=seconds>SLOW_FRAME?this.slow+1:Math.max(0,this.slow-2);
-    if(this.slow<SLOW_FRAMES||this.level>=LEVELS.length-1)return;
-    this.slow=0;
-    this.lower();
-  }
-  /** Public for checks. */
+  /** Goes to a lighter level. Public for checks. */
   lower(){
-    const {shadows,pixels}=LEVELS[++this.level];
-    if(pixels!==LEVELS[this.level-1].pixels)this.measure();
-    if(!shadows&&this.renderer.shadowMap.enabled){
-      this.renderer.shadowMap.enabled=false;
-      this.scene.traverse(node=>{if(node instanceof Mesh)for(const m of [node.material].flat())m.needsUpdate=true;});
-    }
+    if(this.pace.level<LEVELS.length-1)this.pace.level++;
+    this.setLevel();
+  }
+  private setLevel(){
+    const {shadowMap}=this.renderer,shadows=LEVELS[this.pace.level].shadows>0;
+    this.measure();
+    if(shadows===shadowMap.enabled)return;
+    shadowMap.enabled=shadows;
+    this.drawn=0;
+    this.scene.traverse(node=>{if(node instanceof Mesh)for(const m of [node.material].flat())m.needsUpdate=true;});
   }
   private pixelsPerMetre(){
     const {camera}=this.rig,at=this.actors.values().next().value?.group.position??new Vector3();

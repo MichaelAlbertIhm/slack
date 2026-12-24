@@ -165,6 +165,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     step:stage.step.bind(stage),
     /** The clip each worker shows, for checks. */
     playing:stage.playing.bind(stage),
+    /** Goes to the next lighter mode, for checks. */
+    lower:stage.lower.bind(stage),
     setReducedMotion(value:boolean){
       still=value;
       if(still)settle();
