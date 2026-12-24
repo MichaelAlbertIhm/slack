@@ -6,6 +6,7 @@ import {furniture,type Moving} from './furniture.ts';
 import {deck,roomShell} from './shell.ts';
 import {roomTheme} from './palette.ts';
 import {Effects} from './effects.ts';
+import {createLife} from './life.ts';
 import {CameraRig} from './camera.ts';
 
 export type WorkroomOptions={quality?:'high'|'low';reducedMotion?:boolean};
@@ -67,7 +68,9 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
   }):[];
 
   const effects=new Effects(reducedMotion),rig=new CameraRig(reducedMotion);
-  group.add(effects.group);
+  const life=createLife(materials);
+  effects.onStep=at=>life.step(at);
+  group.add(effects.group,life.group);
   const wanted=new Array<number>(rooms).fill(0),level=uniforms.uActivity.value;
   let still=reducedMotion,steam=0;
   const galley=gridToWorld(15.5,15.5);
@@ -91,10 +94,10 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
         uniforms.uTime.value+=step;
         if((steam+=step)>.35){steam=0;effects.steam({x:galley.x+.18,y:1.5,z:galley.z-.4});}
       }
-      effects.update(step);rig.update(step);pose();
+      life.update(step,uniforms.uTime.value);effects.update(step);rig.update(step);pose();
     },
     dispose(){
-      effects.dispose();
+      effects.dispose();life.dispose();
       group.traverse(node=>{if(node instanceof THREE.Mesh)node.geometry.dispose();});
       for(const material of [...Object.values(materials),backdrop.material])material.dispose();
       key.shadow.dispose();
