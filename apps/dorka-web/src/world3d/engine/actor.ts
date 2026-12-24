@@ -167,7 +167,7 @@ export class Actor {
     this.group.traverse(node=>{if(node instanceof Mesh)showFar(node,small);});
   }
   private wanted(){
-    if(this.speed>0)return 'walk';
+    if(this.speed>0)return this.clip==='deliver'?'carry':'walk';
     if(this.at==='waiting'||this.cheered&&this.clip==='success')return 'idle';
     if(this.aside&&(this.aside!=='drink'||this.body?.props.has('mug')))return this.aside;
     return this.at==='seated'?SEATED[this.clip]??this.clip:this.clip;
