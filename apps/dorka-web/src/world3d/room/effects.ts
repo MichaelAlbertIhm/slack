@@ -6,7 +6,7 @@ export type RingKind='select'|'work'|'alert';
 type Shape=0|1|2; // soft disc, four-point star, square chip
 type Spray={count:number;shape:Shape;colors:number[];size:[number,number];life:[number,number];spread:number;speed:[number,number];lift:[number,number];gravity:number;height?:number};
 
-const CAPACITY=600;
+const CAPACITY=600,WAVE=1.5;
 const between=([a,b]:[number,number])=>a+Math.random()*(b-a);
 
 /** Pooled particles animated on the GPU, plus floor rings that stay until cleared. */
@@ -24,6 +24,7 @@ export class Effects{
   private cursor=0;
   private readonly points:THREE.Points<THREE.BufferGeometry,THREE.ShaderMaterial>;
   private readonly rings=new Map<string,THREE.Mesh<THREE.PlaneGeometry,THREE.ShaderMaterial>>();
+  private readonly waves:THREE.Mesh<THREE.PlaneGeometry,THREE.ShaderMaterial>[]=[];
   private readonly plane=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
 
   constructor(reducedMotion=false){
@@ -89,9 +90,26 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float a;
     this.onWork?.(at);
     this.spray(at,{count:2,shape:1,colors:[hex,c.white],size:[.3,.6],life:[.7,1.2],spread:.7,speed:[.05,.3],lift:[.5,1],gravity:0,height:2});
   }
+  /** Rings of light that run out over the floor from one point and fade. */
+  private wave(at:Point,hex:number){
+    if(this.reducedMotion)return;
+    const wave=new THREE.Mesh(this.plane,new THREE.ShaderMaterial({
+      uniforms:{uAge:{value:0},uTint:{value:new THREE.Color(hex)}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+      vertexShader:'varying vec2 vUv;void main(){vUv=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`varying vec2 vUv;uniform float uAge;uniform vec3 uTint;
+float front(float r,float at){float d=(r-at)/(at>r?.075:.02);return at>0.?exp(-d*d):0.;}
+void main(){float r=length(vUv),go=1.-(1.-uAge)*(1.-uAge),light=front(r,go*.95)+.5*front(r,go*.95-.22);
+  gl_FragColor=vec4(uTint*light*(1.-uAge)*smoothstep(1.,.85,r)*.5,1.);
+#include <colorspace_fragment>
+}`
+    }));
+    wave.position.set(at.x,(at.y??0)+.045,at.z);wave.scale.setScalar(11);wave.renderOrder=3;
+    this.waves.push(wave);this.group.add(wave);
+  }
   /** One completed task. */
   success(at:Point){
     this.onSuccess?.(at);
+    this.wave(at,c.warm);
     this.spray(at,{count:46,shape:2,colors:[c.amber,c.coral,c.teal,c.leafLight,c.lilac,c.white],size:[.22,.38],life:[1.1,1.9],spread:.2,speed:[.8,2.6],lift:[3.5,6.5],gravity:6.5,height:2.4});
     this.spray(at,{count:12,shape:1,colors:[c.warm,c.white],size:[.5,.95],life:[.5,1],spread:.9,speed:[.2,1],lift:[.4,1.6],gravity:0,height:1.8});
   }
@@ -131,9 +149,17 @@ void main(){float r=length(vUv),a=atan(vUv.y,vUv.x);
     this.group.remove(ring);ring.material.dispose();this.rings.delete(id);
   }
 
-  update(dt:number){if(!this.reducedMotion)this.time.value+=dt;}
+  update(dt:number){
+    if(!this.reducedMotion)this.time.value+=dt;
+    for(const wave of [...this.waves]){
+      wave.material.uniforms.uAge.value+=dt/WAVE;
+      if(wave.material.uniforms.uAge.value<1&&!this.reducedMotion)continue;
+      this.group.remove(wave);wave.material.dispose();this.waves.splice(this.waves.indexOf(wave),1);
+    }
+  }
   dispose(){
     for(const id of [...this.rings.keys()])this.clearRing(id);
+    for(const wave of this.waves)wave.material.dispose();
     this.plane.dispose();this.points.geometry.dispose();this.points.material.dispose();
   }
 }
