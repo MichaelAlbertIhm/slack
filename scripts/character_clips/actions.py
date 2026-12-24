@@ -544,19 +544,21 @@ def inspect(t, looks=1.0, tilt=1.0):
     find = curve(t, [(3.3, 0), (3.65, 1), (5.4, 1), (5.9, 0)], 10.0)
     look = looks * curve(t, [(5.8, 0), (6.2, 1), (8.2, 1), (8.6, 0)], 10.0)
     around = looks * curve(t, [(5.8, 0), (6.3, 30), (7.0, 28), (7.5, -24), (8.1, -22), (8.6, 0)], 10.0)
-    read = curve(t, [(0, 8), (0.9, -8), (1.1, 8), (2.0, -8), (2.2, 8), (3.2, -5), (3.7, 0), (8.6, 0), (9.2, 5)], 10.0)
-    nudge(p, "chest", (3 + 6 * find - 2 * look, 0.3 * around, 0))
-    nudge(p, "head", (1 + 3 * find - 7 * look, read + around, tilt * (3 + 8 * find - 3 * look)))
-    nudge(p, "move", (0, -0.03 * find, -0.03 * find))
+    read = curve(t, [(0, 14), (0.85, -13), (1.15, 14), (1.95, -13), (2.25, 14), (3.1, -9), (3.5, 0), (8.6, 0), (9.2, 9)], 10.0)
+    oh = curve(t, [(3.2, 0), (3.42, 1), (3.66, 1), (3.95, 0)], 10.0)  # up on the knees, then down to the screen
+    nudge(p, "chest", (3 + 10 * find - 17 * oh - 2 * look, 0.3 * around + 0.45 * read, 0))
+    nudge(p, "head", (1 + 3 * find - 9 * oh - 7 * look, 0.8 * read + around, tilt * (3 + 8 * find - 3 * look)))
+    nudge(p, "move", (0, -0.09 * find + 0.055 * oh - 0.04 * max(0.0, wave(t, 1.05)) * (1 - find) * (t < 3.2), -0.03 * find))
     p["hand.left"] = (-0.12, -0.54 + 0.02 * wave(t, 2.5) + 0.10 * find, 0.76)
     p["elbow.left"] = (0.9, -0.8, -0.3)
     p["palm.left"] = -96.0
     p["wrist.left"] = (0, 0, 40)  # flat under the tablet, which tilts towards the face
     swipe = sum(curve(t, [(at - 0.25, 0), (at, 1), (at + 0.3, 0)], 10.0) for at in (0.95, 2.05, 3.1))
     tap = sum(curve(t, [(at - 0.12, 0), (at, 1), (at + 0.14, 0)], 10.0) for at in (4.3, 4.65, 8.95, 9.25))
-    p["hand.right"] = (-0.10 + 0.30 * swipe, -0.12 + 0.02 * swipe - 0.03 * tap + 0.10 * find, 0.70 - 0.04 * swipe)
+    p["hand.right"] = (-0.10 + 0.72 * swipe, -0.12 + 0.12 * swipe - 0.10 * tap + 0.12 * find, 0.70 - 0.08 * swipe)
+    layer(p, oh, hand_right=(0.66, 0.04, 0.66))
     p["elbow.right"] = (1, -0.35, -0.3)
-    p["wrist.right"] = (0, 20 * swipe, -6 - 10 * tap)
+    p["wrist.right"] = (0, 24 * swipe, -6 - 16 * tap)
     # The free hand shades the eyes for the look around.
     layer(p, look, hand_right=(0.30, -0.62, 0.52), wrist_right=(0, 0, 0))
     p["foot.left"] = (0.06, 0, 0.10)

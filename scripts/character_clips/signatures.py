@@ -543,6 +543,7 @@ def echo_cheer(p, t):
         nudge(p, f"hand.{side}", (0, 0.50 * s * swap * k, 0))
     beat = pulse(t, 0.53, 0.93, 1.33, 1.73, rise=0.16)
     nudge(p, "move", (0, -0.11 * beat, 0))
+    jump(p, t, 0.98, 1.24, 0.24)  # the confetti waits for the highest point
     nudge(p, "head", (-5 * k, 0, 13 * swap * k))
     nudge(p, "chest", (0, 0, -9 * swap * k))
 
@@ -597,6 +598,7 @@ def jin_cheer(p, t):
         raised(p, side, (-0.24, -0.12 - 0.05 * s, 0.84), k, palm=0.0, elbow=(1, -0.4, -0.2), lift=0.05)
         nudge(p, f"hand.{side}", (0.55 * clap, 0, -0.10 * clap))
     welcome = curve(t, [(1.70, 0), (2.05, 1), (2.60, 1), (3.05, 0)])
+    jump(p, t, 1.84, 2.08, 0.20)  # the confetti waits for the highest point
     for side, _ in SIDES:
         raised(p, side, (0.98, -0.02, 0.52), welcome, palm=70.0, elbow=(1, -0.8, -0.3), lift=0.0)
     nod = pulse(t, 0.75, 1.30, 2.35, rise=0.24, fall=0.26)
@@ -631,6 +633,7 @@ def bolt_cheer(p, t):
     nudge(p, "chest", (5 * thud, 0, 8 * lean))
     flex = curve(t, [(1.02, 0), (1.28, 1.05), (1.40, 1), (2.05, 1), (2.4, 0)])
     squeeze = pulse(t, 1.50, 1.86)
+    jump(p, t, 1.16, 1.42, 0.24)  # the confetti waits for the highest point
     for side, _ in SIDES:
         raised(p, side, (0.84, 0.10, 0.34), flex, palm=-20.0, elbow=(1, -0.2, -0.3))
         nudge(p, f"hand.{side}", (-0.12 * squeeze, 0.08 * squeeze, 0))
