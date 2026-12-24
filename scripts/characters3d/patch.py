@@ -29,6 +29,9 @@ def build():
         y = .985 - i * .030
         x = .010 - .012 * np.sin(i * .5)
         canvas.stroke(spline([(x, y), (x - .002, y - .016)], 4), [.006, .006], STITCH, .002)
+    # And on over the crown, down to the nape.
+    for a in range(92, 212, 10):
+        animals.back_stroke(c, canvas, (a, a + 5.5), [.0050, .0050], STITCH)
     w.neck(c, FUR, FUR_BODY)
     vest = w.Body([(.235, .134, .106, 0), (.30, .130, .102, 0), (.38, .120, .096, 0), (.450, .108, .088, 0), (.500, .080, .070, 0),
                    (.520, .054, .052, 0)])

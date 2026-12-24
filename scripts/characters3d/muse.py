@@ -32,6 +32,9 @@ def build():
     # Three dark streaks run down the forehead.
     for x, top, low, wide in ((0, .975, .850, .017), (.052, .960, .880, .012), (-.052, .960, .880, .012)):
         canvas.stroke(spline([(x, top), (x * .92, (top + low) / 2), (x * .70, low)], 9), [wide * .5, wide, .002], FUR_DEEP, .0026)
+    # They go on behind the ears, and fade out above the nape.
+    for turn, end, wide in ((0, 200, .013), (13, 178, .009), (-13, 178, .009)):
+        animals.back_stroke(c, canvas, (108, end), [.002, wide, wide * .8, .001], FUR_DEEP, turn)
     faces.dot_eyes(canvas, (.092, .742), (.029, .039), rgb='#2a1a1a', iris=AMBER)
     animals.nose(c, canvas, .706, (.022, .015, .013), '#2f2427')
     faces.animal_mouth(canvas, .672, .028, always_open=.9, stem=.016)
@@ -57,6 +60,14 @@ def build():
         c.add(tube(path, [.0085, .0085], 8, 10), RUST_DEEP, 'chest')
     w.badge(c, w.rectangle(.066, .292, .040, .030, .3), CREAM, front, .009)
     w.badge(c, w.rectangle(-.066, .286, .036, .028, .3), TEAL, front, .009)
+    # The apron is tied at the back: two loops, two ends and a knot.
+    behind = w.back_of(apron, .012)
+    for side in (1, -1):
+        loop_ = spline([(0, .345), (.030, .372), (.066, .370), (.062, .338), (.030, .330), (0, .345)], 21)[:-1]
+        end = np.array([(.002, .340), (.014, .336), (.044, .276), (.024, .270)])
+        for shape, lift in ((end, .006), (loop_, .011)):
+            w.badge(c, shape * [side, 1], RUST_DEEP, behind, lift, side=-1)
+    w.badge(c, w.rectangle(0, .346, .013, .014, .4), RUST, behind, .016, side=-1)
     # Brushes in the chest loop and paint on the cloth.
     chest = w.front_of(w.TRUNK, .018)
     for x, top, tip in ((.030, .468, '#f5a52e'), (.046, .458, '#e2574c')):

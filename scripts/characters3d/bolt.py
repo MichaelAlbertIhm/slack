@@ -28,9 +28,13 @@ def build():
 
     def shut(q):
         return np.c_[q[:, 0], .775 + (q[:, 1] - .775) * .12]
-    lens.blob(faces.oval((0, .770), (.050, .057), 28), '#1d6f74', .002, 3, blink=shut)
-    lens.blob(faces.oval((-.027, .806), (.022, .024), 18), '#ffffff', .004, 2, blink=shut)
-    lens.blob(faces.oval((.022, .748), (.009, .010), 12), '#c9fbf2', .004, 1, blink=shut)
+
+    def speak(q):
+        # There is no mouth, so the pupil widens with every syllable.
+        return [0, .770] + (q - [0, .770]) * 1.28
+    lens.blob(faces.oval((0, .770), (.050, .057), 28), '#1d6f74', .002, 3, blink=shut, mouthOpen=speak)
+    lens.blob(faces.oval((-.027, .806), (.022, .024), 18), '#ffffff', .004, 2, blink=shut, mouthOpen=speak)
+    lens.blob(faces.oval((.022, .748), (.009, .010), 12), '#c9fbf2', .004, 1, blink=shut, mouthOpen=speak)
     # Two metal lids slide over the glass. At rest they are folded away behind the ring.
     disc = faces.oval((0, .775), (.0845, .0845), 36)
 
