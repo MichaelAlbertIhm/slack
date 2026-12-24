@@ -133,6 +133,8 @@ pub struct Workroom3d {
     error: Option<String>,
     tiles: Vec<Shown>,
     motes: Vec<Mote>,
+    /// Pan and zoom that the view is on its way to, and the time of the last step.
+    glide: Option<((f32, f32), f32, Instant)>,
     /// Images already replaced. They must be freed from the GPU by the window.
     stale: Vec<Arc<RenderImage>>,
     sprites: HashMap<String, Sprite>,
@@ -500,6 +502,7 @@ impl Desktop {
 
     /// Fits the room to the space it was given in the last layout.
     pub(super) fn camera(&mut self, window: &Window) -> Option<Camera> {
+        self.glide();
         let zoom = self.world_zoom;
         let world = &mut self.world3d;
         let loaded = world.loaded.as_ref()?;
@@ -544,8 +547,43 @@ impl Desktop {
         })
     }
 
+    /// Moves the view to a point on the floor. `None` shows all rooms.
+    pub(super) fn focus_world(&mut self, target: Option<((f32, f32), f32)>) {
+        let Some(loaded) = &self.world3d.loaded else {
+            return;
+        };
+        let (pan, zoom) = match target {
+            None => ((0., 0.), 1.),
+            Some(((x, z), zoom)) => {
+                // A little above the floor, where the people are.
+                let [right, up, _] = dorka_stage3d::project([x, 1., z]);
+                let at = (right - loaded.corner.0, loaded.corner.1 - up);
+                ((at.0 - loaded.middle.0, at.1 - loaded.middle.1), zoom)
+            }
+        };
+        self.world3d.glide = Some((pan, zoom, Instant::now()));
+    }
+    /// One step of the way to the place of `focus_world`.
+    fn glide(&mut self) {
+        let Some((pan, zoom, last)) = self.world3d.glide else {
+            return;
+        };
+        let seconds = last.elapsed().as_secs_f32().min(0.1);
+        let ease = 1. - (-6. * seconds).exp();
+        let near = (zoom / self.world_zoom).ln().abs() < 0.01
+            && (pan.0 - self.world3d.pan.0).hypot(pan.1 - self.world3d.pan.1) < 0.05;
+        if near || self.reduced_motion {
+            (self.world3d.pan, self.world_zoom, self.world3d.glide) = (pan, zoom, None);
+            return;
+        }
+        self.world3d.pan.0 += (pan.0 - self.world3d.pan.0) * ease;
+        self.world3d.pan.1 += (pan.1 - self.world3d.pan.1) * ease;
+        self.world_zoom *= (zoom / self.world_zoom).powf(ease);
+        self.world3d.glide = Some((pan, zoom, Instant::now()));
+    }
     /// Changes the zoom and keeps the point under `at` in place, in window pixels.
     pub(super) fn zoom_world(&mut self, factor: f32, at: Option<Point<Pixels>>) {
+        self.world3d.glide = None;
         let old = self.world_zoom;
         self.world_zoom = (old * factor).clamp(ZOOM.0, ZOOM.1);
         let world = &mut self.world3d;
@@ -560,8 +598,7 @@ impl Desktop {
         }
     }
     pub(super) fn reset_world_camera(&mut self) {
-        self.world_zoom = 1.;
-        self.world3d.pan = (0., 0.);
+        self.focus_world(None);
     }
 
     /// Everything drawn in 3D: space, the deck and the workers, with drag and wheel control.
@@ -677,6 +714,7 @@ impl Desktop {
                 }
                 let moved = event.position - from;
                 this.world3d.drag = Some(event.position);
+                this.world3d.glide = None;
                 this.world3d.pan.0 -= f32::from(moved.x) / scale;
                 this.world3d.pan.1 -= f32::from(moved.y) / scale;
                 cx.notify();

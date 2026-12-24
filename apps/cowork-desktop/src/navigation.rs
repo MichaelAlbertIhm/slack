@@ -485,6 +485,17 @@ impl Navigation {
         (a.cell != a.next).then(|| (to.0 - from.0).atan2(to.1 - from.1))
     }
 
+    /// The middle of a room on the floor.
+    pub fn room_centre(&self, id: &str) -> Option<(f32, f32)> {
+        let (_, cells) = self.rooms.iter().find(|(room, _)| room == id)?;
+        let centres = || cells.iter().map(|&c| self.cell_centre(c));
+        let middle = |axis: fn((f32, f32)) -> f32| {
+            let low = centres().map(axis).fold(f32::MAX, f32::min);
+            let high = centres().map(axis).fold(f32::MIN, f32::max);
+            (low + high) / 2.
+        };
+        Some((middle(|c| c.0), middle(|c| c.1)))
+    }
     /// Above the rear wall of a room, for its name.
     pub fn label_point(&self, room: &Value) -> (f32, f32) {
         let columns = self.map["columns"].as_u64().unwrap() as usize;

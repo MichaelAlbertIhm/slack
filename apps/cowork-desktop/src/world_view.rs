@@ -1,6 +1,10 @@
 use super::*;
 use worker_status::{chip, status};
 
+/// Zoom that fills the window with one room, and with one worker.
+const ROOM_ZOOM: f32 = 2.1;
+const WORKER_ZOOM: f32 = 3.2;
+
 impl Desktop {
     pub(super) fn agent_cards(&self, cx: &mut Context<Self>) -> AnyElement {
         let tasks = self.tasks();
@@ -109,6 +113,15 @@ impl Desktop {
             } else {
                 marker.child(
                     div()
+                        .id(SharedString::from(format!("look-{id}")))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            // The same label also leads back to the whole deck.
+                            let close = this.world_zoom > ROOM_ZOOM * 0.9;
+                            let room = this.navigation.room_centre(&id).filter(|_| !close);
+                            this.focus_world(room.map(|at| (at, ROOM_ZOOM)));
+                            cx.notify();
+                        }))
                         .px_2()
                         .py_1()
                         .rounded_md()
@@ -156,6 +169,7 @@ impl Desktop {
             };
             let a = &member["profile"];
             let id = actor.id.clone();
+            let ground = self.navigation.ground(actor);
             let s = status(&tasks, &id, &text(a, "role"), self.online);
             let moving = self.online && actor.cell != actor.next;
             // The figure itself is part of the stage. This is where it can be clicked.
@@ -172,8 +186,11 @@ impl Desktop {
                     .w(px(half * 2.))
                     .h(px(tall + 0.2 * camera.scale))
                     .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                         this.selected_agent = id.clone();
+                        if event.click_count() == 2 {
+                            this.focus_world(Some((ground, WORKER_ZOOM)));
+                        }
                         cx.notify();
                     })),
             );
@@ -313,7 +330,7 @@ impl Desktop {
                                 },
                             ))),
                     )
-                    .child(caption("끌어서 둘러보고 휠로 확대합니다. 작업자를 선택한 뒤 구역 이름을 누르면 이동합니다."))
+                    .child(caption("끌어서 둘러보고 휠로 확대합니다. 방 이름을 누르거나 작업자를 두 번 누르면 가까이 봅니다. 이 도구를 연 채 작업자를 선택한 뒤 구역 이름을 누르면 이동합니다."))
                     .child(
                         button(
                             "crew-overview",
