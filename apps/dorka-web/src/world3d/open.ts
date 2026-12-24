@@ -82,6 +82,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       seat=middle;
     }
     // Workers turn to the viewer when they stop.
+    // The arcade machine is played standing.
+    if(a.seated&&a.use==='play')return {x,z,heading,speed:0,aside:['idle','wait'].includes(cast.get(a.id)?.clip??'')?'play':undefined};
     if(a.seated)return {x,z,heading,speed:0,at:'seated',seat,
       aside:!still&&cast.get(a.id)?.clip==='talk'&&(speakers.get(a.zone)?.id??a.id)!==a.id?'listen':undefined};
     return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?CELL/STEP_SECONDS:0,at:a.cell===a.goal?undefined:'waiting',

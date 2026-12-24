@@ -14,8 +14,8 @@ import {outline} from './toon.ts';
 export type Placement={x:number;z:number;heading:number;speed:number;
   /** `waiting` has not reached its place yet and `seated` is on a chair. */
   at?:'waiting'|'seated';
-  /** `listen` leaves the talking at a table to someone else, `greet` waves to a passer-by, and `clap` is for a colleague's success. */
-  aside?:'listen'|'greet'|'clap';
+  /** `listen` leaves the talking at a table to someone else, `greet` waves to a passer-by, `clap` is for a colleague's success, and `play` is for the arcade. */
+  aside?:'listen'|'greet'|'clap'|'play';
   /** The seat, where it is a step away from the place to stand. Sitting down moves the body there. */
   seat?:{x:number;z:number}};
 export type Portrait={url:string;x?:number;y?:number;size?:number};
