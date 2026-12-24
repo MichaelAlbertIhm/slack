@@ -84,9 +84,9 @@ export const poolMaterial=(u:RoomUniforms,rooms:number,kind:'light'|'shadow')=>n
   blending:kind==='light'?THREE.AdditiveBlending:THREE.NormalBlending,
   vertexShader:`${activity(rooms)}
 attribute vec3 color;attribute vec2 uv2d;varying vec3 vColor;varying vec2 vUv;varying float vLevel;
-void main(){vColor=color;vUv=uv2d;vLevel=roomActivity();gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+void main(){vColor=color;vUv=uv2d;vLevel=(.07+.1*roomActivity())*(1.+.9*uNight);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:kind==='light'?`varying vec3 vColor;varying vec2 vUv;varying float vLevel;
-void main(){float d=clamp(1.-length(vUv),0.,1.);gl_FragColor=vec4(vColor*d*d*(3.-2.*d)*(.07+.1*vLevel),1.);
+void main(){float d=clamp(1.-length(vUv),0.,1.);gl_FragColor=vec4(vColor*d*d*(3.-2.*d)*vLevel,1.);
 #include <colorspace_fragment>
 }`:`varying vec2 vUv;
 void main(){vec2 e=smoothstep(1.,.3,abs(vUv));gl_FragColor=vec4(.02,.035,.08,.42*e.x*e.y);}`
