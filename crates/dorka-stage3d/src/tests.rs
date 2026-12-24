@@ -378,8 +378,8 @@ fn a_sign_follows_the_head_down_to_a_chair() {
     let mut sign = |clip| stage.scene(0., &[worker(clip, 0., 0.)], shot).motes;
     assert!(sign("idle").is_empty());
     let (standing, asleep) = (sign("blocked"), sign("offline"));
-    assert_eq!(standing[0].shape, Shape::Sign(Sign::Alert));
-    assert_eq!(asleep[0].shape, Shape::Sign(Sign::Sleep));
+    assert_eq!(standing[0].shape, Shape::Sign(Sign::Alert, false));
+    assert_eq!(asleep[0].shape, Shape::Sign(Sign::Sleep, false));
     // The z has drifted up by a fifth of a metre at this moment.
     let fall = asleep[0].y - standing[0].y + 0.21;
     assert!(fall > 0.25, "{fall}");

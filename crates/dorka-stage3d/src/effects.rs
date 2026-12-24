@@ -41,7 +41,8 @@ pub enum Shape {
     /// A small rectangle, turned by this many radians.
     Chip(f32),
     /// Has its own colours.
-    Sign(Sign),
+    /// A sign, mirrored when it stands left of the head.
+    Sign(Sign, bool),
 }
 /// One particle on the room picture, in metres from its top left corner.
 #[derive(Clone, Copy, Debug)]

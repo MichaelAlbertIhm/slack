@@ -180,6 +180,15 @@ impl Navigation {
         (a % self.width).abs_diff(b % self.width) + (a / self.width).abs_diff(b / self.width)
     }
 
+    /// Whether someone at one of the cells stands in front of the other, as the camera looks
+    /// along the diagonal.
+    fn covers(&self, a: usize, b: usize) -> bool {
+        let place = |c: usize| ((c % self.width) as i32, (c / self.width) as i32);
+        let ((ax, ay), (bx, by)) = (place(a), place(b));
+        let (dx, dy) = (ax - bx, ay - by);
+        (dx - dy).abs() <= 1 && (dx + dy).abs() <= 3
+    }
+
     pub fn sync(&mut self, room: &str, requests: &[Request]) {
         if self.room != room {
             self.actors.clear();
@@ -322,11 +331,11 @@ impl Navigation {
             } else {
                 (hash % choices.len() as u64) as usize
             };
-            let goal = choices[offset..]
-                .iter()
-                .chain(&choices[..offset])
-                .copied()
-                .find(|&c| used.iter().all(|&g| self.distance(c, g) >= 2));
+            let order = choices[offset..].iter().chain(&choices[..offset]).copied();
+            let mut free = order.filter(|&c| used.iter().all(|&g| self.distance(c, g) >= 2));
+            // A few more steps are worth it when nobody hides behind anybody.
+            let clear = |&c: &usize| !used.iter().any(|&g| self.covers(c, g));
+            let goal = free.clone().find(clear).or_else(|| free.next());
             if let Some(goal) = goal {
                 self.actors[index].goal = goal;
                 self.actors[index].zone = zone.into();

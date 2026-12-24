@@ -5,7 +5,7 @@ use image::{Rgba, RgbaImage, imageops};
 
 fn main() -> anyhow::Result<()> {
     let out = std::env::args().nth(1).unwrap_or("signs.png".into());
-    let signs = Sign::ALL.into_iter().map(Sign::picture);
+    let signs = Sign::ALL.into_iter().map(|sign| sign.picture(false));
     let pictures: Vec<_> = signs
         .chain(SPARKS.into_iter().map(star))
         .chain(

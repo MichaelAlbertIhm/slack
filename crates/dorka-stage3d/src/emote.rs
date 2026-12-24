@@ -17,12 +17,45 @@ fn sign(clip: &str, time: f32) -> Option<Sign> {
     }
 }
 
+/// Metres from the middle of the head to the middle of the sign, and how far below its top.
+const SIDE: f32 = 0.86;
+const DOWN: f32 = 0.22;
+
+/// A head on the room picture in metres, and the height of the whole character.
+#[derive(Clone, Copy)]
+pub(crate) struct Head {
+    pub x: f32,
+    pub top: f32,
+    pub height: f32,
+}
+/// Half a head as a part of the height, and half a sign in metres.
+const HALF_HEAD: f32 = 0.27;
+const HALF_SIGN: f32 = 0.35;
+
 #[derive(Default)]
 pub(crate) struct Emote {
     clip: String,
     time: f32,
+    /// The sign stands left of the head, where it would else cover a neighbour.
+    left: bool,
 }
 impl Emote {
+    /// Takes the side where a sign hides less of the others. The side in use needs a clear
+    /// reason to change.
+    pub fn choose_side(&mut self, own: Head, others: impl Iterator<Item = Head> + Clone) {
+        let cost = |left: bool| {
+            let x = own.x + if left { -SIDE } else { SIDE };
+            let hidden = others.clone().map(|other| {
+                let half = other.height * HALF_HEAD;
+                let away = (x - other.x).hypot(own.top + DOWN - other.top - half);
+                (half + HALF_SIGN - away).max(0.)
+            });
+            hidden.sum::<f32>() + if left == self.left { 0. } else { 0.2 }
+        };
+        if cost(!self.left) < cost(self.left) {
+            self.left = !self.left;
+        }
+    }
     /// `top` is the top of the head on the room picture, in metres.
     pub fn update(
         &mut self,
@@ -48,17 +81,17 @@ impl Emote {
             // Pops out a little too large and settles.
             let pop = if still { 1. } else { (t / 0.22).min(1.) };
             let bob = if still { 0. } else { (t * 3.).sin() * 0.03 };
-            (0.86, bob, pop * (1. + 0.35 * (pop * PI).sin()))
+            (SIDE, bob, pop * (1. + 0.35 * (pop * PI).sin()))
         };
         // Heights shrink by the slope of the view.
         let slope = (2f32 / 3.).sqrt();
         Some(Mote {
-            x: top.0 + right,
-            y: top.1 - (up - 0.22) * slope,
+            x: top.0 + if self.left { -right } else { right },
+            y: top.1 - (up - DOWN) * slope,
             size: SIZE * size.max(0.001),
             color: 0xffffff,
             alpha: 1.,
-            shape: Shape::Sign(sign),
+            shape: Shape::Sign(sign, self.left && sign != Sign::Sleep),
         })
     }
 }
@@ -122,8 +155,9 @@ impl Sign {
         Self::Talk(2),
         Self::Talk(3),
     ];
-    /// The sign as in `emote.ts`.
-    pub fn picture(self) -> Picture {
+    /// The sign as in `emote.ts`, with its tail towards a head on the left, or on the right
+    /// when it is mirrored.
+    pub fn picture(self, mirrored: bool) -> Picture {
         paint(|at| {
             if self == Self::Sleep {
                 let ends = [(40., 36.), (88., 36.), (40., 92.), (88., 92.)];
@@ -133,7 +167,8 @@ impl Sign {
                 };
                 return vec![(letter(30.), INK), (letter(15.), [207., 228., 255.])];
             }
-            let tail = triangle(at, [(30., 78.), (58., 86.), (18., 114.)]);
+            let across = if mirrored { CANVAS as f32 - at.0 } else { at.0 };
+            let tail = triangle((across, at.1), [(30., 78.), (58., 86.), (18., 114.)]);
             let bubble = block(at, [14., 14., 100., 78.], 30.).min(tail);
             let alert = self == Self::Alert;
             let body = if alert { [255., 90., 95.] } else { WHITE };
@@ -183,4 +218,32 @@ pub fn star(color: u32) -> Picture {
         let (long, short) = (x.max(y), x.min(y));
         vec![((short - 0.16 * (1. - long)) * middle, color)]
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sign_moves_to_the_other_side_rather_than_cover_a_neighbour() {
+        let head = |x, top| Head {
+            x,
+            top,
+            height: 2.6,
+        };
+        let side = |others: &[Head], left| {
+            let mut emote = Emote {
+                left,
+                ..Emote::default()
+            };
+            emote.choose_side(head(0., -2.), others.iter().copied());
+            emote.left
+        };
+        let (right, left) = (head(1.1, -2.9), head(-1.1, -2.9));
+        assert!(!side(&[], false));
+        assert!(side(&[right], false));
+        assert!(side(&[right], true));
+        assert!(!side(&[right, left], false), "no better side");
+        assert!(!side(&[head(1.1, -9.)], false), "far above");
+    }
 }

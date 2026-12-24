@@ -165,7 +165,8 @@ struct Loaded {
     modelled: HashSet<String>,
     /// Head and shoulders of each of them.
     busts: HashMap<String, Arc<RenderImage>>,
-    signs: HashMap<Sign, Picture>,
+    /// Each sign as it is and mirrored.
+    signs: HashMap<(Sign, bool), Picture>,
     /// Sparks by colour.
     stars: HashMap<u32, Picture>,
     /// Confetti by colour and turn.
@@ -210,7 +211,8 @@ fn load(assets: &Path) -> anyhow::Result<Loaded> {
         busts,
         signs: Sign::ALL
             .into_iter()
-            .filter_map(|s| Some((s, Picture::drawn(s.picture(), 4)?)))
+            .flat_map(|sign| [(sign, false), (sign, true)])
+            .filter_map(|key| Some((key, Picture::drawn(key.0.picture(key.1), 4)?)))
             .collect(),
         stars: dorka_stage3d::SPARKS
             .into_iter()
@@ -884,7 +886,7 @@ impl Desktop {
         for mote in &world.motes {
             let picture = match mote.shape {
                 Shape::Star => loaded.stars.get(&mote.color),
-                Shape::Sign(sign) => loaded.signs.get(&sign),
+                Shape::Sign(sign, mirrored) => loaded.signs.get(&(sign, mirrored)),
                 Shape::Chip(angle) => {
                     let turn = angle / std::f32::consts::PI * CHIP_TURNS as f32;
                     let turn = turn as usize % CHIP_TURNS;
@@ -901,7 +903,7 @@ impl Desktop {
             let top = camera.top + mote.y * camera.scale - size / 2.;
             let image = picture.at(size * window.scale_factor());
             let image = place(image, left, top, size, size).opacity(mote.alpha);
-            if matches!(mote.shape, Shape::Sign(_)) {
+            if matches!(mote.shape, Shape::Sign(..)) {
                 signs.push(image);
             } else {
                 stage = stage.child(image);
@@ -983,7 +985,7 @@ fn paint_puffs(puffs: &[Mote], camera: Camera, origin: Point<Pixels>, window: &m
 impl Workroom3d {
     /// Middle and size of the signs beside heads, in window pixels.
     pub fn signs(&self, camera: Camera) -> impl Iterator<Item = (f32, f32, f32)> + '_ {
-        let signs = |m: &&Mote| matches!(m.shape, Shape::Sign(_));
+        let signs = |m: &&Mote| matches!(m.shape, Shape::Sign(..));
         self.motes.iter().filter(signs).map(move |m| {
             let at = |edge: f32, v: f32| edge + v * camera.scale;
             (

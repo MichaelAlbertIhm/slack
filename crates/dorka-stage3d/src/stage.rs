@@ -4,7 +4,7 @@ use crate::{
     animator::Animator,
     clips::ClipSet,
     effects::{Effects, Mote},
-    emote::Emote,
+    emote::{Emote, Head},
     face::{Face, Seeded},
     gaze::Gaze,
     mingle::Mingle,
@@ -281,9 +281,13 @@ impl Stage {
         tiles.sort_by(|a, b| a.near.total_cmp(&b.near));
         all.extend(tiles);
         let mut motes = self.effects.motes(&self.world);
-        for p in &cast {
-            let sign = |a: &mut Actor| a.sign(&world, seconds, still);
-            motes.extend(self.actors.get_mut(&p.id).and_then(sign));
+        let head = |p: &Placement| Some((p.id.clone(), self.actors.get(&p.id)?.head(&world)?));
+        let heads: Vec<(String, Head)> = cast.iter().filter_map(head).collect();
+        for (id, own) in &heads {
+            let others = heads.iter().filter(|(other, _)| other != id);
+            let others = others.map(|(_, head)| *head);
+            let sign = |a: &mut Actor| a.sign(*own, others, seconds, still);
+            motes.extend(self.actors.get_mut(id).and_then(sign));
         }
         Scene { tiles: all, motes }
     }
@@ -420,12 +424,25 @@ impl Actor {
         let current = |b: &Body| b.animator.current() == "success";
         self.placed && self.body.as_ref().is_some_and(current)
     }
-    /// The sign beside the head, for whoever is in view.
-    fn sign(&mut self, world: &World, seconds: f32, still: bool) -> Option<Mote> {
-        let body = self.body.as_mut().filter(|_| self.placed)?;
-        let top = world.place([self.at.0, body.top, self.at.1]);
+    /// Where the head is, for whoever is in view.
+    fn head(&self, world: &World) -> Option<Head> {
+        let body = self.body.as_ref().filter(|_| self.placed)?;
+        let (x, top) = world.place([self.at.0, body.top, self.at.1]);
+        let height = body.model.height * ACTOR_SCALE;
+        Some(Head { x, top, height })
+    }
+    /// The sign beside the head.
+    fn sign(
+        &mut self,
+        own: Head,
+        others: impl Iterator<Item = Head> + Clone,
+        seconds: f32,
+        still: bool,
+    ) -> Option<Mote> {
+        let body = self.body.as_mut()?;
+        body.emote.choose_side(own, others);
         let clip = body.animator.current();
-        body.emote.update(seconds, clip, top, still)
+        body.emote.update(seconds, clip, (own.x, own.top), still)
     }
     pub(crate) fn lean(&mut self, angle: f32) {
         if let Some(body) = &mut self.body {
