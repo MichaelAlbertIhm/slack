@@ -8,13 +8,14 @@ a file of the person or the network is served.
 import asyncio
 import json
 import re
-import sys
+import shutil
 import time
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
 
 from desktop_host import DesktopHost, serve
 
+PREFIX = 'dorka-tour-'
 ID = r'[a-f0-9]+'
 # Everything else is refused, whatever the real host would do with it.
 SERVED = [(method, re.compile(f'^/api/{path}$')) for method, path in (
@@ -114,9 +115,20 @@ class TourHost(DesktopHost):
                 c.executemany('UPDATE tasks SET state=?,result=?,updated=? WHERE id=?', due)
 
 
+def sweep(before):
+    """Deletes the examples of tours that were cut off, for instance by a power failure."""
+    for old in Path(gettempdir()).glob(PREFIX + '*'):
+        try:
+            if old.stat().st_mtime < before:
+                shutil.rmtree(old, ignore_errors=True)
+        except OSError:
+            pass
+
+
 async def tour():
+    sweep(time.time() - 24 * 3600)
     # Windows keeps the database file busy for a moment after closing.
-    with TemporaryDirectory(prefix='dorka-tour-', ignore_cleanup_errors=True) as directory:
+    with TemporaryDirectory(prefix=PREFIX, ignore_cleanup_errors=True) as directory:
         await TourHost(Path(directory)).serve()
 
 
