@@ -12,7 +12,15 @@
    "loop": true,
    "props": [
     "laptop"
-   ]
+   ],
+   "enter": "work_in",
+   "exit": "work_out"
+  },
+  "work_in": {
+   "loop": false
+  },
+  "work_out": {
+   "loop": false
   },
   "talk": {
    "loop": true
