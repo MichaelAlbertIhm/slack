@@ -35,6 +35,9 @@ SEATS = {
     'operations': [(24, 15, 'S'), (27, 15, 'S')],
 }
 
+# Cells behind tall furniture, seen from the camera. Workers pass through but do not stop there.
+HIDDEN = [(16, 3), (17, 3), (18, 3), (16, 5), (17, 5), (16, 6), (14, 15), (26, 19)]
+
 
 def world(x, y, z=0):
     return ((x - 15.5) * CELL, (11.5 - y) * CELL, z)
@@ -164,6 +167,7 @@ def main():
           'walkable':[y*COLS+x for x,y in sorted(walk)],
           'points':[project((x,y)) for y in range(ROWS) for x in range(COLS)],
           'doors':[y*COLS+x for x,y in sorted(doors)],'rooms':room_data,'furniture':furniture,'seats':seats,
+          'hidden':[y*COLS+x for x,y in HIDDEN if (x,y) in walk],
           'inaccessible':[y*COLS+x for x,y in inaccessible],
           'spawn':[y*COLS+x for y in (10,11,12) for x in range(2,30) if (x,y) in walk]}
     (OUT/'office-world.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')

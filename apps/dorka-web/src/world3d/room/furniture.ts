@@ -101,10 +101,12 @@ export const furniture:Record<string,Piece>={
   sample_chamber:{build(k,glow){
     k.pool('shadow',2.9,2.9,0,0);
     k.tube(1,1.1,.4,[0,0,0],c.steelDark,{surface:'metal'}).tube(.92,.92,.14,[0,.4,0],c.cream).ring(.94,.035,[0,.48,0],glow,{surface:'glow'})
-      .tube(.98,.9,.4,[0,2.5,0],c.leaf,{surface:'metal'}).tube(.6,.98,.16,[0,2.9,0],c.leafDark)
+      .tube(.98,.9,.26,[0,2.5,0],c.violet).tube(.66,.94,.14,[0,2.76,0],c.lilac).ring(.5,.03,[0,2.91,0],glow,{surface:'glow'})
       .tube(.72,.72,1.98,[0,.53,0],c.cyan,{surface:'glass',sides:28});
-    for(let i=0;i<4;i++){const a=i*Math.PI/2+.78;k.tube(.06,.06,2,[Math.cos(a)*.85,.52,Math.sin(a)*.85],c.cream,{sides:10});}
-  },moving:glow=>[{at:[0,1.5,0],build:k=>{k.gem(.4,[0,0,0],glow,{surface:'glow'});},pose:(p,t,l)=>{p.rotation.y=t*(.4+l);p.rotation.x=.5;p.position.y=1.5+Math.sin(t*1.3)*.12;}}]},
+    for(let i=0;i<4;i++){const a=i*Math.PI/2;k.tube(.05,.05,2,[Math.cos(a)*.85,.52,Math.sin(a)*.85],c.cream,{sides:10});}
+  },moving:glow=>[{at:[0,1.25,0],build:k=>{
+    k.gem(.4,[0,0,0],c.cyan).gem(.2,[.42,-.2,.1],c.lilac).gem(.17,[-.36,.24,-.16],c.white).ring(.6,.018,[0,0,0],glow,{surface:'glow',rotate:[Math.PI/2+.35,0,0]});
+  },pose:(p,t,l)=>{p.rotation.y=t*(.4+l);p.position.y=1.25+Math.sin(t*1.3)*.1;}}]},
   whiteboard:{build(k,glow){
     k.pool('shadow',3.6,1.7,0,0);
     for(const x of [-1.2,1.2])k.box([.12,2.5,.12],[x,.05,0],c.steel,{surface:'metal'}).box([.14,.08,.85],[x,0,0],c.steelDark,{surface:'metal'});
