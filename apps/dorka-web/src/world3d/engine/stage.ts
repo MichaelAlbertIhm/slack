@@ -5,6 +5,7 @@ import type {Placement,Portrait} from './actor.ts';
 import type {Ground} from './gaze.ts';
 import {ACTOR_SCALE,NOMINAL_HEIGHT} from './contract.ts';
 import type {AssetLibrary} from './library.ts';
+import {signSide} from './emote.ts';
 import {Pace} from './pace.ts';
 import {inkWidth} from './toon.ts';
 
@@ -153,6 +154,7 @@ export class Stage {
       actor.group.visible=visible;
       actor.animate(seconds,visible);
     }
+    this.turnSigns();
     const pixelsPerMetre=this.pixelsPerMetre();
     // 2 cm on the floor, but never thinner than about one CSS pixel.
     inkWidth.value=Math.min(0.05,Math.max(0.02,1.1/pixelsPerMetre))/ACTOR_SCALE;
@@ -223,6 +225,18 @@ export class Stage {
     shadowMap.enabled=shadows;
     this.drawn=0;
     this.scene.traverse(node=>{if(node instanceof Mesh)for(const m of [node.material].flat())m.needsUpdate=true;});
+  }
+  /** Signs move to the other side of the head where they would cover a neighbour. */
+  private turnSigns(){
+    const {matrixWorld}=this.rig.camera,right=new Vector3().setFromMatrixColumn(matrixWorld,0),up=new Vector3().setFromMatrixColumn(matrixWorld,1);
+    const heads=[...this.actors.values()].map(actor=>{
+      const at=actor.group.position.clone().setY(actor.top);
+      return {actor,x:at.dot(right),top:at.dot(up),height:actor.height};
+    });
+    for(const head of heads){
+      const {sprite,side}=head.actor.emote;
+      if(sprite.visible)head.actor.emote.side=signSide(head,heads.filter(other=>other!==head),side);
+    }
   }
   private pixelsPerMetre(){
     const {camera}=this.rig,at=this.actors.values().next().value?.group.position??new Vector3();
