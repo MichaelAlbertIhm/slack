@@ -137,7 +137,7 @@ export const furniture:Record<string,Piece>={
     k.box([1.02,.185,2],[-2.34,.34,.5],c.coral,{round:.07});
     k.box([.52,.46,.18],[-2.55,.52,-.72],c.amber,{round:.08,rotate:[-.3,.5,0]}).box([.46,.18,.46],[-2.4,.52,1.1],c.teal,{round:.08,rotate:[0,.4,.1]});
     k.tube(.72,.72,.1,[.8,.52,2.35],c.wood,{sides:32}).tube(.12,.32,.5,[.8,.03,2.35],c.woodDark);
-    for(const [x,z,hex] of [[-.75,2.55,c.teal],[2.3,2.3,c.amber]])k.ball(.46,[x,.27,z],hex,{squash:.6,detail:1}).tube(.2,.2,.03,[x,.52,z],c.cream,{sides:12});
+    for(const [x,z,hex] of [[2.95,2.1,c.teal],[1.95,2.8,c.amber]])k.ball(.46,[x,.27,z],hex,{squash:.6,detail:1}).tube(.2,.2,.03,[x,.52,z],c.cream,{sides:12});
     mug(k,.6,.62,2.2,c.white);mug(k,1.05,.62,2.5,c.teal);k.box([.34,.05,.26],[.9,.62,2.05],c.lilac,{rotate:[0,.5,0],round:.01});
     k.tube(.26,.32,.06,[3.35,.02,-1.6],c.steelDark).tube(.035,.035,2.2,[3.35,.06,-1.6],c.steel,{sides:8}).tube(.2,.42,.42,[3.35,2.15,-1.6],c.cream).ball(.16,[3.35,2.16,-1.6],c.warm,{surface:'glow'});
     k.pool('light',4,4,2.4,-.6,glow);
@@ -195,7 +195,7 @@ export const furniture:Record<string,Piece>={
   power_cell:{build(k,glow){
     k.pool('shadow',3.4,3,.35,0);
     k.box([2.5,.2,1.7],[.35,0,0],c.steelDark,{surface:'metal'});
-    for(const [x,z,h] of [[-.4,-.3,1.9],[.4,-.35,2.15],[1.15,.1,1.45]] as const){
+    for(const [x,z,h] of [[-.4,-.3,1.15],[.4,-.35,1.35],[1.15,.1,.9]] as const){
       k.tube(.36,.36,h,[x,.2,z],c.amber).tube(.4,.4,.14,[x,.24,z],c.woodDark).tube(.38,.3,.18,[x,.2+h,z],c.cream)
         .tube(.37,.37,.12,[x,.2+h*.42,z],c.red,{surface:'glow'}).tube(.37,.37,.12,[x,.2+h*.62,z],glow,{surface:'glow'});
     }
