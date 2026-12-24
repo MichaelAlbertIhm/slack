@@ -61,7 +61,7 @@ if(vFloor.w>.99){
 
 export const solidMaterials=(u:RoomUniforms,rooms:number)=>({
   matte:solid(u,rooms),
-  glass:new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide}),
+  glass:new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}),
   ink:new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})
 });
 
