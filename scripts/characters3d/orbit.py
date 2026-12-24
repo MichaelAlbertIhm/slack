@@ -18,7 +18,7 @@ def star_eyes(canvas, center=(.084, .778), lift=.013):
     r = .050 / r ** 3.2
     for side in (1, -1):
         shape = np.c_[side * cx + r * np.cos(a) * .82, cy + r * np.sin(a) * 1.15]
-        canvas.blob(shape, MINT, lift, 3, blink=lambda q: np.c_[q[:, 0], cy + (q[:, 1] - cy) * .10],
+        canvas.blob(shape, MINT, lift, 3, blink=lambda q: np.c_[q[:, 0], cy + (q[:, 1] - cy) * .16],
                     smile=lambda q: q + [0, .004], frown=lambda q: np.c_[q[:, 0], cy + (q[:, 1] - cy) * .7 - .006])
 
 
