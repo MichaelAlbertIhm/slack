@@ -63,6 +63,7 @@ impl Library {
             speed: 0.,
             ring: None,
             look: None,
+            room: String::new(),
             sprite: None,
         };
         // The first clip of a figure starts without its enter clip, and one-shots do not start.

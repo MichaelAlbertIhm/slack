@@ -1,0 +1,610 @@
+//! What moves in the room without being a worker: machines, the cleaning robot, passing
+//! shuttles, screens and the light in doorways. `moving.json` holds the shapes of the web
+//! room; the motion follows `room/furniture.ts`, `room/life.ts` and `room/materials.ts`.
+use crate::{
+    raster::{Canvas, Paint, Surface, cast, encode_linear, linear, look, smoothstep, to_view},
+    stage::Tile,
+    world::{World, project},
+};
+use anyhow::{Context, Result};
+use avatar3d::{Mat4, Vec3, add, normalize, scale};
+use serde::Deserialize;
+use std::{f32::consts::PI, path::Path};
+
+/// Activity of a room that the picture was baked with.
+const BAKED: f32 = 0.7;
+const DOOR_FADE: f32 = 1.1;
+/// Edge of a floor cell in metres.
+const CELL: f32 = 1.6;
+/// Every screen is redrawn once in this many frames.
+const SCREEN_TURNS: usize = 5;
+const ROBOT_SPEED: f32 = 1.3;
+/// Two corners of the robot's path and the one between them, in metres.
+const ROBOT_PATH: [[f32; 2]; 3] = [[-23.2, 18.56], [24.96, 18.56], [24.96, -16.8]];
+
+#[derive(Deserialize)]
+struct File {
+    parts: Vec<PartFile>,
+    doors: Vec<DoorFile>,
+    screens: Vec<ScreenFile>,
+}
+#[derive(Deserialize)]
+struct PartFile {
+    name: String,
+    room: String,
+    parent: Option<usize>,
+    at: Vec3,
+    shapes: Vec<ShapeFile>,
+}
+#[derive(Deserialize)]
+struct ShapeFile {
+    surface: String,
+    vertices: Vec<f32>,
+    triangles: Vec<u32>,
+}
+#[derive(Deserialize)]
+struct DoorFile {
+    x: f32,
+    z: f32,
+    color: u32,
+}
+#[derive(Deserialize)]
+struct ScreenFile {
+    room: String,
+    kind: u8,
+    seed: f32,
+    aspect: f32,
+    color: u32,
+    /// Top left, top right and bottom left.
+    corners: [Vec3; 3],
+}
+
+struct Shape {
+    paint: Paint,
+    points: Vec<Vec3>,
+    normals: Vec<Vec3>,
+    colors: Vec<Vec3>,
+    /// The colours at the present brightness of the room.
+    lit: Vec<Vec3>,
+    triangles: Vec<[u32; 3]>,
+}
+struct Part {
+    motion: Motion,
+    /// Index in `rooms`.
+    room: Option<usize>,
+    parent: Option<usize>,
+    at: Vec3,
+    shapes: Vec<Shape>,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Motion {
+    Rest,
+    Gem,
+    Globe,
+    ArmBase,
+    ArmLower,
+    ArmUpper,
+    Drone,
+    Robot,
+    /// Number of the flight.
+    Shuttle(usize),
+}
+struct Screen {
+    room: Option<usize>,
+    kind: u8,
+    seed: f32,
+    aspect: f32,
+    color: Vec3,
+    /// Corners in view metres: top left, then the steps to the right and down.
+    corner: Vec3,
+    right: Vec3,
+    down: Vec3,
+}
+/// A lit floor cell in a doorway.
+#[derive(Clone, Copy)]
+pub struct DoorLight {
+    pub x: f32,
+    pub z: f32,
+    /// sRGB
+    pub color: u32,
+    /// From 0 to 1.
+    pub level: f32,
+}
+
+#[derive(Default)]
+pub struct Moving {
+    parts: Vec<Part>,
+    screens: Vec<Screen>,
+    doors: Vec<DoorLight>,
+    rooms: Vec<String>,
+    activity: Vec<f32>,
+    time: f32,
+    turn: usize,
+    /// Last picture of every screen, with the scale that it was drawn at.
+    drawn: Vec<Option<(f32, Tile)>>,
+}
+impl Moving {
+    /// Reads `moving.json` from the baked folder.
+    pub fn load(folder: &Path, world: &World) -> Result<Self> {
+        let bytes = std::fs::read(folder.join("moving.json")).context("cannot read moving.json")?;
+        let file: File = serde_json::from_slice(&bytes)?;
+        let mut rooms: Vec<String> = vec![];
+        let mut room = |id: &str| {
+            (!id.is_empty()).then(|| {
+                rooms.iter().position(|r| r == id).unwrap_or_else(|| {
+                    rooms.push(id.to_owned());
+                    rooms.len() - 1
+                })
+            })
+        };
+        let mut flights = 0..;
+        let mut parts = vec![];
+        for p in file.parts {
+            let motion = match p.name.as_str() {
+                "sample_chamber-0" => Motion::Gem,
+                "briefing_table-0" => Motion::Globe,
+                "fabricator-0" => Motion::ArmBase,
+                "fabricator-1" => Motion::ArmLower,
+                "fabricator-2" => Motion::ArmUpper,
+                "drone_dock-0" => Motion::Drone,
+                "robot" => Motion::Robot,
+                "shuttle" => Motion::Shuttle(flights.next().unwrap_or(0)),
+                // A machine that is new on the web stands still until its motion is added here.
+                _ => Motion::Rest,
+            };
+            anyhow::ensure!(
+                p.parent.is_none_or(|i| i < parts.len()),
+                "moving.json lists {} before its parent",
+                p.name
+            );
+            parts.push(Part {
+                motion,
+                room: room(&p.room),
+                parent: p.parent,
+                at: p.at,
+                shapes: p.shapes.into_iter().map(shape).collect::<Result<_>>()?,
+            });
+        }
+        let screens: Vec<Screen> = file
+            .screens
+            .into_iter()
+            .map(|s| {
+                let [corner, right, down] = s.corners.map(|p| to_view(world, &[p])[0]);
+                let step = |to: Vec3| std::array::from_fn(|n| to[n] - corner[n]);
+                Screen {
+                    room: room(&s.room),
+                    kind: s.kind,
+                    seed: s.seed,
+                    aspect: s.aspect,
+                    color: linear(s.color),
+                    corner,
+                    right: step(right),
+                    down: step(down),
+                }
+            })
+            .collect();
+        Ok(Self {
+            parts,
+            drawn: screens.iter().map(|_| None).collect(),
+            screens,
+            doors: file
+                .doors
+                .into_iter()
+                .map(|d| DoorLight {
+                    x: d.x,
+                    z: d.z,
+                    color: d.color,
+                    level: 0.,
+                })
+                .collect(),
+            activity: vec![0.; rooms.len()],
+            rooms,
+            ..Self::default()
+        })
+    }
+
+    /// Lights the doorway that somebody walks through.
+    pub(crate) fn step(&mut self, x: f32, z: f32) {
+        for door in &mut self.doors {
+            if (door.x - x).hypot(door.z - z) < CELL * 1.25 {
+                door.level = 1.;
+            }
+        }
+    }
+    pub(crate) fn lights(&self) -> Vec<DoorLight> {
+        self.doors
+            .iter()
+            .filter(|d| d.level > 0.)
+            .copied()
+            .collect()
+    }
+
+    /// Moves everything on. `busy` tells which rooms have people at work.
+    pub(crate) fn update(&mut self, seconds: f32, busy: impl Fn(&str) -> bool, still: bool) {
+        for (level, room) in self.activity.iter_mut().zip(&self.rooms) {
+            let wanted = if busy(room) { 1. } else { 0. };
+            *level += (wanted - *level)
+                * if still {
+                    1.
+                } else {
+                    1. - (-seconds * 3.).exp()
+                };
+        }
+        if !still {
+            self.time += seconds;
+        }
+        for door in &mut self.doors {
+            door.level = (door.level - seconds / DOOR_FADE).max(0.);
+        }
+        self.turn += 1;
+    }
+
+    /// Draws the machines and vehicles, and one share of the screens.
+    pub(crate) fn draw(
+        &mut self,
+        world: &World,
+        pixels_per_metre: f32,
+        view: Option<[f32; 4]>,
+        still: bool,
+    ) -> (Vec<Tile>, Vec<Tile>) {
+        let seen = |[left, top, right, bottom]: [f32; 4]| {
+            view.is_none_or(|v| left < v[2] && right > v[0] && top < v[3] && bottom > v[1])
+        };
+        let mut screens = vec![];
+        // The picture already shows them at rest.
+        if !still {
+            for (i, screen) in self.screens.iter().enumerate() {
+                if !seen(screen.bounds()) {
+                    self.drawn[i] = None;
+                    continue;
+                }
+                let old = &mut self.drawn[i];
+                if i % SCREEN_TURNS == self.turn % SCREEN_TURNS
+                    || old.as_ref().is_none_or(|(at, _)| *at != pixels_per_metre)
+                {
+                    let level = screen.room.map_or(BAKED, |r| self.activity[r]);
+                    let tile = screen.draw(world, pixels_per_metre, self.time, level);
+                    *old = Some((pixels_per_metre, tile));
+                }
+                screens.extend(old.as_ref().map(|(_, tile)| tile.clone()));
+            }
+        }
+        let mut places: Vec<Option<Mat4>> = vec![];
+        for part in &self.parts {
+            let level = part
+                .room
+                .filter(|_| !still)
+                .map_or(0., |r| self.activity[r]);
+            let above = part.parent.map(|p| places[p]);
+            let own = pose(part.motion, part.at, self.time, level);
+            places.push(match above {
+                Some(above) => above.zip(own).map(|(a, b)| a.mul(&b)),
+                None => own,
+            });
+        }
+        let mut tiles = vec![];
+        let children: Vec<Option<usize>> = self.parts.iter().map(|p| p.parent).collect();
+        for root in 0..self.parts.len() {
+            if children[root].is_some() {
+                continue;
+            }
+            // Parts of one machine share a picture, so that they hide each other.
+            let top = |mut i: usize| {
+                while let Some(parent) = children[i] {
+                    i = parent;
+                }
+                i
+            };
+            let vehicle = matches!(self.parts[root].motion, Motion::Shuttle(_));
+            let Some(base) = places[root] else { continue };
+            let mut surfaces = vec![];
+            for (i, part) in self.parts.iter_mut().enumerate() {
+                if top(i) != root {
+                    continue;
+                }
+                let Some(place) = places[i] else { continue };
+                let glow = 0.72 + 0.75 * part.room.map_or(0.5, |r| self.activity[r]);
+                for shape in &mut part.shapes {
+                    if shape.paint == Paint::Flat {
+                        for (to, from) in shape.lit.iter_mut().zip(&shape.colors) {
+                            *to = neutral(scale(*from, glow));
+                        }
+                    }
+                    surfaces.push(shape.place(world, &place, !vehicle));
+                }
+            }
+            let mut bounds = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+            for p in surfaces
+                .iter()
+                .flat_map(|s| s.floor.iter().chain(&s.points))
+            {
+                bounds = [
+                    bounds[0].min(p[0]),
+                    bounds[1].min(p[1]),
+                    bounds[2].max(p[0]),
+                    bounds[3].max(p[1]),
+                ];
+            }
+            if !seen(bounds) {
+                continue;
+            }
+            let Some(mut canvas) = Canvas::new(world, bounds, pixels_per_metre) else {
+                continue;
+            };
+            let at = base.point([0.; 3]);
+            if !vehicle {
+                for surface in surfaces.iter().filter(|s| s.paint == Paint::Toon) {
+                    canvas.shadow(surface);
+                }
+                let foot = [at[0], 0., at[2]];
+                let (x, y) = world.place(foot);
+                canvas.darken([x, y, project(foot)[2]]);
+            }
+            let body = canvas.body(surfaces);
+            let (left, top, width, height, pixels) = canvas.finish(Some(body));
+            tiles.push(Tile {
+                id: String::new(),
+                left,
+                top,
+                width,
+                height,
+                pixels,
+                three_d: true,
+                seated: false,
+                // Shuttles pass behind everything.
+                near: if vehicle { f32::MIN } else { at[0] + at[2] },
+            });
+        }
+        (screens, tiles)
+    }
+}
+
+fn shape(file: ShapeFile) -> Result<Shape> {
+    let count = file.vertices.len() / 7;
+    anyhow::ensure!(
+        file.triangles.len() % 3 == 0 && file.triangles.iter().all(|&i| (i as usize) < count),
+        "moving.json has a broken shape"
+    );
+    let vertices = || file.vertices.chunks_exact(7);
+    let colors: Vec<Vec3> = vertices().map(|v| linear(v[6] as u32)).collect();
+    Ok(Shape {
+        paint: match file.surface.as_str() {
+            "glow" => Paint::Flat,
+            "ink" => Paint::Ink,
+            _ => Paint::Toon,
+        },
+        points: vertices().map(|v| [v[0], v[1], v[2]]).collect(),
+        normals: vertices().map(|v| [v[3], v[4], v[5]]).collect(),
+        lit: colors.clone(),
+        colors,
+        triangles: file
+            .triangles
+            .chunks_exact(3)
+            .map(|t| [t[0], t[1], t[2]])
+            .collect(),
+    })
+}
+impl Shape {
+    fn place(&self, world: &World, place: &Mat4, shadow: bool) -> Surface<'_> {
+        let points: Vec<Vec3> = self.points.iter().map(|&p| place.point(p)).collect();
+        let origin = place.point([0.; 3]);
+        let turned = |&n: &Vec3| {
+            let to = place.point(n);
+            normalize(std::array::from_fn(|k| to[k] - origin[k]))
+        };
+        Surface {
+            floor: if self.paint == Paint::Toon && shadow {
+                cast(world, &points)
+            } else {
+                // The cel shader asks for it; far below any shadow.
+                vec![to_view(world, &[origin])[0]; points.len()]
+            },
+            points: to_view(world, &points),
+            normals: self.normals.iter().map(turned).collect(),
+            colors: &self.lit,
+            triangles: &self.triangles,
+            paint: self.paint,
+            look: look(""),
+            two_sided: false,
+        }
+    }
+}
+
+/// Rotation about X, then Y, then Z, in the order of three.js.
+fn turned(at: Vec3, [x, y, z]: Vec3) -> Mat4 {
+    let about = |axis: usize, angle: f32, t: Vec3| {
+        let (sin, cos) = (angle / 2.).sin_cos();
+        let mut q = [0., 0., 0., cos];
+        q[axis] = sin;
+        Mat4::from_trs(t, q, [1.; 3])
+    };
+    about(0, x, at)
+        .mul(&about(1, y, [0.; 3]))
+        .mul(&about(2, z, [0.; 3]))
+}
+/// Where a part is, or nothing while it is away. `l` is the activity of its room.
+fn pose(motion: Motion, at: Vec3, t: f32, l: f32) -> Option<Mat4> {
+    let lift = |by: f32| [at[0], at[1] + by, at[2]];
+    Some(match motion {
+        Motion::Rest => turned(at, [0.; 3]),
+        Motion::Gem => turned(lift((t * 1.3).sin() * 0.12), [0.5, t * (0.4 + l), 0.]),
+        Motion::Globe => turned(lift(t.sin() * 0.06), [0., t * (0.25 + l * 0.8), 0.35]),
+        Motion::ArmBase => turned(at, [0., 0.25 + (t * (0.5 + l)).sin() * 0.55, 0.]),
+        Motion::ArmLower => turned(at, [0., 0., -0.55 + (t * (0.8 + l) + 1.).sin() * 0.16]),
+        Motion::ArmUpper => turned(at, [0., 0., -1.75 + (t * (1.1 + l)).sin() * 0.22]),
+        Motion::Drone => turned(
+            lift((t * 1.7).sin() * 0.12 + l * 0.35),
+            [0., (t * 0.5).sin() * 0.6, (t * 1.1).sin() * 0.05],
+        ),
+        Motion::Robot => {
+            let [start, corner, end] = ROBOT_PATH;
+            let (first, second) = (corner[0] - start[0], corner[1] - end[1]);
+            let lap = (first + second) * 2. / ROBOT_SPEED;
+            let phase = (t + 20.) % lap;
+            let back = phase > lap / 2.;
+            let along = if back { lap - phase } else { phase } * ROBOT_SPEED;
+            let front = along < first;
+            let (x, z) = if front {
+                (start[0] + along, corner[1])
+            } else {
+                (corner[0], corner[1] - (along - first))
+            };
+            let heading = if front { PI / 2. } else { PI } + if back { PI } else { 0. };
+            turned([x, 0., z], [0., heading + (t * 2.).sin() * 0.06, 0.])
+        }
+        Motion::Shuttle(flight) => {
+            // Metres right and up on the view, seconds between flights and before the first.
+            let (from, to, period, offset) = if flight % 2 == 0 {
+                ((-58., -11.), (58., -16.), 34., 6.)
+            } else {
+                ((58., 9.), (-58., 22.), 47., 29.)
+            };
+            let share = ((t + period - offset) % period) / 16.;
+            if share >= 1. {
+                return None;
+            }
+            let sky = |(right, up): (f32, f32)| -> Vec3 {
+                let (side, rise) = (right / 2f32.sqrt(), up / 6f32.sqrt());
+                [side - rise - 18., 2. * rise - 18., -side - rise - 18.]
+            };
+            let (from, to) = (sky(from), sky(to));
+            let way: Vec3 = std::array::from_fn(|n| to[n] - from[n]);
+            let mut at = add(from, scale(way, share));
+            at[1] += (t * 1.1).sin() * 0.4;
+            let [x, y, z] = normalize(way);
+            turned(at, [0., x.atan2(z), 0.]).mul(&turned([0.; 3], [-y.asin(), 0., 0.]))
+        }
+    })
+}
+
+/// The tone curve of the web room, `NeutralToneMapping` in three.js.
+fn neutral(c: Vec3) -> Vec3 {
+    let low = c[0].min(c[1]).min(c[2]);
+    let offset = if low < 0.08 {
+        low - 6.25 * low * low
+    } else {
+        0.04
+    };
+    let c = c.map(|v| v - offset);
+    let peak = c[0].max(c[1]).max(c[2]);
+    let start = 0.8 - 0.04;
+    if peak < start {
+        return c;
+    }
+    let d = 1. - start;
+    let new = 1. - d * d / (peak + d - start);
+    let grey = 1. - 1. / (0.15 * (peak - new) + 1.);
+    c.map(|v| v * new / peak * (1. - grey) + new * grey)
+}
+
+fn hash(x: f32, y: f32) -> f32 {
+    ((x * 41.3 + y * 289.1).sin() * 43758.547).rem_euclid(1.)
+}
+fn step(edge: f32, v: f32) -> f32 {
+    if v < edge { 0. } else { 1. }
+}
+impl Screen {
+    fn bounds(&self) -> [f32; 4] {
+        let mut bounds = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        for (u, v) in [(0., 0.), (1., 0.), (0., 1.), (1., 1.)] {
+            let at = |n: usize| self.corner[n] + self.right[n] * u + self.down[n] * v;
+            bounds = [
+                bounds[0].min(at(0)),
+                bounds[1].min(at(1)),
+                bounds[2].max(at(0)),
+                bounds[3].max(at(1)),
+            ];
+        }
+        bounds
+    }
+    fn draw(&self, world: &World, pixels_per_metre: f32, time: f32, level: f32) -> Tile {
+        let bounds = self.bounds().map(|v| v * pixels_per_metre);
+        let (left, top) = (bounds[0].floor() as i32, bounds[1].floor() as i32);
+        let width = (bounds[2].ceil() as i32 - left).max(1) as usize;
+        let height = (bounds[3].ceil() as i32 - top).max(1) as usize;
+        let mut pixels = vec![0; width * height * 4];
+        let area = self.right[0] * self.down[1] - self.right[1] * self.down[0];
+        for (i, pixel) in pixels.chunks_exact_mut(4).enumerate() {
+            let x = (left as f32 + (i % width) as f32 + 0.5) / pixels_per_metre;
+            let y = (top as f32 + (i / width) as f32 + 0.5) / pixels_per_metre;
+            let (dx, dy) = (x - self.corner[0], y - self.corner[1]);
+            let u = (dx * self.down[1] - dy * self.down[0]) / area;
+            let v = (dy * self.right[0] - dx * self.right[1]) / area;
+            if !(0. ..=1.).contains(&u) || !(0. ..=1.).contains(&v) {
+                continue;
+            }
+            let toward = self.corner[2] + self.right[2] * u + self.down[2] * v;
+            if world.depth_between(world.column(x), world.row(y)) > toward + 0.12 {
+                continue;
+            }
+            let [r, g, b] = encode_linear(neutral(self.shade(u, 1. - v, time, level)));
+            pixel.copy_from_slice(&[b, g, r, 255]);
+        }
+        Tile {
+            id: String::new(),
+            left,
+            top,
+            width,
+            height,
+            pixels,
+            three_d: false,
+            seated: false,
+            near: f32::MIN,
+        }
+    }
+    /// `screenMaterial` in `room/materials.ts`.
+    fn shade(&self, u: f32, v: f32, time: f32, level: f32) -> Vec3 {
+        let (seed, aspect) = (self.seed, self.aspect);
+        let t = time * 0.6;
+        let ink = match self.kind {
+            0 => {
+                let y = v * 8. - (t * 1.6).floor();
+                let row = y.floor();
+                let part = y - row;
+                let indent = (hash(row, seed) * 3.).floor() * 0.09 + 0.08;
+                let length = 0.25 + hash(row, seed + 3.) * 0.5;
+                let word = step(0.18, hash((u * 14. * aspect).floor(), row + seed));
+                step(indent, u)
+                    * step(u, (indent + length).min(0.93))
+                    * step(0.3, part)
+                    * step(part, 0.72)
+                    * word
+            }
+            1 => {
+                let n = (6. * aspect).floor();
+                let i = (u * n).floor();
+                let h = 0.2 + 0.6 * hash(i, seed) * (0.75 + 0.25 * (t * 2. + i * 1.7 + seed).sin());
+                step(0.1, v) * step(v, 0.1 + h * 0.85) * step(0.2, (u * n).fract()) * 0.85
+            }
+            2 => {
+                let (x, y) = ((u - 0.5) * 2. * aspect, (v - 0.5) * 2.);
+                let r = x.hypot(y);
+                let inside = step(r, 0.95);
+                let ring = (1. - smoothstep(0., 0.05, ((r * 3.).fract() - 0.5).abs() - 0.02)) * 0.5;
+                let sweep = (y.atan2(x) / (2. * PI) - t * 0.25).rem_euclid(1.).powi(6);
+                (ring + sweep * 0.8) * inside
+            }
+            _ => {
+                let line = |v: f32| (v.fract() - 0.5).abs();
+                let grid = step(0.46, line(u * 8. * aspect).max(line(v * 8.))) * 0.22;
+                let mut plan = 0f32;
+                for i in 0..4 {
+                    let i = i as f32;
+                    let x = hash(i, seed) * 0.7 * aspect + 0.15 * aspect;
+                    let y = 0.2 + 0.6 * hash(seed, i);
+                    let edge = ((u * aspect - x).abs() - 0.16).max((v - y).abs() - 0.09);
+                    plan = plan.max(step(edge.abs(), 0.018));
+                }
+                grid + plan * (0.7 + 0.3 * (t * 3.).sin())
+            }
+        };
+        let edge = |v: f32| smoothstep(0., 0.04, v) * smoothstep(0., 0.04, 1. - v);
+        let scan = 0.93 + 0.07 * (v * 90.).sin();
+        let frame = 0.5 + 0.5 * edge(u) * edge(v);
+        let dark = [0.012, 0.03, 0.06];
+        std::array::from_fn(|n| {
+            let base = dark[n] * 0.4 + self.color[n] * 0.13 * 0.6;
+            (base + self.color[n] * ink * (0.65 + 0.75 * level)) * scan * frame
+        })
+    }
+}

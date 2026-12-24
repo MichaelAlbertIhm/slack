@@ -1421,6 +1421,7 @@ dependencies = [
  "avatar3d",
  "gltf",
  "image",
+ "serde",
  "serde_json",
 ]
 

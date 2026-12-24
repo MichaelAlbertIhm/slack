@@ -2,14 +2,16 @@
 //!
 //! GPUI draws images, not triangles. The room is therefore rendered once by the
 //! web engine (`apps/dorka-web/tests/world3d/bake-desktop.mjs`) into a picture
-//! and a depth map, and only the characters are drawn live, on the CPU, into one
+//! and a depth map, and only what moves is drawn live, on the CPU, into one
 //! small image each. The depth map hides them behind walls and furniture. Models
 //! and clips follow `docs/CHARACTER-3D-CONTRACT.md` and look the same as on the web.
 mod animator;
 mod clips;
+mod effects;
 mod face;
 mod gaze;
 mod model;
+mod moving;
 mod portrait;
 mod raster;
 mod springs;
@@ -17,10 +19,12 @@ mod stage;
 mod world;
 
 pub use clips::ClipSet;
+pub use effects::{Mote, Shape};
 pub use model::Model;
+pub use moving::{DoorLight, Moving};
 pub use portrait::{Framing, Picture};
 pub use raster::Sprite;
-pub use stage::{Library, Placement, Ring, Stage, Tile};
+pub use stage::{Library, Placement, Ring, Scene, Shot, Stage, Tile};
 pub use world::{World, project};
 
 /// The stage draws characters larger than the furniture, as the web does.

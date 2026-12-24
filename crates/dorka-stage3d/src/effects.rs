@@ -1,0 +1,235 @@
+//! Dust under walking feet, sparks over people at work, confetti for a finished task and
+//! steam in the galley, as in `room/effects.ts`.
+use crate::{
+    face::Seeded,
+    stage::Placement,
+    world::{World, project},
+};
+use avatar3d::Vec3;
+use std::{collections::HashMap, f32::consts::TAU};
+
+const MOST: usize = 600;
+/// Seconds between puffs of dust, between sparks, and between wisps of steam.
+const EVERY: [f32; 3] = [0.24, 0.45, 0.35];
+const STEAM: Vec3 = [0.18, 1.5, 6.0];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Shape {
+    /// A soft disc.
+    Puff,
+    Star,
+    /// A small rectangle, turned by this many radians.
+    Chip(f32),
+}
+/// One particle on the room picture, in metres from its top left corner.
+#[derive(Clone, Copy, Debug)]
+pub struct Mote {
+    pub x: f32,
+    pub y: f32,
+    pub size: f32,
+    /// sRGB
+    pub color: u32,
+    pub alpha: f32,
+    pub shape: Shape,
+}
+
+#[derive(Clone, Copy)]
+struct Particle {
+    from: Vec3,
+    velocity: Vec3,
+    gravity: f32,
+    age: f32,
+    life: f32,
+    size: f32,
+    color: u32,
+    shape: Shape,
+}
+struct Spray<'a> {
+    count: usize,
+    shape: Shape,
+    colors: &'a [u32],
+    size: (f32, f32),
+    life: (f32, f32),
+    spread: f32,
+    speed: (f32, f32),
+    lift: (f32, f32),
+    gravity: f32,
+    height: f32,
+}
+
+pub(crate) struct Effects {
+    particles: Vec<Particle>,
+    random: Seeded,
+    clocks: [f32; 3],
+    /// The clip of every worker in the last frame.
+    clips: HashMap<String, &'static str>,
+}
+impl Default for Effects {
+    fn default() -> Self {
+        Self {
+            particles: vec![],
+            random: Seeded::new("effects"),
+            clocks: [0.; 3],
+            clips: HashMap::new(),
+        }
+    }
+}
+impl Effects {
+    fn spray(&mut self, [x, y, z]: Vec3, s: Spray) {
+        for _ in 0..s.count.min(MOST - self.particles.len()) {
+            let random = &mut self.random;
+            let mut between = |(a, b): (f32, f32)| a + random.next() * (b - a);
+            let (sin, cos) = between((0., TAU)).sin_cos();
+            let off = between((0., s.spread));
+            let speed = between(s.speed);
+            self.particles.push(Particle {
+                from: [x + cos * off, y + s.height, z + sin * off],
+                velocity: [cos * speed, between(s.lift), sin * speed],
+                gravity: s.gravity,
+                age: 0.,
+                life: between(s.life),
+                size: between(s.size),
+                color: s.colors[between((0., s.colors.len() as f32 - 0.01)) as usize],
+                shape: s.shape,
+            });
+        }
+    }
+
+    /// Moves the particles on and adds new ones. Returns the points where a foot lands.
+    pub fn update(&mut self, seconds: f32, cast: &[Placement]) -> Vec<(f32, f32)> {
+        for p in &mut self.particles {
+            p.age += seconds;
+        }
+        self.particles.retain(|p| p.age < p.life);
+        let mut due = [false; 3];
+        for ((clock, every), due) in self.clocks.iter_mut().zip(EVERY).zip(&mut due) {
+            *clock += seconds;
+            if *clock > every {
+                *clock = 0.;
+                *due = true;
+            }
+        }
+        let [dust, spark, steam] = due;
+        let mut steps = vec![];
+        for p in cast {
+            let at = [p.x, 0., p.z];
+            if p.speed > 0. && dust {
+                steps.push((p.x, p.z));
+                self.spray(
+                    at,
+                    Spray {
+                        count: 3,
+                        shape: Shape::Puff,
+                        colors: &[0xa9bfd8],
+                        size: (0.35, 0.6),
+                        life: (0.35, 0.6),
+                        spread: 0.15,
+                        speed: (0.2, 0.6),
+                        lift: (0.15, 0.4),
+                        gravity: 0.,
+                        height: 0.,
+                    },
+                );
+            }
+            if p.speed == 0. && p.clip == "work" && spark {
+                self.spray(
+                    at,
+                    Spray {
+                        count: 2,
+                        shape: Shape::Star,
+                        colors: &[0x7ff0e6, 0xf4f6f8],
+                        size: (0.3, 0.6),
+                        life: (0.7, 1.2),
+                        spread: 0.7,
+                        speed: (0.05, 0.3),
+                        lift: (0.5, 1.),
+                        gravity: 0.,
+                        height: 2.,
+                    },
+                );
+            }
+            let before = self.clips.insert(p.id.clone(), p.clip);
+            if p.clip == "success" && before.is_some_and(|b| b != "success") {
+                self.success(at);
+            }
+        }
+        self.clips.retain(|id, _| cast.iter().any(|p| &p.id == id));
+        if steam {
+            self.spray(
+                STEAM,
+                Spray {
+                    count: 1,
+                    shape: Shape::Puff,
+                    colors: &[0xf4f6f8],
+                    size: (0.3, 0.5),
+                    life: (1.2, 2.),
+                    spread: 0.08,
+                    speed: (0.02, 0.12),
+                    lift: (0.35, 0.6),
+                    gravity: 0.,
+                    height: 0.,
+                },
+            );
+        }
+        steps
+    }
+    fn success(&mut self, at: Vec3) {
+        self.spray(
+            at,
+            Spray {
+                count: 46,
+                shape: Shape::Chip(0.),
+                colors: &[0xf2b04a, 0xe06a55, 0x3fb8a8, 0x9bd86a, 0xa493d6, 0xf4f6f8],
+                size: (0.22, 0.38),
+                life: (1.1, 1.9),
+                spread: 0.2,
+                speed: (0.8, 2.6),
+                lift: (3.5, 6.5),
+                gravity: 6.5,
+                height: 2.4,
+            },
+        );
+        self.spray(
+            at,
+            Spray {
+                count: 12,
+                shape: Shape::Star,
+                colors: &[0xffd49a, 0xf4f6f8],
+                size: (0.5, 0.95),
+                life: (0.5, 1.),
+                spread: 0.9,
+                speed: (0.2, 1.),
+                lift: (0.4, 1.6),
+                gravity: 0.,
+                height: 1.8,
+            },
+        );
+    }
+    pub fn clear(&mut self) {
+        self.particles.clear();
+    }
+    pub fn motes(&self, world: &World) -> Vec<Mote> {
+        self.particles
+            .iter()
+            .map(|p| {
+                let share = p.age / p.life;
+                let gone = p.age * (1. - 0.35 * share);
+                let mut at: Vec3 = std::array::from_fn(|n| p.from[n] + p.velocity[n] * gone);
+                at[1] = (at[1] - 0.5 * p.gravity * p.age * p.age).max(0.05);
+                let [right, up, _] = project(at);
+                let puff = p.shape == Shape::Puff;
+                Mote {
+                    x: right - world.left,
+                    y: world.top - up,
+                    size: p.size * if puff { 0.6 + share } else { 1. - 0.5 * share },
+                    color: p.color,
+                    alpha: ((1. - share) / 0.4).min(1.) * if puff { 0.5 } else { 1. },
+                    shape: match p.shape {
+                        Shape::Chip(_) => Shape::Chip(share * 9.),
+                        shape => shape,
+                    },
+                }
+            })
+            .collect()
+    }
+}

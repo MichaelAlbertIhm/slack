@@ -2,6 +2,8 @@
 // `node tests/world3d/bake-desktop.mjs` opens this page and writes the files. Not in any build.
 import * as THREE from 'three';
 import {createWorkroom,officeMap} from '../../src/world3d/room/index.ts';
+import {gridToWorld,roomRects} from '../../src/world3d/room/map.ts';
+import {roomTheme} from '../../src/world3d/room/palette.ts';
 
 const query=new URLSearchParams(location.search),number=(key:string)=>Number(query.get(key));
 // View-plane rectangle in metres. The script passes it on to world.json for the app.
@@ -13,8 +15,9 @@ const SPACE=0x0a1226;
 const room=createWorkroom({reducedMotion:true});
 for(const {id} of officeMap.rooms)room.setRoomActivity(id,.7);
 room.update(0);
-// Things that travel would stand frozen in the picture.
-room.group.getObjectByName('life')?.removeFromParent();
+// What moves would stand frozen in the picture. The app draws it live from `moving.json`.
+const life=room.group.getObjectByName('life')!,machines=room.group.getObjectByName('machines')!;
+life.removeFromParent();machines.removeFromParent();
 const scene=new THREE.Scene();
 scene.add(room.group);
 const camera=new THREE.OrthographicCamera(left,right,top,bottom,1,220);
@@ -82,4 +85,53 @@ function space(){
   for(const mesh of meshes)mesh.visible=mesh===backdrop;
   return png(1920,1200,draw(1920,1200,false,SPACE,renderer=>{renderer.toneMapping=THREE.NeutralToneMapping;}));
 }
-Object.assign(window,{bake:{deck,depth,space}});
+const roomAt=(cell:readonly number[])=>roomRects.find(({rect:[l,t,r,b]})=>cell[0]>=l&&cell[0]<=r&&cell[1]>=t&&cell[1]<=b)!.id;
+const round=(v:number,digits=3)=>Number(v.toFixed(digits));
+/** Vertices as x, y, z, normal x, y, z and colour, each distinct one once. */
+function shape(mesh:THREE.Mesh){
+  const geometry=mesh.geometry,position=geometry.getAttribute('position'),normal=geometry.getAttribute('normal'),color=geometry.getAttribute('color');
+  const known=new Map<string,number>(),vertices:number[]=[],triangles:number[]=[];
+  for(let i=0;i<position.count;i++){
+    const vertex=[position.getX(i),position.getY(i),position.getZ(i)].map(v=>round(v));
+    vertex.push(...(normal?[normal.getX(i),normal.getY(i),normal.getZ(i)]:[0,1,0]).map(v=>round(v,2)));
+    vertex.push(new THREE.Color(color.getX(i),color.getY(i),color.getZ(i)).getHex());
+    const key=vertex.join();
+    if(!known.has(key)){known.set(key,known.size);vertices.push(...vertex);}
+    triangles.push(known.get(key)!);
+  }
+  return {surface:surface(mesh),vertices,triangles};
+}
+/** Machines, the robot, the shuttles, door lights and screens, as JSON. */
+function moving(){
+  const parts:object[]=[],numbers=new Map<THREE.Object3D,number>();
+  const add=(node:THREE.Object3D,room:string)=>{
+    const parent=numbers.get(node.parent!);
+    numbers.set(node,parts.length);
+    const shapes=node.children.filter(child=>child instanceof THREE.Mesh&&['matte','metal','glow','ink'].includes(surface(child)));
+    parts.push({name:node.name.replace(/-\d+-/,'-'),room,parent,at:node.position.toArray().map(v=>round(v)),shapes:shapes.map(mesh=>shape(mesh as THREE.Mesh))});
+    for(const child of node.children)if(child instanceof THREE.Group)add(child,room);
+  };
+  for(const node of machines.children)add(node,roomAt(officeMap.furniture[Number(node.name.match(/-(\d+)-/)![1])].cell));
+  for(const node of life.children)if(node instanceof THREE.Group)add(node,'');
+  const doors=officeMap.doors.map(cell=>{
+    const at=[cell%officeMap.columns,Math.floor(cell/officeMap.columns)],{x,z}=gridToWorld(at[0],at[1]);
+    return {x:round(x),z:round(z),color:roomTheme[roomAt(at) as keyof typeof roomTheme].glow};
+  });
+  const screens:object[]=[];
+  for(const mesh of meshes.filter(mesh=>surface(mesh)==='screen')){
+    const {position,uv2d,screen,color}=mesh.geometry.attributes;
+    for(let i=0;i<position.count;i+=6){
+      const [kind,seed,aspect]=[screen.getX(i),screen.getY(i),screen.getZ(i)];
+      // Windows stay as they are in the picture.
+      if(kind>3)continue;
+      const corner=(u:number,v:number)=>{
+        for(let n=i;n<i+6;n++)if(uv2d.getX(n)===u&&uv2d.getY(n)===v)return new THREE.Vector3().fromBufferAttribute(position,n).toArray().map(p=>round(p));
+        throw new Error('A screen is not a plane');
+      };
+      screens.push({room:mesh.name.split(':')[0],kind,seed:round(seed),aspect:round(aspect),
+        color:new THREE.Color(color.getX(i),color.getY(i),color.getZ(i)).getHex(),corners:[corner(-1,1),corner(1,1),corner(-1,-1)]});
+    }
+  }
+  return JSON.stringify({parts,doors,screens})+'\n';
+}
+Object.assign(window,{bake:{deck,depth,space,moving}});

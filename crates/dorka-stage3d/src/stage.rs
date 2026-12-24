@@ -3,9 +3,11 @@ use crate::{
     ACTOR_SCALE, NOMINAL_HEIGHT,
     animator::Animator,
     clips::ClipSet,
+    effects::{Effects, Mote},
     face::{Face, Seeded},
     gaze::Gaze,
     model::{Model, globals},
+    moving::{DoorLight, Moving},
     raster::{Canvas, Paint, Sprite, Surface, cast, to_view},
     springs::Springs,
     world::{World, project},
@@ -97,13 +99,33 @@ pub struct Placement {
     /// Ground speed in m/s, 0 when standing.
     pub speed: f32,
     pub ring: Option<Ring>,
+    /// The room that it is in, by id.
+    pub room: String,
     /// A point on the floor to look at.
     pub look: Option<(f32, f32)>,
     /// Shown when the character has no 3D model.
     pub sprite: Option<Sprite>,
 }
-/// One drawn character. `left` and `top` are pixels from the corner of the room picture.
+/// What one frame shows.
+#[derive(Clone, Copy)]
+pub struct Shot {
+    pub pixels_per_metre: f32,
+    /// The visible part of the room picture in metres: left, top, right, bottom.
+    pub view: Option<[f32; 4]>,
+    /// Without motion.
+    pub still: bool,
+}
+/// Everything that lies over the room picture, from the bottom up.
+pub struct Scene {
+    pub lights: Vec<DoorLight>,
+    /// Screens, machines and characters, furthest first.
+    pub tiles: Vec<Tile>,
+    pub motes: Vec<Mote>,
+}
+/// One drawn character or machine. `left` and `top` are pixels from the corner of the room picture.
+#[derive(Clone)]
 pub struct Tile {
+    /// The worker. Empty for everything else.
     pub id: String,
     pub left: i32,
     pub top: i32,
@@ -114,6 +136,8 @@ pub struct Tile {
     pub three_d: bool,
     /// Sits or stands up, and must do so before walking away.
     pub seated: bool,
+    /// Place in the drawing order.
+    pub near: f32,
 }
 
 struct Body {
@@ -135,16 +159,62 @@ pub(crate) struct Actor {
 }
 
 pub struct Stage {
-    world: World,
+    world: Arc<World>,
     library: Library,
     actors: HashMap<String, Actor>,
+    moving: Moving,
+    effects: Effects,
 }
 impl Stage {
     pub fn new(world: World, library: Library) -> Self {
         Self {
-            world,
+            world: Arc::new(world),
             library,
             actors: HashMap::new(),
+            moving: Moving::default(),
+            effects: Effects::default(),
+        }
+    }
+    /// Adds the machines, vehicles, screens and door lights of the room.
+    pub fn with(mut self, moving: Moving) -> Self {
+        self.moving = moving;
+        self
+    }
+    /// Advances the room and the cast, and draws all that moves.
+    pub fn scene(&mut self, seconds: f32, placements: &[Placement], shot: Shot) -> Scene {
+        let Shot {
+            pixels_per_metre,
+            view,
+            still,
+        } = shot;
+        if still {
+            self.effects.clear();
+        } else {
+            for (x, z) in self.effects.update(seconds, placements) {
+                self.moving.step(x, z);
+            }
+        }
+        let busy = |room: &str| {
+            let works = |p: &Placement| p.clip == "work" && p.speed == 0. && p.room == room;
+            placements.iter().any(works)
+        };
+        self.moving.update(seconds, busy, still);
+        // The room is drawn beside the cast. Both only read the depth map.
+        let mut moving = std::mem::take(&mut self.moving);
+        let world = self.world.clone();
+        let ((mut all, machines), mut tiles) = std::thread::scope(|scope| {
+            let room = scope.spawn(|| moving.draw(&world, pixels_per_metre, view, still));
+            let tiles = self.frame(seconds, placements, pixels_per_metre, view, still);
+            (room.join().unwrap_or_default(), tiles)
+        });
+        self.moving = moving;
+        tiles.extend(machines);
+        tiles.sort_by(|a, b| a.near.total_cmp(&b.near));
+        all.extend(tiles);
+        Scene {
+            lights: self.moving.lights(),
+            tiles: all,
+            motes: self.effects.motes(&self.world),
         }
     }
     /// Advances the cast to `placements` and draws it, furthest worker first. `view` is the
@@ -390,6 +460,7 @@ impl Actor {
             pixels,
             three_d: self.body.is_some(),
             seated: self.body.as_ref().is_some_and(|b| b.animator.seated(clips)),
+            near: to.x + to.z,
         })
     }
 }

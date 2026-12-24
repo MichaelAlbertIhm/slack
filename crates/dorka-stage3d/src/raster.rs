@@ -111,7 +111,7 @@ struct Light {
     ink: Vec3,
     srgb: Vec<u8>,
 }
-fn linear(hex: u32) -> Vec3 {
+pub(crate) fn linear(hex: u32) -> Vec3 {
     [16, 8, 0].map(|shift| {
         let c = (hex >> shift & 255) as f32 / 255.;
         if c <= 0.04045 {
@@ -144,10 +144,13 @@ static LIGHT: LazyLock<Light> = LazyLock::new(|| {
             .collect(),
     }
 });
+pub(crate) fn encode_linear(c: Vec3) -> [u8; 3] {
+    encode(&LIGHT, c)
+}
 fn encode(light: &Light, c: Vec3) -> [u8; 3] {
     c.map(|v| light.srgb[(v.clamp(0., 1.) * 4095.) as usize])
 }
-fn smoothstep(from: f32, to: f32, v: f32) -> f32 {
+pub(crate) fn smoothstep(from: f32, to: f32, v: f32) -> f32 {
     let t = ((v - from) / (to - from)).clamp(0., 1.);
     t * t * (3. - 2. * t)
 }

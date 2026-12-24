@@ -7,6 +7,7 @@ description = "Animated 3D characters for the desktop workroom, drawn on the CPU
 
 [dependencies]
 anyhow.workspace = true
+serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 avatar3d.workspace = true
 gltf = { version = "1", default-features = false, features = ["utils", "names", "extras"] }

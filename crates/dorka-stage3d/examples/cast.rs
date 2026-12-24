@@ -37,6 +37,7 @@ fn main() -> anyhow::Result<()> {
                 ring: None,
                 sprite: None,
                 look: None,
+                room: String::new(),
             }];
             let mut tiles = vec![];
             for _ in 0..50 {

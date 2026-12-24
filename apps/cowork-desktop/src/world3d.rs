@@ -2,7 +2,8 @@
 //! thread and keeps the camera. `world_view.rs` lays the result out.
 use super::*;
 use dorka_stage3d::{
-    Framing, Library, Picture as Drawn, Placement, Ring, Sprite, Stage, Tile, World,
+    DoorLight, Framing, Library, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape,
+    Shot, Sprite, Stage, World,
 };
 use std::{cell::Cell, collections::HashSet, path::Path, rc::Rc};
 
@@ -26,8 +27,8 @@ const EARSHOT: f32 = 7.;
 pub const ZOOM: (f32, f32) = (0.8, 4.);
 
 type View = [f32; 4];
-/// One frame for the background: stage, seconds, cast, density, view, still.
-type Job = (Arc<Mutex<Stage>>, f32, Vec<Placement>, f32, View, bool);
+/// One frame for the background: stage, seconds, cast, shot.
+type Job = (Arc<Mutex<Stage>>, f32, Vec<Placement>, Shot);
 
 /// A loaded picture with smaller copies, because GPUI has no mipmaps.
 struct Picture(Vec<Arc<RenderImage>>);
@@ -82,6 +83,7 @@ struct Loaded {
 fn load(assets: &Path) -> anyhow::Result<Loaded> {
     let folder = assets.join("world3d");
     let world = World::load(&folder)?;
+    let moving = Moving::load(&folder, &world)?;
     let (library, problems) = Library::load(&assets.join("characters3d"))?;
     let modelled: HashSet<String> = library.characters().map(str::to_owned).collect();
     let busts = modelled
@@ -108,7 +110,7 @@ fn load(assets: &Path) -> anyhow::Result<Loaded> {
         corner: (world.left, world.top),
         modelled,
         busts,
-        stage: Arc::new(Mutex::new(Stage::new(world, library.clone()))),
+        stage: Arc::new(Mutex::new(Stage::new(world, library.clone()).with(moving))),
         library,
         problems,
     })
@@ -127,6 +129,8 @@ pub struct Workroom3d {
     loaded: Option<Loaded>,
     error: Option<String>,
     tiles: Vec<Shown>,
+    lights: Vec<DoorLight>,
+    motes: Vec<Mote>,
     /// Images already replaced. They must be freed from the GPU by the window.
     stale: Vec<Arc<RenderImage>>,
     sprites: HashMap<String, Sprite>,
@@ -135,7 +139,7 @@ pub struct Workroom3d {
     preview_start: Option<Instant>,
     last: Option<Instant>,
     /// What the present images show, to skip drawing when nothing moves.
-    drawn: Option<(Vec<Placement>, f32, View)>,
+    drawn: Option<(Vec<Placement>, Shot)>,
     /// Part of the deck picture in the window, in metres: left, top, right, bottom.
     view: View,
     /// Index into `QUALITY`, and the usual milliseconds per frame at it.
@@ -148,6 +152,7 @@ pub struct Workroom3d {
     drag: Option<Point<Pixels>>,
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     frames: usize,
+    workers: usize,
     three_d: usize,
     slowest_ms: f32,
 }
@@ -199,23 +204,20 @@ impl Desktop {
                 let Ok(job) = this.update(cx, |this, cx| this.next_frame(cx)) else {
                     return;
                 };
-                if let Some((stage, seconds, cast, density, view, still)) = job {
-                    let (tiles, cast) = cx
+                if let Some((stage, seconds, cast, shot)) = job {
+                    let (scene, cast) = cx
                         .background_executor()
                         .spawn(async move {
                             let mut stage = stage.lock().unwrap_or_else(|e| e.into_inner());
-                            (
-                                stage.frame(seconds, &cast, density, Some(view), still),
-                                cast,
-                            )
+                            (stage.scene(seconds, &cast, shot), cast)
                         })
                         .await;
                     let spent = begun.elapsed();
                     let applied = this.update(cx, |this, cx| {
                         this.navigation.actors.iter_mut().for_each(|a| {
-                            a.seated = tiles.iter().any(|t| t.seated && t.id == a.id);
+                            a.seated = scene.tiles.iter().any(|t| t.seated && t.id == a.id);
                         });
-                        this.world3d.show(tiles, (cast, density, view), spent);
+                        this.world3d.show(scene, (cast, shot), spent);
                         cx.notify();
                     });
                     if applied.is_err() {
@@ -352,8 +354,11 @@ impl Desktop {
         let density = world.density * QUALITY[if still { 0 } else { world.quality }];
         let view = world.view;
         if still
-            && world.drawn.as_ref().is_some_and(|(old, scale, seen)| {
-                *old == cast && *scale == density && *seen == view
+            && world.drawn.as_ref().is_some_and(|(old, shot)| {
+                *old == cast
+                    && shot.still
+                    && shot.pixels_per_metre == density
+                    && shot.view == Some(view)
             })
         {
             world.last = None;
@@ -364,7 +369,12 @@ impl Desktop {
             .map_or(0., |t| t.elapsed().as_secs_f32().min(0.1));
         world.last = Some(Instant::now());
         let stage = world.loaded.as_ref()?.stage.clone();
-        Some((stage, seconds, cast, density, view, still))
+        let shot = Shot {
+            pixels_per_metre: density,
+            view: Some(view),
+            still,
+        };
+        Some((stage, seconds, cast, shot))
     }
 
     fn placements(&mut self) -> Vec<Placement> {
@@ -384,6 +394,7 @@ impl Desktop {
             let state = worker_status::status(&tasks, &id, &text(profile, "role"), self.online);
             let (x, z) = self.navigation.ground(actor);
             let arrived = actor.cell == actor.goal;
+            let room = actor.zone.clone();
             let heading = self.navigation.heading(actor).filter(|_| self.online);
             let character = text(profile, "character_id");
             let ring = if self.selected_agent == id {
@@ -423,6 +434,7 @@ impl Desktop {
                 },
                 ring,
                 sprite,
+                room,
                 look: None,
             });
         }
@@ -608,6 +620,14 @@ impl Desktop {
                 deck_w,
                 deck_h,
             ));
+        let lights = world.lights.clone();
+        if !lights.is_empty() {
+            let glow = canvas(
+                |_, _, _| {},
+                move |b, _, w, _| paint_lights(&lights, camera, b.origin, w),
+            );
+            stage = stage.child(glow.absolute().size_full());
+        }
         for tile in &world.tiles {
             stage = stage.child(place(
                 tile.image.clone(),
@@ -616,6 +636,14 @@ impl Desktop {
                 tile.width * camera.scale,
                 tile.height * camera.scale,
             ));
+        }
+        let motes = world.motes.clone();
+        if !motes.is_empty() {
+            let dust = canvas(
+                |_, _, _| {},
+                move |b, _, w, _| paint_motes(&motes, camera, b.origin, w),
+            );
+            stage = stage.child(dust.absolute().size_full());
         }
         let scale = camera.scale;
         stage
@@ -654,10 +682,86 @@ impl Desktop {
     }
 }
 
+fn tint(color: u32, alpha: f32) -> Rgba {
+    rgba(color << 8 | (alpha.clamp(0., 1.) * 255.) as u32)
+}
+fn polygon(corners: &[Point<Pixels>], color: Rgba, window: &mut Window) {
+    let mut path = PathBuilder::fill();
+    path.move_to(corners[0]);
+    for &corner in &corners[1..] {
+        path.line_to(corner);
+    }
+    path.close();
+    if let Ok(path) = path.build() {
+        window.paint_path(path, color);
+    }
+}
+/// The floor cells in doorways that somebody has just walked through.
+fn paint_lights(lights: &[DoorLight], camera: Camera, origin: Point<Pixels>, window: &mut Window) {
+    const HALF: f32 = 0.775;
+    for light in lights {
+        let corners = [(-HALF, -HALF), (HALF, -HALF), (HALF, HALF), (-HALF, HALF)].map(|(x, z)| {
+            let (x, y) = camera.place(light.x + x, 0.04, light.z + z);
+            origin + point(px(x), px(y))
+        });
+        let alpha = light.level * light.level * 0.5;
+        polygon(&corners, tint(light.color, alpha), window);
+    }
+}
+fn paint_motes(motes: &[Mote], camera: Camera, origin: Point<Pixels>, window: &mut Window) {
+    for mote in motes {
+        let middle = origin
+            + point(
+                px(camera.left + mote.x * camera.scale),
+                px(camera.top + mote.y * camera.scale),
+            );
+        let radius = mote.size * camera.scale / 2.;
+        let at = |x: f32, y: f32| middle + point(px(x * radius), px(y * radius));
+        match mote.shape {
+            // Discs inside each other, for a soft edge.
+            Shape::Puff => {
+                for (size, share) in [
+                    (1., 0.12),
+                    (0.86, 0.14),
+                    (0.72, 0.16),
+                    (0.58, 0.18),
+                    (0.42, 0.2),
+                ] {
+                    let area = Bounds::from_corners(at(-size, -size), at(size, size));
+                    let disc = fill(area, tint(mote.color, mote.alpha * share));
+                    window.paint_quad(disc.corner_radii(px(size * radius)));
+                }
+            }
+            Shape::Star => {
+                let waist = 0.14;
+                let points: Vec<_> = (0..8)
+                    .map(|i| {
+                        let (sin, cos) = (i as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                        let reach = if i % 2 == 0 { 1. } else { waist * 1.6 };
+                        at(cos * reach, sin * reach)
+                    })
+                    .collect();
+                polygon(&points, tint(mote.color, mote.alpha), window);
+            }
+            Shape::Chip(angle) => {
+                let (sin, cos) = angle.sin_cos();
+                let corners = [(-0.62, -0.39), (0.62, -0.39), (0.62, 0.39), (-0.62, 0.39)]
+                    .map(|(x, y)| at(x * cos - y * sin, x * sin + y * cos));
+                polygon(&corners, tint(mote.color, mote.alpha), window);
+            }
+        }
+    }
+}
+
 impl Workroom3d {
-    fn show(&mut self, tiles: Vec<Tile>, drawn: (Vec<Placement>, f32, View), spent: Duration) {
-        let density = drawn.1;
-        self.three_d = tiles.iter().filter(|t| t.three_d).count();
+    fn show(&mut self, scene: Scene, drawn: (Vec<Placement>, Shot), spent: Duration) {
+        let density = drawn.1.pixels_per_metre;
+        let tiles = scene.tiles;
+        let workers = || tiles.iter().filter(|t| !t.id.is_empty());
+        self.workers = workers().count();
+        self.three_d = workers().filter(|t| t.three_d).count();
+        self.lights = scene.lights;
+        self.motes = scene.motes;
         let fresh = tiles
             .into_iter()
             .filter_map(|t| {
@@ -688,7 +792,7 @@ impl Workroom3d {
         }
     }
     pub fn evidence(&self) -> Value {
-        json!({"ready":self.loaded.is_some(),"error":self.error,"frames":self.frames,"workers":self.tiles.len(),
+        json!({"ready":self.loaded.is_some(),"error":self.error,"frames":self.frames,"workers":self.workers,
             "workers_3d":self.three_d,"slowest_frame_ms":self.slowest_ms,
             "frame_ms":self.pace,"quality":QUALITY[self.quality],
             "problems":self.loaded.as_ref().map(|l|l.problems.clone())})

@@ -1,6 +1,6 @@
 //! Draws every clip over the baked room, for checking by eye:
 //! `cargo run --release -p dorka-stage3d --example sheet -- <output folder>`
-use dorka_stage3d::{Library, Placement, Ring, Stage, World};
+use dorka_stage3d::{Library, Moving, Placement, Ring, Shot, Stage, World};
 use image::{Rgba, RgbaImage, imageops};
 use std::{path::Path, time::Instant};
 
@@ -8,11 +8,12 @@ fn main() -> anyhow::Result<()> {
     let out = std::env::args().nth(1).unwrap_or(".".into());
     let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/cowork-desktop/assets");
     let world = World::load(&assets.join("world3d"))?;
+    let moving = Moving::load(&assets.join("world3d"), &world)?;
     let deck = image::open(assets.join("world3d/deck.png"))?.to_rgba8();
     let pixels_per_metre = deck.width() as f32 / world.size().0;
     let (library, problems) = Library::load(&assets.join("characters3d"))?;
     println!("problems: {problems:?}");
-    let mut stage = Stage::new(world, library);
+    let mut stage = Stage::new(world, library).with(moving);
     let clips = [
         "idle", "walk", "work", "talk", "inspect", "success", "blocked", "wait", "deliver",
         "offline",
@@ -40,13 +41,19 @@ fn main() -> anyhow::Result<()> {
             ][i % 4],
             sprite: None,
             look: None,
+            room: String::new(),
         })
         .collect();
     for scale in [1., 0.33] {
         let start = Instant::now();
         let mut tiles = vec![];
         for _ in 0..30 {
-            tiles = stage.frame(1. / 30., &cast, pixels_per_metre * scale, None, false);
+            let shot = Shot {
+                pixels_per_metre: pixels_per_metre * scale,
+                view: None,
+                still: false,
+            };
+            tiles = stage.scene(1. / 30., &cast, shot).tiles;
         }
         println!(
             "{:.1} ms per frame for {} workers at scale {scale}",

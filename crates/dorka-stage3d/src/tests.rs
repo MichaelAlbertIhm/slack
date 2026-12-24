@@ -21,6 +21,7 @@ fn worker(clip: &'static str, x: f32, z: f32) -> Placement {
         ring: None,
         sprite: None,
         look: None,
+        room: String::new(),
     }
 }
 fn solid(tile: &Tile) -> usize {

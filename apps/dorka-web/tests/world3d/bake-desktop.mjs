@@ -23,5 +23,6 @@ try{
     const url=await page.evaluate(key=>window.bake[key](),name);
     writeFileSync(out+name+'.png',Buffer.from(url.split(',')[1],'base64'));
   }
+  writeFileSync(out+'moving.json',await page.evaluate(()=>window.bake.moving()));
   writeFileSync(out+'world.json',JSON.stringify(world,null,1)+'\n');
 }finally{await browser.close();await server.close();}
