@@ -39,6 +39,7 @@ export class Stage {
   private readonly rig:CameraRig;
   private readonly actors=new Map<string,Actor>();
   private readonly labels=new Map<string,HTMLElement>();
+  private readonly lowered=new Set<string>();
   private readonly timer=new Timer();
   private readonly observers:{disconnect():void}[]=[];
   private readonly events=new AbortController();
@@ -109,7 +110,7 @@ export class Stage {
   /** Keeps `element` above an actor's head. Null detaches it. */
   label(id:string,element:HTMLElement|null){
     if(element)this.labels.set(id,element);
-    else this.labels.delete(id);
+    else{this.labels.delete(id);this.lowered.delete(id);}
   }
   /** True while an actor finishes its state on the spot, such as standing up. Keep it in place. */
   leaving(id:string){return !!this.actors.get(id)?.leaving;}
@@ -203,17 +204,34 @@ export class Stage {
     const a=at.clone().project(camera),b=at.clone().add(up).project(camera);
     return Math.max(1,Math.abs(b.y-a.y)*this.height/2);
   }
+  /** Names stand above the head, or below the feet where they would hide someone else's face. */
   private placeLabels(){
-    const at=new Vector3();
+    const at=new Vector3(),scale=this.pixelsPerMetre();
+    const heads=[...this.actors].map(([id,actor])=>{
+      const height=actor.height,screen=(y:number)=>{
+        at.copy(actor.group.position).setY(y).project(this.rig.camera);
+        return {x:(at.x+1)*this.width/2,y:(1-at.y)*this.height/2};
+      };
+      const top=screen(height+0.25),foot=screen(0),shown=Math.abs(at.x)<1.1&&Math.abs(at.y)<1.3&&at.z<1;
+      return {id,x:top.x,top:top.y,foot:foot.y+0.2*scale,middle:(top.y+foot.y)/2,half:height*0.25*scale,shown,depth:at.z};
+    });
     for(const [id,element] of this.labels){
-      const actor=this.actors.get(id);
-      if(!actor){element.style.visibility='hidden';continue;}
-      at.copy(actor.group.position).setY(actor.height+0.25).project(this.rig.camera);
-      const shown=Math.abs(at.x)<1.1&&Math.abs(at.y)<1.1&&at.z<1;
-      element.style.visibility=shown?'visible':'hidden';
-      element.style.transform=`translate(${((at.x+1)*this.width/2).toFixed(1)}px,${((1-at.y)*this.height/2).toFixed(1)}px) translate(-50%,-100%)`;
+      const own=heads.find(head=>head.id===id);
+      element.style.visibility=own?.shown?'visible':'hidden';
+      if(!own)continue;
+      const width=element.offsetWidth/2,height=element.offsetHeight;
+      const hidden=(top:number)=>heads.reduce((sum,head)=>head===own?sum:sum
+        +Math.max(0,Math.min(own.x+width,head.x+head.half)-Math.max(own.x-width,head.x-head.half))
+        *Math.max(0,Math.min(top+height,head.middle)-Math.max(top,head.top)),0);
+      const above=hidden(own.top-height),under=hidden(own.foot);
+      // The side in use needs a clear reason to change, or names would flicker as people walk by.
+      if(this.lowered.has(id)?above<under*0.5||!under&&!above:above>40&&under<above*0.5){
+        if(!this.lowered.delete(id))this.lowered.add(id);
+      }
+      const y=this.lowered.has(id)?own.foot:own.top-height;
+      element.style.transform=`translate(${own.x.toFixed(1)}px,${y.toFixed(1)}px) translateX(-50%)`;
       // Nearer actors on top.
-      element.style.zIndex=String(Math.round((1-at.z)*1000));
+      element.style.zIndex=String(Math.round((1-own.depth)*1000));
     }
   }
   private pick(clientX:number,clientY:number){

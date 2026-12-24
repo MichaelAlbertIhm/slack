@@ -20,7 +20,8 @@ const output='\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\
 export const solidMaterials=()=>({
   matte:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:0}),
   metal:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.35}),
-  glass:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.12,metalness:.1,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide})
+  glass:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.12,metalness:.1,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide}),
+  ink:new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})
 });
 
 /** Light strips and lamps: brighter when the room is busy. */
@@ -77,10 +78,15 @@ void main(){
       vec2 d=abs(q-c)-vec2(.16,.09);float e=max(d.x,d.y);box=max(box,step(abs(e),.018));}
     ink=grid+box*(.7+.3*sin(t*3.));
   }else{
-    vec2 q=vec2(uv.x*aspect,uv.y);vec2 cell=floor(q*9.);vec2 star=vec2(hash(cell+seed),hash(cell+seed+7.));
-    float s=smoothstep(.09,0.,length(fract(q*9.)-star))*step(.55,hash(cell+seed+2.));
-    base=mix(vec3(.02,.04,.12),vec3(.12,.09,.26),uv.y);
-    gl_FragColor=vec4(base+vec3(s)*(.7+.3*sin(uTime+hash(cell)*20.)),1.);${output}
+    // Stars drift past slowly; now and then one streaks by, and a few windows hold a small moon.
+    vec2 q=vec2(uv.x*aspect,uv.y);vec2 moving=q*8.+vec2(uTime*.035,seed);vec2 cell=floor(moving);vec2 star=.2+.6*vec2(hash(cell),hash(cell+7.));
+    float s=smoothstep(.09,0.,length(fract(moving)-star))*step(.5,hash(cell+2.));
+    base=mix(vec3(.02,.04,.13),vec3(.13,.09,.28),uv.y)+vec3(.10,.05,.14)*smoothstep(.35,0.,abs(uv.y-.35-.18*sin(q.x*1.7+seed)));
+    vec2 m=(q-vec2(aspect*.66,.62))/.2;float moon=step(.8,fract(seed*.417));
+    if(length(m)<1.)base=mix(base,mix(vec3(.12,.16,.32),vec3(.75,.8,.92),smoothstep(-.3,.9,dot(vec3(m,sqrt(1.-dot(m,m))),normalize(vec3(-.6,.5,.6)))))*(.85+.15*hash(floor(m*4.)+seed)),moon);
+    float turn=uTime*.11+seed*.37;float go=fract(turn)*7.;vec2 along=vec2(q.x-go*aspect,q.y-.85+go*.35);
+    float streak=smoothstep(.02,0.,abs(along.y+along.x*.3))*smoothstep(-.45,0.,along.x)*step(along.x,0.)*step(go,1.4);
+    gl_FragColor=vec4(base+vec3(s)*(.7+.3*sin(uTime+hash(cell)*20.))+vec3(.8,.9,1.)*streak,1.);${output}
     return;
   }
   vec2 edge=smoothstep(vec2(0.),vec2(.04),uv)*smoothstep(vec2(0.),vec2(.04),1.-uv);

@@ -4,6 +4,8 @@ import type {Object3D} from 'three';
 export type Ground={x:number;z:number};
 // How far the head may turn on top of the clip, in radians. Busy hands need steady eyes.
 const FREEDOM:Record<string,number>={idle:0.7,wait:0.8,offline:0.15,talk:0.75,deliver:0.5,blocked:0.35,success:0.2,walk:0.25,work:0.12,inspect:0.1};
+/** The most that clip and gaze may turn the head together. */
+const REACH=0.8;
 const turn=new Quaternion(),euler=new Euler(0,0,0,'YXZ');
 
 /** Turns the head and neck a little on top of any clip: glances around, or towards a point. */
@@ -46,9 +48,12 @@ export class Gaze {
     const ease=1-Math.exp(-6*seconds);
     this.yaw+=(yaw-this.yaw)*ease;
     this.pitch+=(pitch-this.pitch)*ease;
+    // Clips turn the head too, so only use what they leave of its reach.
+    const clipYaw=this.joints.reduce((sum,{node:{quaternion:q}})=>sum+2*Math.atan2(q.y,q.w),0);
+    yaw=Math.max(Math.min(0,-REACH-clipYaw),Math.min(Math.max(0,REACH-clipYaw),this.yaw));
     for(const {node,share,pose} of this.joints){
       pose.copy(node.quaternion);
-      node.quaternion.premultiply(turn.setFromEuler(euler.set(this.pitch*share,this.yaw*share,0,'YXZ')));
+      node.quaternion.premultiply(turn.setFromEuler(euler.set(this.pitch*share,yaw*share,0,'YXZ')));
     }
     this.applied=true;
   }

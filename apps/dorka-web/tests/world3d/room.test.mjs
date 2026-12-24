@@ -7,7 +7,7 @@ import {Kit} from '../../src/world3d/room/kit.ts';
 
 const zones=officeMap.rooms.map(r=>r.id);
 const run=(nav,rounds,check)=>{for(let i=0;i<rounds;i++){for(let n=0;n<5;n++)nav.tick(.1);check?.(i);}};
-const plain=()=>Object.fromEntries(['matte','metal','glass','glow','screen','light','shadow'].map(k=>[k,new THREE.MeshBasicMaterial()]));
+const plain=()=>Object.fromEntries(['matte','metal','glass','glow','screen','light','shadow','ink'].map(k=>[k,new THREE.MeshBasicMaterial()]));
 
 test('grid cells round-trip and room rectangles contain exactly the mapped room cells',()=>{
  for(let cell=0;cell<officeMap.columns*officeMap.rows;cell++)assert.equal(worldToCell(cellToWorld(cell)),cell);
@@ -43,7 +43,7 @@ test('every framing shows its whole target in wide and tall windows',()=>{
 const obstacles=(group,offset,name)=>{
  const cells=officeMap.walkable.map(cell=>({cell,...cellToWorld(cell)}));
  for(const mesh of group.children){
-  if(/:(shadow|light)$/.test(mesh.name))continue;
+  if(/:(shadow|light|ink)$/.test(mesh.name))continue;
   const p=mesh.geometry.getAttribute('position');
   for(let i=0;i<p.count;i++)if(p.getY(i)>.15&&p.getY(i)<2.2)for(const {cell,x,z} of cells)
    assert.ok(Math.hypot(p.getX(i)+offset.x-x,p.getZ(i)+offset.z-z)>.4,`${name} reaches cell ${cell%32},${Math.floor(cell/32)}`);
@@ -77,6 +77,19 @@ test('reduced motion freezes moving parts and bursts but keeps state rings and r
  room.effects.clearRing('a');
  for(let i=0;i<60;i++)room.update(1/60);
  assert.deepEqual(pose(),before);room.dispose();
+});
+
+test('a door lights up when someone walks past it and fades again',()=>{
+ const room=createWorkroom(),doors=room.group.getObjectByName('doors'),light=()=>Math.max(...doors.instanceColor.array);
+ assert.equal(light(),0);
+ room.effects.footstep(cellToWorld(officeMap.doors[0]));room.update(.05);assert.ok(light()>.3);
+ for(let i=0;i<30;i++)room.update(.05);assert.equal(light(),0);
+ room.effects.footstep({x:0,z:0});room.update(.05);assert.equal(light(),0);room.dispose();
+});
+test('the cleaning robot keeps to cells no worker can enter',()=>{
+ const room=createWorkroom(),robot=room.group.getObjectByName('robot'),walkable=new Set(officeMap.walkable);
+ for(let i=0;i<1600;i++){room.update(.1);assert.ok(!walkable.has(worldToCell(robot.position)));}
+ room.dispose();
 });
 
 // The same scenarios as the Rust tests in navigation.rs.
