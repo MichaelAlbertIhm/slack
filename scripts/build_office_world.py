@@ -35,13 +35,15 @@ SEATS = {
     'operations': [(24, 15, 'S'), (27, 15, 'S')],
 }
 
+# Leads around the end of the sofa, so that its front is reached from inside the lounge.
+SOFA_AISLE = {(14, 20), (15, 20)}
 # Cells behind tall furniture or in front of a seated worker, seen from the camera.
 # Workers pass through but do not stop there.
 HIDDEN = [
     (5, 3), (8, 3), (15, 3), (16, 3), (17, 3), (18, 3), (5, 4), (8, 4), (27, 4), (7, 5),
     (16, 5), (17, 5), (27, 5), (7, 6), (15, 6), (16, 6), (24, 6), (25, 6), (27, 6), (28, 6),
     (7, 7), (8, 7), (15, 7), (26, 7), (14, 15), (25, 15), (26, 15), (28, 15), (8, 16), (28, 16), (8, 17),
-    (18, 18), (15, 19), (16, 19), (17, 19), (18, 19), (26, 19), (5, 20), (6, 20), (7, 20), (18, 20),
+    (18, 18), (15, 19), (16, 19), (17, 19), (18, 19), (26, 19), (5, 20), (6, 20), (7, 20), (14, 20), (15, 20), (18, 20),
 ]
 # Planters in the main corridor. Only the 3D room draws them.
 GARDENS = [(5.5, 11), (25.5, 11)]
@@ -132,6 +134,7 @@ def main():
             px,py,_ = world(*cell)
             if obj.location.x+lo[0]-.32 <= px <= obj.location.x+hi[0]+.32 and obj.location.y+lo[1]-.32 <= py <= obj.location.y+hi[1]+.32:
                 blocked.add(cell)
+        if asset == 'lounge': blocked -= SOFA_AISLE
         walk.difference_update(blocked)
         furniture.append({'asset':asset,'cell':[x,y],'blocked':[list(c) for c in sorted(blocked)]})
     for args in [('computer',4,4),('computer',7,4),('table',5.5,6),
