@@ -655,7 +655,7 @@ impl Body {
             let target = to.look.map(|(x, z)| (x - to.x).atan2(z - to.z) - heading);
             self.gaze
                 .update(seconds, self.animator.current(), target, random);
-            self.gaze.apply(model, &mut pose);
+            self.gaze.apply(model, &mut pose, heading);
         }
         let (sin, cos) = (heading / 2.).sin_cos();
         let actor = Mat4::from_trs([to.x, 0., to.z], [0., sin, 0., cos], [ACTOR_SCALE; 3]);

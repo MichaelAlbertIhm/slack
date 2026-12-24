@@ -30,6 +30,15 @@ const REACH: f32 = 0.8;
 const LEVEL: f32 = -0.2;
 const KEPT: f32 = 0.35;
 const LIFT: f32 = 0.7;
+/// Heading of someone who looks at the camera.
+const FACE_CAMERA: f32 = std::f32::consts::FRAC_PI_4;
+/// Those who sit stay for long, so clip and gaze together keep the face at most this far from
+/// the camera.
+const SHOWN: f32 = std::f32::consts::FRAC_PI_3;
+
+fn wrap(angle: f32) -> f32 {
+    angle.sin().atan2(angle.cos())
+}
 
 fn times(a: Quat, b: Quat) -> Quat {
     let ([ax, ay, az, aw], [bx, by, bz, bw]) = (a, b);
@@ -48,6 +57,8 @@ pub(crate) struct Gaze {
     glance: (f32, f32, f32),
     /// 0 asleep, when the head may hang.
     awake: f32,
+    /// 1 on a chair, where the face stays in view.
+    shown: f32,
 }
 impl Default for Gaze {
     fn default() -> Self {
@@ -56,6 +67,7 @@ impl Default for Gaze {
             pitch: 0.,
             glance: (0., 0., 0.),
             awake: 1.,
+            shown: 0.,
         }
     }
 }
@@ -78,7 +90,7 @@ impl Gaze {
         }
         let (mut yaw, mut pitch, _) = self.glance;
         if let Some(angle) = target {
-            yaw = angle.sin().atan2(angle.cos());
+            yaw = wrap(angle);
             // Somebody behind the back is not worth a broken neck.
             yaw = if yaw.abs() > 2.2 {
                 0.
@@ -95,16 +107,23 @@ impl Gaze {
         } else {
             1.
         };
-        self.awake += (awake - self.awake) * if seconds > 0. { ease } else { 1. };
+        let ease = if seconds > 0. { ease } else { 1. };
+        self.awake += (awake - self.awake) * ease;
+        let shown = match clip {
+            "desk" | "chat" | "listen" | "rest" | "gossip" => 1.,
+            _ => 0.,
+        };
+        self.shown += (shown - self.shown) * ease;
     }
-    pub fn apply(&self, model: &Model, pose: &mut [Local]) {
+    /// `heading` is the turn of the body about the vertical axis.
+    pub fn apply(&self, model: &Model, pose: &mut [Local], heading: f32) {
         let bones = ["neck", "head"].map(|b| model.bones[b]);
         // Clips turn the head too, so only use what they leave of its reach.
         let clip: f32 = bones
             .iter()
             .map(|&b| 2. * pose[b].r[1].atan2(pose[b].r[3]))
             .sum();
-        let yaw = self
+        let mut yaw = self
             .yaw
             .clamp((-REACH - clip).min(0.), (REACH - clip).max(0.));
         let mut total = [0., 0., 0., 1.];
@@ -116,6 +135,12 @@ impl Gaze {
         // How far the face points down.
         let [x, y, z, w] = total;
         let bend = -(2. * (y * z - w * x)).clamp(-1., 1.).asin();
+        // On a chair that itself faces away, the head only turns no further away than the chair.
+        let chair = wrap(heading - FACE_CAMERA);
+        let ahead = (2. * (x * z + w * y)).atan2(1. - 2. * (x * x + y * y));
+        let away = wrap(chair + ahead + yaw);
+        let most = SHOWN.max(chair.abs());
+        yaw += (away.clamp(-most, most) - away) * self.shown;
         let lift = self.awake * ((bend - LEVEL).max(0.) * (1. - KEPT)).min(LIFT);
         let pitch = self.pitch - lift;
         for (bone, share) in [("neck", 0.35), ("head", 0.65)] {
@@ -125,5 +150,32 @@ impl Gaze {
             let joint = &mut pose[model.bones[bone]].r;
             *joint = times(turn, *joint);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn seated_people_keep_their_face_in_view() {
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../apps/cowork-desktop/assets/characters3d/sora.glb");
+        let model = Model::from_glb(&std::fs::read(assets).unwrap()).unwrap();
+        let away = |clip: &str| {
+            let (mut gaze, mut random) = (Gaze::default(), Seeded::new("sora"));
+            // Someone far to the right of a body that faces +Z.
+            for _ in 0..180 {
+                gaze.update(1. / 60., clip, Some(-1.5), &mut random);
+            }
+            let mut pose: Vec<Local> = model.rest();
+            gaze.apply(&model, &mut pose, 0.);
+            let turn = ["neck", "head"].map(|b| pose[model.bones[b]].r);
+            let yaw: f32 = turn.iter().map(|r| 2. * r[1].atan2(r[3])).sum();
+            (yaw - FACE_CAMERA).abs()
+        };
+        assert!(away("talk") > SHOWN + 0.1);
+        assert!(away("gossip") < SHOWN + 0.1);
     }
 }
