@@ -61,6 +61,33 @@
   "rest_out": {
    "loop": false
   },
+  "greet": {
+   "loop": false
+  },
+  "clap": {
+   "loop": false
+  },
+  "blocked": {
+   "loop": true
+  },
+  "deliver": {
+   "loop": true,
+   "props": [
+    "parcel"
+   ]
+  },
+  "wait": {
+   "loop": true
+  },
+  "drink": {
+   "loop": true,
+   "props": [
+    "mug"
+   ]
+  },
+  "play": {
+   "loop": true
+  },
   "listen": {
    "loop": true,
    "enter": "chat_in",
@@ -94,24 +121,6 @@
     "tablet"
    ]
   },
-  "greet": {
-   "loop": false
-  },
-  "clap": {
-   "loop": false
-  },
-  "blocked": {
-   "loop": true
-  },
-  "deliver": {
-   "loop": true,
-   "props": [
-    "parcel"
-   ]
-  },
-  "wait": {
-   "loop": true
-  },
   "high_five": {
    "loop": false,
    "contact": 0.76,
@@ -119,15 +128,6 @@
     -0.303,
     0.733,
     0.245
-   ]
-  },
-  "play": {
-   "loop": true
-  },
-  "drink": {
-   "loop": true,
-   "props": [
-    "mug"
    ]
   }
  }

@@ -284,14 +284,14 @@ def sora_nap(p, t):
     raised(p, "right", (-0.30, -0.44, 0.58), 1.0, palm=0.0, elbow=(1, -0.3, -0.5), lift=0.0)
     raised(p, "left", (0.90, -0.24, 0.02), 1.0, palm=-10.0, elbow=(0.2, -0.6, -1), lift=0.0)
     nudge(p, "foot.right", (-0.30, 0.10, 0.02))
-    p["head"] = (-6 + 2 * wave(t, 4.0, 0.1), 0, 10)
+    p["head"] = (-13 + 2 * wave(t, 4.0, 0.1), 0, 10)
 
 
 @naps("ari")
 def ari_nap(p, t):
     """Sunk into the hoodie, hands in the pocket."""
     arms(p, 1.0, **MUFF)
-    upright(p, t, 14, -9)
+    upright(p, t, 7, -9)
     nudge(p, "hips", (-5, 0, 0))
     for side, _ in SIDES:
         nudge(p, f"shoulder.{side}", (0, 0, -12))
@@ -305,7 +305,7 @@ def noah_nap(p, t):
         p[f"pitch.{side}"], p[f"toe.{side}"] = -6.0, -6.0
         p[f"hand.{side}"], p[f"elbow.{side}"] = (-0.30, -0.42, 0.92), (1, -0.2, -0.2)
     nudge(p, "hips", (9, 0, 0))
-    upright(p, t, 12, 12)
+    upright(p, t, 6, 12)
 
 
 @naps("rin", floor=lambda p, t: propped(p, t, -2, -7))
@@ -341,7 +341,7 @@ def echo_nap(p, t):
     """Powered down; every now and then the system checks itself."""
     reboot = curve(t, [(3.4, 0), (3.52, 0.5), (3.9, 0.5), (4.02, 1), (4.7, 1), (4.95, 0)], NAP)
     p["spine"], p["chest"] = (-3, 0, 0), (6, 0, 0)
-    p["head"] = (24 - 24 * reboot, 0, 0)
+    p["head"] = (18 - 20 * reboot, 0, 0)
     for side, _ in SIDES:
         nudge(p, f"shoulder.{side}", (0, 0, 6 - 6 * reboot))
 
@@ -354,7 +354,7 @@ def index_nap(p, t):
     for side, phase in (("left", 0.0), ("right", 0.5)):
         p[f"hand.{side}"] = (-0.02, -0.34 + 0.08 * chase * wave(t, 0.4, phase), 0.72)
         p[f"elbow.{side}"] = (0.9, -0.5, -0.5)
-    nudge(p, "head", (0, 0, 2 * chase * wave(t, 0.4)))
+    nudge(p, "head", (-7, 0, 2 * chase * wave(t, 0.4)))
 
 
 @naps("min", props=["tablet"])
@@ -364,7 +364,7 @@ def min_nap(p, t):
     p["hand.left"], p["elbow.left"] = (-0.12, -0.52 - 0.12 * slip, 0.74), (0.9, -0.8, -0.3)
     p["palm.left"], p["wrist.left"] = -96.0, (0, 0, 40 - 12 * slip)
     p["hand.right"], p["elbow.right"], p["palm.right"] = (0.16, -0.62, 0.50), (1, 0, -0.6), 0.0
-    upright(p, t, 6 + 12 * slip, 7)
+    upright(p, t, -2 + 12 * slip, 7)
 
 
 @naps("orbit")
@@ -397,7 +397,7 @@ def muse_nap(p, t):
     glance = curve(t, [(3.9, 0), (4.2, 24), (4.8, 24), (5.1, -24), (5.8, -24), (6.2, 0)], NAP)
     for side, _ in SIDES:
         p[f"hand.{side}"], p[f"elbow.{side}"] = (-0.30, -0.42, 0.66), (0.9, -0.5, -0.4)
-    p["head"] = (8 - 13 * check, glance, 17 * (1 - check))
+    p["head"] = (1 - 7 * check, glance, 17 * (1 - check))
 
 
 @naps("bolt")

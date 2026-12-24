@@ -226,6 +226,8 @@ def stand():
     pose["perch"] = 0.0  # 1 sits on a seat of SEAT height
     pose["forward"] = 0.0  # metres, for the place on the seat
     pose["lap"] = 0.0  # 1 keeps the hands on the laptop on the lap
+    pose["face"] = 0.0  # degrees that the whole figure turns to the left, feet included
+    pose["go"] = (0, 0, 0)  # leg lengths that the whole figure moves, feet included
     pose["grip"] = 0.0  # 1 keeps hands level, palms facing, to carry a box
     for side, _ in SIDES:
         pose |= {
@@ -303,7 +305,7 @@ def touch(rig, pose, side, target, place, plain):
 
 def solve(rig, pose):
     """Pose -> (hips translation, {bone: local rotation}, {bone: joint position})."""
-    plain = None if rig is REFERENCE else solve(REFERENCE, pose)[2]
+    plain = None if rig is REFERENCE else solve(REFERENCE, pose | {"face": 0.0, "go": (0, 0, 0)})[2]
     still = (0.0, 0.0, 0.0, 1.0)
     # Model-space rotations and joint positions.
     spin, place = {"root": still}, {"root": rig.at("root")}
@@ -379,6 +381,10 @@ def solve(rig, pose):
         for name, (parent, _) in rig.bones.items()
         if parent
     }
+    if pose["face"] or any(pose["go"]):
+        whole = turn((0, 1, 0), pose["face"])
+        place = {name: add(rotate(whole, at), mul(pose["go"], rig.leg)) for name, at in place.items()}
+        local["hips"] = qmul(whole, local["hips"])
     return sub(place["hips"], rig.at("root")), local, place
 
 
