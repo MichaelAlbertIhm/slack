@@ -52,7 +52,7 @@ export function check(gltf,{clips=false,bytes=0}={}){
   if(clips){
     const names=(gltf.animations??[]).map(a=>a.name);
     for(const name of requiredClips)if(!names.includes(name))problems.push(`missing clip ${name}`);
-    if(bytes>LIMITS.bytes)problems.push(`${bytes} bytes, limit ${LIMITS.bytes}`);
+    if(bytes>LIMITS.clipBytes)problems.push(`${bytes} bytes, limit ${LIMITS.clipBytes}`);
     return [...new Set(problems)];
   }
   const world=i=>{let at=[0,0,0];for(let n=i;n!==undefined;n=parents.get(n))at=at.map((v,k)=>v*(nodes[n].scale?.[k]??1)+place(nodes[n])[k]);return at;};

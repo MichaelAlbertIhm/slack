@@ -110,6 +110,20 @@ test('a state plays its enter clip, its loop from the start, and its exit clip',
   assert.equal(animator.leaving,false);
   assert.deepEqual(animator.props,[]);
 });
+test('loops that share a chair change over without standing up',()=>{
+  const {animator}=seated(),shared={loop:true,enter:'sit',exit:'stand'};
+  animator.clips.get('talk').info=shared;animator.clips.get('inspect').info=shared;
+  animator.play('idle');animator.update(0.5);
+  animator.play('talk');
+  animator.play('inspect');
+  assert.equal(animator.current,'sit','a change of mind on the way down does not sit twice');
+  until(animator,'inspect');
+  animator.play('talk');
+  assert.equal(animator.current,'talk');
+  assert.equal(animator.leaving,false);
+  animator.play('idle');
+  assert.equal(animator.current,'stand');
+});
 test('a body that already moves skips the exit clip, and changes of mind keep the pose smooth',()=>{
   const {animator}=seated();
   animator.play('work');animator.update(0.1);

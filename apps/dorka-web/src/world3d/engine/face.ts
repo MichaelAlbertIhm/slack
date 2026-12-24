@@ -2,7 +2,7 @@ import type {Mesh,Object3D} from 'three';
 
 /** `lids` is how far the eyes close between blinks: low for focus, nearly shut for sleep. */
 type Mood={smile?:number;frown?:number;lids?:number};
-const MOOD:Record<string,Mood>={idle:{smile:0.3},walk:{smile:0.3},wait:{lids:0.25},work:{lids:0.12},desk:{lids:0.12},rest:{smile:0.3},inspect:{lids:0.12},
+const MOOD:Record<string,Mood>={idle:{smile:0.3},walk:{smile:0.3},wait:{lids:0.25},work:{lids:0.12},desk:{lids:0.12},rest:{smile:0.3},listen:{smile:0.45},greet:{smile:1},inspect:{lids:0.12},
   talk:{smile:0.8},chat:{smile:0.8},deliver:{smile:1},success:{smile:1},blocked:{frown:1},offline:{lids:0.95},nap:{lids:0.95}};
 type Morph='blink'|'mouthOpen'|'smile'|'frown';
 
