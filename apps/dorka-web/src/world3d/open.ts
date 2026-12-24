@@ -9,7 +9,7 @@ import type {Zone} from './engine/status.ts';
 
 export type CastMember=ActorSpec&{zone:Zone};
 /** Seconds one person speaks at a table, and how near and how often a wave is given. */
-const TURN=[6,10],WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4};
+const TURN=[11,14],WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4};
 /** Metres from the middle of a sofa seat to the feet of who is about to sit down. */
 const SOFA_STEP=0.75;
 /** How far a room lights up for what goes on in it. */

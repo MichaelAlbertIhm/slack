@@ -58,7 +58,7 @@ root
 - `hips` translation is the full local position in the clip file's own skeleton. The engine rescales it by hip height for each character.
 - Looping clips end on their first pose.
 - Required: `idle`, `walk`, `work`, `talk`, `inspect`, `blocked` (loops) and `success` (one-shot, ends in the idle pose). **[checked]**
-- Optional, with fallback: `wait` to `idle`, `deliver` to `talk`, `offline` to `idle`, `desk` to `work`, `chat` to `talk`, `rest` to `idle`, `nap` to `offline`, `listen` to `chat`, `greet`, `clap` and `play` to `idle`. The stage chooses `listen` and these three itself: at a table one person talks for 6 to 10 seconds while the others `listen`, and a standing idle worker gives a one-shot `greet` to someone who walks by, claps for a colleague's success, or plays at the arcade machine in the lounge. `desk`, `chat`, `rest` and `nap` are those states on a chair or sofa: the actor stands on the seat cell, and `enter` and `exit` move the hips onto the chair and back.
+- Optional, with fallback: `wait` to `idle`, `deliver` to `talk`, `offline` to `idle`, `desk` to `work`, `chat` to `talk`, `rest` to `idle`, `nap` to `offline`, `listen` to `chat`, `greet`, `clap` and `play` to `idle`. The stage chooses `listen` and these three itself: at a table one person talks for 11 to 14 seconds while the others `listen`, and a standing idle worker gives a one-shot `greet` to someone who walks by, claps for a colleague's success, or plays at the arcade machine in the lounge. `desk`, `chat`, `rest` and `nap` are those states on a chair or sofa: the actor stands on the seat cell, and `enter` and `exit` move the hips onto the chair and back.
 
 `clips.json`, all fields but `loop` optional:
 
