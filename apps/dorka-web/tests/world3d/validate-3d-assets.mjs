@@ -9,6 +9,22 @@ export function parse(data){
   const length=data.readUInt32LE(12);
   return JSON.parse(data.toString('utf8',20,20+length));
 }
+/** `manifest` is clips.json, `names` the clips in clips.glb. */
+export function checkManifest(manifest,names){
+  const problems=[],entries=manifest.clips??{};
+  if(manifest.version!==1)problems.push('version must be 1');
+  for(const name of requiredClips)if(!entries[name])problems.push(`missing entry ${name}`);
+  for(const [name,info] of Object.entries(entries)){
+    if(!names.includes(name))problems.push(`${name} is not in clips.glb`);
+    if(typeof info.loop!=='boolean')problems.push(`${name} must say whether it loops`);
+    for(const key of ['enter','exit']){
+      if(info[key]===undefined)continue;
+      if(!info.loop)problems.push(`${name} is a one-shot and cannot have an ${key} clip`);
+      if(entries[info[key]]?.loop!==false)problems.push(`${key} of ${name} must name a one-shot`);
+    }
+  }
+  return problems;
+}
 export function check(gltf,{clips=false,bytes=0}={}){
   const problems=[],nodes=gltf.nodes??[],parents=new Map();
   nodes.forEach((node,i)=>node.children?.forEach(child=>parents.set(child,i)));
@@ -36,6 +52,7 @@ export function check(gltf,{clips=false,bytes=0}={}){
   if(clips){
     const names=(gltf.animations??[]).map(a=>a.name);
     for(const name of requiredClips)if(!names.includes(name))problems.push(`missing clip ${name}`);
+    if(bytes>LIMITS.bytes)problems.push(`${bytes} bytes, limit ${LIMITS.bytes}`);
     return [...new Set(problems)];
   }
   const world=i=>{let at=[0,0,0];for(let n=i;n!==undefined;n=parents.get(n))at=at.map((v,k)=>v*(nodes[n].scale?.[k]??1)+place(nodes[n])[k]);return at;};
@@ -75,7 +92,14 @@ if(import.meta.main){
   for(const file of files){
     const data=await readFile(file);
     let problems;
-    try{problems=check(parse(data),{clips:path.basename(file)==='clips.glb',bytes:data.length});}
+    try{
+      const clips=path.basename(file)==='clips.glb',gltf=parse(data);
+      problems=check(gltf,{clips,bytes:data.length});
+      if(clips){
+        const manifest=JSON.parse(await readFile(file.replace(/glb$/,'json'),'utf8'));
+        problems.push(...checkManifest(manifest,(gltf.animations??[]).map(a=>a.name)).map(problem=>`clips.json: ${problem}`));
+      }
+    }
     catch(error){problems=[error.message];}
     failed||=problems.length>0;
     console.log(`${problems.length?'FAIL':'ok  '} ${path.basename(file)}${problems.map(p=>'\n       '+p).join('')}`);
