@@ -33,8 +33,10 @@ const LIFT: f32 = 0.7;
 /// Heading of someone who looks at the camera.
 const FACE_CAMERA: f32 = std::f32::consts::FRAC_PI_4;
 /// Those who sit stay for long, so clip and gaze together keep the face at most this far from
-/// the camera.
-const SHOWN: f32 = std::f32::consts::FRAC_PI_3;
+/// the camera: big hair and hats hide a face that turns further.
+const SHOWN: f32 = 0.65;
+/// On a chair that itself faces away, the head turns back by up to this.
+const BACK: f32 = 0.5;
 
 fn wrap(angle: f32) -> f32 {
     angle.sin().atan2(angle.cos())
@@ -135,11 +137,10 @@ impl Gaze {
         // How far the face points down.
         let [x, y, z, w] = total;
         let bend = -(2. * (y * z - w * x)).clamp(-1., 1.).asin();
-        // On a chair that itself faces away, the head only turns no further away than the chair.
         let chair = wrap(heading - FACE_CAMERA);
         let ahead = (2. * (x * z + w * y)).atan2(1. - 2. * (x * x + y * y));
         let away = wrap(chair + ahead + yaw);
-        let most = SHOWN.max(chair.abs());
+        let most = SHOWN.max(chair.abs() - BACK);
         yaw += (away.clamp(-most, most) - away) * self.shown;
         let lift = self.awake * ((bend - LEVEL).max(0.) * (1. - KEPT)).min(LIFT);
         let pitch = self.pitch - lift;
