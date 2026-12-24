@@ -13,3 +13,11 @@ python scripts/characters3d/build.py [id ...]
 - `forms.py` makes the smooth surfaces. `faces.py`, `hair.py`, `wardrobe.py`, `animals.py`, `robots.py` and `gals.py` are the shared parts.
 - `rig.py` holds the joint positions that all characters share. The action clips depend on them, so do not change them for a single character.
 - Material names tell the engine how to shade a surface: `face_`, `skin_`, `hair_`, `fur_`, `flat_`, and cloth for anything else. A `_noline` suffix leaves out the outline.
+
+## Proportions
+
+All pieces are sculpted on one plain skeleton. `c.build = rig.Build(head=..., width=..., leg=...)` in a character's module then scales each body part, and the skin weights carry the surface along. Joints move but never turn, so the shared clips stay valid. The engine scales the hip movement by hip height, which is 0.27 to 0.35 m here and 0.39 m in `clips.glb`.
+
+## Triangles
+
+The last step of `model.py` (`slim`) drops triangles that move the surface by at most 2 mm (hair 3 mm). It respects light, colour and joint weights, and leaves faces, flat markings and pieces under 8 cm alone.

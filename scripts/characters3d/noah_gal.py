@@ -15,6 +15,7 @@ MASK, RED, RED_DEEP, TEAL, TEAL_DEEP, BLACK, GOLD, PURPLE = '#fbf9ff', '#ea2229'
 
 def build():
     c = Character('noah', [('spring_hair_side', 'head', (-.215, .700, .060))])
+    c.build = rig.Build(head=1.04, width=1.14, torso=.88, sleeve=1.15, arm=.92, hand=1.30, leg=.70, thigh=1.12, foot=1.10)
     canvas = faces.human_head(c, MASK, blush=None)
     # The mask: tall hollow eyes and a small round mouth.
     for side in (1, -1):

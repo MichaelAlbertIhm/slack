@@ -2,6 +2,7 @@
 import numpy as np
 
 import faces
+import rig
 import wardrobe as w
 from hair import Scalp, add_hair, curl
 from model import Character
@@ -17,13 +18,21 @@ def hair(c):
     for a, e, k in ((112, -30, 1), (138, -38, 1), (164, -42, 1), (190, -42, -1), (216, -38, -1), (244, -30, -1)):
         locks.append(s.lock(a, e, .062, lift=.002, flick=.016, swirl=.06 * k))
     for a, e, k in ((100, 0, 1), (128, -8, -1), (156, -14, 1), (184, -10, 1), (212, -14, -1), (238, -6, 1), (262, 0, -1)):
-        locks.append(s.lock(a, e, .068, .032, lift=.012, puff=.034, flick=.105, swirl=.14 * k))
+        locks.append(s.lock(a, e, .068, .032, lift=.012, puff=.040, flick=.115, swirl=.14 * k))
     for side in (1, -1):
         locks += [s.lock(side * 84, -22, .048, lift=.006, flick=.020), s.lock(side * 72, 2, .054, .032, lift=.014, puff=.030, flick=.110, swirl=side * .10),
-                  s.lock(side * 62, -20, .046, .028, lift=.008, puff=.016, flick=.050, swirl=side * -.08)]
+                  s.lock(side * 64, -30, .058, .032, lift=.012, puff=.022, flick=.075, swirl=side * -.10),
+                  s.lock(side * 90, -34, .056, .032, lift=.014, puff=.026, flick=.110, swirl=side * .12)]
     # The fringe sweeps to one side.
-    for a, e, width, k in ((-50, -8, .056, -.10), (-33, 9, .056, -.18), (-14, 1, .062, -.20), (6, 10, .056, -.12), (23, 5, .054, .10), (44, -4, .060, .16)):
+    for a, e, width, k in ((-54, -22, .062, -.10), (-36, -4, .056, -.24), (-19, -17, .062, -.28), (2, 2, .054, -.22), (17, -9, .060, -.24), (33, 1, .050, .14), (49, -18, .062, .22)):
         locks.append(s.lock(a, e, width, .030, lift=.014, puff=.032, flick=.022, swirl=k))
+    # Thin strands break up the smooth crown.
+    for a, e, k in ((-40, 34, -.20), (-6, 38, -.24), (26, 36, .20)):
+        locks.append(s.lock(a, e, .036, .026, lift=.030, puff=.040, flick=.070, swirl=k, count=10))
+    # Loose tufts that stand off the head and curl at the tips.
+    for a, e, width, k in ((-74, 26, .046, -.16), (-98, 14, .050, .16), (74, 30, .046, .16), (100, 16, .050, -.16), (-126, 22, .050, -.14),
+                           (128, 24, .050, .14), (160, 12, .050, -.12), (-158, 8, .050, .12)):
+        locks.append(s.lock(a, e, width, .030, lift=.026, puff=.046, flick=.120, swirl=k, count=11))
     # Upright tufts at the crown.
     for x, tip in ((.02, (-.135, 1.180, .010)), (.05, (.150, 1.135, -.040)), (-.03, (-.160, 1.075, -.060))):
         base = np.array([x, 1.045, -.040])
@@ -35,6 +44,7 @@ def hair(c):
 
 def build():
     c = Character('kai')
+    c.build = rig.Build(head=1.05, width=1.10, depth=1.02, torso=.92, sleeve=1.12, hand=1.08, leg=.88, thigh=1.02, foot=.98)
     canvas = faces.human_head(c, SKINTONE, ears=True)
     faces.human_eyes(canvas, ('#1f2c4d', '#3f6796', '#8fc1e6'), '#2c1a26', half=(.041, .050), lash_weight=.72, flick=.2)
     faces.brows(canvas, '#5c343f', thickness=.017, center=(.094, .790))

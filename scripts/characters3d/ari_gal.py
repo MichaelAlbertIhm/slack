@@ -15,6 +15,7 @@ SKINTONE, BROWN, BROWN_DEEP, WHITE, BLACK, RED = '#e3935c', '#7a3d14', '#5a2b0c'
 
 def build():
     c = Character('ari', [('spring_ear_left', 'head', (.110, 1.040, -.02)), ('spring_ear_right', 'head', (-.110, 1.040, -.02))])
+    c.build = rig.Build(head=1.06, width=1.20, torso=.86, sleeve=1.12, arm=.88, hand=1.12, leg=.64, thigh=1.10, foot=1.10)
     canvas = faces.human_head(c, SKINTONE, blush='#cf6a45')
     faces.human_eyes(canvas, ('#1f1730', '#3a2c5a', '#6a56a0'), '#2a1a22', half=(.049, .057), lid_drop=.13, lash_weight=1.25, flick=.3, center=(.096, .706), white=('#c9bcf5', '#9a86d6'))
     # Straight heavy brows and a flat, unimpressed mouth.
@@ -30,14 +31,13 @@ def build():
         at = edge[np.argmin(np.sum((edge - [side * .085, .610, .2]) ** 2, 1))]
         c.add(strand([at + [side * .004, -.014, .010], at + [side * .003, .012, .016], at + [-side * .004, .046, .016]], [.024, .018, 0], [.018, .014, 0],
                      (0, at[1], -.4), 8), WHITE, 'head', CLOTH)
-    # Three blunt sheets of white hair fan out over her right eye.
-    fan = []
-    top = np.array([.050, .960, .150])
-    for tip, bend, wide, deep in (((.012, .796, .262), (.062, .905, .240), .044, .024), ((-.092, .712, .288), (-.030, .885, .282), .062, .032),
-                                  ((-.238, .772, .225), (-.125, .915, .248), .066, .032)):
-        fan.append(strand([top, bend, tip], [.040, wide * .92, wide], [.024, deep, deep * .7], (0, .80, -.02), 13, soften=((0, .80, 0), .5)))
-    # The sheets darken towards their edges, so each reads as a lock of its own.
-    add_hair(c, fan, lambda f: mix(WHITE, '#c4b8ee', np.clip((.55 - f.a) / .55, 0, 1) * .8))
+    # One full sweep of white hair juts out past the hood; its lower edge breaks into three points over her right eye.
+    fan = [gals.swoop((-.098, .846, .112), (.212, .104, .172), 27)]
+    for path, wide, deep in (([(.000, .890, .200), (.042, .835, .262), (.022, .736, .290)], .070, .028),
+                             ([(-.030, .890, .200), (-.070, .775, .296), (-.142, .630, .272)], .118, .040),
+                             ([(-.150, .860, .190), (-.225, .770, .238), (-.330, .690, .200)], .112, .050)):
+        fan.append(strand(path, [wide * .8, wide, wide * .62, 0], [deep, deep, deep * .7, 0], (0, .80, -.02), 13, soften=((0, .80, 0), .5)))
+    add_hair(c, fan, lambda f: mix(WHITE, '#c4b8ee', np.clip((f.s - .60) / .40, 0, 1) * .75))
     # Black ribbons that stand up like brows.
     bow = strand([(.100, 1.035, -.02), (.128, 1.100, -.015), (.190, 1.150, -.005), (.262, 1.165, .010), (.300, 1.150, .016)], [.034, .042, .050, .056, .054],
                  [.012, .013, .013, .012, .010], lambda p: np.tile([-.35, .30, .88], (len(p), 1)), 14)

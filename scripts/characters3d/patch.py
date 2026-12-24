@@ -3,6 +3,7 @@ import numpy as np
 
 import animals
 import faces
+import rig
 import wardrobe as w
 from forms import spline
 from model import FUR_BODY, Character
@@ -14,6 +15,7 @@ TAIL = [(0, .285, -.075), (.02, .265, -.150), (.07, .300, -.205), (.105, .375, -
 
 def build():
     c = Character('patch', animals.ear_joints(.135, .945) + animals.tail_joints(TAIL))
+    c.build = rig.Build(head=1.08, width=1.06, torso=.90, sleeve=1.12, arm=.90, hand=1.18, leg=.68, thigh=1.10, foot=1.02)
     canvas = animals.head(c, FUR, cheek=((.150, .690, .070), (.085, .070, .085), .06))
     animals.add_ears(c, *animals.pointed_ear((.138, .890, -.005), (.208, 1.105, -.015), .122, point=1.6), FUR, PINK)
     faces.dot_eyes(canvas, (.090, .750), (.026, .043))

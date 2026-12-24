@@ -1,8 +1,9 @@
 """The skeleton shared by every Dorka character.
 
 All joints have identity rest rotation, so a clip's local rotation is a rotation
-in model axes. Core joints sit at the same place in every character; that is what
-lets one clip drive all of them. Characters may append spring_* joints, which the
+in model axes. Every character is sculpted on the same joints; Build then gives it
+proportions of its own by moving joints and never turning them, so one clip drives
+all of them. Characters may append spring_* joints, which the
 engine moves. Names and rules: docs/CHARACTER-3D-CONTRACT.md.
 
 Characters are sculpted at the small scale below and enlarged by SCALE on export.
@@ -42,6 +43,42 @@ def skeleton(extra=()):
             parent = parent if parent in ('chest', 'hips') else side + parent
             joints.append((side + name, parent, (sign * x, y, z)))
     return joints + list(extra)
+
+
+class Build:
+    """Body proportions as scales of the shared skeleton. Rotations stay valid for every
+    clip, because joints move but never turn. All pieces are sculpted on the plain
+    skeleton and carried along by their weights when the character is written."""
+
+    def __init__(self, head=1.0, width=1.0, depth=None, torso=1.0, arm=1.0, sleeve=1.0, hand=1.0, leg=1.0, thigh=None, foot=1.0):
+        depth, thigh = depth or width, thigh or width
+        self.scales = {'head': (head,) * 3, 'neck': (width, torso, depth)}
+        self.scales.update({n: (width, torso, depth) for n in ('hips', 'spine', 'chest', 'Shoulder')})
+        self.scales.update({n: (arm, sleeve, sleeve) for n in ('UpperArm', 'LowerArm')})
+        # Short legs lose more below the knee, so that shorts and skirts keep room to swing.
+        shift = min(.5 * (1 - leg), .15)
+        self.scales.update({'UpperLeg': (thigh, leg + shift, thigh), 'LowerLeg': (thigh, leg - shift, thigh)})
+        self.scales.update({n: (hand,) * 3 for n in ('Hand', 'HandSocket')})
+        self.scales['Foot'] = (foot,) * 3
+
+    def scale(self, joint):
+        return np.array(self.scales.get(joint.removeprefix('left').removeprefix('right'), (1, 1, 1)), float)
+
+    def place(self, joints):
+        """Return {joint: (old position, scale, new position)} with the soles on the floor."""
+        out, old = {}, {name: np.array(at, float) for name, _, at in joints}
+        for name, parent, _ in joints:
+            scale = self.scale(name)
+            if parent is None:
+                out[name] = (old[name], scale, old[name])
+                continue
+            before, size, after = out[parent]
+            if name.startswith('spring_'):
+                scale = size
+            out[name] = (old[name], scale, after + size * (old[name] - before))
+        before, size, after = out['leftFoot']
+        rise = FLOOR - (after[1] + size[1] * (FLOOR - before[1]))
+        return {n: (a, s, b if n == 'root' else b + [0, rise, 0]) for n, (a, s, b) in out.items()}
 
 
 def ramp(x, low, high):

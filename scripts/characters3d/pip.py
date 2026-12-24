@@ -14,6 +14,7 @@ NAVY, NAVY_LIGHT, WHITE, ORANGE, YELLOW, YELLOW_DEEP, RED = '#474a6b', '#5a5e84'
 
 def build():
     c = Character('pip', [('spring_tuft', 'head', (0, 1.005, -.02))])
+    c.build = rig.Build(head=1.10, width=1.22, depth=1.20, torso=.92, sleeve=1.12, arm=.86, hand=1.05, leg=.56, thigh=1.12, foot=1.12)
     canvas = animals.head(c, NAVY, (.240, .232, .218), (.214, .120, .182), cheek=((.150, .690, .070), (.085, .075, .090), .06))
     # One white face made of two brow lobes and a wide chin.
     a = np.linspace(0, 2 * np.pi, 61)[:-1]

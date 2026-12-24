@@ -3,6 +3,7 @@ import numpy as np
 
 import faces
 import robots
+import rig
 import wardrobe as w
 from forms import spline
 from model import CLOTH, Character
@@ -13,6 +14,7 @@ OLIVE, OLIVE_DEEP, OLIVE_LIGHT = '#75917a', '#587160', '#a3b99a'
 
 def build():
     c = Character('echo', [('spring_antenna', 'head', (.030, 1.020, -.01))])
+    c.build = rig.Build(head=1.08, width=1.0, torso=.96, sleeve=.94, arm=.92, hand=1.0, leg=.74, thigh=.90, foot=.92)
     canvas = robots.helmet(c, SHELL, (.244, .200, .222), (0, .790, 0))
     outline = faces.oval((0, .775), (.178, .118), 40, 3.0)
     robots.rim(c, canvas, faces.oval((0, .775), (.192, .132), 44, 3.0), SEAM)

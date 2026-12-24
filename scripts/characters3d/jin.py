@@ -2,6 +2,7 @@
 import numpy as np
 
 import faces
+import rig
 import wardrobe as w
 from forms import both, strand, tube
 from hair import Scalp, add_hair
@@ -40,6 +41,7 @@ def hair(c):
 
 def build():
     c = Character('jin')
+    c.build = rig.Build(head=1.0, width=1.16, depth=1.18, torso=.98, sleeve=1.08, arm=.94, hand=1.08, leg=.80, thigh=1.10, foot=1.0)
     canvas = faces.human_head(c, SKINTONE, ears=True)
     faces.human_eyes(canvas, ('#241815', '#4a3026', '#8d6244'), '#33241f', half=(.030, .038), lash_weight=.7, flick=.1, center=(.092, .710))
     faces.brows(canvas, '#75676c', thickness=.022, center=(.094, .786), width=.036)

@@ -11,11 +11,12 @@ from paint import bands
 
 FUR, FUR_DEEP, CREAM, MASK = '#b39a94', '#6e5c5c', '#fbe6d0', '#463c42'
 RUST, RUST_DEEP, TEAL, AMBER = '#cf6a34', '#a84f24', '#3f8b84', '#f5a52e'
-TAIL = [(0, .285, -.080), (.05, .235, -.150), (.125, .215, -.195), (.190, .265, -.190), (.215, .345, -.155), (.205, .400, -.120)]
+TAIL = [(0, .285, -.080), (.080, .215, -.140), (.185, .165, -.150), (.275, .195, -.120), (.305, .285, -.090), (.270, .365, -.080)]
 
 
 def build():
     c = Character('muse', animals.ear_joints(.160, .940) + animals.tail_joints(TAIL))
+    c.build = rig.Build(head=1.07, width=1.10, torso=.90, sleeve=1.06, arm=.92, hand=1.15, leg=.66, thigh=1.12, foot=1.05)
     canvas = animals.head(c, FUR, (.236, .218, .212), (.200, .108, .172), cheek=((.165, .690, .055), (.088, .066, .080), .05),
                           muzzle=((0, .678, .185), (.062, .046, .050), .05))
     # Fluffy cheek points.
@@ -61,7 +62,7 @@ def build():
         c.add(tube([(x, top, z), (x, top + .018, z)], [.0085, .0050], 8, 4), tip, 'chest')
     for x, y, r, paint in ((-.082, .246, .014, '#ffcf4a'), (-.050, .240, .009, '#e2574c'), (.024, .250, .010, '#8fd0c4')):
         w.badge(c, faces.oval((x, y), (r, r * .85), 14), paint, front, .004)
-    animals.tail(c, TAIL, [.026, .040, .050, .050, .040, .018], bands(FUR_DEEP, (.18, CREAM), (.34, FUR_DEEP), (.50, CREAM), (.66, FUR_DEEP), (.82, CREAM)),
+    animals.tail(c, TAIL, [.030, .048, .062, .066, .054, .022], bands(FUR_DEEP, (.18, CREAM), (.34, FUR_DEEP), (.50, CREAM), (.66, FUR_DEEP), (.82, CREAM)),
                  (.18, .34, .50, .66, .82), count=20)
     c.lower_head(.045)
     return c
