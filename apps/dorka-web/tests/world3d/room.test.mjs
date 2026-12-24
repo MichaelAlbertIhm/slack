@@ -205,3 +205,10 @@ test('a crowd that wants every chair at once still settles after changing rooms'
  requests.forEach((r,i)=>nav.moveTo(r.id,zones[(i+3)%6]));run(nav,300);
  assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.equal(nav.actors.filter(a=>a.seated).length,seats.length);
 });
+test('sofa seats are entered and left only from the front',()=>{
+ const nav=new Navigation(),fronts=new Map(seats.filter(s=>s.room==='lounge').map(s=>[s.cell,s.front]));assert.equal(fronts.size,3);let used=0;
+ const check=()=>{for(const a of nav.actors)if(a.cell!==a.next)for(const [here,there] of [[a.cell,a.next],[a.next,a.cell]])if(fronts.has(here)){assert.equal(there,fronts.get(here));used++;}};
+ const ask=zone=>nav.sync('room',Array.from({length:6},(_,i)=>({id:`l-${i}`,zone:i<3?zone:'meeting',seat:true})));
+ ask('lounge');run(nav,120,check);assert.equal(nav.actors.filter(a=>a.seated&&a.zone==='lounge').length,3);
+ ask('review');run(nav,120,check);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.ok(used>=6);
+});
