@@ -2,6 +2,8 @@
 // so that asset checks and status logic stay cheap to load.
 export const NOMINAL_HEIGHT=1.6;
 export const ACTOR_SCALE=1.75;
+/** Heading of somebody who looks at the camera, in radians. */
+export const FACE_CAMERA=Math.PI/4;
 /** One navigation cell (1.6 m) every 0.48 s. */
 export const WALK_SPEED=1.6/0.48;
 

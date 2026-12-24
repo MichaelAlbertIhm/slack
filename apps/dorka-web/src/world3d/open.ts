@@ -2,6 +2,7 @@
 import {characterImage} from '../characters';
 import {AssetLibrary,Stage} from './engine/index.ts';
 import type {ActorSpec,Placement,Portrait} from './engine/index.ts';
+import {FACE_CAMERA} from './engine/contract.ts';
 import type {ClipManifest} from './engine/contract.ts';
 import {cellToWorld,createWorkroom,Navigation,officeMap,seats,STEP_SECONDS} from './room/index.ts';
 import type {NavActor,NavRequest} from './room/index.ts';
@@ -15,7 +16,7 @@ const SOFA_STEP=0.75;
 const ACTIVITY:Record<string,number>={work:1,talk:0.6,deliver:0.6,inspect:0.6};
 /** Seconds that the view stays where the last person of a room was. */
 const LINGER=3;
-const FACE_CAMERA=Math.PI/4,STEP_DUST=0.24,SPARKLE=0.45;
+const STEP_DUST=0.24,SPARKLE=0.45;
 
 const sofas=seats.filter(s=>s.front!==undefined);
 
