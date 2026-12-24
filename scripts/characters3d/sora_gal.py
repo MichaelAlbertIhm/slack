@@ -66,7 +66,7 @@ def build():
               WHITE, 'chest')
     w.sleeve(c, SKINTONE, radii=(.038, .040, .038, .036, .031), end=.312, material=SKIN)
     w.hands(c, SKINTONE)
-    w.bare_legs(c, SKINTONE)
+    w.bare_legs(c, SKINTONE, high=.212)
     w.trousers(c, GREEN, low=.188, waist=.322, radii=(.066, .065, .062, .059), grow=.007)
     # A thin white piping closes each leg of the shorts.
     c.add(both(loop(circle((.069, .191, 0), .061, .061, 24, axis=1), .0075, 8, up=(0, 1, 0))), WHITE, w.rig.leg)

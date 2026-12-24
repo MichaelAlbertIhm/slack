@@ -54,8 +54,8 @@ def build():
         c.add(w.tube([(side * .030, .492, .100), (side * .034, .455, .116), (side * .032, .420, .122)], [.0055, .0055, .0070], 7, 6), WHITE, 'chest')
     w.sleeve(c, BROWN, radii=(.054, .066, .070, .068, .058), end=.300, cuff=BROWN_DEEP, cuff_radius=.056)
     w.hands(c, SKINTONE)
-    w.bare_legs(c, SKINTONE)
-    w.trousers(c, BLACK, low=.186, waist=.27, radii=(.058, .058, .058, .058), grow=-.004)
+    w.bare_legs(c, SKINTONE, high=.222)
+    w.trousers(c, BLACK, low=.200, waist=.27, radii=(.058, .060, .062, .062), grow=-.004)
     w.shoes(c, RED, '#241c26', shaft=.008, shaft_radius=.056, trim='#c21c22', width=.062)
     c.lower_head(.020)
     return c

@@ -11,7 +11,7 @@ from paint import color
 # name: (bone, translation in metres, rotation quaternion)
 SOCKETS = {
     'laptop': ('hips', (0.0, 0.053, 0.239), (0.0523, 0.0, 0.0, 0.9986)),
-    'tablet': ('leftHand', (0.121, -0.041, -0.034), (-0.3901, 0.1201, -0.8725, -0.2685)),
+    'tablet': ('leftHand', (0.083, -0.057, -0.027), (-0.4172, -0.5522, -0.7148, 0.1003)),
     'parcel': ('leftHand', (0.08, -0.131, 0.0), (0.5, 0.5, 0.5, 0.5)),
 }
 
