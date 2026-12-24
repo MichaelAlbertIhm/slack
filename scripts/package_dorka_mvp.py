@@ -14,7 +14,7 @@ def build(exe,output):
     if output.exists() and any(output.iterdir()):
         raise ValueError('Choose a new release directory; existing releases are immutable.')
     web=ROOT/'apps/dorka-web/dist'
-    for name in ('index.html','dorka.js','dorka-web-design.css'):
+    for name in ('index.html','dorka.js','dorka-3d.js','dorka-web-design.css'):
         if not (web/name).is_file():
             raise ValueError('Build the web app and run build-review.py before packaging.')
     subprocess.run([sys.executable,str(ROOT/'scripts/package_cowork.py'),'--exe',str(exe),'--output',str(output)],check=True)

@@ -1,0 +1,92 @@
+import * as THREE from 'three';
+import {CELL,officeMap,roomRects,gridToWorld} from './map.ts';
+
+export type ScreenPoint={x:number;y:number;visible:boolean};
+// The desktop image used this direction too, so left, right and depth order match it.
+const VIEW=new THREE.Vector3(1,1,1).normalize();
+const DISTANCE=90,ZOOM_MIN=.8,ZOOM_MAX=4;
+const ACTOR_HEIGHT=2.8;
+
+/** Orthographic camera with smooth framing of the deck, one room or one worker. */
+export class CameraRig{
+  readonly camera=new THREE.OrthographicCamera(-1,1,1,-1,1,220);
+  reducedMotion:boolean;
+  private aspect=16/9;
+  private zoomLevel=1;
+  private readonly right=new THREE.Vector3(1,0,-1).normalize();
+  private readonly up=new THREE.Vector3().crossVectors(VIEW,new THREE.Vector3(1,0,-1).normalize());
+  private readonly shown={center:new THREE.Vector3(),half:1};
+  private frameBox=new THREE.Box3();
+  private readonly pan=new THREE.Vector3();
+  private target:(()=>{x:number;z:number}|null)|null=null;
+
+  constructor(reducedMotion=false){this.reducedMotion=reducedMotion;this.overview();this.snap();}
+
+  get zoom(){return this.zoomLevel;}
+  resize(width:number,height:number){this.aspect=Math.max(width,1)/Math.max(height,1);this.snap();}
+
+  overview(){
+    const x=officeMap.columns*CELL/2,z=officeMap.rows*CELL/2;
+    this.frame(new THREE.Box3(new THREE.Vector3(-x,-1.2,-z),new THREE.Vector3(x,4.6,z)));
+  }
+  focusRoom(id:string){
+    const room=roomRects.find(r=>r.id===id);
+    if(!room)return;
+    const [left,top,right,bottom]=room.rect,a=gridToWorld(left-.5,top-.5),b=gridToWorld(right+.5,bottom+.5);
+    this.frame(new THREE.Box3(new THREE.Vector3(a.x,0,a.z),new THREE.Vector3(b.x,ACTOR_HEIGHT,b.z)));
+  }
+  /** Track a moving worker until another framing is chosen. Return null to hold the last position. */
+  follow(position:()=>{x:number;z:number}|null){this.reset();this.target=position;this.track();}
+  private reset(){this.target=null;this.zoomLevel=1;this.pan.set(0,0,0);}
+  private frame(box:THREE.Box3){this.reset();this.frameBox=box;}
+  private track(){
+    const at=this.target?.();
+    if(at)this.frameBox.set(new THREE.Vector3(at.x-4.5,0,at.z-4.5),new THREE.Vector3(at.x+4.5,ACTOR_HEIGHT,at.z+4.5));
+  }
+
+  setZoom(level:number){this.zoomLevel=THREE.MathUtils.clamp(level,ZOOM_MIN,ZOOM_MAX);}
+  /** Drag by CSS pixels: the deck follows the pointer. */
+  dragBy(dx:number,dy:number,viewHeight:number){
+    const metres=this.shown.half*2/Math.max(viewHeight,1);
+    this.pan.addScaledVector(this.right,-dx*metres).addScaledVector(this.up,dy*metres);
+    const limit=officeMap.columns*CELL/2;
+    this.pan.clampLength(0,limit);
+  }
+
+  private goal(){
+    // Fit the box on the view axes, so any window shape shows all of it.
+    let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
+    const corner=new THREE.Vector3(),{min,max}=this.frameBox;
+    for(let i=0;i<8;i++){
+      corner.set(i&1?max.x:min.x,i&2?max.y:min.y,i&4?max.z:min.z);
+      const u=corner.dot(this.right),v=corner.dot(this.up);
+      left=Math.min(left,u);right=Math.max(right,u);low=Math.min(low,v);high=Math.max(high,v);
+    }
+    const half=Math.max((high-low)/2,(right-left)/2/this.aspect)*1.05/this.zoomLevel;
+    const center=new THREE.Vector3().addScaledVector(this.right,(left+right)/2).addScaledVector(this.up,(low+high)/2).add(this.pan);
+    return {center,half};
+  }
+  private apply(){
+    const {center,half}=this.shown,camera=this.camera;
+    camera.position.copy(center).addScaledVector(VIEW,DISTANCE);
+    camera.lookAt(center);
+    camera.top=half;camera.bottom=-half;camera.right=half*this.aspect;camera.left=-camera.right;
+    camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  }
+  /** Jump to the current framing without easing. */
+  snap(){const {center,half}=this.goal();this.shown.center.copy(center);this.shown.half=half;this.apply();}
+  update(dt:number){
+    this.track();
+    if(this.reducedMotion){this.snap();return;}
+    const {center,half}=this.goal(),ease=1-Math.exp(-Math.min(dt,.1)*6);
+    this.shown.center.lerp(center,ease);
+    this.shown.half+=(half-this.shown.half)*ease;
+    this.apply();
+  }
+
+  /** CSS pixel position for name tags and room labels. */
+  project(point:{x:number;y?:number;z:number},width:number,height:number):ScreenPoint{
+    const p=new THREE.Vector3(point.x,point.y??0,point.z).project(this.camera);
+    return {x:(p.x+1)/2*width,y:(1-p.y)/2*height,visible:Math.abs(p.x)<=1&&Math.abs(p.y)<=1};
+  }
+}

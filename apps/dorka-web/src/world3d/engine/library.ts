@@ -1,0 +1,74 @@
+import {Mesh} from 'three';
+import type {AnimationClip,Group,Material} from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import type {ClipSet} from './animator.ts';
+import {clipInfo} from './contract.ts';
+import type {ClipManifest} from './contract.ts';
+import {fitClip,readRig} from './rig.ts';
+import type {Rig} from './rig.ts';
+import {stylize} from './toon.ts';
+
+export type AssetSources={characters:Record<string,string>;clips?:string;manifest?:ClipManifest};
+type Template={scene:Group;clips:ClipSet;height:number;materials:Material[]};
+export type CharacterModel={scene:Group;clips:ClipSet;height:number};
+
+async function bytes(url:string):Promise<ArrayBuffer>{
+  if(url.startsWith('data:')){
+    // The offline review embeds assets, and its CSP may not allow fetch on data URLs.
+    const text=atob(url.slice(url.indexOf(',')+1));
+    return Uint8Array.from(text,c=>c.charCodeAt(0)).buffer;
+  }
+  const response=await fetch(url);
+  if(!response.ok)throw new Error(`3D asset ${response.status}: ${url}`);
+  return response.arrayBuffer();
+}
+
+/** Loads each character once and hands out independent copies that share geometry and materials. */
+export class AssetLibrary {
+  private readonly sources:AssetSources;
+  private readonly loader=new GLTFLoader();
+  private readonly templates=new Map<string,Promise<Template|null>>();
+  private shared:Promise<{rig:Rig;clips:AnimationClip[]}|null>|undefined;
+  constructor(sources:AssetSources){this.sources=sources;}
+
+  /** Null when there is no usable 3D model. The reason is logged and the caller shows the 2D portrait. */
+  async character(id:string):Promise<CharacterModel|null>{
+    let template=this.templates.get(id);
+    if(!template){
+      template=this.load(id).catch(error=>{
+        console.warn(`3D character "${id}" is not available.`,error);
+        return null;
+      });
+      this.templates.set(id,template);
+    }
+    const loaded=await template;
+    return loaded&&{scene:clone(loaded.scene) as Group,clips:loaded.clips,height:loaded.height};
+  }
+  dispose(){
+    for(const template of this.templates.values())void template.then(loaded=>{
+      loaded?.scene.traverse(node=>{if(node instanceof Mesh)node.geometry.dispose();});
+      loaded?.materials.forEach(material=>material.dispose());
+    });
+    this.templates.clear();
+  }
+
+  private async load(id:string):Promise<Template|null>{
+    const url=Object.hasOwn(this.sources.characters,id)?this.sources.characters[id]:undefined;
+    if(!url)return null;
+    const [gltf,shared]=await Promise.all([bytes(url).then(data=>this.loader.parseAsync(data,'')),this.sharedClips()]);
+    const rig=readRig(gltf.scene);
+    const clips:ClipSet=new Map();
+    for(const clip of shared?.clips??[])clips.set(clip.name,{clip:fitClip(clip,shared!.rig,rig),info:clipInfo(this.sources.manifest,clip.name)});
+    for(const clip of gltf.animations)clips.set(clip.name,{clip:fitClip(clip,rig,rig),info:clipInfo(this.sources.manifest,clip.name)});
+    if(!clips.has('idle'))throw new Error('No idle clip');
+    return {scene:gltf.scene,clips,height:rig.height,materials:stylize(gltf.scene)};
+  }
+  private sharedClips(){
+    const url=this.sources.clips;
+    this.shared??=url?bytes(url).then(data=>this.loader.parseAsync(data,''))
+      .then(gltf=>({rig:readRig(gltf.scene),clips:gltf.animations}))
+      .catch(error=>{console.warn('Shared 3D clips are not available.',error);return null;}):Promise.resolve(null);
+    return this.shared;
+  }
+}

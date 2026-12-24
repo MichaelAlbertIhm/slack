@@ -1,0 +1,88 @@
+# 3D character asset contract, v1
+
+Shared by the engine, the character models, the action clips and the 3D workroom.
+`apps/dorka-web/tests/world3d/validate-3d-assets.mjs` checks the rules marked **[checked]**.
+
+## Runtime
+
+- three.js `0.188.0`, exact pin, WebGL2, in `apps/dorka-web`. The engine owns the dependency, renderer, canvas and loop.
+- sRGB output, `NeutralToneMapping`, exposure 1, PCF soft shadows. The room supplies the lights.
+- The page CSP blocks `blob:` and `data:` fetches, so runtime GLBs cannot embed textures. See Materials.
+
+## Space
+
+- 1 unit = 1 metre, Y up, right-handed. Floor at y = 0.
+- Characters face **+Z**. The character's own left side is **+X**.
+- The model origin is on the floor, between the feet.
+- Body height is 1.6 m nominal, 1.3 to 1.9 m including hat, ears or hair. **[checked]**
+- Navigation grid: `x = (col - 15.5) * 1.6`, `z = (row - 11.5) * 1.6`.
+- The stage draws characters at `ACTOR_SCALE = 1.75`, because the 2D sprites are also oversized against the furniture. Models and clips are authored without this scale.
+
+## Files
+
+All 3D character files live in `apps/cowork-desktop/assets/characters3d/`, so a native renderer can use them too.
+
+| File | Owner | Content |
+| --- | --- | --- |
+| `<id>.glb` | models | One rigged character. `id` as in `characters.json` |
+| `clips.glb` | clips | The skeleton without a mesh, plus every shared clip |
+| `clips.json` | clips | Clip metadata, see Clips |
+
+glTF 2.0 binary, self-contained, no Draco, Meshopt or KTX2 compression. A character GLB may hold a clip with a shared name; it overrides the shared clip for that character. A missing character GLB falls back to the 2D portrait.
+
+## Skeleton
+
+Names follow VRM humanoid naming. They contain no `.`, `:`, `/`, `[` or `]`, because three.js strips those characters from node names.
+
+```
+root
+└ hips
+  ├ spine ─ chest ┬ neck ─ head
+  │               ├ leftShoulder ─ leftUpperArm ─ leftLowerArm ─ leftHand
+  │               └ rightShoulder ─ rightUpperArm ─ rightLowerArm ─ rightHand
+  ├ leftUpperLeg ─ leftLowerLeg ─ leftFoot
+  └ rightUpperLeg ─ rightLowerLeg ─ rightFoot
+```
+
+- All 20 nodes are required, with this exact parenting. **[checked]**
+- The rest pose is a **T-pose**: arms straight along ±X, palms down, legs straight down, feet pointing +Z.
+- **Every bone has an identity rest rotation and unit scale.** Local axes equal model axes in the rest pose. Only rest translations differ between characters. This is what lets one clip library drive every character. **[checked]**
+- So `leftUpperArm` rotated about Z by -90° hangs the left arm down, and `leftLowerLeg` rotated about X by +90° bends the knee backwards.
+- Optional secondary bones (hair, ears, tails, scarves) are named `spring_<name>` and may be parented to any bone. The engine moves them; clips must not.
+- At most 48 bones and 4 influences per vertex. **[checked]**
+
+## Clips
+
+- Keys are relative to the identity rest pose. In place, no root motion, 30 fps keys, linear interpolation.
+- Rotation tracks on the bones above; a translation track on `hips` only. No scale and no morph tracks. **[checked]**
+- `hips` translation is the full local position in the clip file's own skeleton. The engine rescales it by hip height for each character.
+- Looping clips end on their first pose.
+- Required: `idle`, `walk`, `work`, `talk`, `inspect`, `blocked` (loops) and `success` (one-shot, ends in the idle pose). **[checked]**
+- Optional, with fallback: `wait` to `idle`, `deliver` to `talk`, `offline` to `idle`.
+
+`clips.json`, all fields but `loop` optional:
+
+```json
+{"version":1,"clips":{
+  "walk":{"loop":true,"speed":1.9},
+  "work":{"loop":true,"props":["laptop"]},
+  "success":{"loop":false}
+}}
+```
+
+`speed` is the ground speed in m/s at playback rate 1, for a 1.6 m character. The actor crosses one 1.6 m cell in 0.48 s, which is 1.9 m/s in unscaled model space.
+
+## Materials and faces
+
+- Base colour comes from the material `baseColorFactor`, optionally multiplied by vertex colours (`COLOR_0`). **No textures.** **[checked]**
+- The engine replaces materials with a toon ramp and adds the dark outline. Do not model an outline. A material whose name starts with `flat_` is drawn unlit (eyes, screens). One whose name ends with `_noline` gets no outline.
+- Optional morph targets, driven by the engine: `blink`, `mouthOpen`, `smile`, `frown`.
+- A mesh node named `prop_<name>` (for example `prop_laptop`) is hidden unless the current clip lists `<name>` in `props`. Parent it to the bone that carries it. In use: `prop_laptop` (work), `prop_tablet` (inspect), `prop_parcel` (deliver).
+
+## Budgets per character **[checked]**
+
+At most 12,000 triangles, 6 materials and 700 KB. The stage must hold 20 characters on a phone.
+
+## State mapping
+
+`worker_status.rs` stays the reference for which status plays which clip; `src/world3d/engine/status.ts` is its web counterpart. Movement on the grid overrides the status clip with `walk`.

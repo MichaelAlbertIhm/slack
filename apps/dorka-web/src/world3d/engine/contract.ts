@@ -1,0 +1,34 @@
+// Shared numbers and names from docs/CHARACTER-3D-CONTRACT.md. No three.js import,
+// so that asset checks and status logic stay cheap to load.
+export const NOMINAL_HEIGHT=1.6;
+export const ACTOR_SCALE=1.75;
+/** One navigation cell (1.6 m) every 0.48 s. */
+export const WALK_SPEED=1.6/0.48;
+
+const arm=(side:string)=>[['Shoulder','chest'],['UpperArm',side+'Shoulder'],['LowerArm',side+'UpperArm'],['Hand',side+'LowerArm']]
+  .map(([name,parent])=>[side+name,parent] as const);
+const leg=(side:string)=>[['UpperLeg','hips'],['LowerLeg',side+'UpperLeg'],['Foot',side+'LowerLeg']]
+  .map(([name,parent])=>[side+name,parent] as const);
+/** Every required joint with its required parent. `root` has none. */
+export const SKELETON:ReadonlyMap<string,string>=new Map<string,string>([
+  ['root',''],['hips','root'],['spine','hips'],['chest','spine'],['neck','chest'],['head','neck'],
+  ...arm('left'),...arm('right'),...leg('left'),...leg('right')
+]);
+export const SPRING_PREFIX='spring_';
+export const PROP_PREFIX='prop_';
+export const LIMITS={bones:48,triangles:12000,materials:6,bytes:700*1024,minHeight:1.3,maxHeight:1.9};
+
+export const requiredClips=['idle','walk','work','talk','inspect','blocked','success'] as const;
+export const clipFallback={wait:'idle',deliver:'talk',offline:'idle'} as const;
+export type ClipName=typeof requiredClips[number]|keyof typeof clipFallback;
+export type ClipInfo={loop:boolean;speed?:number;props?:string[]};
+export type ClipManifest={version:number;clips:Record<string,ClipInfo>};
+
+/** The clip to play for a request: itself, its fallback, then idle. */
+export function resolveClip(name:string,has:(name:string)=>boolean):string|undefined{
+  const fallback=(clipFallback as Record<string,string>)[name];
+  return [name,fallback,'idle'].find(clip=>clip!==undefined&&has(clip));
+}
+export function clipInfo(manifest:ClipManifest|undefined,name:string):ClipInfo{
+  return manifest?.clips[name]??{loop:name!=='success'};
+}

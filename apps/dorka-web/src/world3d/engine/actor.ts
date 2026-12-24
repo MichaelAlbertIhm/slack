@@ -1,0 +1,115 @@
+import {Group,Object3D,SRGBColorSpace,Sprite,SpriteMaterial,TextureLoader} from 'three';
+import {Animator} from './animator.ts';
+import {ACTOR_SCALE,NOMINAL_HEIGHT,PROP_PREFIX,SPRING_PREFIX} from './contract.ts';
+import {Face} from './face.ts';
+import type {CharacterModel} from './library.ts';
+import {Springs} from './springs.ts';
+import {outline} from './toon.ts';
+
+/** Where an actor is. `heading` is a rotation about Y; 0 faces +Z. `speed` is in m/s, 0 when standing. */
+export type Placement={x:number;z:number;heading:number;speed:number};
+export type Portrait={url:string;x?:number;y?:number;size?:number};
+const TURN_RATE=11,TELEPORT=1.5;
+
+function seeded(text:string){
+  let state=2166136261;
+  for(const c of text)state=Math.imul(state^c.charCodeAt(0),16777619);
+  return ()=>{
+    state=Math.imul(state^state>>>15,2246822507)+0x6d2b79f5|0;
+    return ((state^state>>>13)>>>0)/4294967296;
+  };
+}
+
+export class Actor {
+  readonly id:string;
+  readonly character:string;
+  readonly group=new Group();
+  height=NOMINAL_HEIGHT*ACTOR_SCALE;
+  private clip='idle';
+  private speed=0;
+  private placed=false;
+  private still=false;
+  private readonly random:()=>number;
+  private body?:{animator:Animator;springs:Springs;face:Face;props:Map<string,Object3D>;scale:number};
+  private card?:Sprite;
+  private time=0;
+
+  constructor(id:string,character:string){
+    this.id=id;this.character=character;
+    this.random=seeded(id);
+    this.group.scale.setScalar(ACTOR_SCALE);
+  }
+  get playing(){return this.body?.animator.current??'';}
+  wear(model:CharacterModel){
+    const animator=new Animator(model.scene,model.clips,this.random());
+    const springs:Object3D[]=[],props=new Map<string,Object3D>();
+    model.scene.traverse(node=>{
+      if(node.name.startsWith(SPRING_PREFIX))springs.push(node);
+      if(node.name.startsWith(PROP_PREFIX))props.set(node.name.slice(PROP_PREFIX.length),node);
+    });
+    const face=new Face(model.scene,this.random);
+    outline(model.scene);
+    this.body={animator,springs:new Springs(springs),face,props,scale:ACTOR_SCALE*model.height/NOMINAL_HEIGHT};
+    this.height=model.height*ACTOR_SCALE;
+    this.group.add(model.scene);
+    animator.play(this.wanted());
+    animator.freeze(this.still);
+    animator.update(0);
+    this.showProps();
+  }
+  /** Stands in for a character without a 3D model. */
+  wearPortrait(portrait:Portrait){
+    const {url,x=0,y=0,size=1}=portrait;
+    const map=new TextureLoader().load(url);
+    map.colorSpace=SRGBColorSpace;
+    map.repeat.set(size,size);
+    map.offset.set(x,1-y-size);
+    this.card=new Sprite(new SpriteMaterial({map,transparent:true,alphaTest:0.05}));
+    this.card.center.set(0.5,0.04);
+    this.card.scale.setScalar(NOMINAL_HEIGHT);
+    this.group.add(this.card);
+  }
+  play(clip:string){this.clip=clip;}
+  freeze(still:boolean){this.still=still;this.body?.animator.freeze(still);}
+
+  move(to:Placement,seconds:number){
+    const {position,rotation}=this.group;
+    const jump=!this.placed||Math.hypot(to.x-position.x,to.z-position.z)>TELEPORT;
+    position.set(to.x,0,to.z);
+    const turn=Math.atan2(Math.sin(to.heading-rotation.y),Math.cos(to.heading-rotation.y));
+    rotation.y+=jump||this.still?turn:turn*(1-Math.exp(-TURN_RATE*seconds));
+    if(jump)this.body?.springs.reset();
+    this.speed=to.speed;
+    this.placed=true;
+  }
+  /** Skip `animate` for actors off screen, but keep one-shots advancing with `visible` false. */
+  animate(seconds:number,visible:boolean){
+    this.time+=seconds;
+    if(this.card)this.card.position.y=this.speed>0&&!this.still?Math.abs(Math.sin(this.time*9))*0.06:0;
+    const body=this.body;
+    if(!body)return;
+    body.animator.setWalkSpeed(this.speed,body.scale);
+    const before=body.animator.current;
+    body.animator.play(this.wanted());
+    body.animator.update(seconds);
+    if(before!==body.animator.current)this.showProps();
+    if(!visible){body.springs.reset();return;}
+    body.face.update(seconds,body.animator.current,this.still);
+    if(!this.still){
+      this.group.updateMatrixWorld(true);
+      body.springs.update(seconds);
+    }
+  }
+  dispose(){
+    this.group.removeFromParent();
+    this.body?.animator.dispose();
+    this.group.traverse(node=>{(node as {skeleton?:{dispose():void}}).skeleton?.dispose();});
+    this.card?.material.map?.dispose();
+    this.card?.material.dispose();
+  }
+  private wanted(){return this.speed>0?'walk':this.clip;}
+  private showProps(){
+    const {props,animator}=this.body!;
+    for(const [name,node] of props)node.visible=animator.props.includes(name);
+  }
+}

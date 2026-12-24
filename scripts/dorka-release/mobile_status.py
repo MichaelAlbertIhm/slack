@@ -8,7 +8,7 @@ import re
 import sys
 from urllib.parse import urlsplit
 
-ASSETS={'web/index.html':'/','web/dorka.js':'/dorka.js','web/dorka-web-design.css':'/dorka-web-design.css'}
+ASSETS={'web/index.html':'/','web/dorka.js':'/dorka.js','web/dorka-3d.js':'/dorka-3d.js','web/dorka-web-design.css':'/dorka-web-design.css'}
 
 
 def asset_identity(root):
@@ -17,9 +17,10 @@ def asset_identity(root):
     digest=sha256(json.dumps(hashes,sort_keys=True).encode()).hexdigest()
     if release['content_sha256']!=digest or release['release']!='mvp-'+digest[:12]:
         raise ValueError('Inconsistent manifest')
-    assets={name:hashes[name] for name in ASSETS}
+    # Releases before the 3D workroom have no dorka-3d.js.
+    assets={name:hashes[name] for name in ASSETS if name in hashes or name!='web/dorka-3d.js'}
     assets.update({name:value for name,value in hashes.items()
-                   if re.fullmatch(r'web/assets/[0-9a-f]{64}\.(?:woff2|png)',name)})
+                   if re.fullmatch(r'web/assets/[0-9a-f]{64}\.(?:woff2|png|glb)',name)})
     for name,expected in assets.items():
         if sha256((root/name).read_bytes()).hexdigest()!=expected:
             raise ValueError('Local file changed')

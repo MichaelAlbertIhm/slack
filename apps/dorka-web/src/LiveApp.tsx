@@ -4,7 +4,7 @@ import {PreviewGuide} from './PreviewGuide';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActionIcon,Alert,AppShell,Badge,Button,Drawer,Group,MantineProvider,Modal,ScrollArea,Stack,Text,TextInput,Title,createTheme} from '@mantine/core';
 import {useMediaQuery} from '@mantine/hooks';
-import {IconDeviceDesktop,IconBrandGoogle,IconRocket,IconUsers,IconPlus,IconListCheck,IconMessages,IconBell,IconSearch} from '@tabler/icons-react';
+import {IconDeviceDesktop,IconBrandGoogle,IconRocket,IconUsers,IconPlus,IconListCheck,IconMessages,IconBell,IconSearch,IconCube} from '@tabler/icons-react';
 import {Api,ApiError} from './api';
 import type {Auth,Task,Transport} from './api';
 import {Workspace} from './workspace';
@@ -33,6 +33,7 @@ import {fullName,tagsFor} from './identity';
 import {Timeline} from './ConversationFeed';
 import {available} from './placement';
 import {roomStart} from './room-start';
+import {Workroom3D} from './world3d/Workroom3D';
 import './live.css';
 import './typography.css';
 
@@ -134,6 +135,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
   const [codexOpen,setCodexOpen]=useState(false);const [menu,setMenu]=useState(false);const [rail,setRail]=useState(false);const [newRoom,setNewRoom]=useState(false);const [startImport,setStartImport]=useState(false);
   const [selectedTask,setSelectedTask]=useState<Pick<Task,'id'>|null>(null);const [agentSelection,setSelectedAgent]=useState<ProfileOrigin|null>(null);
   const [team,setTeam]=useState(false);
+  const [stageOpen,setStageOpen]=useState(false);
   const [teamQuery,setTeamQuery]=useState('');
   const composer=useRef<HTMLTextAreaElement>(null);const saveTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const fail=(e:unknown)=>{setError(errorText(e));if(e instanceof ApiError&&(e.status===401||e.code==='account_changed'))onExpired();};
@@ -155,7 +157,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
     const poll=async()=>{await loadWorkspace(()=>!disposed);if(!disposed)timer=setTimeout(poll,3000);};
     void poll();return()=>{disposed=true;clearTimeout(timer);clearTimeout(saveTimer.current);model.notify=()=>{};};
   },[model]);
-  useEffect(()=>{setRail(false);back.current=null;restoreTrigger.current=false;setSearchRoom('');setTeam(false);setTeamQuery('');setSelectedAgent(null);setApprovalId('');setFlowId('');setApprovalPick('');setAttentionOpen(false);setSelectedTask(null);setTasksOpen(false);setArchiveFilter('');},[model.selected]);
+  useEffect(()=>{setRail(false);back.current=null;restoreTrigger.current=false;setSearchRoom('');setStageOpen(false);setTeam(false);setTeamQuery('');setSelectedAgent(null);setApprovalId('');setFlowId('');setApprovalPick('');setAttentionOpen(false);setSelectedTask(null);setTasksOpen(false);setArchiveFilter('');},[model.selected]);
   useEffect(()=>{const warn=(event:BeforeUnloadEvent)=>{if(model.creating||[...model.peers.values()].some(d=>d.dirty)||[...model.credits.values()].some(c=>c.dirty)||[...model.goalEntries.values()].some(g=>g.dirty)||[...model.corrections.values()].some(c=>c.changed&&!c.sent)||[...model.drafts.values()].some(d=>d.dirty)||model.submissions.size||[...model.placements.values()].some(p=>p.pending)){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[model]);
   useEffect(()=>{if(!mobile&&model.state?.rooms.length)setMenu(false);},[mobile,model.state?.rooms.length]);
   useEffect(()=>{if(showRail)setRail(false);},[showRail]);
@@ -290,7 +292,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
   const rooms=model.state?.rooms??[];
   const tags=React.useMemo(()=>tagsFor(rooms),[rooms]);
   const title=room?fullName({...room.room,tag:tags.get(room.room.id)}):'';
-  const blocking=!!(searchRoom||approvalId||flowId||newRoom||team||rail||models||chat||codexOpen||tasksOpen||selectedTask||attentionOpen||historyOpen||agentSelection);
+  const blocking=!!(searchRoom||approvalId||flowId||newRoom||team||rail||models||chat||codexOpen||tasksOpen||selectedTask||attentionOpen||historyOpen||agentSelection||stageOpen);
   const previousMobile=useRef(mobile);
   React.useLayoutEffect(()=>{
     const folded=previousMobile.current===false&&mobile;
@@ -323,7 +325,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
       </button>:<Text className="header-title" truncate>{mobile?'Dorka':''}</Text>}
       {demo&&<PreviewGuide model={model}/>}
       {accountDrawer&&!room&&(!model.chooseRoom||standalone)&&<Button variant="subtle" onClick={()=>setMenu(true)}>{standalone?'내 계정':'대화 목록'}</Button>}
-      {!mobile&&<><LayoutLayers/>{room&&<ActionIcon className="agent-rail-trigger" variant="subtle" aria-label="에이전트 상태" onClick={showPeople}><IconUsers size={18}/></ActionIcon>}</>}
+      {!mobile&&<><LayoutLayers/>{room&&<ActionIcon variant="subtle" aria-label="작업실 보기" title="작업실 보기" onClick={()=>setStageOpen(true)}><IconCube size={18}/></ActionIcon>}{room&&<ActionIcon className="agent-rail-trigger" variant="subtle" aria-label="에이전트 상태" onClick={showPeople}><IconUsers size={18}/></ActionIcon>}</>}
       {attentionCount>0&&<button className="attention-trigger" aria-label={'확인 필요 '+attentionCount} onClick={showAttention}><IconBell size={15}/><span>확인 필요</span>{attentionCount}</button>}
     </Group></AppShell.Header>
     {!accountDrawer&&<AppShell.Navbar>{navigation}</AppShell.Navbar>}
@@ -353,6 +355,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
       <button ref={mobileChats} onClick={()=>setMenu(true)}><IconMessages size={15}/>대화</button>
       <button disabled={!model.selected} onClick={()=>setTasksOpen(true)}><IconListCheck size={15}/>작업 기록</button>
       <button className="show-crew" disabled={!room} onClick={showPeople}><IconUsers size={15}/>에이전트</button>
+      <button onClick={()=>setStageOpen(true)}><IconCube size={15}/>작업실</button>
     </nav>}
     </section></AppShell.Main>
   </AppShell>
@@ -382,6 +385,7 @@ function LiveWorkspace({model,accountName,onLogout,onExpired,demo,previewTools:T
   <NewRoomDialog model={model} opened={newRoom} onClose={()=>setNewRoom(false)} onExpired={onExpired}/>
   {team&&room&&model.selected===room.room.id&&<TeamPanel initialQuery={teamQuery} key={'team:'+room.room.id} model={model} room={room} onExpired={onExpired}
     onPlaced={id=>{setTeam(false);setTeamQuery('');openProfile(id);}} onClose={()=>{setTeam(false);setTeamQuery('');}}/>}
+  {room&&<Workroom3D room={room} opened={stageOpen} mobile={!!mobile} onClose={()=>setStageOpen(false)} onSelect={id=>{setStageOpen(false);openProfile(id);}}/>}
   {!showRail&&<Drawer opened={rail} onEnterTransitionEnd={focusOrigin} onExitTransitionEnd={focusTrigger} returnFocus={false} onClose={closeList} title="에이전트 상태" position="right" size={360} className="agent-rail-drawer">{agentRail}</Drawer>}
   {room&&selectedCrew&&<AgentProfile model={model} demo={demo} key={selectedCrew.id} room={room} agent={selectedCrew} plan={planFor(selectedCrew.id)}
     onClose={closeProfile} onAssign={()=>assignAgent(selectedCrew.id,true)}

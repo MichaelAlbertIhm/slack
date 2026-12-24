@@ -104,3 +104,36 @@ membership in one transaction. An uncertain external conversation creation is no
 retried: the provider endpoint has no verified idempotency contract. First-request handoff
 rechecks the binding and preserves existing text and reviewer/moderator choices. The expanded
 HTTP controller test uses a deterministic Codex RPC double as well as the Google identity double.
+
+## 3D workroom
+
+`src/world3d/room/` builds the six-room workroom with three.js. `createWorkroom()` returns the
+scene group, lights, camera rig and effects; the caller owns the renderer, canvas and loop.
+All geometry and shaders are procedural, so no model or texture files are fetched.
+
+- `map.ts` reads the desktop app's `office-world.json`. Rooms, doors, furniture cells and walkable
+  cells are therefore the same in both apps. One cell is 1.6 m, and the default camera direction
+  matches the projection of `office-world.png`.
+- `navigation.ts` is a port of `cowork-desktop/src/navigation.rs`. Change the two together.
+- Reduced motion freezes moving parts, particles and camera easing. Floor rings remain, because
+  they show selection, work and alerts.
+
+```powershell
+node --experimental-strip-types --test tests/world3d/room.test.mjs
+npm run dev   # then open /tests/world3d/room-preview.html
+```
+
+The preview page uses plain capsules in place of characters and is not part of any build.
+
+## 3D character engine
+
+**작업실** in the live header or mobile dock opens the 3D workroom. `src/world3d/open.ts` joins the
+engine (`src/world3d/engine`), the room and navigation (`src/world3d/room`) and the character files in
+`apps/cowork-desktop/assets/characters3d`. It is built as `dorka-3d.js` and loads on first use, so chat
+does not download three.js. The host, packaging and release checks list that file and `.glb` assets.
+
+Task state picks the clip, movement overrides it with `walk`, and a character without a valid GLB
+appears as its 2D portrait. Reduced motion shows still poses at the destination. Without WebGL 2 the
+dialog lists workers and their states. The asset format is in
+[the 3D character contract](../../docs/CHARACTER-3D-CONTRACT.md); check files with
+`node tests/world3d/validate-3d-assets.mjs [file or folder]`. The native client still uses the 2D sprites.
