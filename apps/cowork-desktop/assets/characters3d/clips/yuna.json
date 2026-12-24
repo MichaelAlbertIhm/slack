@@ -22,6 +22,20 @@
   "desk_out": {
    "loop": false
   },
+  "work": {
+   "loop": true,
+   "props": [
+    "laptop"
+   ],
+   "enter": "work_in",
+   "exit": "work_out"
+  },
+  "work_in": {
+   "loop": false
+  },
+  "work_out": {
+   "loop": false
+  },
   "chat": {
    "loop": true,
    "enter": "chat_in",
@@ -32,6 +46,9 @@
   },
   "chat_out": {
    "loop": false
+  },
+  "talk": {
+   "loop": true
   },
   "rest": {
    "loop": true,
@@ -60,6 +77,17 @@
   "nap_out": {
    "loop": false
   },
+  "offline": {
+   "loop": true,
+   "enter": "offline_in",
+   "exit": "offline_out"
+  },
+  "offline_in": {
+   "loop": false
+  },
+  "offline_out": {
+   "loop": false
+  },
   "inspect": {
    "loop": true,
    "props": [
@@ -81,19 +109,8 @@
     "parcel"
    ]
   },
-  "work": {
-   "loop": true,
-   "props": [
-    "laptop"
-   ],
-   "enter": "work_in",
-   "exit": "work_out"
-  },
-  "work_in": {
-   "loop": false
-  },
-  "work_out": {
-   "loop": false
+  "wait": {
+   "loop": true
   },
   "high_five": {
    "loop": false,

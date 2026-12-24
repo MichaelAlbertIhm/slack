@@ -6,9 +6,10 @@ A character without its own version plays the shared clip.
 from __future__ import annotations
 
 from .actions import (
-    CLIPS, IDLE, WALK, at_desk, clip, gesture, linger, on_sofa, seated, stretch_up, trot, ways_in_and_out,
+    CLIPS, IDLE, WALK, at_desk, clip, gesture, get_up, laptop_in_hand, linger, on_sofa, seated, sit_down, stretch_up,
+    trot, ways_in_and_out, work,
 )
-from .motion import SIDES, blend, breathe, curve, hop, layer, nudge, rotate, turn, wave
+from .motion import SIDES, blend, breathe, curve, drift, hop, layer, lean, nudge, rotate, stand, turn, wave
 
 
 def walks(character, **manner):
@@ -639,7 +640,7 @@ def pip_cheer(p, t):
 
 
 def desks(character, lift=0.0, swing=0.25, back=1.0):
-    """Register desk work: change(pose, t) fills the free time between 4.7 and 9.3 s.
+    """Register work at a desk and on the floor: change(pose, t) fills the free time between 4.7 and 9.3 s.
 
     lift raises the face, for heads that a hat or hair hides from the camera above.
     back is how far the body leaves the desk in the free time.
@@ -659,8 +660,23 @@ def desks(character, lift=0.0, swing=0.25, back=1.0):
                 pose[part] = blend(calm[part], pose[part], 1.45)
             return pose
 
+        def on_floor(t):
+            """The same free time with the laptop on the knees."""
+            pose = work(t, own=True)
+            legs = {key: value for key, value in pose.items() if key.startswith(("foot", "toe", "pitch", "knee"))}
+            away = span(t, 4.5, 9.4, 0.7)
+            nudge(pose, "spine", (-6 * away, 0, 0))
+            nudge(pose, "head", (-5 - lift - 3 * away, 0, 0))
+            place = pose["move"]
+            change(pose, t)
+            pose["move"] = blend(place, pose["move"], 0.4)
+            return pose | legs
+
         clip(f"desk_{character}", IDLE, loose=0.0, enter="desk_in", exit="desk_out")(pose_at)
         ways_in_and_out(f"desk_{{}}_{character}", pose_at)
+        clip(f"work_{character}", IDLE, loose=0.0, props=["laptop"], enter="work_in", exit="work_out")(on_floor)
+        clip(f"work_in_{character}", 1.0, loop=False, loose=0.0)(lambda t: sit_down(t, laptop_in_hand(), on_floor(0.0)))
+        clip(f"work_out_{character}", 0.9, loop=False, loose=0.0)(lambda t: get_up(t, on_floor(0.0), laptop_in_hand()))
         return change
 
     return register
@@ -873,7 +889,7 @@ def pip_desk(p, t):
 
 
 def chats(character, lift=0.0, swing=0.4, chatter=1.0):
-    """Register a way to talk at the table: change(pose, t), looping after 12 s."""
+    """Register a way to talk, at the table and standing: change(pose, t), looping after 12 s."""
 
     def register(change):
         def pose_at(t):
@@ -887,7 +903,24 @@ def chats(character, lift=0.0, swing=0.4, chatter=1.0):
             change(pose, t)
             return pose
 
+        def standing(t):
+            """The same way of talking without a table: the weight shifts from leg to leg."""
+            pose = stand()
+            breathe(pose, t, 2.0, 0.8)
+            drift(pose, t, IDLE)
+            lean(pose, curve(t, [(0, 0), (0.8, 0.8), (4.4, 0.8), (5.4, -0.8), (9.6, -0.8), (10.8, 0)], IDLE))
+            settled, feet = pose["move"], {side: pose[f"toe.{side}"] for side, _ in SIDES}
+            turned = curve(t, [(0.2, 0), (1.0, 14), (4.0, 12), (5.0, -14), (8.8, -12), (10.0, 0)], IDLE)
+            nudge(pose, "chest", (-3, 0.5 * turned, 0))
+            nudge(pose, "head", (-0.5 * lift + 2.4 * wave(t, 0.4) * chatter, turned, -0.3 * turned))
+            change(pose, t)
+            pose["move"] = blend(settled, pose["move"], 0.25)  # there is no seat to bounce on
+            for side, toe in feet.items():
+                pose[f"toe.{side}"] = toe
+            return pose
+
         clip(f"chat_{character}", IDLE, enter="chat_in", exit="chat_out")(pose_at)
+        clip(f"talk_{character}", IDLE)(standing)
         ways_in_and_out(f"chat_{{}}_{character}", pose_at)
         return change
 

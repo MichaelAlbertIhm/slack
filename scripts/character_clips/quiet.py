@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .actions import clip, inspect, nap, seated, ways_in_and_out
+from .actions import CLIPS, clip, get_up, inspect, nap, offline, seated, sit_down, ways_in_and_out
 from .motion import SIDES, breathe, curve, hop, layer, nudge, wave
 from .signatures import ELBOW_IN, IDLE, MUFF, arms, beats, kicks, raised, span
 
@@ -225,8 +225,20 @@ def pip_listen(p, t):
 # ---------------------------------------------------------- asleep on the sofa
 
 
-def naps(character, **notes):
-    """Register a way to sleep on the sofa: change(pose, t), looping after 8 s."""
+def propped(p, t, nod, tilt):
+    """Asleep on the floor, leaning back on both hands."""
+    for side, _ in SIDES:
+        raised(p, side, (0.46, -0.72, -0.34), 1.0, palm=30.0, elbow=(0.6, -0.1, -1), lift=0.0)
+    p["spine"], p["chest"] = (-6, 0, 0), (-4 + 1.9 * wave(t, 4.0), 0, 0.3 * tilt)
+    p["head"] = (nod + 3 * wave(t, 4.0, 0.1), 0, tilt + 2 * wave(t, 8.0, 0.1))
+
+
+def naps(character, floor=None, **notes):
+    """Register a way to sleep: change(pose, t), looping after 8 s.
+
+    It serves the sofa and the floor. floor(pose, t) replaces it down there for
+    those whose arms lie on the backrest.
+    """
 
     def register(change):
         def pose_at(t):
@@ -236,6 +248,21 @@ def naps(character, **notes):
 
         clip(f"nap_{character}", NAP, loose=0.0, enter="nap_in", exit="nap_out", **notes)(pose_at)
         ways_in_and_out(f"nap_{{}}_{character}", pose_at)
+
+        def on_floor(t):
+            pose = offline(t)
+            legs = {key: value for key, value in pose.items() if key.startswith(("foot", "toe", "pitch", "knee"))}
+            hips, place = pose["hips"], pose["move"]
+            nudge(pose, "spine", (-9, 0, 0))  # the head hangs already, and the camera looks from above
+            nudge(pose, "chest", (-8, 0, 0))
+            (floor or change)(pose, t)
+            nudge(pose, "head", (0.0 if floor else -5.0, 0, 0))
+            return pose | legs | {"hips": hips, "move": place}
+
+        awake = CLIPS[f"idle_{character}"]["at"]
+        clip(f"offline_{character}", NAP, loose=0.0, enter="offline_in", exit="offline_out", **notes)(on_floor)
+        clip(f"offline_in_{character}", 1.0, loop=False, loose=0.0)(lambda t: sit_down(t, awake(0.0), on_floor(0.0)))
+        clip(f"offline_out_{character}", 0.9, loop=False, loose=0.0)(lambda t: get_up(t, on_floor(0.0), awake(0.0)))
         return change
 
     return register
@@ -251,7 +278,7 @@ def upright(p, t, nod=16.0, side=0.0):
     nudge(p, "chest", (0, 0, -4))
 
 
-@naps("sora")
+@naps("sora", floor=lambda p, t: propped(p, t, -4, 11))
 def sora_nap(p, t):
     """Beauty sleep: one arm along the backrest, a hand on the waist, legs crossed."""
     raised(p, "right", (-0.30, -0.44, 0.58), 1.0, palm=0.0, elbow=(1, -0.3, -0.5), lift=0.0)
@@ -281,7 +308,7 @@ def noah_nap(p, t):
     upright(p, t, 12, 12)
 
 
-@naps("rin")
+@naps("rin", floor=lambda p, t: propped(p, t, -2, -7))
 def rin_nap(p, t):
     """Out like a light in the middle of a song: arms wide, one foot keeps the beat."""
     raised(p, "right", (0.98, 0.04, -0.10), 1.0, palm=-10.0, elbow=(0.2, -0.6, -1), lift=0.0)
@@ -300,7 +327,7 @@ def yuna_nap(p, t):
     nudge(p, "chest", (0, 0, -8))
 
 
-@naps("kai")
+@naps("kai", floor=lambda p, t: propped(p, t, -8, 13))
 def kai_nap(p, t):
     """Both arms over the backrest, head back, feet crossed."""
     for side, _ in SIDES:
@@ -398,7 +425,7 @@ def patch_nap(p, t):
     nudge(p, "chest", (0, 0, -10))
 
 
-@naps("pip")
+@naps("pip", floor=lambda p, t: propped(p, t, -8, 8))
 def pip_nap(p, t):
     """A starfish: flippers out, feet up, and a flap from a dream of flying."""
     dream = curve(t, [(3.0, 0), (3.3, 1), (4.9, 1), (5.3, 0)], NAP)
