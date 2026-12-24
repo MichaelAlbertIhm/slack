@@ -88,10 +88,10 @@ def with_mug(p, t, sips, period):
     sip = sum(curve(t, [(at - 0.7, 0), (at, 1), (at + 0.9, 1), (at + 1.5, 0)], period) for at in sips)
     tilt = sum(curve(t, [(at - 0.1, 0), (at + 0.35, 1), (at + 0.75, 1), (at + 1.1, 0)], period) for at in sips)
     p["cup"], p["tip"] = 1.0, 8 * sip + 34 * tilt
-    p["hand.right"] = gesture((-0.10, -0.30, 0.80), (-0.18, 0.44, 0.94), sip, 0.0)
+    p["hand.right"] = gesture((-0.10, -0.30, 0.80), (-0.16, 0.42, 1.02), sip, 0.0)
     p["elbow.right"] = (1, -0.7, -0.2)
-    nudge(p, "head", (9 * sip - 17 * tilt, 0, 0))
-    nudge(p, "chest", (5 * sip - 7 * tilt, 0, 0))
+    nudge(p, "head", (3 * sip - 8 * tilt, 0, 0))
+    nudge(p, "chest", (3 * sip - 6 * tilt, 0, 0))
     return sip
 
 
@@ -107,7 +107,7 @@ def drink(t):
     bliss = curve(t, [(10.2, 0), (10.6, 1), (11.3, 1), (11.8, 0)], 12.0)
     nudge(p, "chest", (0, 0.3 * look, 0))
     nudge(p, "head", (-4 * bliss, look, 0.25 * look + 8 * bliss))
-    p["hand.left"] = gesture((0.22, -0.72, 0.18), (0.16, -0.66, 0.24), sip, 0.0)
+    p["hand.left"] = gesture((0.30, -0.76, 0.20), (0.26, -0.72, 0.28), sip, 0.0)
     p["elbow.left"] = (1, 0, -0.35)
     p["palm.left"] = 30.0
     return p

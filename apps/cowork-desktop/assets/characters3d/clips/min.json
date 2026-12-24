@@ -47,6 +47,25 @@
   "rest_out": {
    "loop": false
   },
+  "listen": {
+   "loop": true,
+   "enter": "chat_in",
+   "exit": "chat_out"
+  },
+  "nap": {
+   "loop": true,
+   "props": [
+    "tablet"
+   ],
+   "enter": "nap_in",
+   "exit": "nap_out"
+  },
+  "nap_in": {
+   "loop": false
+  },
+  "nap_out": {
+   "loop": false
+  },
   "work": {
    "loop": true,
    "props": [
@@ -59,22 +78,6 @@
    "loop": false
   },
   "work_out": {
-   "loop": false
-  },
-  "listen": {
-   "loop": true,
-   "enter": "chat_in",
-   "exit": "chat_out"
-  },
-  "nap": {
-   "loop": true,
-   "enter": "nap_in",
-   "exit": "nap_out"
-  },
-  "nap_in": {
-   "loop": false
-  },
-  "nap_out": {
    "loop": false
   },
   "inspect": {

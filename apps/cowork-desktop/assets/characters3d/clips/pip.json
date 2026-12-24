@@ -47,20 +47,6 @@
   "blocked": {
    "loop": true
   },
-  "work": {
-   "loop": true,
-   "props": [
-    "laptop"
-   ],
-   "enter": "work_in",
-   "exit": "work_out"
-  },
-  "work_in": {
-   "loop": false
-  },
-  "work_out": {
-   "loop": false
-  },
   "listen": {
    "loop": true,
    "enter": "chat_in",
@@ -75,6 +61,20 @@
    "loop": false
   },
   "nap_out": {
+   "loop": false
+  },
+  "work": {
+   "loop": true,
+   "props": [
+    "laptop"
+   ],
+   "enter": "work_in",
+   "exit": "work_out"
+  },
+  "work_in": {
+   "loop": false
+  },
+  "work_out": {
    "loop": false
   },
   "inspect": {
