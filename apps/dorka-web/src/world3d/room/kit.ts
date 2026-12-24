@@ -2,14 +2,15 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-export type Surface='matte'|'metal'|'glass'|'glow'|'screen'|'light'|'shadow';
+export type Surface='matte'|'metal'|'glass'|'glow'|'screen'|'light'|'shadow'|'ink';
 export type Materials=Record<Surface,THREE.Material>;
 export type Vec3=[number,number,number];
-type Options={surface?:Surface;round?:number;rotate?:Vec3};
+type Options={surface?:Surface;outline?:boolean;round?:number;rotate?:Vec3};
 export type ScreenKind='code'|'chart'|'radar'|'blueprint'|'space';
 // Rows from top to bottom; each number holds three bits.
 const glyphs:Record<string,number[]>={A:[2,5,7,5,5],B:[6,5,6,5,6],C:[3,4,4,4,3],D:[6,5,5,5,6],E:[7,4,6,4,7],K:[5,5,6,5,5],L:[4,4,4,4,7],O:[2,5,5,5,2],P:[6,5,6,4,4],
   Q:[2,5,5,6,3],R:[6,5,6,5,5],S:[3,4,2,1,6],V:[5,5,5,5,2],'<':[1,2,4,2,1],'>':[4,2,1,2,4],'/':[1,1,2,4,4],'+':[0,2,7,2,0],' ':[0,0,0,0,0]};
+const INK=.022,inkColor=0x141a2e;
 const kinds:ScreenKind[]=['code','chart','radar','blueprint','space'];
 
 /**
@@ -21,6 +22,8 @@ export class Kit{
   private readonly frame=new THREE.Matrix4();
   private readonly room:number;
   private seed=1;
+  /** While true, solid parts also get a dark shell that draws their outline. */
+  inked=false;
   constructor(room=-1){this.room=room;}
 
   /** Run `build` with its origin moved to (x, y, z) and turned about Y. */
@@ -32,7 +35,8 @@ export class Kit{
     return this;
   }
 
-  private push(source:THREE.BufferGeometry,hex:number,at:Vec3,{surface='matte',rotate=[0,0,0]}:Options,screen?:number[]){
+  private push(source:THREE.BufferGeometry,hex:number,at:Vec3,{surface='matte',rotate=[0,0,0],outline=true}:Options,screen?:number[]){
+    if(this.inked&&outline&&(surface==='matte'||surface==='metal'))this.shell(source,at,rotate);
     const geometry=source.index?source.toNonIndexed():source.clone();
     source.dispose();
     const local=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rotate)).setPosition(...at);
@@ -46,17 +50,30 @@ export class Kit{
         Array.from({length:count},(_,i)=>[uv.getX(i)*2-1,uv.getY(i)*2-1]).flat(),2));
     }
     geometry.deleteAttribute('uv');
-    if(flat||surface==='glow'){geometry.deleteAttribute('normal');geometry.setAttribute('room',fill([this.room]));}
+    if(flat||surface==='glow'||surface==='ink')geometry.deleteAttribute('normal');
+    if(flat||surface==='glow')geometry.setAttribute('room',fill([this.room]));
     if(surface==='screen')geometry.setAttribute('screen',fill(screen!));
     geometry.setAttribute('color',fill([r,g,b]));
     this.parts.set(surface,[...(this.parts.get(surface)??[]),geometry]);
     return this;
   }
 
+  private shell(source:THREE.BufferGeometry,at:Vec3,rotate:Vec3){
+    source.computeBoundingBox();
+    const size=source.boundingBox!.getSize(new THREE.Vector3());
+    // Paper-thin and tiny parts would turn into dark blobs.
+    if(Math.min(size.x,size.y,size.z)<.045||Math.max(size.x,size.y,size.z)<.24)return;
+    // Gently rounded boxes get a plain box: twelve triangles, and the corners look the same.
+    const shell=source.userData.plainShell?new THREE.BoxGeometry(size.x,size.y,size.z):source.clone();
+    shell.scale(1+INK*2/size.x,1+INK*2/size.y,1+INK*2/size.z);
+    this.push(shell,inkColor,at,{surface:'ink',rotate});
+  }
+
   /** Box resting on `y`: positions are the centre of its base. */
   box(size:Vec3,at:Vec3,hex:number,options:Options={}){
     const round=Math.min(options.round??.05,Math.min(...size)*.45);
     const geometry=round>.012?new RoundedBoxGeometry(...size,1,round):new THREE.BoxGeometry(...size);
+    geometry.userData.plainShell=round<=.08;
     return this.push(geometry,hex,[at[0],at[1]+size[1]/2,at[2]],options);
   }
   /** Upright cylinder or cone resting on `y`. */
@@ -90,7 +107,7 @@ export class Kit{
     geometry.setAttribute('position',new THREE.Float32BufferAttribute([...top,...top.map((_,i)=>top[i-i%3+2-i%3])].flat(),3));
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(new Array(48).fill(0),2));
     geometry.computeVertexNormals();
-    return this.push(geometry,hex,at,{rotate:[0,turn,0]});
+    return this.push(geometry,hex,at,{rotate:[0,turn,0],outline:false});
   }
   /** Flat floor marking that workers walk over. */
   decal(width:number,depth:number,x:number,z:number,hex:number,level=0,surface:Surface='matte'){

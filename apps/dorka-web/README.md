@@ -116,6 +116,8 @@ All geometry and shaders are procedural, so no model or texture files are fetche
   matches the projection of `office-world.png`.
 - `furniture.ts` holds the pieces the map places. `decor.ts` holds each room's own props, wall pieces
   and floor markings. The test checks that neither reaches into a walkable cell.
+- `life.ts` holds things that move on their own. Doors light up when `effects.footstep` is called nearby.
+- `Kit.inked` adds dark shells around solid parts, which match the character outlines.
 - `navigation.ts` is a port of `cowork-desktop/src/navigation.rs`. Change the two together.
 - Reduced motion freezes moving parts, particles and camera easing. Floor rings remain, because
   they show selection, work and alerts.

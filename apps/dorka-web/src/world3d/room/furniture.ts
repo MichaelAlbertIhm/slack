@@ -133,7 +133,7 @@ export const furniture:Record<string,Piece>={
   }},
   fabricator:{build(k,glow){
     k.pool('shadow',7.4,3.9,0,0);
-    k.box([5.2,.96,1.5],[.4,.05,.1],c.coralDark,{round:.08}).box([5.36,.14,1.66],[.4,1.01,.1],c.cream).box([1.4,1.02,2.6],[-2.3,.05,-.2],c.orange,{round:.08}).box([1.54,.14,2.74],[-2.3,1.02,-.2],c.cream);
+    k.box([5.2,.96,1.5],[.4,.05,.1],c.coralDark,{round:.08}).box([4.62,.14,1.66],[.77,1.01,.1],c.cream).box([1.4,1.02,2.6],[-2.3,.05,-.2],c.orange,{round:.08}).box([1.54,.14,2.74],[-2.3,1.02,-.2],c.cream);
     for(let i=0;i<4;i++)k.box([.95,.62,.05],[-.85+i*1.1,.22,.86],c.orange).box([.36,.06,.06],[-.85+i*1.1,.66,.89],c.cream);
     k.box([2.4,.05,1.1],[1.4,1.15,.1],c.dark,{round:.02}).screen(2.2,.95,[1.4,1.205,.1],glow,'blueprint',[-Math.PI/2,0,0]);
     k.box([.95,.62,.08],[-2.35,1.3,.5],c.dark,{rotate:[-.25,.35,0]}).screen(.82,.5,[-2.33,1.61,.55],glow,'code',[-.25,.35,0]);
