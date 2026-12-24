@@ -39,8 +39,8 @@ def arms(pose, amount, hand, elbow, **more):
         layer(pose, amount, **{f"elbow_{side}": elbow}, **{f"{k}_{side}": v for k, v in more.items()})
 
 
-POCKETS = {"hand": (0.16, -0.76, 0.34), "elbow": (1, 0, -0.8)}
-MUFF = {"hand": (-0.22, -0.60, 0.66), "elbow": (1, -0.2, -0.4)}
+POCKETS = {"hand": (0.20, -0.80, 0.24), "elbow": (1, 0, -0.8)}
+MUFF = {"hand": (-0.12, -0.63, 0.31), "elbow": (1, -0.2, -0.4)}
 
 
 # --------------------------------------------------- sora: sure of herself
@@ -154,7 +154,7 @@ def patch(p, t):
     """Washes a cheek with one paw."""
     k = span(t, 7.8, 11.0)
     rub = wave(t, 0.55) * span(t, 8.2, 10.6)
-    p["hand.right"] = gesture(p["hand.right"], (0.06, 0.30 + 0.13 * rub, 0.86), k, 0.2)
+    p["hand.right"] = gesture(p["hand.right"], (0.02, 0.16 + 0.12 * rub, 0.94), k, 0.2)
     layer(p, k, elbow_right=(1, -0.8, -0.1), palm_right=40.0)
     nudge(p, "head", (7 * k + 4 * rub, -11 * k, 11 * k - 3 * rub))
     nudge(p, "chest", (4 * k, -5 * k, 0))
@@ -242,7 +242,7 @@ def minseo(p, t):
     """Pushes the glasses up, then has an idea."""
     k = span(t, 7.8, 9.2, 0.45)
     push = curve(t, [(8.2, 0), (8.45, 1), (8.8, 0)], IDLE)
-    p["hand.right"] = gesture(p["hand.right"], (-0.36, 0.34 + 0.10 * push, 0.90), k, 0.12)
+    p["hand.right"] = gesture(p["hand.right"], (-0.34, 0.20 + 0.10 * push, 0.96), k, 0.12)
     layer(p, k, elbow_right=(0.8, -1, -0.1), palm_right=20.0)
     nudge(p, "head", (8 * k - 8 * push, 0, -3 * k))
     idea = span(t, 9.3, 11.1, 0.35)

@@ -315,7 +315,7 @@ def success(t):
     pump = curve(t, [(0.84, 0), (0.98, 1), (1.20, 0), (1.50, 1), (1.72, 0), (1.92, 0.7), (2.1, 0.2)])
     for side, s in SIDES:
         rest = calm[f"hand.{side}"]
-        high = (0.66, 0.70 - 0.62 * pump, 0.30 + 0.22 * pump)
+        high = (0.74, 0.50 - 0.48 * pump, 0.50 + 0.08 * pump)
         hand = gesture(rest, high, up, 0.25)
         p[f"hand.{side}"] = add(hand, (0.22 * back, 0.24 * back, -0.70 * back))
         p[f"elbow.{side}"] = (0.5 + 0.5 * up, -0.6 * up, -1 + 0.7 * up)
@@ -344,7 +344,7 @@ def blocked(t):
     droop = curve(t, [(0, 0.35), (0.5, 0), (4.6, 0), (5.3, 1), (7.0, 0.9)], 8.0)
     shake = curve(t, [(5.5, 0), (5.8, 14), (6.15, -14), (6.5, 9), (6.85, 0)], 8.0)
     lean(p, -0.8 * max(0, ask))
-    high = (0.72 + 0.17 * waving * wave(t, 0.4), 0.52, 0.42)
+    high = (0.76 + 0.15 * waving * wave(t, 0.4), 0.40, 0.52)
     p["hand.left"] = gesture(p["hand.left"], high, ask, 0.30)
     layer(p, max(0, min(1, ask)), elbow_left=(1, -0.5, -0.3), palm_left=-80.0)
     nudge(p, "wrist.left", (0, 0, 20 * waving * wave(t, 0.4, 0.15)))
