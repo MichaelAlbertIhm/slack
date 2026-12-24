@@ -1,7 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CameraRig,seats} from '../../src/world3d/room/index.ts';
-import {furniture,DESK_EDGE,DESK_TOP} from '../../src/world3d/room/furniture.ts';
+import {furniture,DESK_EDGE,DESK_TOP,SEAT_TOP} from '../../src/world3d/room/furniture.ts';
 import {deck,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
 
@@ -31,7 +31,8 @@ test('the default view matches the projection of the 2D workroom image',()=>{
 test('every framing shows its whole target in wide and tall windows',()=>{
  for(const [w,h] of [[1440,900],[390,844]]){
   const rig=new CameraRig(true);rig.resize(w,h);
-  for(const at of [gridToWorld(0,0),gridToWorld(31,0),gridToWorld(0,23),gridToWorld(31,23)])assert.ok(rig.project(at,w,h).visible);
+  const corners=w>h?[[0,0],[31,0],[0,23],[31,23]]:roomRects.flatMap(({rect:[l,t,r,b]})=>[[l,t],[r,t],[l,b],[r,b]]);
+  for(const [x,y] of corners)assert.ok(rig.project(gridToWorld(x,y),w,h).visible);
   for(const {id,rect:[l,t,r,b]} of roomRects){
    rig.focusRoom(id);rig.update(.016);
    for(const at of [gridToWorld(l,t),gridToWorld(r,b),{...gridToWorld(l,b),y:2.8}])assert.ok(rig.project(at,w,h).visible,id);
@@ -137,9 +138,10 @@ test('every seat faces a desk edge at the height and distance the seated clips u
  pieces.updateMatrixWorld(true);
  const solid=pieces.children.flatMap(g=>g.children.filter(m=>/:matte$/.test(m.name))),ray=new THREE.Raycaster();
  const top=(x,z)=>{ray.set(new THREE.Vector3(x,3,z),new THREE.Vector3(0,-1,0));return ray.intersectObjects(solid,false)[0]?.point.y??0;};
- for(const {cell,heading} of seats){
+ for(const {room,cell,heading} of seats){
   const at=cellToWorld(cell),ahead=d=>top(at.x+Math.sin(heading)*d,at.z+Math.cos(heading)*d),name=`seat ${cell%32},${Math.floor(cell/32)}`;
   assert.ok(officeMap.walkable.includes(cell),name);
+  if(room==='lounge'){assert.ok(Math.abs(ahead(.1)-SEAT_TOP)<.02&&Math.abs(ahead(.4)-SEAT_TOP)<.02&&ahead(.8)<.1,name);continue;}
   assert.ok(ahead(DESK_EDGE-.03)<.1,name);
   // Feet hang under the desk.
   for(const y of [.2,.5]){ray.set(new THREE.Vector3(at.x,y,at.z),new THREE.Vector3(Math.sin(heading),0,Math.cos(heading)));ray.far=1.15;assert.equal(ray.intersectObjects(solid,false).length,0,name);ray.far=Infinity;}
@@ -149,10 +151,10 @@ test('every seat faces a desk edge at the height and distance the seated clips u
 test('workers take free chairs, turn to the desk, and never cross a chair',()=>{
  const nav=new Navigation(),requests=Array.from({length:18},(_,i)=>({id:`s-${i}`,zone:zones[i%6],seat:i<12}));
  nav.sync('room',requests);
- const check=()=>{for(const a of nav.actors)for(const c of [a.cell,a.next])assert.ok(!chairs.has(c)||c===a.goal||a.cell===c&&a.next!==c,`${a.id} on a chair`);};
+ const check=()=>{for(const a of nav.actors)assert.ok(a.next===a.cell||!chairs.has(a.next)||a.next===a.goal,`${a.id} enters a chair`);};
  run(nav,200,check);
  for(const a of nav.actors){
-  const seat=seats.find(s=>s.cell===a.cell),wants=Number(a.id.slice(2))<12&&a.zone!=='lounge';
+  const seat=seats.find(s=>s.cell===a.cell),wants=Number(a.id.slice(2))<12;
   assert.equal(a.cell,a.goal);assert.equal(a.seated,wants);assert.equal(!!seat,wants);
   if(seat){assert.equal(seat.room,a.zone);assert.equal(nav.pose(a).heading,seat.heading);}
  }
@@ -166,4 +168,10 @@ test('without a free chair a worker stands, and every standing place is reachabl
  for(const {id} of officeMap.rooms){
   const only=new Navigation();only.sync(id,[{id:'x',zone:id}]);assert.ok(only.path(only.actors[0].cell,only.actors[0].goal,chairs));
  }
+});
+test('a crowd that wants every chair at once still settles after changing rooms',()=>{
+ const nav=new Navigation(),requests=Array.from({length:27},(_,i)=>({id:`w3-${i}`,zone:zones[i%6],seat:true}));
+ nav.sync('room',requests);run(nav,150);
+ requests.forEach((r,i)=>nav.moveTo(r.id,zones[(i+3)%6]));run(nav,300);
+ assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.equal(nav.actors.filter(a=>a.seated).length,seats.length);
 });

@@ -112,7 +112,7 @@ void main(){
     float d=length(fract(p/size)-at)*size;float on=step(i==0?.45:.6,hash(cell+9.1));
     c+=vec3(.75,.88,1.)*on*smoothstep(i==0?1.3:2.1,0.,d)*(.55+.45*sin(uTime*.8+hash(cell)*40.));}
   // A ringed planet, placed by screen height so it stays round in any window.
-  float aspect=dFdy(vUv.y)/dFdx(vUv.x);vec2 q=vec2((vUv.x-.87)*aspect,vUv.y-.83);float size=.13;
+  float aspect=dFdy(vUv.y)/dFdx(vUv.x);float fit=min(1.,.35+aspect*.6);vec2 q=vec2((vUv.x-.87)*aspect,vUv.y-.83);float size=.13*fit;
   vec2 tilt=mat2(.92,-.39,.39,.92)*q;float d=length(q)/size;
   float ringRadius=length(vec2(tilt.x,tilt.y*3.6))/size,band=smoothstep(1.35,1.42,ringRadius)*smoothstep(2.1,2.,ringRadius)*(.55+.45*sin(ringRadius*38.));
   vec3 ringColor=vec3(.42,.36,.55)*band*.55;
