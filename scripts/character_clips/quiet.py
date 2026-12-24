@@ -1,9 +1,9 @@
-"""How every character listens at the table and sleeps on the sofa."""
+"""How every character listens at the table, sleeps on the sofa and checks a result."""
 
 from __future__ import annotations
 
-from .actions import clip, nap, seated, ways_in_and_out
-from .motion import SIDES, breathe, curve, layer, nudge, wave
+from .actions import clip, inspect, nap, seated, ways_in_and_out
+from .motion import SIDES, breathe, curve, hop, layer, nudge, wave
 from .signatures import ELBOW_IN, IDLE, MUFF, arms, beats, kicks, raised, span
 
 NAP = 8.0
@@ -408,3 +408,175 @@ def pip_nap(p, t):
         nudge(p, f"foot.{side}", (0.12, 0, 0))
         p[f"toe.{side}"] = 30.0
     p["head"] = (-8 + 3 * wave(t, 4.0, 0.1), 0, 6 + 3 * wave(t, 8.0))
+
+
+# ------------------------------------------------------ checking with the tablet
+
+CHECK = 10.0
+
+
+def verdicts(character):
+    """Register a reaction to what the tablet shows: change(pose, t, k), k is 1 from 6.2 to 8.3 s."""
+
+    def register(change):
+        def pose_at(t):
+            pose = inspect(t, looks=0.0)
+            k = curve(t, [(5.8, 0), (6.2, 1), (8.3, 1), (8.7, 0)], CHECK)
+            nudge(pose, "head", (-9 * k, 0, 0))
+            change(pose, t, k)
+            return pose
+
+        clip(f"inspect_{character}", CHECK, loose=0.0, props=["tablet"])(pose_at)
+        return change
+
+    return register
+
+
+def ticks(t, *at, rise=0.13, fall=0.18):
+    return sum(curve(t, [(a - rise, 0), (a, 1), (a + fall, 0)], CHECK) for a in at)
+
+
+@verdicts("sora")
+def sora_inspect(p, t, k):
+    """A hand on the hip and a single nod: that will do."""
+    raised(p, "right", (0.40, -0.52, 0.10), k, palm=30.0, elbow=(1, 0, -0.5), lift=0.05)
+    nudge(p, "hips", (0, 0, 4 * k))
+    nudge(p, "head", (9 * ticks(t, 7.4, rise=0.25, fall=0.35), -8 * k, 9 * k))
+
+
+@verdicts("ari")
+def ari_inspect(p, t, k):
+    """A long sigh, a shrug, back to it."""
+    sigh = curve(t, [(5.9, 0), (6.6, -1), (7.0, -1), (7.8, 1), (8.2, 1), (8.8, 0)], CHECK)
+    raised(p, "right", (0.42, -0.46, 0.48), k, palm=-100.0, elbow=(0.6, -0.8, -0.5), lift=0.0)
+    for side, _ in SIDES:
+        nudge(p, f"shoulder.{side}", (0, 0, 9 * sigh))
+    nudge(p, "chest", (6 * sigh, 0, 0))
+    nudge(p, "head", (9 * sigh, 0, -10 * k))
+
+
+@verdicts("noah")
+def noah_inspect(p, t, k):
+    """Alarmed by a number, a hand to the mouth, then relief: it was right all along."""
+    fright = curve(t, [(5.8, 0), (6.0, 1), (7.0, 1), (7.4, 0)], CHECK)
+    raised(p, "right", (-0.28, 0.14, 0.84), k, palm=40.0, elbow=(0.7, -1, -0.1), lift=0.05)
+    nudge(p, "hand.right", (0, -0.24 * (k - fright) * (t > 7.0), 0))
+    nudge(p, "chest", (-7 * fright + 6 * k, 0, 0))
+    nudge(p, "head", (6 * k - 4 * fright, 0, 7 * (k - fright)))
+
+
+@verdicts("rin")
+def rin_inspect(p, t, k):
+    """Loves it: a shimmy with an open hand."""
+    shimmy = wave(t, 0.5) * k
+    raised(p, "right", (0.52, -0.02, 0.84), k, palm=-90.0, elbow=(1, -0.6, -0.3))
+    nudge(p, "hips", (0, 0, 3 * shimmy))
+    nudge(p, "chest", (-4 * k, 0, -7 * shimmy))
+    nudge(p, "move", (0, 0.03 * abs(shimmy), 0))
+
+
+@verdicts("yuna")
+def yuna_inspect(p, t, k):
+    """Fingertips to the lips while thinking, then a soft yes."""
+    raised(p, "right", (-0.26, 0.12, 0.84), k, palm=-20.0, elbow=(0.7, -1, -0.1), lift=0.05)
+    nudge(p, "chest", (0, 0, 3 * k))
+    nudge(p, "head", (3 * k + 7 * ticks(t, 7.5, 7.95), 7 * k, 10 * k))
+
+
+@verdicts("kai")
+def kai_inspect(p, t, k):
+    """Whistles, scratches the back of the neck and grins at the result."""
+    scratch = wave(t, 0.3) * curve(t, [(6.4, 0), (6.6, 1), (7.8, 1), (8.0, 0)], CHECK)
+    raised(p, "right", (0.72, 0.36 + 0.05 * scratch, 0.06), k, palm=-30.0, elbow=(1, 0.1, 0.2), lift=0.1)
+    nudge(p, "chest", (-7 * k, 0, 4 * k))
+    nudge(p, "head", (0, -9 * k, -8 * k))
+
+
+@verdicts("echo")
+def echo_inspect(p, t, k):
+    """Compares left with right, line by line. Match. Match. Match."""
+    steps = curve(t, [(5.8, 0), (5.92, 22), (6.5, 22), (6.62, -22), (7.2, -22), (7.32, 22), (7.8, 22), (7.92, 0)], CHECK)
+    nudge(p, "head", (9 * ticks(t, 6.25, 6.95, 7.6, 8.3, rise=0.08, fall=0.1), steps, 0))
+    raised(p, "right", (0.36, -0.10, 0.70), k, palm=-90.0, elbow=(0.6, -1, -0.3), lift=0.0)
+
+
+@verdicts("index")
+def index_inspect(p, t, k):
+    """Found it! Bounces with a paw in the air."""
+    up = hop(t, 6.2, 6.6, 1.0) + hop(t, 6.8, 7.2, 1.0) + 0.7 * hop(t, 7.4, 7.75, 1.0)
+    raised(p, "right", (0.62, 0.66, 0.36), k, palm=-80.0, elbow=(1, -0.3, 0))
+    nudge(p, "move", (0, 0.11 * up, 0))
+    for side, _ in SIDES:
+        p[f"pitch.{side}"] += 16 * up
+    nudge(p, "chest", (-5 * k, 0, 4 * k))
+
+
+@verdicts("min")
+def min_inspect(p, t, k):
+    """Pushes the glasses up, holds the tablet closer, then further away."""
+    push = ticks(t, 6.7, rise=0.2, fall=0.4)
+    raised(p, "right", (-0.10, 0.34 + 0.08 * push, 0.84), k, palm=-20.0, elbow=(0.9, -0.8, 0), lift=0.08)
+    zoom = curve(t, [(6.9, 0), (7.3, 1), (7.8, 1), (8.4, 0)], CHECK)
+    nudge(p, "hand.left", (0, 0.12 * zoom, -0.10 * zoom))
+    nudge(p, "head", (8 * zoom + 3 * k - 5 * push, 0, 0))
+
+
+@verdicts("orbit")
+def orbit_inspect(p, t, k):
+    """Checks the numbers against the sky."""
+    raised(p, "right", (0.60, 0.50, 0.50), k, palm=-40.0, elbow=(1, -0.4, -0.2))
+    nudge(p, "hand.right", (0.12 * wave(t, 1.6) * k, 0, 0))
+    nudge(p, "chest", (-7 * k, -4 * k, 0))
+    nudge(p, "head", (-9 * k, -12 * k + 5 * wave(t, 1.6) * k, -6 * k))
+
+
+@verdicts("jin")
+def jin_inspect(p, t, k):
+    """Reads it over the rim of the glasses, a slow stroke of the chin."""
+    stroke = wave(t, 0.8) * k
+    raised(p, "right", (-0.40, 0.18 - 0.06 * stroke, 0.76), k, palm=0.0, elbow=ELBOW_IN, lift=0.1)
+    nudge(p, "chest", (-6 * k, 0, 0))
+    nudge(p, "head", (11 * k + 6 * ticks(t, 7.7, 8.15), 0, 6 * k))
+
+
+@verdicts("muse")
+def muse_inspect(p, t, k):
+    """Peeks over both shoulders and hugs the tablet: mine."""
+    glance = curve(t, [(5.9, 0), (6.15, 30), (6.8, 30), (7.1, -30), (7.8, -30), (8.2, 0)], CHECK)
+    raised(p, "right", (-0.24, -0.26, 0.80), k, palm=0.0, elbow=(0.9, -0.5, -0.4), lift=0.0)
+    for side, _ in SIDES:
+        nudge(p, f"shoulder.{side}", (0, 0, -8 * k))
+    nudge(p, "chest", (6 * k, 0.4 * glance, 0))
+    nudge(p, "head", (0, glance, 0.2 * glance))
+
+
+@verdicts("bolt")
+def bolt_inspect(p, t, k):
+    """Taps the tablet with a big finger until it behaves; flexes at the result."""
+    hit = ticks(t, 6.2, 6.5, 6.8, rise=0.1, fall=0.12)
+    flex = curve(t, [(7.0, 0), (7.3, 1), (8.2, 1), (8.7, 0)], CHECK)
+    nudge(p, "hand.right", (0, -0.10 * hit, 0))
+    raised(p, "right", (0.84, 0.10, 0.34), flex, palm=-20.0, elbow=(1, -0.2, -0.3))
+    nudge(p, "chest", (4 * hit - 7 * flex, 0, 5 * flex))
+    nudge(p, "head", (7 * hit + 6 * (k - flex) * (t < 8.0), -8 * flex, 0))
+
+
+@verdicts("patch")
+def patch_inspect(p, t, k):
+    """Something moves on the screen: pat, pat, and a puzzled look."""
+    pat = ticks(t, 6.2, 6.5, 6.8, rise=0.1, fall=0.14)
+    nudge(p, "hand.right", (0.04 * k, 0.12 * k - 0.24 * pat, 0))
+    puzzled = curve(t, [(7.0, 0), (7.3, 1), (8.2, 1), (8.6, 0)], CHECK)
+    nudge(p, "head", (7 * (k - puzzled) * (t < 7.6), 0, 17 * puzzled))
+    nudge(p, "chest", (0, 0, 3 * puzzled))
+
+
+@verdicts("pip")
+def pip_inspect(p, t, k):
+    """Reads with one eye, then with the other, and flaps: approved."""
+    tilt = curve(t, [(5.8, 0), (6.0, 17), (6.7, 17), (6.95, -17), (7.4, -17), (7.6, 0)], CHECK)
+    flap = curve(t, [(7.4, 0), (7.6, 1), (8.4, 1), (8.7, 0)], CHECK)
+    raised(p, "right", (0.92, -0.10, 0.16), flap, palm=-10.0, elbow=(0.2, -0.6, -1), lift=0.0)
+    nudge(p, "hand.right", (0, 0.24 * wave(t, 0.28) * flap, 0))
+    nudge(p, "head", (6 * (k - flap) * (t < 8.0), 0, tilt))
+    nudge(p, "move", (0, 0.03 * max(0.0, wave(t, 0.28)) * flap, 0))

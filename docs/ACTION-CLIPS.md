@@ -10,7 +10,7 @@ The JSON lists looping, walk speed, props, and the optional `enter` and `exit` c
 - `scripts/character_clips/actions.py`: one clip per worker state, shared by all characters.
 - `scripts/character_clips/interactions.py`: reactions to colleagues and things to do in the lounge.
 - `scripts/character_clips/signatures.py`: the ways of single characters, named `<clip>_<character id>` in the code.
-- `scripts/character_clips/quiet.py`: how each character listens and sleeps, named the same way.
+- `scripts/character_clips/quiet.py`: how each character listens, sleeps and checks a result, named the same way.
 - `scripts/character_clips/motion.py`: the bodies, posing and timing helpers.
 - `scripts/character_clips/bodies.json`: joints and part sizes, read from the models.
 
