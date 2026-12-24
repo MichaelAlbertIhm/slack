@@ -3,8 +3,10 @@ import {CELL} from './map.ts';
 import {color as c} from './palette.ts';
 
 /** Uniforms shared by every room shader, so one write per frame drives them all. */
-export type RoomUniforms={uTime:{value:number};uActivity:{value:number[]};/** 1 turns the lights of a room to the alarm colour. */uAlarm:{value:number[]}};
-export const roomUniforms=(rooms:number):RoomUniforms=>({uTime:{value:0},uActivity:{value:new Array<number>(rooms).fill(0)},uAlarm:{value:new Array<number>(rooms).fill(0)}});
+export type RoomUniforms={uTime:{value:number};uActivity:{value:number[]};/** 1 turns the lights of a room to the alarm colour. */uAlarm:{value:number[]};
+  /** The world below: how dark it is, and how close to sunrise or sunset. */
+  uNight:{value:number};uDusk:{value:number}};
+export const roomUniforms=(rooms:number):RoomUniforms=>({uTime:{value:0},uActivity:{value:new Array<number>(rooms).fill(0)},uAlarm:{value:new Array<number>(rooms).fill(0)},uNight:{value:0},uDusk:{value:0}});
 
 const red=new THREE.Color(c.red).toArray().map(v=>v.toFixed(3)).join();
 const activity=(rooms:number)=>`
@@ -148,7 +150,7 @@ void main(){
 export const backdropMaterial=(u:RoomUniforms)=>new THREE.ShaderMaterial({
   uniforms:u,depthTest:false,depthWrite:false,
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}',
-  fragmentShader:`varying vec2 vUv;uniform float uTime;
+  fragmentShader:`varying vec2 vUv;uniform float uTime,uNight,uDusk;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -176,13 +178,20 @@ void main(){
   if(vUv.y<.4){
     float size=mix(2.6,1.25,tall);vec2 w=vec2((vUv.x-.42)*aspect,vUv.y+size-mix(.2,.23,tall));float r=length(w)/size,land=atan(w.x,w.y)*size/1.25;
     float air=smoothstep(1.+.11/size,1.,r)*step(1.,r),drift=uTime*.004;
+    // The sun is over the left horizon at dawn and at dusk.
+    vec3 sky=mix(vec3(.12,.34,.62),vec3(.05,.13,.34),uNight);sky=mix(sky,vec3(.92,.36,.10),uDusk*.9*smoothstep(.75,-.45,w.x));
     if(r<1.){
       vec2 g=vec2((land+drift)*9.,sqrt(1.-r*r)*5.6*size);float ground=noise(g)*.6+noise(g*2.7+3.)*.3+noise(g*6.)*.1;
       vec3 world=mix(vec3(.02,.10,.26),vec3(.05,.24,.25),smoothstep(.48,.6,ground));
       world=mix(world,vec3(.55,.66,.78),smoothstep(.52,.8,noise(g*vec2(1.6,3.4)+vec2(drift*30.,8.)))*.55);
       float rim=smoothstep(1.-.25/size,1.,r);
-      c=mix(c,world*(.25+.75*rim)+vec3(.12,.34,.62)*pow(r,21.*size)*.7,mix(.72,1.,tall));
-    }else c+=vec3(.12,.36,.70)*air*air*mix(.4,.6,tall);
+      world*=mix(vec3(1.),vec3(.12,.16,.3),uNight)*mix(vec3(1.),vec3(1.3,.8,.62),uDusk);
+      // Towns light up on the land, in clusters and along the coast.
+      vec2 town=g*13.;vec2 lamp=.25+.5*vec2(hash(floor(town)),hash(floor(town)+5.));
+      float lit=smoothstep(.3,.05,length(fract(town)-lamp))*step(.42,hash(floor(town)+2.))*smoothstep(.5,.75,noise(g*3.1+20.))*smoothstep(.47,.53,ground);
+      world+=vec3(2.3,1.4,.6)*lit*uNight*(.8+.2*sin(uTime+hash(floor(town))*30.));
+      c=mix(c,world*(.25+.75*rim)+sky*pow(r,21.*size)*.7,mix(.72,1.,tall));
+    }else c+=sky*1.1*air*air*mix(.4,.6,tall);
   }
   gl_FragColor=vec4(c,1.);${output}
 }`
