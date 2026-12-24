@@ -13,6 +13,7 @@ The JSON lists looping, walk speed, props, and the optional `enter` and `exit` c
 - `scripts/character_clips/quiet.py`: how each character listens, sleeps and checks a result, named the same way.
 - `scripts/character_clips/social.py`: how each character greets, applauds, waits, asks for help and hands over a parcel.
 - `scripts/character_clips/breaks.py`: how each character drinks a coffee and celebrates a win at the arcade machine.
+- `scripts/character_clips/chairs.py`: `cheer`, the character's own `success` on the seat of a chair. It starts from `desk`, ends in `idle` on the floor and replaces `desk_out` plus `success`, because a jump on the floor is hidden behind the desk.
 - `scripts/character_clips/motion.py`: the bodies, posing and timing helpers.
 - `scripts/character_clips/bodies.json`: joints and part sizes, read from the models.
 
