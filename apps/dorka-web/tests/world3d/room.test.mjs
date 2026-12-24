@@ -90,6 +90,12 @@ test('a door lights up when someone walks past it and fades again',()=>{
  for(let i=0;i<30;i++)room.update(.05);assert.equal(light(),0);
  room.effects.footstep({x:0,z:0});room.update(.05);assert.equal(light(),0);room.dispose();
 });
+test('a desk glows while its worker works and goes dark afterwards',()=>{
+ const room=createWorkroom({reducedMotion:true}),desks=room.group.getObjectByName('desks'),lit=()=>[...desks.instanceColor.array].filter(v=>v>.2).length;
+ assert.equal(desks.count,seats.filter(s=>s.room!=='lounge').length);
+ room.effects.work(cellToWorld(seats[0].cell));room.update(.05);assert.ok(lit()>0&&lit()<=3);
+ for(let i=0;i<40;i++)room.update(.05);assert.equal(lit(),0);room.dispose();
+});
 test('the cleaning robot keeps to cells no worker can enter',()=>{
  const room=createWorkroom(),robot=room.group.getObjectByName('robot'),walkable=new Set(officeMap.walkable);
  for(let i=0;i<1600;i++){room.update(.1);assert.ok(!walkable.has(worldToCell(robot.position)));}

@@ -1,12 +1,44 @@
 import * as THREE from 'three';
-import {CELL,gridToWorld,officeMap,roomRects,type Ground} from './map.ts';
+import {CELL,cellToWorld,gridToWorld,officeMap,roomRects,seats,type Ground,type RoomId} from './map.ts';
 import {Kit,type Materials} from './kit.ts';
 import {color as c,roomTheme} from './palette.ts';
+import {DESK_EDGE,DESK_TOP} from './furniture.ts';
 
-/** Small things that move on their own: a cleaning robot, passing shuttles, and doors that light up. */
-export type Life={group:THREE.Group;step(at:Ground):void;update(dt:number,time:number):void;dispose():void};
+/** Small things that move on their own: a cleaning robot, passing shuttles, and doors and desks that light up. */
+export type Life={group:THREE.Group;step(at:Ground):void;work(at:Ground):void;update(dt:number,time:number):void;dispose():void};
 
-const DOOR_FADE=1.1;
+const DOOR_FADE=1.1,DESK_FADE=1.6;
+
+/** Tiles that flash and fade. An instance colour is the light level, so a dark tile adds nothing. */
+class Lights{
+  readonly mesh:THREE.InstancedMesh;
+  private readonly spots:{x:number;z:number;tint:THREE.Color}[];
+  private readonly levels:number[];
+  private readonly reach:number;
+  private readonly fade:number;
+  private readonly tint=new THREE.Color();
+  constructor(name:string,tile:THREE.BufferGeometry,spots:{x:number;z:number;glow:number;at:THREE.Matrix4}[],reach:number,fade:number){
+    const shine=new THREE.MeshBasicMaterial({transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,vertexColors:tile.hasAttribute('color')});
+    this.mesh=new THREE.InstancedMesh(tile,shine,spots.length);
+    this.mesh.name=name;this.mesh.renderOrder=2;
+    this.spots=spots.map(({x,z,glow})=>({x,z,tint:new THREE.Color(glow)}));
+    this.levels=spots.map(()=>0);this.reach=reach;this.fade=fade;
+    spots.forEach(({at},i)=>{this.mesh.setMatrixAt(i,at);this.mesh.setColorAt(i,this.tint.setRGB(0,0,0));});
+  }
+  touch(at:Ground){this.spots.forEach((s,i)=>{if(Math.hypot(s.x-at.x,s.z-at.z)<this.reach)this.levels[i]=1;});}
+  update(dt:number){
+    let changed=false;
+    this.levels.forEach((level,i)=>{
+      if(level<=0)return;
+      this.mesh.setColorAt(i,this.tint.copy(this.spots[i].tint).multiplyScalar(level*level*.75));
+      this.levels[i]=Math.max(0,level-dt/this.fade);
+      if(this.levels[i]===0)this.mesh.setColorAt(i,this.tint.setRGB(0,0,0));
+      changed=true;
+    });
+    if(changed)this.mesh.instanceColor!.needsUpdate=true;
+  }
+  dispose(){this.mesh.geometry.dispose();(this.mesh.material as THREE.Material).dispose();this.mesh.dispose();}
+}
 
 export function createLife(materials:Materials):Life{
   const group=new THREE.Group();
@@ -47,23 +79,25 @@ export function createLife(materials:Materials):Life{
   for(const {node,from,to} of flights){node.position.copy(from);node.lookAt(to);node.traverse(n=>{n.castShadow=n.receiveShadow=false;});}
   group.add(robot,...flights.map(f=>f.node));
 
-  // One additive tile per door cell. Its instance colour is the light level.
-  const tile=new THREE.PlaneGeometry(CELL-.05,CELL-.05).rotateX(-Math.PI/2);
-  const shine=new THREE.MeshBasicMaterial({transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
-  const doors=new THREE.InstancedMesh(tile,shine,officeMap.doors.length),levels=officeMap.doors.map(()=>0);
-  const cells=officeMap.doors.map(cell=>{
-    const column=cell%officeMap.columns,row=Math.floor(cell/officeMap.columns);
+  const doors=new Lights('doors',new THREE.PlaneGeometry(CELL-.05,CELL-.05).rotateX(-Math.PI/2),officeMap.doors.map(cell=>{
+    const column=cell%officeMap.columns,row=Math.floor(cell/officeMap.columns),at=gridToWorld(column,row);
     const {id}=roomRects.find(({rect:[l,t,r,b]})=>column>=l&&column<=r&&row>=t&&row<=b)!;
-    return {...gridToWorld(column,row),tint:new THREE.Color(roomTheme[id].glow)};
-  });
-  const tint=new THREE.Color();
-  cells.forEach(({x,z},i)=>{doors.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,.04,z));doors.setColorAt(i,tint.setRGB(0,0,0));});
-  doors.name='doors';doors.renderOrder=2;
-  group.add(doors);
+    return {...at,glow:roomTheme[id].glow,at:new THREE.Matrix4().makeTranslation(at.x,.04,at.z)};
+  }),CELL*1.25,DOOR_FADE);
+  // Laptop light on the desk while someone works there: bright in the middle, gone at the rim.
+  const spot=new THREE.CircleGeometry(1,28).rotateX(-Math.PI/2);
+  spot.setAttribute('color',new THREE.Float32BufferAttribute(Array.from({length:spot.getAttribute('position').count*3},(_,i)=>i<3?.65:0),3));
+  const desks=new Lights('desks',spot,seats.filter(s=>s.room!=='lounge').map(({room,cell,heading})=>{
+    const {x,z}=cellToWorld(cell);
+    return {x,z,glow:roomTheme[room as RoomId].glow,at:new THREE.Matrix4().makeRotationY(heading).setPosition(x,0,z)
+      .multiply(new THREE.Matrix4().makeTranslation(0,DESK_TOP+.05,DESK_EDGE+.42)).scale(new THREE.Vector3(.95,1,.4))};
+  }),.3,DESK_FADE);
+  group.add(doors.mesh,desks.mesh);
 
   const life:Life={
     group,
-    step(at){cells.forEach((cell,i)=>{if(Math.hypot(cell.x-at.x,cell.z-at.z)<CELL*1.25)levels[i]=1;});},
+    step(at){doors.touch(at);},
+    work(at){desks.touch(at);},
     update(dt,time){
       place(time);
       for(const {node,from,to,period,offset} of flights){
@@ -72,17 +106,9 @@ export function createLife(materials:Materials):Life{
         node.position.lerpVectors(from,to,t);
         node.position.y+=Math.sin(time*1.1)*.4;
       }
-      let changed=false;
-      levels.forEach((level,i)=>{
-        if(level<=0)return;
-        doors.setColorAt(i,tint.copy(cells[i].tint).multiplyScalar(level*level*.75));
-        levels[i]=Math.max(0,level-dt/DOOR_FADE);
-        if(levels[i]===0)doors.setColorAt(i,tint.setRGB(0,0,0));
-        changed=true;
-      });
-      if(changed)doors.instanceColor!.needsUpdate=true;
+      doors.update(dt);desks.update(dt);
     },
-    dispose(){tile.dispose();shine.dispose();doors.dispose();}
+    dispose(){doors.dispose();desks.dispose();}
   };
   life.update(0,0);
   return life;
