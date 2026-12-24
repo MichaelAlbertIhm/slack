@@ -1100,16 +1100,16 @@ def kai_chat(p, t):
     """All in: chops the plan into steps and punches the air."""
     chop = beats(t, 1.0, 1.6, 2.2, 2.8, rise=0.2, fall=0.14)
     k = span(t, 0.3, 3.5, 0.35)
-    raised(p, "right", (0.24, 0.30 - 0.46 * chop, 0.84), k, palm=-90.0, elbow=(1, -0.6, -0.2))
+    raised(p, "right", (0.70, 0.30 - 0.50 * chop, 0.70), k, palm=-90.0, elbow=(1, -0.6, -0.2))
     wide = span(t, 3.9, 6.8, 0.35)
     for side, _ in SIDES:
-        raised(p, side, (0.96, 0.02 + 0.10 * wave(t, 0.8), 0.42), wide, **WIDE)
+        raised(p, side, (0.96, 0.12 + 0.14 * wave(t, 0.8), 0.46), wide, **WIDE)
     punch = beats(t, 8.2, 8.9, rise=0.22, fall=0.3)
     fist = span(t, 7.2, 10.2, 0.4)
-    raised(p, "right", (0.50, 0.10 + 0.56 * punch, 0.62 - 0.20 * punch), fist, **WIDE)
+    raised(p, "right", (0.84, 0.04 + 0.52 * punch, 0.58 - 0.14 * punch), fist, **WIDE)
     nudge(p, "chest", (7 * chop - 9 * wide - 5 * punch, 0, 5 * punch))
     nudge(p, "head", (5 * chop - 5 * punch, 0, 0))
-    nudge(p, "move", (0, 0.10 * punch, 0))
+    nudge(p, "move", (0, 0.14 * punch, 0))
 
 
 @chats("echo", lift=2, swing=0.0, chatter=0.0)
