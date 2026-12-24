@@ -85,6 +85,11 @@ enum Motion {
     ArmUpper,
     Drone,
     Robot,
+    Card,
+    Sheet,
+    Hand,
+    Strand,
+    Fireflies(f32),
     /// Number of the flight.
     Shuttle(usize),
 }
@@ -160,6 +165,12 @@ impl Moving {
                 "fabricator-2" => Motion::ArmUpper,
                 "drone_dock-0" => Motion::Drone,
                 "robot" => Motion::Robot,
+                "card" => Motion::Card,
+                "sheet" => Motion::Sheet,
+                "hand" => Motion::Hand,
+                "strand" => Motion::Strand,
+                "fireflies-0" => Motion::Fireflies(0.),
+                "fireflies-1" => Motion::Fireflies(1.),
                 "shuttle" => Motion::Shuttle(flights.next().unwrap_or(0)),
                 // A machine that is new on the web stands still until its motion is added here.
                 _ => Motion::Rest,
@@ -221,10 +232,10 @@ impl Moving {
             }
         }
     }
-    /// Moves everything on. `busy` tells which rooms have people at work.
-    pub(crate) fn update(&mut self, seconds: f32, busy: impl Fn(&str) -> bool, still: bool) {
+    /// Moves everything on. `life` tells how much goes on in a room, 0 to 1.
+    pub(crate) fn update(&mut self, seconds: f32, life: impl Fn(&str) -> f32, still: bool) {
         for (level, room) in self.activity.iter_mut().zip(&self.rooms) {
-            let wanted = if busy(room) { 1. } else { 0. };
+            let wanted = life(room);
             *level += (wanted - *level)
                 * if still {
                     1.
@@ -469,6 +480,23 @@ fn pose(motion: Motion, at: Vec3, t: f32, l: f32) -> Option<Mat4> {
             lift((t * 1.7).sin() * 0.12 + l * 0.35),
             [0., (t * 0.5).sin() * 0.6, (t * 1.1).sin() * 0.05],
         ),
+        // The small parts of `room/details.ts`. The file has them where they are at 0 seconds.
+        Motion::Card => {
+            let step = t % 14.;
+            let way = smoothstep(3., 4.1, step) + smoothstep(8., 9.1, step);
+            turned([at[0] + 0.86 * way, at[1], at[2]], [0.; 3])
+        }
+        Motion::Sheet => {
+            let out = smoothstep(0., 2., t % 5.) * (l * 2.).min(1.);
+            turned([at[0] + 0.34 * out, at[1], at[2]], [0.; 3])
+        }
+        Motion::Hand => turned(at, [0., 0., -t.floor() * PI / 30.]),
+        Motion::Strand => turned(at, [0., t * (0.5 + l), 0.]),
+        Motion::Fireflies(n) => {
+            let bob = (t * 0.9 + n * 2.).sin() - (n * 2.).sin();
+            let turn = if n > 0. { -t } else { t };
+            turned(lift(bob * 0.16), [0., turn * 0.35, 0.])
+        }
         Motion::Robot => {
             let [start, corner, end] = ROBOT_PATH;
             let (first, second) = (corner[0] - start[0], corner[1] - end[1]);

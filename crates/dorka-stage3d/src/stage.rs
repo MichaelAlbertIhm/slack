@@ -22,6 +22,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+const LAG: f32 = 0.08;
 const TURN_RATE: f32 = 11.;
 const TELEPORT: f32 = 1.5;
 /// Metres on the view plane that a character and its shadow may extend from its feet.
@@ -236,13 +237,21 @@ impl Stage {
             let events = self.effects.update(seconds, placements);
             self.moving.react(&events);
         }
-        let busy = |room: &str| {
-            let works = |p: &Placement| {
-                matches!(p.clip, "work" | "desk") && p.speed == 0. && p.room == room
+        let life = |room: &str| {
+            let here = |p: &&Placement| p.speed == 0. && p.room == room;
+            let lively = |p: &Placement| match p.clip {
+                "work" | "desk" => 1.,
+                "talk" | "chat" | "deliver" | "inspect" => 0.6,
+                "offline" | "nap" => 0.,
+                _ => 0.3,
             };
-            placements.iter().any(works)
+            placements
+                .iter()
+                .filter(here)
+                .map(lively)
+                .fold(0., f32::max)
         };
-        self.moving.update(seconds, busy, still);
+        self.moving.update(seconds, life, still);
         // The room is drawn beside the cast. Both only read the depth map.
         let mut moving = std::mem::take(&mut self.moving);
         let world = self.world.clone();
@@ -257,7 +266,7 @@ impl Stage {
         all.extend(tiles);
         let mut motes = self.effects.motes(&self.world);
         for p in &cast {
-            let sign = |a: &mut Actor| a.sign(&world, p, seconds, still);
+            let sign = |a: &mut Actor| a.sign(&world, seconds, still);
             motes.extend(self.actors.get_mut(&p.id).and_then(sign));
         }
         Scene { tiles: all, motes }
@@ -392,9 +401,9 @@ impl Actor {
     }
 
     /// The sign beside the head, for whoever is in view.
-    fn sign(&mut self, world: &World, to: &Placement, seconds: f32, still: bool) -> Option<Mote> {
+    fn sign(&mut self, world: &World, seconds: f32, still: bool) -> Option<Mote> {
         let body = self.body.as_mut().filter(|_| self.placed)?;
-        let top = world.place([to.x, body.top, to.z]);
+        let top = world.place([self.at.0, body.top, self.at.1]);
         let clip = body.animator.current();
         body.emote.update(seconds, clip, top, still)
     }
@@ -463,8 +472,21 @@ impl Actor {
         } else {
             turn * (1. - (-TURN_RATE * seconds).exp())
         };
-        self.at = (to.x, to.z);
+        // A short lag rounds off the corners of the route.
+        let follow = if jump || still {
+            1.
+        } else {
+            1. - (-seconds / LAG).exp()
+        };
+        self.at.0 += (to.x - self.at.0) * follow;
+        self.at.1 += (to.z - self.at.1) * follow;
         self.placed = true;
+        let asked = to;
+        let to = &Placement {
+            x: self.at.0,
+            z: self.at.1,
+            ..to.clone()
+        };
         let base = [to.x, 0., to.z];
         let (x, y) = world.place(base);
         let foot = [x, y, project(base)[2]];
@@ -544,7 +566,7 @@ impl Actor {
             seated: self.body.as_ref().is_some_and(|b| b.animator.seated(clips)),
             near: to.x + to.z,
         };
-        self.drawn = Some((to.clone(), pixels_per_metre, tile.clone()));
+        self.drawn = Some((asked.clone(), pixels_per_metre, tile.clone()));
         Some(tile)
     }
 }

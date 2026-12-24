@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {createWorkroom,officeMap} from '../../src/world3d/room/index.ts';
 import {DESK_EDGE,DESK_TOP} from '../../src/world3d/room/furniture.ts';
+import {details} from '../../src/world3d/room/details.ts';
 import {CELL,cellToWorld,gridToWorld,roomRects,seats,type RoomId} from '../../src/world3d/room/map.ts';
 import {roomTheme} from '../../src/world3d/room/palette.ts';
 
@@ -102,6 +103,8 @@ function shape(mesh:THREE.Mesh){
   }
   return {surface:surface(mesh),vertices,triangles};
 }
+/** The order of `details()`. The app knows the motion of each by its name. */
+const DETAILS=['card','sheet','hand','strand','fireflies-0','fireflies-1'];
 /** Machines, the robot, the shuttles, lights and screens, as JSON. */
 function moving(){
   const parts:object[]=[],numbers=new Map<THREE.Object3D,number>();
@@ -112,7 +115,13 @@ function moving(){
     parts.push({name:node.name.replace(/-\d+-/,'-'),room,parent,at:node.position.toArray().map(v=>round(v)),shapes:shapes.map(mesh=>shape(mesh as THREE.Mesh))});
     for(const child of node.children)if(child instanceof THREE.Group)add(child,room);
   };
-  for(const node of machines.children)add(node,roomAt(officeMap.furniture[Number(node.name.match(/-(\d+)-/)![1])].cell));
+  const small=details();
+  if(small.length!==DETAILS.length)throw new Error('Name every part of details.ts here and give it its motion in moving.rs');
+  let found=0;
+  for(const node of machines.children){
+    if(node.name.startsWith('detail-')){const {room}=small[found];node.name=DETAILS[found++];add(node,room??'');}
+    else add(node,roomAt(officeMap.furniture[Number(node.name.match(/-(\d+)-/)![1])].cell));
+  }
   for(const node of life.children)if(node instanceof THREE.Group)add(node,'');
   const at=(v:THREE.Vector3)=>v.toArray().map(p=>round(p));
   const lights=officeMap.doors.map(cell=>{
