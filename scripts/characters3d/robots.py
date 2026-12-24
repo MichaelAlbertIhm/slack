@@ -22,6 +22,14 @@ def seam(canvas, points, paint, width=.004):
     canvas.stroke(spline(points, 8), [width, width], paint, .0012)
 
 
+def back_seam(c, center, radii, paint, start=80, end=205, power=2.25):
+    """A raised seam over the helmet; angles run from the front over the crown to the nape."""
+    a = np.radians(np.linspace(start, end, 22))
+    d = np.c_[np.zeros(22), np.sin(a), np.cos(a)]
+    d /= np.sum(np.abs(d / radii) ** power, axis=1, keepdims=True) ** (1 / power)
+    c.add(tube(np.asarray(center) + d * 1.002, [.002, .0065, .0065, .002], 6, 22), paint, 'head', CLOTH)
+
+
 def ear_cups(c, y, radius, ring, dome, x=.222, bulge=.030, z=-.005):
     c.add(both(tube([(x - .030, y, z), (x + .016, y, z)], [radius * 1.06, radius * 1.06], 26, 4, dome=.12)), ring, 'head')
     lump = ball((x + .020, y, z), (bulge + .010, radius * .84, radius * .84))
