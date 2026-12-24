@@ -2,7 +2,7 @@
 import numpy as np
 
 import rig
-from forms import Body, ball, blend, both, capsule, circle, grid, join, loop, plate, rotation, tube, unit, wrap
+from forms import Body, ball, blend, both, capsule, circle, grid, join, loop, plate, rotation, spline, tube, unit, wrap
 from model import CLOTH, SKIN
 from paint import bands, color
 
@@ -79,9 +79,12 @@ def trousers(c, paint, low=.060, waist=.335, radii=(.066, .063, .058, .056), gro
               rig.leg, material)
 
 
-def bare_legs(c, paint, low=.03, radii=(.050, .046, .040, .038), material=SKIN):
-    c.add(both(tube([(.060, .262, 0), (.069, .190, 0), (.074, .110, .001), (.076, low, -.002)], radii, 16, 12,
-                    caps=(False, True))), paint, rig.leg, material)
+def bare_legs(c, paint, low=.03, radii=(.050, .046, .040, .038), material=SKIN, high=.262):
+    """high ends the leg just inside shorts, so that no skin shows through when the knee bends."""
+    path = [(.060, .262, 0), (.069, .190, 0), (.074, .110, .001), (.076, low, -.002)]
+    start = np.interp(-high, [-.262, -.190], [0, 1 / 3])
+    at = np.linspace(start, 1, 4)
+    c.add(both(tube(spline(path, at=at), spline(radii, at=at), 16, 12, caps=(high < .262, True), dome=.2 if high < .262 else .55)), paint, rig.leg, material)
 
 
 def shoes(c, paint, sole='#3a2a30', length=.092, width=.058, height=.052, toe=1.0, shaft=0.0, shaft_radius=.055,
