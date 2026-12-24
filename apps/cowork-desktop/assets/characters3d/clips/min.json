@@ -83,6 +83,20 @@
   "nap_out": {
    "loop": false
   },
+  "offline": {
+   "loop": true,
+   "props": [
+    "tablet"
+   ],
+   "enter": "offline_in",
+   "exit": "offline_out"
+  },
+  "offline_in": {
+   "loop": false
+  },
+  "offline_out": {
+   "loop": false
+  },
   "inspect": {
    "loop": true,
    "props": [
