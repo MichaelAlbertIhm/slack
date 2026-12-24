@@ -52,7 +52,7 @@ impl Face {
             "work" | "desk" | "inspect" => (0., 0., 0.12),
             "talk" | "chat" => (0.8, 0., 0.),
             "listen" => (0.45, 0., 0.),
-            "greet" | "deliver" | "success" => (1., 0., 0.),
+            "greet" | "clap" | "deliver" | "success" => (1., 0., 0.),
             "blocked" => (0., 1., 0.),
             "offline" | "nap" => (0., 0., 0.95),
             _ => (0., 0., 0.),

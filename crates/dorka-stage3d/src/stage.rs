@@ -131,6 +131,9 @@ pub struct Placement {
     pub ring: Option<Ring>,
     /// The room that it is in, by id.
     pub room: String,
+    /// The seat, where it is a step away from the place to stand. Sitting down moves the body
+    /// there.
+    pub seat: Option<(f32, f32)>,
     /// A point on the floor to look at.
     pub look: Option<(f32, f32)>,
     /// Shown when the character has no 3D model.
@@ -239,8 +242,8 @@ impl Stage {
         if still {
             self.effects.clear();
         } else {
-            self.mingle.update(seconds, &mut cast);
             let cheering = |id: &str| self.actors.get(id).is_some_and(Actor::cheering);
+            self.mingle.update(seconds, &mut cast, cheering);
             let events = self.effects.update(seconds, placements, cheering);
             self.moving.react(&events);
         }
@@ -489,8 +492,14 @@ impl Actor {
         } else {
             1. - (-seconds / LAG).exp()
         };
-        self.at.0 += (to.x - self.at.0) * follow;
-        self.at.1 += (to.z - self.at.1) * follow;
+        let mut goal = (to.x, to.z);
+        if let Some((x, z)) = to.seat {
+            let sunk = self.body.as_ref().map_or(1., |b| b.animator.sunk(clips));
+            goal.0 += (x - goal.0) * sunk;
+            goal.1 += (z - goal.1) * sunk;
+        }
+        self.at.0 += (goal.0 - self.at.0) * follow;
+        self.at.1 += (goal.1 - self.at.1) * follow;
         self.placed = true;
         let asked = to;
         let to = &Placement {

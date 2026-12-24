@@ -3,8 +3,8 @@
 use super::*;
 use crate::navigation::Cheer;
 use dorka_stage3d::{
-    Framing, Library, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape, Shot, Sign,
-    Sprite, Stage, World,
+    CHIP_TURNS, Framing, Library, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape,
+    Shot, Sign, Sprite, Stage, World, chip as chip_picture,
 };
 use std::{cell::Cell, collections::HashSet, path::Path, rc::Rc};
 
@@ -17,7 +17,10 @@ const ROOMS: ([f32; 2], f32) = ([22.4, 16.], 3.3);
 /// those who stand or sit, from best to fastest.
 const QUALITY: [(f32, usize); 5] = [(1., 1), (1., 2), (0.8, 2), (0.65, 2), (0.5, 2)];
 /// Milliseconds per frame above and below which the quality changes.
-const PACE: (f32, f32) = (42., 16.);
+const PACE: (f32, f32) = (42., 36.);
+/// Seconds below the second pace before a better picture is tried. Every try that fails
+/// doubles them, up to the second number.
+const PATIENCE: (f32, f32) = (3., 60.);
 /// Pixels of the pictures in lists, shown at up to 84 x 96 points.
 const BUST: (usize, usize) = (144, 168);
 /// The same for the moving picture in the character picker.
@@ -91,6 +94,8 @@ struct Loaded {
     signs: HashMap<Sign, Picture>,
     /// Sparks by colour.
     stars: HashMap<u32, Picture>,
+    /// Confetti by colour and turn.
+    chips: HashMap<(u32, usize), Picture>,
     problems: Vec<String>,
 }
 fn load(assets: &Path) -> anyhow::Result<Loaded> {
@@ -131,6 +136,11 @@ fn load(assets: &Path) -> anyhow::Result<Loaded> {
             .into_iter()
             .filter_map(|c| Some((c, Picture::drawn(dorka_stage3d::star(c), 4)?)))
             .collect(),
+        chips: dorka_stage3d::CONFETTI
+            .into_iter()
+            .flat_map(|c| (0..CHIP_TURNS).map(move |turn| (c, turn)))
+            .filter_map(|(c, turn)| Some(((c, turn), Picture::drawn(chip_picture(c, turn), 4)?)))
+            .collect(),
         stage: Arc::new(Mutex::new(Stage::new(world, library.clone()).with(moving))),
         library,
         problems,
@@ -169,6 +179,11 @@ pub struct Workroom3d {
     /// Index into `QUALITY`, and the usual milliseconds per frame at it.
     quality: usize,
     pace: f32,
+    /// Seconds to wait before the next try, and when the quality or the pace last forbade one.
+    patience: f32,
+    slow_at: Option<Instant>,
+    /// When the last better picture was tried.
+    tried: Option<Instant>,
     /// Device pixels per metre on screen.
     density: f32,
     /// Shift of the camera from the middle of the rooms, in metres.
@@ -439,11 +454,15 @@ impl Desktop {
                 continue;
             };
             let state = worker_status::status(&tasks, &id, &text(profile, "role"), self.online);
-            let (x, z) = self.navigation.ground(actor);
+            let ((x, z), seat) = self.navigation.footing(actor);
             let arrived = actor.cell == actor.goal;
             let room = actor.zone.clone();
             let chair = actor.chair;
-            let motion = chair.map_or(state.motion, |_| worker_status::seated(state.motion));
+            let motion = match state.motion {
+                "idle" | "wait" if self.navigation.plays(actor) => "play",
+                motion if self.navigation.plays(actor) => motion,
+                motion => chair.map_or(motion, |_| worker_status::seated(motion)),
+            };
             let heading = self.navigation.heading(actor).filter(|_| self.online);
             let character = text(profile, "character_id");
             // Furniture would cut the ring of someone on a chair. Their label shows it instead.
@@ -494,6 +513,7 @@ impl Desktop {
                 sprite,
                 room,
                 look: None,
+                seat,
             });
         }
         // Speakers look at whoever is nearest.
@@ -722,16 +742,21 @@ impl Desktop {
                 tile.height * camera.scale,
             ));
         }
-        // Sparks and signs are pictures, because every change between boxes and paths costs the
+        // Sparks, confetti and signs are pictures, because every change between boxes and paths costs the
         // graphics card a full pass.
-        let mut motes = vec![];
+        let mut puffs = vec![];
         let mut signs = vec![];
         for mote in &world.motes {
             let picture = match mote.shape {
                 Shape::Star => loaded.stars.get(&mote.color),
                 Shape::Sign(sign) => loaded.signs.get(&sign),
-                Shape::Puff | Shape::Chip(_) => {
-                    motes.push(*mote);
+                Shape::Chip(angle) => {
+                    let turn = angle / std::f32::consts::PI * CHIP_TURNS as f32;
+                    let turn = turn as usize % CHIP_TURNS;
+                    loaded.chips.get(&(mote.color, turn))
+                }
+                Shape::Puff => {
+                    puffs.push(*mote);
                     None
                 }
             };
@@ -741,17 +766,16 @@ impl Desktop {
             let top = camera.top + mote.y * camera.scale - size / 2.;
             let image = picture.at(size * window.scale_factor());
             let image = place(image, left, top, size, size).opacity(mote.alpha);
-            if mote.shape == Shape::Star {
-                stage = stage.child(image);
-            } else {
+            if matches!(mote.shape, Shape::Sign(_)) {
                 signs.push(image);
+            } else {
+                stage = stage.child(image);
             }
         }
-        motes.sort_by_key(|m| m.shape != Shape::Puff);
-        if !motes.is_empty() {
+        if !puffs.is_empty() {
             let dust = canvas(
                 |_, _, _| {},
-                move |b, _, w, _| paint_motes(&motes, camera, b.origin, w),
+                move |b, _, w, _| paint_puffs(&puffs, camera, b.origin, w),
             );
             stage = stage.child(dust.absolute().size_full());
         }
@@ -797,49 +821,26 @@ impl Desktop {
 fn tint(color: u32, alpha: f32) -> Rgba {
     rgba(color << 8 | (alpha.clamp(0., 1.) * 255.) as u32)
 }
-fn polygon(corners: &[Point<Pixels>], color: Rgba, window: &mut Window) {
-    let mut path = PathBuilder::fill();
-    path.move_to(corners[0]);
-    for &corner in &corners[1..] {
-        path.line_to(corner);
-    }
-    path.close();
-    if let Ok(path) = path.build() {
-        window.paint_path(path, color);
-    }
-}
-fn paint_motes(motes: &[Mote], camera: Camera, origin: Point<Pixels>, window: &mut Window) {
-    for mote in motes {
+/// Discs inside each other, for a soft edge.
+fn paint_puffs(puffs: &[Mote], camera: Camera, origin: Point<Pixels>, window: &mut Window) {
+    for puff in puffs {
         let middle = origin
             + point(
-                px(camera.left + mote.x * camera.scale),
-                px(camera.top + mote.y * camera.scale),
+                px(camera.left + puff.x * camera.scale),
+                px(camera.top + puff.y * camera.scale),
             );
-        let radius = mote.size * camera.scale / 2.;
-        let at = |x: f32, y: f32| middle + point(px(x * radius), px(y * radius));
-        match mote.shape {
-            // Discs inside each other, for a soft edge.
-            Shape::Puff => {
-                for (size, share) in [
-                    (1., 0.12),
-                    (0.86, 0.14),
-                    (0.72, 0.16),
-                    (0.58, 0.18),
-                    (0.42, 0.2),
-                ] {
-                    let area = Bounds::from_corners(at(-size, -size), at(size, size));
-                    let disc = fill(area, tint(mote.color, mote.alpha * share));
-                    window.paint_quad(disc.corner_radii(px(size * radius)));
-                }
-            }
-            // Shown as pictures.
-            Shape::Star | Shape::Sign(_) => {}
-            Shape::Chip(angle) => {
-                let (sin, cos) = angle.sin_cos();
-                let corners = [(-0.62, -0.39), (0.62, -0.39), (0.62, 0.39), (-0.62, 0.39)]
-                    .map(|(x, y)| at(x * cos - y * sin, x * sin + y * cos));
-                polygon(&corners, tint(mote.color, mote.alpha), window);
-            }
+        for (size, share) in [
+            (1., 0.12),
+            (0.86, 0.14),
+            (0.72, 0.16),
+            (0.58, 0.18),
+            (0.42, 0.2),
+        ] {
+            let radius = px(size * puff.size * camera.scale / 2.);
+            let corner = point(radius, radius);
+            let area = Bounds::from_corners(middle - corner, middle + corner);
+            let disc = fill(area, tint(puff.color, puff.alpha * share));
+            window.paint_quad(disc.corner_radii(radius));
         }
     }
 }
@@ -895,12 +896,26 @@ impl Workroom3d {
         self.slowest_ms = self.slowest_ms.max(spent);
         // Smooth motion matters more than sharp edges on a slow computer.
         self.pace += (spent - self.pace) * 0.08;
+        self.adapt(Instant::now());
+    }
+    /// Lowers the quality when frames take too long, and tries a better one after a calm while.
+    fn adapt(&mut self, now: Instant) {
+        let since = |t: Option<Instant>| t.map(|t| (now - t).as_secs_f32());
+        let settled = (PACE.0 + PACE.1) / 2.;
         if self.pace > PACE.0 && self.quality + 1 < QUALITY.len() {
+            let failed = since(self.tried).is_some_and(|s| s < PATIENCE.0);
+            let longer = if failed { self.patience * 2. } else { 0. };
+            self.patience = longer.clamp(PATIENCE.0, PATIENCE.1);
             self.quality += 1;
-            self.pace = (PACE.0 + PACE.1) / 2.;
-        } else if self.pace < PACE.1 && self.quality > 0 {
+            self.pace = settled;
+            self.slow_at = Some(now);
+        } else if self.pace > PACE.1 || self.slow_at.is_none() {
+            self.slow_at = Some(now);
+        } else if self.quality > 0 && since(self.slow_at) > Some(self.patience) {
             self.quality -= 1;
-            self.pace = (PACE.0 + PACE.1) / 2.;
+            self.pace = settled;
+            self.slow_at = Some(now);
+            self.tried = Some(now);
         }
     }
     pub fn ready(&self) -> bool {
@@ -911,5 +926,45 @@ impl Workroom3d {
             "workers_3d":self.three_d,"slowest_frame_ms":self.slowest_ms,
             "frame_ms":self.pace,"quality":QUALITY[self.quality].0,
             "problems":self.loaded.as_ref().map(|l|l.problems.clone())})
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Runs frames for some seconds that take `cost` milliseconds at each quality.
+    fn run(world: &mut Workroom3d, clock: &mut Instant, seconds: f32, cost: [f32; 5]) -> usize {
+        let (mut left, mut changes) = (seconds, 0);
+        while left > 0. {
+            let spent = cost[world.quality];
+            let step = spent.max(33.) / 1000.;
+            left -= step;
+            *clock += Duration::from_secs_f32(step);
+            world.pace += (spent - world.pace) * 0.08;
+            let before = world.quality;
+            world.adapt(*clock);
+            changes += (before != world.quality) as usize;
+        }
+        changes
+    }
+    #[::core::prelude::v1::test]
+    fn the_picture_gets_sharp_again_after_a_slow_moment() {
+        let (mut world, mut clock) = (Workroom3d::default(), Instant::now());
+        run(&mut world, &mut clock, 5., [30.; 5]);
+        assert_eq!(world.quality, 0);
+        run(&mut world, &mut clock, 5., [150.; 5]);
+        assert_eq!(world.quality, 4);
+        run(&mut world, &mut clock, 30., [30.; 5]);
+        assert_eq!(world.quality, 0);
+    }
+    #[::core::prelude::v1::test]
+    fn a_slow_computer_does_not_flicker_between_two_pictures() {
+        let (mut world, mut clock) = (Workroom3d::default(), Instant::now());
+        let cost = [90., 60., 45., 30., 20.];
+        run(&mut world, &mut clock, 120., cost);
+        let changes = run(&mut world, &mut clock, 600., cost);
+        assert_eq!(world.quality, 3);
+        assert!(changes <= 20, "{changes}");
     }
 }

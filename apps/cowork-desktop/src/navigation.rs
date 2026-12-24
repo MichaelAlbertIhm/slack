@@ -10,8 +10,14 @@ const CELL: f32 = 1.6;
 const STEP_SECONDS: f32 = 0.48;
 pub const WALK_SPEED: f32 = CELL / STEP_SECONDS;
 
+/// Metres from the middle of a sofa seat to the feet of whoever is about to sit down.
+const SOFA_STEP: f32 = 0.75;
+
 /// Workers per office that still leave room to walk. Extra workers go elsewhere.
 const ROOM_CAPACITY: usize = 6;
+
+/// One in this many prefers the arcade machine to the sofa.
+const PLAY_EVERY: u64 = 3;
 
 /// Rounds after which even a crowd has arrived.
 const LONGEST_WALK: usize = 400;
@@ -57,6 +63,8 @@ impl Actor {
 struct Seat {
     /// The only cell from which a sofa seat is entered, and to which it is left.
     front: Option<usize>,
+    /// Not a chair, but the place in front of the arcade machine.
+    play: bool,
     room: String,
     cell: usize,
     heading: f32,
@@ -99,11 +107,12 @@ impl Navigation {
             room: name(&s["room"]),
             cell: s["cell"].as_u64().unwrap() as usize,
             front: s["front"].as_u64().map(|cell| cell as usize),
-            heading: if s["facing"] == "E" {
-                std::f32::consts::FRAC_PI_2
-            } else {
-                0.
+            heading: match s["facing"].as_str() {
+                Some("E") => std::f32::consts::FRAC_PI_2,
+                Some("N") => std::f32::consts::PI,
+                _ => 0.,
             },
+            play: s["use"] == "play",
         });
         let rooms = map["rooms"].as_array().unwrap().iter();
         let rooms: Vec<_> = rooms
@@ -259,9 +268,17 @@ impl Navigation {
         self.aside.remove(id);
         let others = self.actors.iter().filter(|a| a.id != id);
         let used: HashSet<usize> = others.map(|a| a.goal).collect();
+        let hash = id
+            .bytes()
+            .fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(u64::from(b)));
         if self.sitters.contains(id) {
             let free = |s: &&Seat| s.room == zone && !used.contains(&s.cell);
-            if let Some(cell) = self.seats.iter().find(free).map(|s| s.cell) {
+            // Chairs come first. Now and then someone prefers to play.
+            let mood = (hash % PLAY_EVERY + (self.rounds >> 6) as u64) % PLAY_EVERY;
+            let wanted = |s: &&Seat| free(s) && s.play == (mood == 0);
+            let mut seats = self.seats.iter();
+            let seat = seats.find(wanted).or_else(|| self.seats.iter().find(free));
+            if let Some(cell) = seat.map(|s| s.cell) {
                 self.actors[index].goal = cell;
                 self.actors[index].zone = zone.into();
                 return;
@@ -277,9 +294,6 @@ impl Navigation {
             .filter(|(_, count, _)| *count < ROOM_CAPACITY)
             .collect();
         rooms.sort();
-        let hash = id
-            .bytes()
-            .fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(u64::from(b)));
         let from = self.actors[index].next;
         for (_, _, room) in rooms {
             // Whoever is already in the room takes the nearest place; arrivals spread out by
@@ -524,6 +538,26 @@ impl Navigation {
         let (from, to) = (self.cell_centre(a.cell), self.cell_centre(a.next));
         let f = self.phase.min(1.);
         (from.0 + (to.0 - from.0) * f, from.1 + (to.1 - from.1) * f)
+    }
+
+    /// Where the feet are, and the middle of the sofa seat that the worker is on or next to.
+    /// A sofa is sat on from the front: the walk ends there and does not go through the cushion.
+    pub fn footing(&self, a: &Actor) -> ((f32, f32), Option<(f32, f32)>) {
+        let (x, z) = self.ground(a);
+        let sofa = |s: &&Seat| s.front.is_some() && [a.cell, a.next].contains(&s.cell);
+        let Some(seat) = self.seats.iter().find(sofa) else {
+            return ((x, z), None);
+        };
+        let middle = self.cell_centre(seat.cell);
+        let (ahead_x, ahead_z) = seat.heading.sin_cos();
+        let past = (x - middle.0) * ahead_x + (z - middle.1) * ahead_z;
+        let short = (SOFA_STEP - past).max(0.);
+        ((x + ahead_x * short, z + ahead_z * short), Some(middle))
+    }
+    /// Whether the worker stands at the arcade machine.
+    pub fn plays(&self, a: &Actor) -> bool {
+        let here = |s: &Seat| s.play && s.cell == a.cell;
+        a.chair.is_some() && self.seats.iter().any(here)
     }
 
     /// Turn about the vertical axis of a walking actor; 0 faces the front of the deck.

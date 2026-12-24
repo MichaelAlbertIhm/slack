@@ -139,7 +139,7 @@ function moving(){
     for(let i=0;i<position.count;i+=6){
       const [kind,seed,aspect]=[screen.getX(i),screen.getY(i),screen.getZ(i)];
       // Windows stay as they are in the picture.
-      if(kind>3)continue;
+      if(kind===4)continue;
       const corner=(u:number,v:number)=>{
         for(let n=i;n<i+6;n++)if(uv2d.getX(n)===u&&uv2d.getY(n)===v)return new THREE.Vector3().fromBufferAttribute(position,n).toArray().map(p=>round(p));
         throw new Error('A screen is not a plane');

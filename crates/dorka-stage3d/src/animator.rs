@@ -1,6 +1,6 @@
 //! Plays one requested clip at a time and cross-fades between clips.
 //! A port of `apps/dorka-web/src/world3d/engine/animator.ts`; keep the two in step.
-use crate::clips::{Clip, ClipSet};
+use crate::clips::{self, Clip, ClipSet};
 
 /// Seconds to blend an enter clip into its loop.
 const JOIN: f32 = 0.1;
@@ -63,6 +63,11 @@ impl Animator {
     /// Shows a state that has an exit clip, or that exit clip.
     pub fn seated(&self, clips: &ClipSet) -> bool {
         self.clip(clips).exit.is_some()
+    }
+    /// How far the body is on its seat: 1 while sitting, 0 while standing.
+    pub fn sunk(&self, clips: &ClipSet) -> f32 {
+        let share = |l: &Layer| clips::seated(&l.clip, l.time / clips.get(&l.clip).duration);
+        self.layers.last().map_or(0., share)
     }
     pub fn play(&mut self, clips: &ClipSet, name: &str) {
         if name == self.requested {

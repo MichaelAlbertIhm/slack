@@ -25,6 +25,7 @@ fn worker(clip: &'static str, x: f32, z: f32) -> Placement {
         ring: None,
         sprite: None,
         look: None,
+        seat: None,
         room: String::new(),
     }
 }
@@ -272,7 +273,7 @@ fn people_take_turns_to_talk_and_wave_once_to_a_passer_by() {
     let (mut spoke, mut waved) = (HashSet::new(), 0);
     for _ in 0..200 {
         let mut cast = table.to_vec();
-        mingle.update(0.1, &mut cast);
+        mingle.update(0.1, &mut cast, |_| false);
         let mut clips = [cast[0].clip, cast[1].clip];
         let speaker = clips.iter().position(|c| *c == "chat").unwrap();
         assert_eq!(cast[1 - speaker].look, Some((speaker as f32, 0.)));
@@ -284,6 +285,14 @@ fn people_take_turns_to_talk_and_wave_once_to_a_passer_by() {
     }
     assert_eq!(spoke.len(), 2);
     assert!((15..=20).contains(&waved), "{waved}");
+    // A colleague's success is applauded once, for as long as it takes.
+    let mut claps = 0;
+    for _ in 0..60 {
+        let mut cast = table.to_vec();
+        mingle.update(0.1, &mut cast, |id| id == "a");
+        claps += (cast[2].clip == "clap") as usize;
+    }
+    assert!((22..=26).contains(&claps), "{claps}");
 }
 
 #[test]

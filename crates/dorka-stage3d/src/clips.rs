@@ -46,7 +46,7 @@ pub struct ClipSet {
 }
 
 /// How much of the body rests on a chair, 0 to 1, at a share of a clip's duration.
-fn seated(name: &str, share: f32) -> f32 {
+pub(crate) fn seated(name: &str, share: f32) -> f32 {
     let mut words = name.split('_');
     if !matches!(
         words.next(),

@@ -670,6 +670,35 @@ impl Screen {
                 let sweep = (y.atan2(x) / (2. * PI) - t * 0.25).rem_euclid(1.).powi(6);
                 (ring + sweep * 0.8) * inside
             }
+            5 => {
+                // Rows of invaders step from side to side above a ship that keeps firing.
+                let beat = (t * 3.).floor();
+                let swing = (beat % 8. - 4.).abs() * 0.045 - 0.09;
+                let (x, y) = ((u - swing - 0.14) / 0.72 * 5., (v - 0.42) / 0.46 * 3.);
+                let (column, row) = (x.floor(), y.floor());
+                let side = (((x - column) * 7.).floor() - 3.).abs();
+                let up = ((y - row) * 7.).floor() - 3.;
+                let legs = (beat + column).rem_euclid(2.);
+                let eye = side == 1. && up == 1.;
+                let body = side <= 2. && (-1. ..=2.).contains(&up) && !eye;
+                let body = body || up == -2. && side == 1. + legs;
+                let there = (0. ..=4.).contains(&column) && (0. ..=2.).contains(&row);
+                let alive = there
+                    && hash(
+                        column + (t * 0.35).floor() + seed,
+                        row + (t * 0.35).floor() + seed,
+                    ) >= 0.2;
+                let ship = 0.5 + 0.32 * (t * 1.3).sin();
+                let shot = (t * 0.9).fract();
+                let fired = 0.5 + 0.32 * ((t - shot / 0.9) * 1.3).sin();
+                let near = |x: f32, wide: f32, y: f32, high: f32| {
+                    step((u - x).abs(), wide) * step((v - y).abs(), high)
+                };
+                (if body && alive { 1. } else { 0. })
+                    + near(ship, 0.07, 0.12, 0.03)
+                    + near(ship, 0.02, 0.16, 0.03)
+                    + near(fired, 0.012, 0.2 + shot * 0.7, 0.035)
+            }
             _ => {
                 let line = |v: f32| (v.fract() - 0.5).abs();
                 let grid = step(0.46, line(u * 8. * aspect).max(line(v * 8.))) * 0.22;

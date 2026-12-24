@@ -10,6 +10,8 @@ use std::{collections::HashSet, f32::consts::TAU};
 
 /// Colours of the stars: the first two over desks, the last two for a finished task.
 pub const SPARKS: [u32; 3] = [0x7ff0e6, 0xf4f6f8, 0xffd49a];
+/// Colours of the confetti.
+pub const CONFETTI: [u32; 6] = [0xf2b04a, 0xe06a55, 0x3fb8a8, 0x9bd86a, 0xa493d6, 0xf4f6f8];
 const MOST: usize = 600;
 /// What the room reacts to: points where a foot lands or somebody works, and rooms where a
 /// task was finished.
@@ -208,7 +210,7 @@ impl Effects {
             Spray {
                 count: 46,
                 shape: Shape::Chip(0.),
-                colors: &[0xf2b04a, 0xe06a55, 0x3fb8a8, 0x9bd86a, 0xa493d6, 0xf4f6f8],
+                colors: &CONFETTI,
                 size: (0.22, 0.38),
                 life: (1.1, 1.9),
                 spread: 0.2,

@@ -156,9 +156,26 @@ impl Sign {
         })
     }
 }
+fn channels(color: u32) -> [f32; 3] {
+    [16, 8, 0].map(|shift| (color >> shift & 255) as f32)
+}
+/// Pictures that show half a turn of a chip, after which it looks the same again.
+pub const CHIP_TURNS: usize = 12;
+/// A piece of confetti, in an sRGB colour and at one of `CHIP_TURNS`.
+pub fn chip(color: u32, turn: usize) -> Picture {
+    let (sin, cos) = (turn as f32 * PI / CHIP_TURNS as f32).sin_cos();
+    let middle = CANVAS as f32 / 2.;
+    let (wide, high) = (middle * 0.62, middle * 0.39);
+    paint(|(x, y)| {
+        let (x, y) = (x - middle, y - middle);
+        let at = (x * cos + y * sin, y * cos - x * sin);
+        let shape = [-wide, -high, 2. * wide, 2. * high];
+        vec![(block(at, shape, 0.), channels(color))]
+    })
+}
 /// A spark with four points, in an sRGB colour.
 pub fn star(color: u32) -> Picture {
-    let color = [16, 8, 0].map(|shift| (color >> shift & 255) as f32);
+    let color = channels(color);
     let middle = CANVAS as f32 / 2.;
     paint(|(x, y)| {
         let (x, y) = ((x - middle).abs() / middle, (y - middle).abs() / middle);
