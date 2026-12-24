@@ -19,10 +19,13 @@ function draw(sign:Sign,side:number){
   }else{
     // A speech bubble with its tail towards the head.
     const x=(at:number)=>side>0?at:size-at;
-    g.beginPath();g.roundRect(14,14,size-28,78,30);
-    g.moveTo(x(30),80);g.lineTo(x(18),114);g.lineTo(x(58),88);
-    g.lineWidth=12;g.strokeStyle=outline;g.stroke();
-    g.fillStyle=sign==='alert'?'#ff5a5f':'#ffffff';g.fill();
+    const bubble=new Path2D(),tail=new Path2D();
+    bubble.roundRect(14,14,size-28,78,30);
+    tail.moveTo(x(30),80);tail.lineTo(x(18),114);tail.lineTo(x(58),88);
+    g.lineWidth=12;g.strokeStyle=outline;g.fillStyle=sign==='alert'?'#ff5a5f':'#ffffff';
+    // Separate fills: as one shape the two would cancel out where they overlap.
+    for(const part of [bubble,tail])g.stroke(part);
+    for(const part of [bubble,tail])g.fill(part);
     if(sign==='alert'){
       g.beginPath();g.moveTo(64,32);g.lineTo(64,56);g.moveTo(64,74);g.lineTo(64,74.1);
       g.lineWidth=12;g.strokeStyle='#ffffff';g.stroke();
