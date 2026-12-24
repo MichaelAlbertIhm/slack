@@ -173,6 +173,8 @@ export class Stage {
     this.room.dispose();
     this.timer.dispose();
     this.renderer.dispose();
+    // Browsers allow few contexts and free them late. A canvas is not used twice.
+    this.renderer.forceContextLoss();
   }
 
   private async dress(actor:Actor){

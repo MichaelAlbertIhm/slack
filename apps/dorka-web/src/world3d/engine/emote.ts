@@ -2,7 +2,7 @@ import {CanvasTexture,Object3D,Sprite,SpriteMaterial,SRGBColorSpace,Vector3} fro
 
 type Sign='alert'|'sleep'|'talk1'|'talk2'|'talk3';
 /** Which clips get a sign next to the head. Faces are small on a phone; these still read. */
-const SIGNS:Record<string,readonly Sign[]>={blocked:['alert'],nap:['sleep'],offline:['sleep'],talk:['talk1','talk2','talk3'],chat:['talk1','talk2','talk3']};
+const SIGNS:Record<string,readonly Sign[]>={blocked:['alert'],nap:['sleep'],offline:['sleep'],talk:['talk1','talk2','talk3'],chat:['talk1','talk2','talk3'],gossip:['talk1','talk2','talk3']};
 const SIZE=0.8,RIGHT=new Vector3(1,0,-1).normalize(),UP=new Vector3(0,1,0);
 const materials=new Map<Sign,SpriteMaterial>();
 

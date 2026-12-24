@@ -5,11 +5,10 @@ import type {ActorSpec,Placement,Portrait} from './engine/index.ts';
 import type {ClipManifest} from './engine/contract.ts';
 import {cellToWorld,createWorkroom,Navigation,officeMap,seats,STEP_SECONDS} from './room/index.ts';
 import type {NavActor,NavRequest} from './room/index.ts';
+import {Social} from './social.ts';
 import type {Zone} from './engine/status.ts';
 
 export type CastMember=ActorSpec&{zone:Zone};
-/** Seconds one person speaks at a table, and how near and how often a wave is given. */
-const TURN=[11,14],WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4},COFFEE={every:47,seconds:12};
 /** Metres from the middle of a sofa seat to the feet of who is about to sit down. */
 const SOFA_STEP=0.75;
 /** How far a room lights up for what goes on in it. */
@@ -67,8 +66,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   let cast=new Map<string,CastMember>(),dust=0,sparkle=0,room='';
   /** Where each worker was last sent, and those who must stand up first. */
   const sent=new Map<string,NavRequest>(),held=new Set<string>();
-  const cheered=new Set<string>(),speakers=new Map<string,{id:string;until:number}>(),waves=new Map<string,{to:string;at:number;act:'greet'|'clap'}>();
-  let clock=0;
+  const cheered=new Set<string>(),social=new Social();
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   /** At the goal, with the last step done. */
   const rests=(a:NavActor)=>a.cell===a.goal&&navigation.pose(a).state!=='walking';
@@ -83,42 +81,18 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       if(short>0){x+=ahead.x*short;z+=ahead.z*short;}
       seat=middle;
     }
-    // Workers turn to the viewer when they stop.
+    const aside=still?undefined:social.aside(a.id);
     // The arcade machine is played standing.
-    if(a.seated&&a.use==='play')return {x,z,heading,speed:0,aside:['idle','wait'].includes(cast.get(a.id)?.clip??'')?'play':undefined};
-    if(a.seated)return {x,z,heading,speed:0,at:'seated',seat,
-      aside:!still&&cast.get(a.id)?.clip==='talk'&&(speakers.get(a.zone)?.id??a.id)!==a.id?'listen':undefined};
-    return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?Math.max(0.2,speed):0,at:rests(a)?undefined:'waiting',
-      aside:!still&&rests(a)?waving(a.id)?.act??(thirsty(a.id)?'drink':undefined):undefined};
+    if(a.seated)return {x,z,heading,speed:0,aside,...a.use==='play'?{}:{at:'seated',seat}};
+    // Workers turn to the viewer when they stop.
+    return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?Math.max(0.2,speed):0,aside,at:rests(a)?undefined:'waiting'};
   };
-  const waving=(id:string)=>{const wave=waves.get(id);return wave&&clock-wave.at<(wave.act==='clap'?CLAP:WAVE).seconds?wave:undefined;};
-  /** Now and then an idle worker has a cup of coffee, each at a different time. */
-  const thirsty=(id:string)=>{
-    const phase=[...id].reduce((sum,c)=>sum*31+c.charCodeAt(0),7)%COFFEE.every;
-    return ['idle','wait'].includes(cast.get(id)?.clip??'')&&(clock+phase)%COFFEE.every<COFFEE.seconds;
-  };
-  /** People at one table take turns to talk, and those with nothing to do wave to who walks by. */
   const mingle=(seconds:number)=>{
-    clock+=seconds;
-    for(const {id:zone} of officeMap.rooms){
-      const table=navigation.actors.filter(a=>a.zone===zone&&a.seated&&cast.get(a.id)?.clip==='talk'),now=speakers.get(zone);
-      if(!table.length){speakers.delete(zone);continue;}
-      const at=table.findIndex(a=>a.id===now?.id);
-      if(at<0||clock>now!.until)
-        speakers.set(zone,{id:table[(at+1)%table.length].id,until:clock+TURN[0]+Math.random()*(TURN[1]-TURN[0])});
-    }
-    const walkers=navigation.actors.filter(a=>navigation.pose(a).state==='walking'),shown=stage.playing();
-    const heroes=navigation.actors.filter(a=>shown[a.id]==='success');
-    if(walkers.length||heroes.length)for(const a of navigation.actors){
-      const clip=cast.get(a.id)?.clip,wave=waves.get(a.id);
-      if(a.seated||!rests(a)||clip!=='idle'&&clip!=='wait'&&clip!=='inspect')continue;
-      const here=navigation.pose(a),within=(reach:number)=>(b:NavActor)=>{const there=navigation.pose(b);return b!==a&&Math.hypot(there.x-here.x,there.z-here.z)<reach;};
-      const hero=heroes.find(within(CLAP.reach));
-      if(hero&&wave?.to!==hero.id&&!waving(a.id)){waves.set(a.id,{to:hero.id,at:clock,act:'clap'});continue;}
-      if(clip==='inspect'||wave&&clock-wave.at<WAVE.rest)continue;
-      const near=walkers.find(within(WAVE.reach));
-      if(near)waves.set(a.id,{to:near.id,at:clock,act:'greet'});
-    }
+    const shown=stage.playing();
+    social.update(seconds,navigation.actors.map(a=>{
+      const {x,z,state}=navigation.pose(a);
+      return {id:a.id,zone:a.zone,x,z,clip:cast.get(a.id)?.clip??'',shown:shown[a.id]??'',seated:a.seated,use:a.use,walking:state==='walking',resting:rests(a)};
+    }));
   };
   /** Work is done at desks, meetings are held at the table, and breaks are spent on the sofa. */
   const sits=(clip:string,zone:string)=>clip==='work'||clip==='talk'&&zone==='meeting'||['idle','wait','offline'].includes(clip)&&zone==='lounge';
@@ -132,23 +106,6 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       sent.set(id,wanted);
       return wanted;
     }));
-  };
-  /** People who talk look at the person next to them, and listeners at who talks. */
-  const listener=(id:string)=>{
-    const clip=cast.get(id)?.clip,self=actor(id);
-    if(!self)return null;
-    const speaker=self.seated&&clip==='talk'?speakers.get(self.zone)?.id:undefined;
-    const other=waving(id)?.to??(speaker!==id?speaker:undefined),seen=other?actor(other):undefined;
-    if(seen)return place(seen);
-    if(clip!=='talk'&&clip!=='deliver')return null;
-    const at=place(self);
-    let best:Placement|null=null,nearest=7;
-    for(const other of navigation.actors){
-      if(other===self)continue;
-      const there=place(other),distance=Math.hypot(there.x-at.x,there.z-at.z);
-      if(distance<nearest){nearest=distance;best=there;}
-    }
-    return best;
   };
   /** Reduced motion shows workers at their destination without the walk. */
   const settle=()=>{for(let i=0;i<400&&navigation.actors.some(a=>!rests(a));i++)navigation.tick(STEP_SECONDS/2);};
@@ -178,7 +135,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
         if(!still){navigation.tick(seconds);mingle(seconds);}
         decorate(seconds);
       },
-      gaze:listener,
+      gaze:id=>{const other=actor(social.partner(id)??'');return other?place(other):null;},
       locate:id=>place(actor(id)!)});
   }catch(error){workroom.dispose();throw error;}
   controls(canvas,rig,input.signal);
@@ -187,7 +144,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       const opening=roomId!==room;
       if(opening){sent.clear();room=roomId;}
       const next=new Map(members.map(member=>[member.id,member]));
-      for(const id of cast.keys())if(!next.has(id)){effects.clearRing(id);sent.delete(id);waves.delete(id);}
+      for(const id of cast.keys())if(!next.has(id)){effects.clearRing(id);sent.delete(id);}
       cast=next;
       // Clips first: whoever has to stand up does so before the walk.
       stage.sync(members.filter(member=>actor(member.id)));
