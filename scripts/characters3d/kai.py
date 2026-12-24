@@ -24,7 +24,7 @@ def hair(c):
                   s.lock(side * 64, -30, .058, .032, lift=.012, puff=.022, flick=.075, swirl=side * -.10),
                   s.lock(side * 90, -34, .056, .032, lift=.014, puff=.026, flick=.110, swirl=side * .12)]
     # The fringe sweeps to one side.
-    for a, e, width, k in ((-54, -22, .062, -.10), (-36, -4, .056, -.24), (-19, -17, .062, -.28), (2, 2, .054, -.22), (17, -9, .060, -.24), (33, 1, .050, .14), (49, -18, .062, .22)):
+    for a, e, width, k in ((-56, -20, .058, -.08), (-38, 4, .050, -.20), (-23, -8, .054, -.24), (-5, 10, .050, -.20), (12, 0, .052, -.22), (32, 10, .048, .16), (50, -14, .058, .22)):
         locks.append(s.lock(a, e, width, .030, lift=.014, puff=.032, flick=.022, swirl=k))
     # Thin strands break up the smooth crown.
     for a, e, k in ((-40, 34, -.20), (-6, 38, -.24), (26, 36, .20)):

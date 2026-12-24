@@ -2,7 +2,7 @@
 import numpy as np
 
 from faces import oval
-from forms import ball, grid, loop, rotation, strand, wrap
+from forms import ball, grid, join, loop, rotation, strand, tube, wrap
 from model import CLOTH
 
 
@@ -14,6 +14,14 @@ def hood(c, paint, lining, center=(0, .790, -.014), radii=(.272, .276, .290), op
     c.add(form, paint, 'head', CLOTH)
     edge = form.v.reshape(24, 44, 3)[-1]
     c.add(loop(edge, .017, 10), paint, 'head', CLOTH)
+    # A stitched seam over the crown and two folds at the nape give the back some shape.
+    seams = []
+    for start, end, side, pull in ((58, 200, 0, 0), (128, 214, .30, .10), (128, 214, -.30, -.10)):
+        a = np.radians(np.linspace(start, end, 20))
+        d = np.c_[side + pull * np.sin((a - a[0]) / (a[-1] - a[0]) * np.pi / 2), np.sin(a), np.cos(a)]
+        d /= np.linalg.norm(d / radii, axis=1, keepdims=True)
+        seams.append(tube(center + d * 1.004, [.002, .0075, .0075, .002], 6, 20))
+    c.add(join(*seams), lining, 'head', CLOTH)
     # The lining runs straight back from the edge until it meets the face.
     inner = edge * [1, 1, 1] - [0, 0, .11]
     c.add(grid(np.stack([edge, (edge + inner) / 2, inner])), lining, 'head', CLOTH)
