@@ -19,6 +19,8 @@ FUR_BODY = 'fur_body'
 SMALL = .08
 # How much a joint's hold on the skin counts when triangles are dropped.
 BEND = .4
+# Allowed error in metres of the coarse triangle lists.
+COARSE, COARSE_FACE, COARSE_FLAT = .012, .008, .003
 
 # The Python package leaves this call undeclared, so sizes and the float would be passed wrongly.
 _size, _pointer = ctypes.c_size_t, ctypes.c_void_p
@@ -106,34 +108,42 @@ class Character:
         meshes += props.all_props(CLOTH, self.build.scale('leftHand'))
         for mesh in meshes:
             slim(mesh)
-        glb.write(path, self.name, joints, meshes)
-        return sum(len(m['faces']) for m in meshes)
+        glb.write(path, self.name, joints, meshes, {'proportions': self.build.numbers})
+        return sum(len(m['faces']) for m in meshes), sum(len(m['coarse']) for m in meshes)
+
+
+def simplify(mesh, error, fixed=None, prune=False, care=1.0):
+    """Return the triangles that keep the surface within error metres, light, colour and bending included.
+    A lower care lets shading drift further than shape."""
+    looks, value = [mesh['normal'], mesh['color']], [.4 * care] * 3 + [.8 * care] * 3
+    for joint in np.unique(mesh.get('joints', [])):
+        hold = np.sum((mesh['joints'] == joint) * mesh['weights'] / 255, 1, keepdims=True)
+        if hold.any() and len(looks) < 28:      # the simplifier takes 32 numbers per point
+            looks.append(hold)
+            value.append(BEND * care)
+    faces, out = mesh['faces'].astype(np.uint32).ravel(), np.zeros(mesh['faces'].size, np.uint32)
+    count = simplifier.simplify_with_attributes(
+        out, faces, np.ascontiguousarray(mesh['position'], np.float32), np.ascontiguousarray(np.hstack(looks), np.float32),
+        np.array(value, np.float32), target_index_count=0, target_error=error, vertex_lock=fixed,
+        options=4 + 8 * prune)      # 4: the error is in metres, 8: specks may vanish
+    return out[:count].reshape(-1, 3)
 
 
 def slim(mesh):
     """Drop the triangles that nobody would miss: the shape moves by at most 2 mm, hair by 3.
     Drawn features, faces and stacked markings stay whole, or they would poke through each other."""
     name = mesh['material']
-    if not name.startswith(('flat_', 'face_')) and not name.endswith('_noline'):
-        faces, out = mesh['faces'].astype(np.uint32).ravel(), np.zeros(mesh['faces'].size, np.uint32)
-        # What must stay smooth besides the shape: light, colour and the hold of each joint.
-        looks, value = [mesh['normal'], mesh['color']], [.4] * 3 + [.8] * 3
-        for joint in np.unique(mesh.get('joints', [])):
-            hold = np.sum((mesh['joints'] == joint) * mesh['weights'] / 255, 1, keepdims=True)
-            if hold.any() and len(looks) < 28:      # the simplifier takes 32 numbers per point
-                looks.append(hold)
-                value.append(BEND)
-        looks = np.ascontiguousarray(np.hstack(looks), np.float32)
-        count = simplifier.simplify_with_attributes(
-            out, faces, np.ascontiguousarray(mesh['position'], np.float32), looks, np.array(value, np.float32),
-            target_index_count=0, target_error=.003 if name.startswith('hair_') else .002, options=4, vertex_lock=mesh.get('fixed'))     # 4: the error is in metres
-        mesh['faces'] = out[:count].reshape(-1, 3)
+    flat, face = name.startswith('flat_') or name.endswith('_noline'), name.startswith('face_')
+    if not flat and not face:
+        mesh['faces'] = simplify(mesh, .003 if name.startswith('hair_') else .002, mesh.get('fixed'))
     used, faces = np.unique(mesh['faces'], return_inverse=True)
     mesh['faces'] = faces.reshape(-1, 3)
-    for key in ('position', 'normal', 'color', 'joints', 'weights', 'fixed'):
+    for key in ('position', 'normal', 'color', 'joints', 'weights'):
         if key in mesh:
             mesh[key] = mesh[key][used]
     mesh['morphs'] = {k: d[used] for k, d in mesh.get('morphs', {}).items()}
+    # A second list over the same points, for figures that are small on screen and for shadows.
+    mesh['coarse'] = simplify(mesh, COARSE_FLAT if flat else COARSE_FACE if face else COARSE, prune=not flat, care=1.0 if flat else .4)
 
 
 class FaceCanvas:

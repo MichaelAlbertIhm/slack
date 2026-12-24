@@ -15,18 +15,18 @@ NAVY, NAVY_LIGHT, WHITE, ORANGE, YELLOW, YELLOW_DEEP, RED = '#474a6b', '#5a5e84'
 def build():
     c = Character('pip', [('spring_tuft', 'head', (0, 1.005, -.02))])
     c.build = rig.Build(head=1.10, width=1.22, depth=1.20, torso=.92, sleeve=1.12, arm=.86, hand=1.05, leg=.56, thigh=1.12, foot=1.12)
-    canvas = animals.head(c, NAVY, (.240, .232, .218), (.214, .120, .182), cheek=((.150, .690, .070), (.085, .075, .090), .06))
+    canvas = animals.head(c, NAVY, (.248, .224, .218), (.222, .116, .182), cheek=((.165, .685, .065), (.092, .076, .090), .06))
     # One white face made of two brow lobes and a wide chin.
     a = np.linspace(0, 2 * np.pi, 61)[:-1]
     for side in (1, -1):
-        animals.patch(c, canvas, faces.oval((side * .088, .752), (.080, .098), 34), WHITE, .0040)
-    animals.patch(c, canvas, faces.oval((0, .672), (.176, .078), 44, 2.3), WHITE, .0036)
-    faces.dot_eyes(canvas, (.086, .752), (.023, .038))
-    faces.cheeks(canvas, '#ffb9a2', (.140, .690), (.022, .013))
+        animals.patch(c, canvas, faces.oval((side * .098, .762), (.094, .112), 34), WHITE, .0040)
+    animals.patch(c, canvas, faces.oval((0, .670), (.206, .090), 44, 2.3), WHITE, .0036)
+    faces.dot_eyes(canvas, (.092, .756), (.026, .043))
+    faces.cheeks(canvas, '#ffb9a2', (.158, .690), (.024, .014))
     z = float(canvas.depth(np.array([[0., .712]]))[0])
     beak = blend(ball((0, .714, z + .004), (.044, .021, .036)), (ball((0, .708, z + .026), (.020, .015, .028)), .014))
     c.add(wrap(beak, (0, .713, z + .006), 22, 14, .1), ORANGE, 'head', FUR_BODY)
-    faces.animal_mouth(canvas, .698, .036, stem=0, line='#c56a22', always_open=.55)
+    faces.animal_mouth(canvas, .698, .036, stem=0, line='#c56a22', always_open=.95)
     tufts = [curl([(x, 1.000, -.02), (x * 1.3 + .006, 1.050, -.018), (tx, ty, -.012)], [.026, .024, 0], [.016, .014, 0], (0, .95, 0), 9)
              for x, tx, ty in ((0, .034, 1.108), (.026, .092, 1.070), (-.022, -.048, 1.075))]
     c.add(join(*tufts), NAVY, 'spring_tuft', FUR_BODY)

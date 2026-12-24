@@ -30,7 +30,7 @@ class _Buffer:
         return len(self.accessors) - 1
 
 
-def write(path, name, joints, meshes):
+def write(path, name, joints, meshes, extras=None):
     """meshes: dicts with name, position, normal, color (linear RGB), faces,
     material and optionally morphs {name: position delta}. Skinned meshes carry
     joints and weights; a mesh with a bone instead hangs from that joint, placed by
@@ -49,7 +49,7 @@ def write(path, name, joints, meshes):
     for i, joint in enumerate(joints):
         inverse[i, 3, :3] = -at[joint[0]]
     gltf = {
-        'asset': {'version': '2.0', 'generator': 'dorka characters3d'},
+        'asset': {'version': '2.0', 'generator': 'dorka characters3d', 'extras': extras or {}},
         'scene': 0, 'scenes': [{'name': name, 'nodes': [0]}], 'nodes': nodes,
         'skins': [{'joints': list(range(len(joints))), 'skeleton': 0,
                    'inverseBindMatrices': buffer.put(inverse.reshape(-1, 16), 'f')}],
@@ -73,6 +73,8 @@ def write(path, name, joints, meshes):
         kind = 'H' if len(mesh['position']) < 65535 else 'I'
         primitive = {'attributes': attributes, 'material': material,
                      'indices': buffer.put(mesh['faces'].ravel(), kind, 34963)}
+        if 'coarse' in mesh:
+            primitive['extras'] = {'coarse': buffer.put(mesh['coarse'].ravel(), kind, 34963)}
         entry = {'name': mesh['name'], 'primitives': [primitive]}
         if mesh.get('morphs'):
             primitive['targets'] = [{'POSITION': buffer.put(d, 'f', 34962, bounds=True)}

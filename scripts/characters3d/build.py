@@ -16,5 +16,5 @@ if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[1:] or CHARACTERS:
         path = OUT / f'{name}.glb'
-        triangles = importlib.import_module(DESIGNS.get(name, name)).build().write(path)
-        print(f'{path.name}: {triangles} triangles, {path.stat().st_size // 1024} KB')
+        triangles, coarse = importlib.import_module(DESIGNS.get(name, name)).build().write(path)
+        print(f'{path.name}: {triangles} triangles, {coarse} coarse, {path.stat().st_size // 1024} KB')

@@ -123,6 +123,22 @@ def shoes(c, paint, sole='#3a2a30', length=.092, width=.058, height=.052, toe=1.
               mixdown(paint, .72), rig.leg)
 
 
+def pumps(c, paint, skin, sole='#3a2a30'):
+    """Low-cut shoes with a pointed toe and a small heel; the instep stays bare."""
+    x = .078
+    bare = blend(capsule((x, .075, -.006), (x, .022, -.004), .037, .036), (capsule((x, .020, .000), (x + .002, -.002, .066), .036, .026), .030))
+    shape = blend(capsule((x, .014, -.010), (x + .002, .000, .058), .040, .036), (capsule((x + .002, .000, .058), (x + .003, -.010, .112), .034, .012), .030))
+
+    def low(p):
+        # The opening dips towards the toe and the sole arches up to the heel.
+        top = .030 - .30 * np.clip(p[..., 2] + .010, 0, .075)
+        under = -.024 + .20 * np.clip(.030 - p[..., 2], 0, .08)
+        return np.maximum(np.maximum(shape(p), p[..., 1] - top), under - p[..., 1])
+    c.add(both(wrap(bare, (x, .020, .010), 18, 14, .15)), skin, rig.foot, SKIN)
+    c.add(both(wrap(low, (x, -.004, .022), 28, 18, .12)), paint, rig.foot)
+    c.add(both(tube([(x, .006, -.036), (x, -.012, -.040), (x, -.029, -.040)], [.020, .014, .012], 14, 5)), sole, rig.foot)
+
+
 def ring(c, body, y, paint, height=.012, grow=.010, weights=rig.garment, tube_=False):
     """A belt, hem or waistband around the trunk."""
     return c.add(body.solid(y - height, y + height, 36, 4, (), grow, .004), paint, weights)

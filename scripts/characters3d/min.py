@@ -4,7 +4,7 @@ import numpy as np
 import faces
 import rig
 import wardrobe as w
-from forms import ball, wrap
+from forms import strand
 from hair import Scalp, add_hair
 from model import Character
 from paint import color, mix
@@ -14,35 +14,36 @@ TEAL, TEAL_DEEP, CREAM, GOLD, CHAR = '#3f8089', '#2f646d', '#fff0dc', '#f2b23c',
 
 
 def hair(c):
-    """Round curls packed over the scalp, larger towards the top."""
-    s = Scalp(center=(0, .825, -.022), radii=(.226, .226, .216))
-    curls = []
-    rng = np.random.default_rng(7)
-    rows = [(84, 1, 0, .100), (58, 5, 20, .100), (32, 9, 0, .088), (8, 9, 26, .082), (-12, 11, 0, .074), (-30, 10, 18, .066)]
-    for elevation, count, turn, size in rows:
+    """Loose curls: every lock turns most of a circle before it runs out."""
+    s = Scalp(center=(0, .820, -.016), radii=(.234, .232, .226))
+    locks = [s.cap(front=30, side=2, back=-40, grow=.014)]
+
+    def ringlet(azimuth, elevation, size, turn, start, lift=.018, sweep=235):
+        """A fat curl lying on the scalp. turn is its direction, start its first angle."""
+        d = s.direction(azimuth, elevation)
+        across = np.cross([0, 1, 0], d) / np.linalg.norm(np.cross([0, 1, 0], d))
+        upward = np.cross(d, across)
+        k = np.linspace(0, 1, 8)
+        angle = np.radians(start + turn * sweep * k)
+        reach = size * (.78 + .45 * k)[:, None]
+        flat = d + (np.cos(angle)[:, None] * across + np.sin(angle)[:, None] * upward) * reach / .235
+        path = s.surface(flat, lift + .030 * np.sin(np.pi * k) + .020 * k)
+        return strand(path, size * np.array([.25, .72, .88, .90, .84, .70, .44, 0]), size * np.array([.20, .55, .68, .70, .64, .50, .30, 0]),
+                      s.center, 11, soften=(s.center, .25))
+    rows = [(76, 3, 40, .076, .030), (52, 8, 10, .072, .028), (28, 11, 24, .068, .022), (4, 13, 0, .066, .014), (-20, 13, 18, .060, .006)]
+    for r, (elevation, count, turn, size, lift) in enumerate(rows):
         for i in range(count):
-            azimuth = turn + i * 360 / count + rng.uniform(-5, 5)
+            azimuth = turn + i * 360 / count
             front = np.cos(np.radians(azimuth))
-            if (elevation < 0 and front > -.15) or (elevation < 20 and front > .55):
+            if (elevation < -10 and front > -.10) or (elevation < 10 and front > .15) or (elevation < 40 and front > .62):
                 continue
-            d = s.direction(azimuth, elevation + rng.uniform(-3, 3))
-            at = s.surface(d[None], np.array([.012]))[0]
-            r = size * rng.uniform(.92, 1.08)
-            curls.append((at, np.array([r, r * .88, r])))
-    # Loose curls over the forehead.
-    for x, y, r in ((-.150, .885, .060), (-.085, .918, .062), (-.012, .905, .058), (.060, .930, .060), (.128, .905, .058), (.185, .850, .050)):
-        z = .235 - 1.9 * x * x - .35 * max(y - .88, 0)
-        curls.append((np.array([x, y, z - .030]), np.array([r, r * .82, r * .72])))
-    shapes = [ball(at, radii) for at, radii in curls]
-    skull = ball(s.center, s.radii)
-    forms = [s.cap(front=36, side=6, back=-26)]
-    for i, (at, radii) in enumerate(curls):
-        form = wrap(shapes[i], at, 15, 10, .2)
-        # Leave out what is buried in the head or in the neighbouring curls.
-        others = np.min([skull(form.v)] + [shape(form.v) for k, shape in enumerate(shapes) if k != i], axis=0)
-        form.keep(~np.all(others[form.f] < -.010, axis=1))
-        forms.append(form)
-    add_hair(c, forms, lambda f: mix(HAIR, HAIR_DEEP, np.clip((.86 - f.v[:, 1]) / .20, 0, .8)))
+            side = 1 if (i + r) % 2 else -1
+            locks.append(ringlet(azimuth, elevation + 4 * (i % 2), size * (1 + .10 * ((i * 7 + r) % 3 - 1)), side, 90 + side * (20 + 35 * (i % 3)), lift))
+    # The fringe falls over her right brow and leaves the other side of the forehead free.
+    for azimuth, elevation, size, turn, start in ((-66, 0, .056, -1, 120), (-50, 8, .060, 1, 60), (-32, 10, .060, -1, 130), (-14, 17, .060, 1, 60), (4, 25, .058, -1, 120), (22, 32, .056, 1, 70),
+                                                  (40, 28, .056, -1, 110), (56, 16, .056, 1, 60), (70, 2, .054, -1, 110)):
+        locks.append(ringlet(azimuth, elevation, size, turn, start, .022))
+    add_hair(c, locks, lambda f: mix(HAIR, HAIR_DEEP, np.clip((f.s - .45) / .55, 0, 1) * .85))
 
 
 def build():
@@ -50,8 +51,8 @@ def build():
     c.build = rig.Build(head=1.02, width=1.14, depth=1.10, torso=.94, sleeve=1.12, arm=.94, hand=1.12, leg=.78, thigh=1.12, foot=1.0)
     canvas = faces.human_head(c, SKINTONE, blush='#d9694e', ears=True)
     faces.human_eyes(canvas, ('#1c0f0e', '#3d211a', '#8a5030'), '#1f1210', half=(.036, .046), lash_weight=.75, flick=.1)
-    faces.brows(canvas, '#3a231f', thickness=.017, center=(.094, .800))
-    faces.human_mouth(canvas, line='#6e2a24', width=.024)
+    faces.brows(canvas, '#3a231f', thickness=.022, center=(.094, .800))
+    faces.human_mouth(canvas, line='#6e2a24', width=.026, always_open=.75)
     faces.glasses(c, canvas.depth, '#4fa7ad', half=(.060, .050), power=3.0, wire=.0068)
     hair(c)
     w.neck(c, SKINTONE)

@@ -33,11 +33,11 @@ def build():
     robots.led_mouth(canvas, MINT, .705, .013)
     robots.ear_cups(c, .765, .074, '#e2c8b4', SHELL)
     # A navy crown tipped to one side, ringed like a planet.
-    tilt = rotation((0, 0, 1), 11) @ rotation((1, 0, 0), -9)
+    tilt = rotation((0, 0, 1), 11) @ rotation((1, 0, 0), -16)
     middle = np.array([0, .800, -.004])
-    crown = wrap(ball(middle, (.243, .232, .232)), middle, 40, 14, low=26)
+    crown = wrap(ball(middle, (.246, .262, .238)), middle, 40, 16, low=20)
     c.add(crown.turned(tilt, middle), NAVY, 'head')
-    ring = loop(circle((0, .945, -.004), .252, .246, 44, axis=1), .0115, 10, squash=1.0, up=(0, 1, 0))
+    ring = loop(circle((0, .930, -.004), .272, .264, 44, axis=1), .0150, 10, squash=1.0, up=(0, 1, 0))
     c.add(ring.turned(tilt, middle), GOLD, 'head')
 
     w.neck(c, SHELL, CLOTH)
