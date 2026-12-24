@@ -1051,7 +1051,7 @@ impl Desktop {
             .iter()
             .any(|t| matches!(t["state"].as_str(), Some("running" | "queued")));
         if ((self.view == "scene"
-            && (active || self.navigation.actors.iter().any(|a| a.cell != a.next)))
+            && (active || self.navigation.actors.iter().any(|a| a.walking())))
             || matches!(self.modal.as_str(), "agent" | "edit" | "appearance"))
             && self.online
             && !self.reduced_motion

@@ -20,7 +20,7 @@ impl Desktop {
             let id = text(a, "id");
             let s = status(&tasks, &id, &text(a, "role"), self.online);
             let actor = self.navigation.actors.iter().find(|p| p.id == id);
-            let moving = self.online && actor.is_some_and(|p| p.cell != p.next);
+            let moving = self.online && actor.is_some_and(|p| p.walking());
             let mut badges = div()
                 .flex()
                 .flex_wrap()
@@ -179,7 +179,7 @@ impl Desktop {
             let id = actor.id.clone();
             let ground = self.navigation.ground(actor);
             let s = status(&tasks, &id, &text(a, "role"), self.online);
-            let moving = self.online && actor.cell != actor.next;
+            let moving = self.online && actor.walking();
             // The figure itself is part of the stage. This is where it can be clicked.
             let (half, tall) = (
                 0.75 * camera.scale,
@@ -424,7 +424,7 @@ impl Desktop {
                 .iter()
                 .find(|p| p.id == text(&a, "id"));
             let mut badges = div().flex().gap_1().child(chip(s.label, s.color));
-            if self.online && actor.is_some_and(|p| p.cell != p.next) {
+            if self.online && actor.is_some_and(|p| p.walking()) {
                 badges = badges.child(chip("이동 중", 0x8ccee8));
             }
             let info = div()

@@ -455,7 +455,7 @@ impl Desktop {
             };
             let state = worker_status::status(&tasks, &id, &text(profile, "role"), self.online);
             let ((x, z), seat) = self.navigation.footing(actor);
-            let arrived = actor.cell == actor.goal;
+            let arrived = actor.cell == actor.goal && !actor.walking();
             let room = actor.zone.clone();
             let chair = actor.chair;
             let motion = match state.motion {
@@ -463,7 +463,8 @@ impl Desktop {
                 motion if self.navigation.plays(actor) => motion,
                 motion => chair.map_or(motion, |_| worker_status::seated(motion)),
             };
-            let heading = self.navigation.heading(actor).filter(|_| self.online);
+            let walk = self.navigation.motion(actor).filter(|_| self.online);
+            let (heading, speed) = walk.unzip();
             let character = text(profile, "character_id");
             // Furniture would cut the ring of someone on a chair. Their label shows it instead.
             let ring = if chair.is_some() && arrived {
@@ -504,11 +505,7 @@ impl Desktop {
                 z,
                 // Workers turn to their desk, or else to the viewer, when they stop.
                 heading: heading.or(chair).unwrap_or(std::f32::consts::FRAC_PI_4),
-                speed: if heading.is_some() {
-                    navigation::WALK_SPEED
-                } else {
-                    0.
-                },
+                speed: speed.unwrap_or(0.),
                 ring,
                 sprite,
                 room,

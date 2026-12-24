@@ -8,13 +8,18 @@ use std::collections::{HashMap, HashSet, VecDeque};
 const CELL: f32 = 1.6;
 /// Seconds to cross one cell.
 const STEP_SECONDS: f32 = 0.48;
-pub const WALK_SPEED: f32 = CELL / STEP_SECONDS;
+#[cfg(test)]
+const WALK_SPEED: f32 = CELL / STEP_SECONDS;
 
 /// Metres from the middle of a sofa seat to the feet of whoever is about to sit down.
 const SOFA_STEP: f32 = 0.75;
 
 /// Workers per office that still leave room to walk. Extra workers go elsewhere.
 const ROOM_CAPACITY: usize = 6;
+
+/// Whoever cannot get past a parked worker walks up to it, but keeps this many cells free for
+/// it to leave.
+const APPROACH: usize = 2;
 
 /// One in this many prefers the arcade machine to the sofa.
 const PLAY_EVERY: u64 = 3;
@@ -31,6 +36,8 @@ pub struct Request {
 }
 pub struct Actor {
     pub id: String,
+    /// The cell before `cell`: the walk is drawn half a cell behind the grid.
+    pub last: usize,
     pub cell: usize,
     pub next: usize,
     pub goal: usize,
@@ -52,6 +59,10 @@ pub enum Cheer {
     Done,
 }
 impl Actor {
+    /// Is drawn on its way from one cell to another.
+    pub fn walking(&self) -> bool {
+        self.last != self.cell || self.cell != self.next
+    }
     /// Wants to be elsewhere, but still has to stand up or to celebrate.
     pub fn rising(&self) -> bool {
         (self.seated || self.cheer == Cheer::Now)
@@ -205,6 +216,7 @@ impl Navigation {
                 {
                     self.actors.push(Actor {
                         id: id.clone(),
+                        last: cell,
                         cell,
                         next: cell,
                         goal: cell,
@@ -250,7 +262,8 @@ impl Navigation {
     /// Everyone arrives at once, without the walk.
     pub fn settle(&mut self) {
         for _ in 0..LONGEST_WALK {
-            if self.actors.iter().all(|a| a.cell == a.goal || a.rising()) {
+            let still = |a: &Actor| !a.walking() && (a.cell == a.goal || a.rising());
+            if self.actors.iter().all(still) {
                 break;
             }
             self.phase = 1.;
@@ -392,7 +405,7 @@ impl Navigation {
         self.phase = 0.;
         self.rounds += 1;
         for a in &mut self.actors {
-            a.cell = a.next;
+            (a.last, a.cell) = (a.cell, a.next);
         }
         let occupied: HashSet<usize> = self.actors.iter().map(|a| a.cell).collect();
         let mut reserved = HashSet::new();
@@ -408,7 +421,9 @@ impl Navigation {
             let next = if a.rising() {
                 a.cell
             } else {
-                self.route(a.cell, a.goal, &blocked).unwrap_or(a.cell)
+                self.route(a.cell, a.goal, &blocked)
+                    .or_else(|| self.approach(a, &occupied, &reserved))
+                    .unwrap_or(a.cell)
             };
             reserved.insert(next);
             let chair = self.chair(next);
@@ -421,7 +436,7 @@ impl Navigation {
                 self.moves += 1
             }
             a.next = next;
-            a.chair = chair.filter(|_| next == a.cell);
+            a.chair = chair.filter(|_| !a.walking());
         }
         if self.rounds % 8 == 0 {
             let arrived = |id: &String| {
@@ -439,6 +454,22 @@ impl Navigation {
             }
             self.clear_parked_blocker();
         }
+    }
+
+    /// The next cell for someone who is shut in or out by people further along: no reason to
+    /// stand still until they have moved.
+    fn approach(
+        &self,
+        actor: &Actor,
+        occupied: &HashSet<usize>,
+        reserved: &HashSet<usize>,
+    ) -> Option<usize> {
+        let path = self.path(actor.cell, actor.goal, &HashSet::new())?;
+        let taken = |c: &usize| occupied.contains(c) || reserved.contains(c);
+        if path.iter().take(APPROACH + 1).any(taken) {
+            return None;
+        }
+        path.first().copied()
     }
 
     fn room_of(&self, cell: usize) -> Option<usize> {
@@ -460,8 +491,17 @@ impl Navigation {
     }
 
     fn clear_parked_blocker(&mut self) {
+        // Those who have arrived will not move by themselves.
+        let there = self
+            .actors
+            .iter()
+            .filter(|a| a.cell == a.goal && a.next == a.goal);
+        let parked: HashSet<usize> = there.map(|a| a.cell).collect();
+        let shut = |a: &Actor| {
+            a.cell != a.goal && !a.rising() && self.path(a.cell, a.goal, &parked).is_none()
+        };
         let waiting: Vec<usize> = (0..self.actors.len())
-            .filter(|&i| self.actors[i].waiting)
+            .filter(|&i| self.actors[i].waiting || shut(&self.actors[i]))
             .collect();
         // Arrival means reaching a free spot in the requested office, not a fixed one.
         // Prefer a reachable nearby spot when other workers occupy its aisle.
@@ -535,16 +575,20 @@ impl Navigation {
 
     /// Metres on the floor, with the grid centre as the origin.
     pub fn ground(&self, a: &Actor) -> (f32, f32) {
-        let (from, to) = (self.cell_centre(a.cell), self.cell_centre(a.next));
+        // From the middle of the last step to the middle of the next one, bent over the cell
+        // between them: corners come out round, and people gather speed and slow down.
+        let [last, at, next] = [a.last, a.cell, a.next].map(|c| self.cell_centre(c));
         let f = self.phase.min(1.);
-        (from.0 + (to.0 - from.0) * f, from.1 + (to.1 - from.1) * f)
+        let g = 1. - f;
+        let bend = |a: f32, b: f32, c: f32| b + (a - b) * g * g / 2. + (c - b) * f * f / 2.;
+        (bend(last.0, at.0, next.0), bend(last.1, at.1, next.1))
     }
 
     /// Where the feet are, and the middle of the sofa seat that the worker is on or next to.
     /// A sofa is sat on from the front: the walk ends there and does not go through the cushion.
     pub fn footing(&self, a: &Actor) -> ((f32, f32), Option<(f32, f32)>) {
         let (x, z) = self.ground(a);
-        let sofa = |s: &&Seat| s.front.is_some() && [a.cell, a.next].contains(&s.cell);
+        let sofa = |s: &&Seat| s.front.is_some() && [a.last, a.cell, a.next].contains(&s.cell);
         let Some(seat) = self.seats.iter().find(sofa) else {
             return ((x, z), None);
         };
@@ -560,10 +604,15 @@ impl Navigation {
         a.chair.is_some() && self.seats.iter().any(here)
     }
 
-    /// Turn about the vertical axis of a walking actor; 0 faces the front of the deck.
-    pub fn heading(&self, a: &Actor) -> Option<f32> {
-        let (from, to) = (self.cell_centre(a.cell), self.cell_centre(a.next));
-        (a.cell != a.next).then(|| (to.0 - from.0).atan2(to.1 - from.1))
+    /// Turn about the vertical axis of a walking actor and its metres a second. 0 faces the
+    /// front of the deck.
+    pub fn motion(&self, a: &Actor) -> Option<(f32, f32)> {
+        let [last, at, next] = [a.last, a.cell, a.next].map(|c| self.cell_centre(c));
+        let f = self.phase.min(1.);
+        let rate = |a: f32, b: f32, c: f32| (b - a) * (1. - f) + (c - b) * f;
+        let (x, z) = (rate(last.0, at.0, next.0), rate(last.1, at.1, next.1));
+        let pace = x.hypot(z);
+        (pace > 0.01).then(|| (x.atan2(z), pace / STEP_SECONDS))
     }
 
     /// The middle of a room on the floor.
@@ -818,6 +867,74 @@ mod tests {
             assert!(nav.actors.iter().all(|a| a.cell == a.goal));
         }
         assert!(used >= 6, "{used}");
+    }
+
+    #[test]
+    fn people_are_drawn_rounding_corners_and_coming_to_rest_on_their_cell() {
+        let mut nav = Navigation::new();
+        let ask = |shift: usize| -> Vec<_> {
+            (0..12)
+                .map(|i| request(format!("p-{i}"), ZONES[(i + shift) % 6], i % 2 == 0))
+                .collect()
+        };
+        nav.sync("room", &ask(0));
+        nav.sync("room", &ask(2));
+        let step = STEP_SECONDS / 12.;
+        let view = |nav: &Navigation| -> Vec<_> {
+            let each = nav.actors.iter();
+            each.map(|a| (nav.ground(a), nav.motion(a))).collect()
+        };
+        let (mut before, mut turns, mut fastest) = (view(&nav), 0., 0f32);
+        for _ in 0..1500 {
+            nav.tick(step);
+            let now = view(&nav);
+            for (i, (&((x, z), motion), &(old, was))) in now.iter().zip(&before).enumerate() {
+                assert!((x - old.0).hypot(z - old.1) <= WALK_SPEED * step + 1e-3);
+                if let (Some((heading, speed)), Some((old, slow))) = (motion, was) {
+                    fastest = fastest.max(speed);
+                    if speed.min(slow) > WALK_SPEED * 0.6 {
+                        let turn = (heading - old).sin().atan2((heading - old).cos()).abs();
+                        assert!(turn < 0.3, "{turn}");
+                        turns += turn;
+                    }
+                }
+                for (other, _) in &now[..i] {
+                    assert!((x - other.0).hypot(z - other.1) > CELL * 0.9);
+                }
+            }
+            before = now;
+        }
+        assert!(turns > 1. && fastest > WALK_SPEED * 0.99);
+        for (a, (at, motion)) in nav.actors.iter().zip(before) {
+            assert!(!a.walking() && motion.is_none() && at == nav.cell_centre(a.goal));
+        }
+    }
+
+    #[test]
+    fn nobody_stands_still_because_of_someone_parked_far_ahead() {
+        let mut nav = Navigation::new();
+        let lounge = ["pip", "echo", "yuna", "rin", "muse"];
+        let ask = |changed: bool| -> Vec<_> {
+            let names = ["sora", "noah", "bolt"].iter().chain(&lounge);
+            names
+                .map(|&id| {
+                    let rests = lounge.contains(&id) != (changed && ["noah", "pip"].contains(&id));
+                    let zone = if rests { "lounge" } else { "development" };
+                    request(id, zone, !(changed && id == "pip"))
+                })
+                .collect()
+        };
+        nav.sync("room", &ask(false));
+        assert!(nav.actors.iter().all(|a| a.cell == a.goal));
+        nav.sync("room", &ask(true));
+        let mut still = 0;
+        for _ in 0..400 {
+            nav.tick(0.1);
+            let noah = nav.actors.iter().find(|a| a.id == "noah").unwrap();
+            still += (noah.cell != noah.goal && noah.next == noah.cell) as usize;
+        }
+        assert!(still < 10, "{still}");
+        assert!(nav.actors.iter().all(|a| a.cell == a.goal));
     }
 
     #[test]
