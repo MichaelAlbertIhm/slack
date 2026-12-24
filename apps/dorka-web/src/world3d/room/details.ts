@@ -8,6 +8,7 @@ const ease=(x:number)=>{const t=Math.min(1,Math.max(0,x));return t*t*(3-2*t);};
 /** Small moving parts on props that decor.ts bakes. Positions are on the deck, so keep them in step with the layout there. */
 export function details():{room:RoomId|null;part:Moving}[]{
   const dev=corner('development'),review=corner('review'),bench=officeMap.furniture.find(f=>f.asset==='analysis_station')!,lab=gridToWorld(...bench.cell as [number,number]);
+  const globe=gridToWorld(10.5,22.3);
   return [
     // A card moves across the board, waits, and a new one starts over.
     {room:'development',part:{at:[dev.x+2.1,1.31,dev.z+.25],build:k=>{k.box([.64,.2,.03],[0,0,0],c.teal,{round:0});},
@@ -20,6 +21,10 @@ export function details():{room:RoomId|null;part:Moving}[]{
     {room:'research',part:{at:[lab.x-1.5,1.14,lab.z-.15],build:k=>{
       for(let i=0;i<9;i++){const a=i*.62,y=.08+i*.075;for(const side of [0,Math.PI])k.gem(.05,[Math.cos(a+side)*.2,y,Math.sin(a+side)*.2],side?c.cyan:roomTheme.research.glow,{surface:'glow'});}
     },pose:(p,t,l)=>{p.rotation.y=t*(.5+l);}}},
+    // The world below as a hologram.
+    {room:null,part:{at:[globe.x,1.5,globe.z],build:k=>{k.ball(.36,[0,0,0],c.cyan,{surface:'glass'}).ring(.36,.012,[0,0,0],c.cyan,{surface:'glow',rotate:[Math.PI/2,0,0]}).ring(.5,.012,[0,0,0],c.amber,{surface:'glow',rotate:[1.2,.3,0]});
+      for(const turn of [0,1.05,2.1])k.ring(.36,.01,[0,0,0],c.cyan,{surface:'glow',rotate:[0,turn,0]});k.gem(.06,[.5,.1,0],c.warm,{surface:'glow'});},
+      pose:(p,t)=>{p.rotation.y=t*.4;p.position.y=1.5+Math.sin(t*.8)*.05;}}},
     // Fireflies over the planters in the corridor.
     ...officeMap.furniture.filter(f=>f.asset==='garden').map(({cell:[x,y]},n)=>{
       const at=gridToWorld(x,y);
