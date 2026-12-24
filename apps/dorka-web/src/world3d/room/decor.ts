@@ -1,5 +1,5 @@
 import {CELL,gridToWorld,type RoomId} from './map.ts';
-import type {Kit} from './kit.ts';
+import type {Kit,ScreenKind} from './kit.ts';
 import {color as c,roomTheme} from './palette.ts';
 import {greenery} from './furniture.ts';
 
@@ -74,7 +74,7 @@ const frames=(...art:number[][]):Prop=>k=>art.forEach(([sky,shape],i)=>{
   k.box([.86,1.1,.06],[x,y,.04],c.woodDark,{round:.02}).box([.74,.98,.02],[x,y+.06,.08],sky,{round:0}).tube(.22,.22,.02,[x+.06,y+.6,.1],shape,{rotate:[Math.PI/2,0,0],sides:24}).box([.74,.24,.02],[x,y+.06,.1],shape,{round:0});
 });
 const clock:Prop=(k,glow)=>{k.tube(.42,.42,.08,[0,1.95,.05],c.dark,{rotate:[Math.PI/2,0,0],sides:32}).tube(.36,.36,.02,[0,1.99,.1],c.white,{rotate:[Math.PI/2,0,0],sides:32}).box([.04,.25,.02],[0,2,.13],c.dark,{round:0}).box([.2,.04,.02],[.09,1.98,.13],glow,{surface:'glow',round:0});};
-const display=(kind:'radar'|'chart'|'blueprint'|'code',width=2.9):Prop=>(k,glow)=>{k.box([width,1.75,.1],[0,1.05,.05],c.dark,{round:.05}).screen(width-.16,1.6,[0,1.925,.105],glow,kind).wash(width+1.6,3,[0,1.9,.03],glow);};
+const display=(kind:ScreenKind,width=2.9):Prop=>(k,glow)=>{k.box([width,1.75,.1],[0,1.05,.05],c.dark,{round:.05}).screen(width-.16,1.6,[0,1.925,.105],glow,kind).wash(width+1.6,3,[0,1.9,.03],glow);};
 const shelf:Prop=(k,glow)=>{
   for(const y of [1.35,2.1])k.box([1.8,.07,.34],[0,y,.18],c.wood,{round:.02});
   [c.coral,c.cream,c.teal,c.amber,c.lilac,c.white,c.coral].forEach((hex,n)=>k.box([.1,.36+n%3*.06,.2],[-.75+n*.125,1.42,.18],hex,{round:.01,outline:false}));
@@ -104,7 +104,7 @@ const layout:Record<RoomId,[Wall,number,Prop][]>={
     ['north',1.9,checklist],['north',4.4,clock],['north',8.4,display('chart',2.6)],['north',10.4,pot(1,1.05)],
     ['west',1.9,cabinet(c.wood,trophies)],['west',8.4,pot(0,.72)],['north',6.2,neon('QA')]],
   meeting:[
-    ['west',2.2,frames([c.coralDark,c.amber],[c.hullDark,c.cyan])],['west',5.8,display('chart',3.4)],['west',9.4,shelf],['west',.9,pot(1)],['west',7.9,cooler],['west',9.6,cabinet(c.teal,trophies)],
+    ['west',2.2,frames([c.coralDark,c.amber],[c.hullDark,c.cyan])],['west',5.8,display('line',3.4)],['west',9.4,shelf],['west',.9,pot(1)],['west',7.9,cooler],['west',9.6,cabinet(c.teal,trophies)],
     ['north',2.2,cabinet(c.teal,refreshments)]],
   lounge:[
     ['north',1.6,arcade],['north',3.05,vending],['west',3.1,cooler],['west',9.4,lamp],['north',9.2,cabinet(c.wood,trophies)],['north',10.6,pot(1)]],
@@ -131,6 +131,6 @@ function floorPattern(k:Kit,id:RoomId,a:{x:number;z:number},b:{x:number;z:number
   if(id==='development'){rug(k,7.6,4.2,x-.4,z+.9,[0x1f5a63,0x5cc4b8,0x25707a]);for(let i=0;i<4;i++)k.decal(.1,3,x-3+i*1.75,z+.9,0x2f8088,5);}
   if(id==='research'){k.disc(0,2.9,x+.8,z+1.1,0x3c3a6b,1).disc(2.5,2.62,x+.8,z+1.1,0x9d8cf0,2).disc(1.75,1.82,x+.8,z+1.1,0x9d8cf0,2);for(let i=0;i<12;i++){const t=i*Math.PI/6;k.disc(0,.09,x+.8+Math.cos(t)*2.2,z+1.1+Math.sin(t)*2.2,0xcabfff,3);}}
   if(id==='review')rug(k,6.4,4.6,x,z+.2,[0x7a4a2c,0xf0cf8e,0x9c5b3a,0xb56a42]);
-  if(id==='meeting')k.disc(0,3.6,x+.8,z+.6,0x1f5663,1).disc(3.15,3.3,x+.8,z+.6,0x7fe0d0,2).disc(0,2.7,x+.8,z+.6,0x2a7480,2);
+  if(id==='meeting')k.disc(0,3.6,x+.8,z+.6,0x5a3750,1).disc(3.15,3.3,x+.8,z+.6,0xffa9cb,2).disc(0,2.7,x+.8,z+.6,0x7f4f6b,2);
   if(id==='operations'){hazard(3.4,4,gridToWorld(24,19.5).x,gridToWorld(24,19.5).z);hazard(6.9,3.7,gridToWorld(25.5,16.5).x,gridToWorld(25.5,16.5).z);}
 }

@@ -87,7 +87,7 @@ void main(){float d=clamp(1.-length(vUv),0.,1.);gl_FragColor=vec4(vColor*d*d*(3.
 void main(){vec2 e=smoothstep(1.,.3,abs(vUv));gl_FragColor=vec4(.02,.035,.08,.42*e.x*e.y);}`
 });
 
-/** Procedural displays. kind: 0 code, 1 chart, 2 radar, 3 blueprint, 4 window to space, 5 arcade game. */
+/** Procedural displays. kind: 0 code, 1 chart, 2 radar, 3 blueprint, 4 window to space, 5 arcade game, 6 curve, 7 schedule. */
 export const screenMaterial=(u:RoomUniforms,rooms:number)=>new THREE.ShaderMaterial({
   uniforms:u,vertexShader:`${activity(rooms)}
 attribute vec3 color;attribute vec2 uv2d;attribute vec4 screen;
@@ -118,6 +118,15 @@ void main(){
     for(int i=0;i<4;i++){vec2 c=vec2(hash(vec2(float(i),seed))*.7*aspect+.15*aspect,.2+.6*hash(vec2(seed,float(i))));
       vec2 d=abs(q-c)-vec2(.16,.09);float e=max(d.x,d.y);box=max(box,step(abs(e),.018));}
     ink=grid+box*(.7+.3*sin(t*3.));
+  }else if(kind>6.5){
+    // Bars of a schedule under a line that marks today.
+    float row=floor(uv.y*7.),from=.08+.1*(6.-row)+.08*hash(vec2(row,seed)),wide=.2+.22*hash(vec2(row,seed+2.)),done=.5+.5*sin(t*.4+row);
+    float bar=step(from,uv.x)*step(uv.x,min(.95,from+wide))*step(.28,fract(uv.y*7.))*step(fract(uv.y*7.),.72)*step(.5,row)*step(row,5.5);
+    ink=bar*(uv.x<from+wide*done?.95:.4)+step(abs(uv.x-.2-.6*fract(t*.02)),.006)*.9+step(.94,fract(uv.x*8.))*.1;
+  }else if(kind>5.5){
+    // A curve that climbs from left to right, filled below.
+    float x=uv.x-t*.02,curve=.16+.5*uv.x*uv.x+.09*sin(x*13.+seed)+.05*sin(x*31.+seed*2.);
+    ink=smoothstep(.028,.012,abs(uv.y-curve))+step(uv.y,curve)*.28*(uv.y/curve)+step(.95,max(fract(uv.x*6.*aspect),fract(uv.y*5.)))*.12;
   }else if(kind>4.5){
     // Rows of invaders step from side to side above a ship that keeps firing.
     float beat=floor(t*3.);float swing=abs(mod(beat,8.)-4.)*.045-.09;vec2 q=vec2((uv.x-swing-.14)/.72*5.,(uv.y-.42)/.46*3.);
