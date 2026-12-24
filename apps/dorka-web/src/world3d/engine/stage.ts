@@ -32,6 +32,10 @@ export type StageOptions={
 const SLOW_FRAME=1/28,SLOW_FRAMES=45;
 /** Milliseconds. A little under 1/60 s, so that a 60 Hz display never skips a frame. */
 const MIN_FRAME=12;
+/** Where a name may stand: moved aside by a part of its width, below the feet, and how unwelcome that is. */
+type Spot={side:number;below:boolean;price:number};
+const SPOTS:readonly Spot[]=[{side:0,below:false,price:0},{side:-0.3,below:false,price:0.05},{side:0.3,below:false,price:0.05},
+  {side:0,below:true,price:0.08},{side:-0.3,below:true,price:0.13},{side:0.3,below:true,price:0.13}];
 /** Below this height in screen pixels a character is drawn with fewer triangles. */
 const SMALL=150;
 /** What to give up on a slow device, mildest first: pixels per CSS pixel, and frames between shadows (0 for none). */
@@ -45,7 +49,7 @@ export class Stage {
   private readonly rig:CameraRig;
   private readonly actors=new Map<string,Actor>();
   private readonly labels=new Map<string,HTMLElement>();
-  private readonly lowered=new Set<string>();
+  private readonly spots=new Map<string,Spot>();
   private readonly timer=new Timer();
   private readonly observers:{disconnect():void}[]=[];
   private readonly events=new AbortController();
@@ -117,7 +121,7 @@ export class Stage {
   /** Keeps `element` above an actor's head. Null detaches it. */
   label(id:string,element:HTMLElement|null){
     if(element)this.labels.set(id,element);
-    else{this.labels.delete(id);this.lowered.delete(id);}
+    else{this.labels.delete(id);this.spots.delete(id);}
   }
   /** True while an actor finishes its state on the spot, such as standing up. Keep it in place. */
   leaving(id:string){return !!this.actors.get(id)?.leaving;}
@@ -225,7 +229,7 @@ export class Stage {
     const a=at.clone().project(camera),b=at.clone().add(up).project(camera);
     return Math.max(1,Math.abs(b.y-a.y)*this.height/2);
   }
-  /** Names stand above the head, or below the feet where they would hide someone else's face. */
+  /** Names stand above the head, or a little aside or below the feet where they would hide a face or another name. */
   private placeLabels(){
     const at=new Vector3(),scale=this.pixelsPerMetre();
     const heads=[...this.actors].map(([id,actor])=>{
@@ -236,21 +240,32 @@ export class Stage {
       const top=screen(height+0.25),foot=screen(0),shown=Math.abs(at.x)<1.1&&Math.abs(at.y)<1.3&&at.z<1;
       return {id,x:top.x,top:top.y,foot:foot.y+0.2*scale,middle:(top.y+foot.y)/2,half:height*0.25*scale,shown,depth:at.z};
     });
+    const placed:{left:number;right:number;top:number;bottom:number}[]=[];
     for(const [id,element] of this.labels){
       const own=heads.find(head=>head.id===id);
       element.style.visibility=own?.shown?'visible':'hidden';
-      if(!own)continue;
-      const width=element.offsetWidth/2,height=element.offsetHeight;
-      const hidden=(top:number)=>heads.reduce((sum,head)=>head===own?sum:sum
-        +Math.max(0,Math.min(own.x+width,head.x+head.half)-Math.max(own.x-width,head.x-head.half))
-        *Math.max(0,Math.min(top+height,head.middle)-Math.max(top,head.top)),0);
-      const above=hidden(own.top-height),under=hidden(own.foot);
-      // The side in use needs a clear reason to change, or names would flicker as people walk by.
-      if(this.lowered.has(id)?above<under*0.5||!under&&!above:above>40&&under<above*0.5){
-        if(!this.lowered.delete(id))this.lowered.add(id);
-      }
-      const y=this.lowered.has(id)?own.foot:own.top-height;
-      element.style.transform=`translate(${own.x.toFixed(1)}px,${y.toFixed(1)}px) translateX(-50%)`;
+      if(!own?.shown)continue;
+      const width=element.offsetWidth,height=element.offsetHeight;
+      const box=({side,below}:Spot)=>{
+        const left=own.x-width/2+side*width,top=below?own.foot:own.top-height;
+        return {left,right:left+width,top,bottom:top+height};
+      };
+      const shared=(a:typeof placed[number],b:typeof placed[number])=>
+        Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+      const now=this.spots.get(id)??SPOTS[0];
+      const cost=(spot:Spot)=>{
+        const at=box(spot);
+        let sum=spot.price*width*height;
+        for(const head of heads)if(head!==own&&head.shown)
+          sum+=shared(at,{left:head.x-head.half,right:head.x+head.half,top:head.top,bottom:head.middle});
+        for(const other of placed)sum+=shared(at,other);
+        // The spot in use needs a clear reason to change, or names would flicker as people walk by.
+        return spot===now?sum*0.6-1:sum;
+      };
+      const spot=SPOTS.reduce((best,next)=>cost(next)<cost(best)?next:best),at=box(spot);
+      this.spots.set(id,spot);
+      placed.push(at);
+      element.style.transform=`translate(${at.left.toFixed(1)}px,${at.top.toFixed(1)}px)`;
       // Nearer actors on top.
       element.style.zIndex=String(Math.round((1-own.depth)*1000));
     }

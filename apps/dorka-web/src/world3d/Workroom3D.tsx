@@ -43,7 +43,7 @@ function Scene({room,onSelect,mobile}:{room:Room;onSelect:(id:string)=>void;mobi
   useEffect(()=>{stage?.focus(view);},[stage,view]);
   return <div className="workroom3d">
     <canvas key={attempt} ref={canvas} aria-hidden/>
-    <div className="workroom3d-labels" data-ready={!!stage||failed||undefined} data-list={failed||undefined}>{cast.map(a=><button type="button" key={a.id}
+    <div className="workroom3d-labels" data-ready={!!stage||failed||undefined} data-list={failed||undefined} data-crowded={(view?crowd(view)>3:cast.length>5)||undefined}>{cast.map(a=><button type="button" key={a.id} data-urgent={a.status.clip==='blocked'||undefined}
       ref={element=>{if(element)labels.current.set(a.id,element);else{labels.current.delete(a.id);stage?.label(a.id,null);}}}
       onClick={()=>onSelect(a.id)} aria-label={`${a.name} 프로필 · ${a.status.label}`}>
       <strong>{a.name}</strong><span style={{color:a.status.color}}>{a.status.label}</span></button>)}</div>
