@@ -572,11 +572,8 @@ def success(t):
 
 
 @clip("blocked", 8.0)
-def blocked(t, wide=0.0):
-    """Raises a hand and waves for help, looks about, then sighs and droops.
-
-    wide (0 to 1) moves the raised arm further out, past a broad head.
-    """
+def blocked(t):
+    """Raises a hand and waves for help, looks about, then sighs and droops."""
     p = stand()
     breathe(p, t, 2.0, 0.6)
     drift(p, t, 8.0)
@@ -587,7 +584,7 @@ def blocked(t, wide=0.0):
     droop = curve(t, [(0, 0.35), (0.5, 0), (4.6, 0), (5.3, 1), (7.0, 0.9)], 8.0)
     shake = curve(t, [(5.5, 0), (5.8, 14), (6.15, -14), (6.5, 9), (6.85, 0)], 8.0)
     lean(p, -0.8 * max(0, ask))
-    high = (0.76 + 0.20 * wide + (0.15 - 0.05 * wide) * waving * wave(t, 0.4), 0.40 - 0.20 * wide, 0.52)
+    high = (0.76 + 0.15 * waving * wave(t, 0.4), 0.40, 0.52)
     p["hand.left"] = gesture(p["hand.left"], high, ask, 0.30)
     layer(p, max(0, min(1, ask)), elbow_left=(1, -0.5, -0.3), palm_left=-80.0)
     nudge(p, "wrist.left", (0, 0, 20 * waving * wave(t, 0.4, 0.15)))
@@ -643,7 +640,7 @@ def deliver(t):
     nudge(p, "chest", (8 * give + 5 * dip + 9 * bow, 0, 0))
     nudge(p, "head", (5 - 9 * give + 6 * dip + 15 * bow, 0, 7 * give * (1 - bow)))
     for side, _ in SIDES:
-        p[f"hand.{side}"] = (-0.02, -0.46 + 0.20 * give - 0.10 * dip + 0.12 * bow, 0.60 + 0.30 * give - 0.04 * dip)
+        p[f"hand.{side}"] = (-0.02, -0.46 + 0.30 * give - 0.10 * dip + 0.12 * bow, 0.60 + 0.38 * give - 0.04 * dip)
         p[f"elbow.{side}"] = (1, -0.7, -0.5)
         nudge(p, f"shoulder.{side}", (0, -6 * give, -3 * give))
     return p

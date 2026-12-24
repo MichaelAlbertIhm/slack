@@ -72,6 +72,21 @@
     "tablet"
    ]
   },
+  "greet": {
+   "loop": false
+  },
+  "clap": {
+   "loop": false
+  },
+  "blocked": {
+   "loop": true
+  },
+  "deliver": {
+   "loop": true,
+   "props": [
+    "parcel"
+   ]
+  },
   "work": {
    "loop": true,
    "props": [
@@ -84,15 +99,6 @@
    "loop": false
   },
   "work_out": {
-   "loop": false
-  },
-  "deliver": {
-   "loop": true,
-   "props": [
-    "parcel"
-   ]
-  },
-  "clap": {
    "loop": false
   },
   "high_five": {
