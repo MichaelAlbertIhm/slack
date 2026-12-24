@@ -1,7 +1,8 @@
 import {AnimationMixer,LoopOnce,LoopRepeat} from 'three';
 import type {AnimationAction,AnimationClip,Object3D} from 'three';
-import {resolveClip} from './contract.ts';
+import {CHAIR_CLIPS,resolveClip} from './contract.ts';
 import type {ClipInfo} from './contract.ts';
+import {chairShare} from './rig.ts';
 
 export type ClipSet=Map<string,{clip:AnimationClip;info:ClipInfo}>;
 type Layer={name:string;action:AnimationAction;info:ClipInfo;from:number};
@@ -41,6 +42,15 @@ export class Animator {
     this.phase=phase;
   }
 
+  /** How far the body is on its seat: 1 while sitting, 0 while standing, and between the two on the way. */
+  get seated(){
+    const top=this.layers.at(-1);
+    if(!top)return 0;
+    if(CHAIR_CLIPS.includes(top.name))return 1;
+    const passed=chairShare(top.action.time/top.action.getClip().duration);
+    if(this.leaving)return CHAIR_CLIPS.some(name=>this.clips.get(name)?.info.exit===top.name)?1-passed:0;
+    return CHAIR_CLIPS.some(name=>this.clips.get(name)?.info.enter===top.name)?passed:0;
+  }
   /** `cut` skips an exit clip, for a body that is already being moved. */
   play(name:string,cut=false){
     if(name===this.requested)return;

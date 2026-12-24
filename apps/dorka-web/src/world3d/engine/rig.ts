@@ -32,6 +32,8 @@ export function readRig(scene:Object3D):Rig{
 }
 
 export type Chair='on'|'down'|'off';
+/** The part of the way to the seat that is done at a moment of a sit-down clip: the hop is mid-way. */
+export const chairShare=(passed:number)=>MathUtils.smoothstep(passed,0.25,0.75);
 
 /**
  * Fits a shared clip to one character. Rest rotations are identical by contract, so only the
@@ -52,7 +54,7 @@ export function fitClip(clip:AnimationClip,source:Rig,target:Rig,chair?:Chair):A
     for(let i=0;i<values.length;i+=3){
       const [x,y,z]=values.subarray(i,i+3),passed=(times[i/3]-start)/length;
       // The change of height happens mid-way, while the feet are off the floor.
-      const seated=chair==='on'?1:chair?MathUtils.smoothstep(chair==='down'?passed:1-passed,0.25,0.75):0;
+      const seated=chair==='on'?1:chair?chairShare(chair==='down'?passed:1-passed):0;
       values[i]=MathUtils.lerp(to.x+(x-from.x)*ratio,x,seated);
       values[i+1]=MathUtils.lerp(to.y+(y-from.y)*ratio,y,seated);
       values[i+2]=MathUtils.lerp(to.z+(z-from.z)*ratio,z,seated);
