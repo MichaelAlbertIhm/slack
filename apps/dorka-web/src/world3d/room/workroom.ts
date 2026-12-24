@@ -23,6 +23,8 @@ export type Workroom={
 const CHEER=1.8;
 const roomAt=(column:number,row:number)=>roomRects.find(({rect:[l,t,r,b]})=>column>=l&&column<=r&&row>=t&&row<=b)?.id;
 
+const roomUnder=(at:{x:number;z:number})=>roomRects.findIndex(({rect:[l,t,r,b]})=>{const a=gridToWorld(l,t),z=gridToWorld(r,b);return at.x>=a.x&&at.x<=z.x&&at.z>=a.z&&at.z<=z.z;});
+
 /** The whole environment: deck, six rooms, lights, backdrop, camera and effects. No files are fetched. */
 export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOptions={}):Workroom{
   const rooms=roomRects.length,uniforms=roomUniforms(rooms);
@@ -95,11 +97,12 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
   effects.onWork=at=>life.work(at);
   // A finished task makes the lamps, signs and screens of its room swell for a moment.
   effects.onSuccess=at=>{
-    const index=roomRects.findIndex(({rect:[l,t,r,b]})=>{const a=gridToWorld(l,t),z=gridToWorld(r,b);return at.x>=a.x&&at.x<=z.x&&at.z>=a.z&&at.z<=z.z;});
+    const index=roomUnder(at);
     if(index>=0)cheer[index]=1;
   };
   group.add(effects.group,life.group);
   const wanted=new Array<number>(rooms).fill(0),level=uniforms.uActivity.value,calmLevel=new Array<number>(rooms).fill(0),cheer=new Array<number>(rooms).fill(0);
+  const alarm=uniforms.uAlarm.value,stuck=new Array<number>(rooms).fill(0);
   let calm=reducedMotion,steam=0;
   const galley=gridToWorld(15.5,15.5);
   const pose=()=>{
@@ -116,7 +119,11 @@ export function createWorkroom({quality='high',reducedMotion=false}:WorkroomOpti
     setReducedMotion(reduced:boolean){calm=effects.reducedMotion=rig.reducedMotion=reduced;},
     update(dt:number){
       const step=Math.min(Math.max(dt,0),.1);
+      // Someone who is stuck turns the lights of the room red, slowly pulsing, so the room is found from the overview.
+      const calls=new Set(effects.alerts().map(roomUnder)),beat=calm?.8:.55+.4*Math.sin(uniforms.uTime.value*2.6);
       wanted.forEach((value,i)=>{
+        stuck[i]=calm?Number(calls.has(i)):stuck[i]+(Number(calls.has(i))-stuck[i])*(1-Math.exp(-step*3));
+        alarm[i]=stuck[i]*beat;
         calmLevel[i]=calm?value:calmLevel[i]+(value-calmLevel[i])*(1-Math.exp(-step*3));
         cheer[i]=calm?0:Math.max(0,cheer[i]-step/CHEER);
         level[i]=calmLevel[i]+Math.sin(cheer[i]*Math.PI)*.9;

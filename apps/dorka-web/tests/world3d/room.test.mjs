@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CameraRig,seats} from '../../src/world3d/room/index.ts';
+import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CELL,CameraRig,seats} from '../../src/world3d/room/index.ts';
 import {furniture,DESK_EDGE,DESK_TOP,SEAT_TOP} from '../../src/world3d/room/furniture.ts';
 import {deck,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
@@ -153,12 +153,32 @@ test('a full room uses free spots without duplicate destinations',()=>{
  assert.equal(new Set(nav.actors.map(a=>a.goal)).size,30);
  run(nav,500);assert.equal(nav.actors.filter(a=>a.cell===a.goal).length,30);
 });
-test('pose interpolates one cell per step and faces the direction of travel',()=>{
- const nav=new Navigation();nav.sync('room',[{id:'a',zone:'review'}]);const a=nav.actors[0];
- while(a.cell===a.next)nav.tick(.1);
- nav.phase=0;const from=nav.pose(a);nav.phase=.5;const half=nav.pose(a),dx=half.x-from.x,dz=half.z-from.z;
- assert.equal(half.state,'walking');assert.ok(Math.abs(Math.hypot(dx,dz)-.8)<1e-9);
- assert.ok(Math.abs(Math.sin(half.heading)*.8-dx)<1e-9&&Math.abs(Math.cos(half.heading)*.8-dz)<1e-9);assert.equal(STEP_SECONDS,.48);
+test('people are drawn gathering speed, rounding corners and coming to rest on their cell',()=>{
+ const nav=new Navigation(),dt=STEP_SECONDS/12,top=CELL/STEP_SECONDS;assert.equal(STEP_SECONDS,.48);
+ nav.sync('room',Array.from({length:12},(_,i)=>({id:`p-${i}`,zone:zones[i%6],seat:i%2===0})));
+ let before=nav.actors.map(a=>nav.pose(a)),turns=0,fastest=0;
+ for(let i=0;i<1500;i++){
+  nav.tick(dt);const now=nav.actors.map(a=>nav.pose(a));
+  now.forEach((p,n)=>{
+   const old=before[n],moved=Math.hypot(p.x-old.x,p.z-old.z);fastest=Math.max(fastest,p.speed);
+   assert.ok(moved<=top*dt+1e-6&&p.speed<=top+1e-6);
+   if(p.state==='walking'&&old.state==='walking'&&Math.min(p.speed,old.speed)>top*.6){
+    const turn=Math.abs(Math.atan2(Math.sin(p.heading-old.heading),Math.cos(p.heading-old.heading)));turns+=turn;assert.ok(turn<.3,`${turn}`);
+   }
+   for(let k=0;k<n;k++)assert.ok(Math.hypot(p.x-now[k].x,p.z-now[k].z)>CELL*.9);
+  });
+  before=now;
+ }
+ assert.ok(turns>1&&fastest>top*.99);
+ nav.actors.forEach((a,i)=>{const at=cellToWorld(a.goal),p=before[i];assert.equal(p.state,'arrived');assert.equal(p.speed,0);assert.ok(Math.hypot(p.x-at.x,p.z-at.z)<1e-9);});
+});
+test('nobody stands still because of someone parked far ahead',()=>{
+ const nav=new Navigation(),lounge=['pip','echo','yuna','rin','muse'],cast=['sora','noah','bolt',...lounge].map(id=>({id,zone:lounge.includes(id)?'lounge':'development',seat:true}));
+ nav.sync('room',cast);run(nav,200);assert.ok(nav.actors.every(a=>a.cell===a.goal));
+ nav.sync('room',cast.map(r=>r.id==='noah'?{...r,zone:'lounge'}:r.id==='pip'?{...r,zone:'development',seat:false}:r));
+ const noah=nav.actors.find(a=>a.id==='noah');let still=0;
+ for(let i=0;i<400;i++){nav.tick(.1);if(noah.cell!==noah.goal&&noah.next===noah.cell)still+=.1;}
+ assert.ok(still<1,`${still} s`);assert.ok(nav.actors.every(a=>a.cell===a.goal));
 });
 test('every seat faces a desk edge at the height and distance the seated clips use',()=>{
  const pieces=new THREE.Group(),flat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
@@ -233,4 +253,13 @@ test('the arcade machine is a place to play, within reach, and used now and then
   nav.sync('room',[{id:a.id,zone:'lounge'}]);assert.equal(a.use,undefined);
  }
  assert.ok(playing>3&&playing<18,`${playing} of 30`);
+});
+test('someone stuck turns the lights of that room red until it is solved',()=>{
+ for(const reducedMotion of [false,true]){
+  const room=createWorkroom({reducedMotion}),alarm=()=>room.group.getObjectByName('room:glow').material.uniforms.uAlarm.value;
+  room.effects.ring('a','alert',cellToWorld(seats.find(s=>s.room==='review').cell));room.effects.ring('b','work',cellToWorld(seats[0].cell));
+  let most=0;for(let i=0;i<60;i++){room.update(.05);most=Math.max(most,alarm()[zones.indexOf('review')]);}
+  assert.ok(most>.7);assert.ok(alarm().every((v,i)=>zones[i]==='review'||v===0));
+  room.effects.ring('a','work',cellToWorld(seats[4].cell));for(let i=0;i<60;i++)room.update(.05);assert.ok(alarm().every(v=>v<.01));room.dispose();
+ }
 });

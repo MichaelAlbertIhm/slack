@@ -119,9 +119,12 @@ void main(){float r=length(vUv),a=atan(vUv.y,vUv.x);
     }
     ring.position.set(at.x,(at.y??0)+.05,at.z);
     ring.scale.setScalar(kind==='alert'?2.7:2.4);
+    ring.userData.kind=kind;
     ring.material.uniforms.uKind.value=['select','work','alert'].indexOf(kind);
     ring.material.uniforms.uTint.value.set({select:c.white,work:c.cyan,alert:c.red}[kind]);
   }
+  /** Where people stand who are stuck and need someone. */
+  alerts():Point[]{return [...this.rings.values()].filter(r=>r.userData.kind==='alert').map(r=>r.position);}
   clearRing(id:string){
     const ring=this.rings.get(id);
     if(!ring)return;
