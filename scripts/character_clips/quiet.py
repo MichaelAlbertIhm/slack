@@ -304,8 +304,8 @@ def noah_nap(p, t):
         nudge(p, f"foot.{side}", (-0.04, 0.04, -0.34))
         p[f"pitch.{side}"], p[f"toe.{side}"] = -6.0, -6.0
         p[f"hand.{side}"], p[f"elbow.{side}"] = (-0.30, -0.42, 0.92), (1, -0.2, -0.2)
-    nudge(p, "hips", (9, 0, 0))
-    upright(p, t, 6, 12)
+    nudge(p, "hips", (3, 0, 0))
+    upright(p, t, -14, -9)  # the face shows below the hair from the sofa's side of the room
 
 
 @naps("rin", floor=lambda p, t: propped(p, t, -2, -7))
