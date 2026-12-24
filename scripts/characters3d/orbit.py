@@ -31,7 +31,7 @@ def build():
     faces.screen(canvas, outline, GLASS, '#4a4f86', rim=.010)
     star_eyes(canvas)
     robots.led_mouth(canvas, MINT, .705, .013)
-    robots.ear_cups(c, .765, .074, '#e2c8b4', SHELL)
+    robots.ear_cups(c, .760, .084, '#e2c8b4', SHELL)
     # A navy crown tipped to one side, ringed like a planet.
     tilt = rotation((0, 0, 1), 11) @ rotation((1, 0, 0), -16)
     middle = np.array([0, .800, -.004])
@@ -46,10 +46,10 @@ def build():
     vest = w.Body([(.240, .140, .116, 0), (.30, .139, .114, 0), (.38, .130, .106, 0), (.455, .114, .095, 0), (.500, .084, .076, 0), (.520, .062, .062, 0)])
     c.add(vest.coat(.252, .500, .046, .014), NAVY, rig.garment)
     front = w.front_of(suit, .002)
-    w.badge(c, w.rectangle(0, .425, .060, .046, .4), NAVY, front, .016)
-    w.badge(c, faces.oval((0, .425), (.021, .021), 20), GOLD, front, .025)
+    w.badge(c, w.rectangle(0, .425, .066, .046, .4), NAVY, front, .016)
+    w.badge(c, faces.oval((0, .425), (.027, .027), 20), GOLD, front, .025)
     u = np.linspace(0, 2 * np.pi, 24, endpoint=False)
-    ellipse = np.c_[.044 * np.cos(u), .010 * np.sin(u)] @ np.array([[.94, .34], [-.34, .94]]) + [0, .425]
+    ellipse = np.c_[.056 * np.cos(u), .0115 * np.sin(u)] @ np.array([[.94, .34], [-.34, .94]]) + [0, .425]
     w.badge(c, ellipse, '#ffd98a', front, .023)
     w.badge(c, w.rectangle(0, .305, .044, .036, .35), '#ead4c2', front, .022)
     w.badge(c, faces.oval((0, .305), (.021, .021), 20), NAVY_LIGHT, front, .029)

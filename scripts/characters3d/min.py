@@ -18,7 +18,7 @@ def hair(c):
     s = Scalp(center=(0, .820, -.016), radii=(.234, .232, .226))
     locks = [s.cap(front=30, side=2, back=-40, grow=.014)]
     # A mound under the crown, or the sky shows through the raised curls when the head tips forward.
-    locks.append(wrap(ball((0, .955, -.030), (.196, .206, .192)), (0, .955, -.030), 24, 12, .1))
+    locks.append(wrap(ball((0, .940, -.024), (.205, .160, .200)), (0, .940, -.024), 28, 14, .3))
 
     def ringlet(azimuth, elevation, size, turn, start, lift=.018, sweep=235):
         """A fat curl lying on the scalp. turn is its direction, start its first angle."""
