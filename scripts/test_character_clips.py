@@ -94,7 +94,7 @@ class ContractTest(unittest.TestCase):
 
 class MotionTest(unittest.TestCase):
     def test_no_pops_inside_a_clip_or_across_the_loop(self):
-        fast = {"walk": 42, "carry": 42, "success": 42, "work_in": 55, "offline_in": 55, "clap": 45, "high_five": 55}  # degrees per frame
+        fast = {"walk": 42, "carry": 42, "success": 42, "cheer": 42, "work_in": 55, "offline_in": 55, "clap": 45, "high_five": 55}  # degrees per frame
         for key, (_, _, turns, _) in BAKED.items():
             short = REFERENCE.leg / RIGS[key[0]].leg  # shorter limbs turn faster for the same move
             for bone, track in turns.items():
@@ -122,6 +122,18 @@ class MotionTest(unittest.TestCase):
             with self.subTest(body=who):
                 self.assertLess(clips.length(clips.sub(moves[-1], idle_moves[0])), 1e-6)
                 self.assertLess(max(angle(track[-1], idle_turns[bone][0]) for bone, track in turns.items()), 1.5)
+
+    def test_cheering_goes_from_the_desk_over_the_chair_to_the_floor(self):
+        for who, rig in RIGS.items():
+            _, moves, turns, _ = BAKED[who, "cheer"]
+            _, desk_moves, desk_turns, _ = BAKED[who, "desk"]
+            _, idle_moves, idle_turns, _ = BAKED[who, "idle"]
+            with self.subTest(body=who):
+                for at, other_moves, other_turns in ((0, desk_moves, desk_turns), (-1, idle_moves, idle_turns)):
+                    self.assertLess(clips.length(clips.sub(moves[at], other_moves[0])), 1e-3)
+                    self.assertLess(max(angle(track[at], other_turns[bone][0]) for bone, track in turns.items()), 1.5)
+                low = min(sole(rig, places, turned, side, rig.ball)[1] for t, turned, places in frames((who, "cheer")) if 0.5 < t < 2.4 for side, _ in clips.SIDES)
+                self.assertAlmostEqual(low, SEAT["height"], delta=0.025)
 
     def test_soles_stay_above_the_floor(self):
         for key in BAKED:

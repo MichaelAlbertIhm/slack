@@ -103,6 +103,9 @@
   "play": {
    "loop": true
   },
+  "cheer": {
+   "loop": false
+  },
   "listen": {
    "loop": true,
    "enter": "chat_in",

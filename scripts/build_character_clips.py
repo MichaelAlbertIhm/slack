@@ -17,7 +17,7 @@ import multiprocessing
 import struct
 from pathlib import Path
 
-from character_clips import breaks, interactions, quiet, signatures, social  # noqa: F401  register their clips
+from character_clips import breaks, chairs, interactions, quiet, signatures, social  # noqa: F401  register their clips
 from character_clips.actions import CLIPS, STANCE, STEP, WALK, walk  # noqa: F401
 from character_clips.motion import (
     BODIES, BODIES_FILE, REFERENCE, SIDES, add, blend, character_rig, dot, length, mul, nudge, qmul, rotate, solve, sub, unit,
