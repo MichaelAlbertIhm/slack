@@ -7,3 +7,16 @@
 - `scripts/character_clips/motion.py`: the skeleton, posing and timing helpers.
 
 Edit the clip functions rather than the GLB, rebuild, then run `python scripts/test_character_clips.py`.
+
+## Working at a desk
+
+`desk`, with `desk_in` and `desk_out`, is made for furniture of one size. The character stands on the centre of the seat cell, faces the desk and hops onto the chair. In model metres (the room multiplies them by the actor scale, 1.75):
+
+| Part | Value |
+| --- | --- |
+| Chair seat | top 0.30 high; from 0.11 behind to 0.31 in front of the cell centre |
+| Chair back | front face at least 0.12 behind the cell centre, top at most 0.65 high |
+| Desk top | 0.52 high, at most 0.04 thick; near edge 0.42 in front of the cell centre |
+| Keyboard | 0.05 to 0.18 past the near edge |
+
+Keep the space under the desk open: the feet swing there down to 0.12 above the floor.
