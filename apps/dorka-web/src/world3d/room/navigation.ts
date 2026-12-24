@@ -16,6 +16,7 @@ export class Navigation{
   phase=0;rounds=0;moves=0;waits=0;
   private readonly walkable:Set<number>;
   private readonly chairs=new Map(seats.map(s=>[s.cell,s]));
+  private readonly fronts=new Map(seats.flatMap(s=>s.front===undefined?[]:[[s.cell,s.front] as const]));
   /** Every cell to stand on: no chairs, and nothing that can only be reached across a chair. */
   private readonly open:number[];
   private readonly standing=new Map<string,number[]>();
@@ -108,6 +109,8 @@ export class Navigation{
       const cell=queue[head];
       for(const next of this.neighbors(cell)){
         if(blocked.has(next)||parent.has(next)||next!==goal&&this.chairs.has(next))continue;
+        // Nobody climbs over the back of the sofa.
+        if((this.fronts.get(cell)??next)!==next||(this.fronts.get(next)??cell)!==cell)continue;
         parent.set(next,cell);
         if(next===goal){
           const path=[next];
