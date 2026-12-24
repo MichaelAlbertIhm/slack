@@ -30,13 +30,21 @@ SEATS = {
     'development': [(4, 3, 'S'), (7, 3, 'S'), (5, 5, 'S'), (6, 5, 'S')],
     'research': [(14, 3, 'S'), (14, 6, 'S')],
     'review': [(25, 4, 'S'), (26, 4, 'S'), (24, 5, 'E')],
-    'meeting': [(4, 16, 'E'), (6, 15, 'S'), (4, 17, 'E'), (4, 18, 'E')],
+    'meeting': [(5, 17, 'E'), (7, 16, 'S'), (5, 18, 'E'), (5, 19, 'E')],
     'lounge': [(15, 18, 'S'), (16, 18, 'S'), (17, 18, 'S')],
     'operations': [(24, 15, 'S'), (27, 15, 'S')],
 }
 
-# Cells behind tall furniture, seen from the camera. Workers pass through but do not stop there.
-HIDDEN = [(16, 3), (17, 3), (18, 3), (16, 5), (17, 5), (16, 6), (14, 15), (26, 19)]
+# Cells behind tall furniture or in front of a seated worker, seen from the camera.
+# Workers pass through but do not stop there.
+HIDDEN = [
+    (5, 3), (8, 3), (15, 3), (16, 3), (17, 3), (18, 3), (5, 4), (8, 4), (27, 4), (7, 5),
+    (16, 5), (17, 5), (27, 5), (7, 6), (15, 6), (16, 6), (24, 6), (25, 6), (27, 6), (28, 6),
+    (7, 7), (8, 7), (15, 7), (26, 7), (14, 15), (25, 15), (28, 15), (8, 16), (28, 16), (8, 17),
+    (18, 18), (15, 19), (16, 19), (17, 19), (18, 19), (26, 19), (5, 20), (6, 20), (7, 20), (18, 20),
+]
+# Planters in the main corridor. Only the 3D room draws them.
+GARDENS = [(5.5, 11), (25.5, 11)]
 
 
 def world(x, y, z=0):
@@ -129,10 +137,14 @@ def main():
     for args in [('computer',4,4),('computer',7,4),('table',5.5,6),
                  ('analysis_station',14,4),('bookshelf',17.5,4),('sample_chamber',17,6),('computer',14,7),
                  ('whiteboard',25.5,3.2),('table',25.5,5),
-                 ('briefing_table',5.5,17.2),('whiteboard',7.5,15),
+                 ('briefing_table',6.5,18.2),('whiteboard',7.5,15),
                  ('lounge',15.5,18.5),('galley',15.5,15.5),('hydroponics',18,17),
                  ('fabricator',25.5,16.5),('power_cell',27,19.5),('drone_dock',24,19.5)]:
         place(*args)
+    for x,y in GARDENS:
+        cells = {(int(x-.5),y),(int(x+.5),y)}
+        walk.difference_update(cells)
+        furniture.append({'asset':'garden','cell':[x,y],'blocked':[list(c) for c in sorted(cells)]})
     scene.camera.data.ortho_scale = 76
     target = Vector((0,0,0))
     scene.camera.location = target + Vector((40,-40,40))

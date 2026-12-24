@@ -7,7 +7,7 @@ import {Kit} from '../../src/world3d/room/kit.ts';
 
 const zones=officeMap.rooms.map(r=>r.id);
 const run=(nav,rounds,check)=>{for(let i=0;i<rounds;i++){for(let n=0;n<5;n++)nav.tick(.1);check?.(i);}};
-const plain=()=>Object.fromEntries(['matte','metal','glass','glow','screen','light','shadow','ink'].map(k=>[k,new THREE.MeshBasicMaterial()]));
+const plain=()=>Object.fromEntries(['matte','glass','glow','screen','light','shadow','ink'].map(k=>[k,new THREE.MeshBasicMaterial()]));
 
 test('grid cells round-trip and room rectangles contain exactly the mapped room cells',()=>{
  for(let cell=0;cell<officeMap.columns*officeMap.rows;cell++)assert.equal(worldToCell(cellToWorld(cell)),cell);
@@ -68,7 +68,7 @@ test('the camera sees the upper body of a worker on every standing place',()=>{
    const kit=new Kit(0);furniture[asset].build(kit,0xffffff);const piece=kit.build(Object.fromEntries(Object.keys(plain()).map(k=>[k,flat])),asset);
    piece.position.copy({y:0,...gridToWorld(...cell)});piece.updateMatrixWorld(true);pieces.push(piece);
   }
-  const solid=pieces.flatMap(p=>p.children.filter(m=>/:(matte|metal)$/.test(m.name)));
+  const solid=pieces.flatMap(p=>p.children.filter(m=>/:(matte)$/.test(m.name)));
   for(const cell of nav.standing.get(id)){
    const {x,z}=cellToWorld(cell);
    for(const y of [1.5,2,2.5]){ray.set(new THREE.Vector3(x,y,z),view);assert.equal(ray.intersectObjects(solid,false).length,0,`${id} ${cell%32},${Math.floor(cell/32)} at ${y}`);}
@@ -76,9 +76,10 @@ test('the camera sees the upper body of a worker on every standing place',()=>{
  }
 });
 test('the workroom builds without a browser, shares few draw calls and disposes its geometry',()=>{
- const room=createWorkroom({reducedMotion:false});let meshes=0,triangles=0,disposed=0;
- room.group.traverse(n=>{if(n.isMesh){meshes++;triangles+=n.geometry.getAttribute('position').count/3;n.geometry.addEventListener('dispose',()=>disposed++);}});
- assert.ok(meshes<90,`${meshes} meshes`);assert.ok(triangles<150000,`${triangles} triangles`);
+ const room=createWorkroom({reducedMotion:false});let meshes=0,triangles=0,casting=0,lights=0,disposed=0;
+ room.group.traverse(n=>{if(n.isLight)lights++;if(n.isMesh){if(n.castShadow)casting+=n.geometry.getAttribute('position').count/3;meshes++;triangles+=n.geometry.getAttribute('position').count/3;n.geometry.addEventListener('dispose',()=>disposed++);}});
+ // Phones draw this: one real light, few draw calls, and shadows from simple stand-ins only.
+ assert.ok(meshes<60,`${meshes} meshes`);assert.ok(triangles<100000,`${triangles} triangles`);assert.ok(casting<20000,`${casting} casting`);assert.equal(lights,2);
  room.setRoomActivity('research',1);room.setRoomActivity('missing',1);
  for(let i=0;i<120;i++)room.update(1/60);
  const parent=new THREE.Scene();parent.add(room.group);room.dispose();
