@@ -32,13 +32,13 @@ shutil.copytree(docs / 'licenses', output / 'licenses', dirs_exist_ok=True)
 if args.web_dir:
     web = output / 'web'
     web.mkdir(exist_ok=True)
-    for name in ('dorka.js', 'dorka-web-design.css'):
+    for name in ('dorka.js', 'dorka-3d.js', 'dorka-web-design.css'):
         shutil.copy2(args.web_dir / name, web / name)
     for subdir,pattern in (('assets','*'),('font-licenses','*.txt')):
         if (args.web_dir / subdir).is_dir():
             (web / subdir).mkdir(exist_ok=True)
             for item in (args.web_dir / subdir).glob(pattern):
-                if subdir=='assets' and not re.fullmatch(r'[a-f0-9]{64}\.(?:png|woff2)', item.name):
+                if subdir=='assets' and not re.fullmatch(r'[a-f0-9]{64}\.(?:png|woff2|glb)', item.name):
                     raise ValueError('Unexpected static resource')
                 if not item.is_file() or item.is_symlink():
                     raise ValueError('Invalid static resource')

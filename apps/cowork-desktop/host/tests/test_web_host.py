@@ -143,6 +143,10 @@ def test_static_resources_are_hash_checked_and_login_does_not_cache(tmp_path):
     font=b'font fixture'
     name=sha256(font).hexdigest()+'.woff2'
     (folder/name).write_bytes(font)
+    model=b'glTF fixture'
+    model_name=sha256(model).hexdigest()+'.glb'
+    (folder/model_name).write_bytes(model)
+    (web/'dorka-3d.js').write_text('fetch("/assets/'+model_name+'")')
     hidden=sha256(b'not linked').hexdigest()+'.png'
     (folder/hidden).write_bytes(b'not linked')
     script=b'console.log(1);'*150
@@ -157,6 +161,9 @@ def test_static_resources_are_hash_checked_and_login_does_not_cache(tmp_path):
             assert (r.headers.get('content-encoding')=='gzip')==gz
         r=c.get('/assets/'+name)
         assert r.content==font and r.headers['content-type']=='font/woff2'
+        shape=c.get('/assets/'+model_name)
+        assert shape.content==model and shape.headers['content-type']=='model/gltf-binary'
+        assert c.get('/dorka-3d.js').headers['content-type'].startswith('text/javascript')
         assert 'immutable' in r.headers['cache-control'] and 'private' in r.headers['cache-control']
         for path in ('/assets/'+hidden,'/assets/dorka.js','/assets/other.woff2'):
             assert c.get(path).status_code==404
