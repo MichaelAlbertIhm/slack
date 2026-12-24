@@ -87,6 +87,27 @@ void main(){float d=clamp(1.-length(vUv),0.,1.);gl_FragColor=vec4(vColor*d*d*(3.
 void main(){vec2 e=smoothstep(1.,.3,abs(vUv));gl_FragColor=vec4(.02,.035,.08,.42*e.x*e.y);}`
 });
 
+/** Reflections of walls on the floor tiles, softer the further they are from the wall. */
+export const glossMaterial=(u:RoomUniforms,rooms:number)=>new THREE.ShaderMaterial({
+  uniforms:u,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:`${activity(rooms)}
+attribute vec3 color;attribute vec2 uv2d;attribute vec4 screen;varying vec3 vColor;varying vec2 vUv;varying vec3 vShape;varying vec2 vFloor;
+void main(){vColor=mix(color*(.8+.4*roomActivity())*(1.+.5*uNight),${RED},roomAlarm()*.9);vUv=uv2d;vShape=screen.xyz;vFloor=(modelMatrix*vec4(position,1.)).xz;
+gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 vColor;varying vec2 vUv;varying vec3 vShape;varying vec2 vFloor;
+void main(){
+  float away=.5-.5*vUv.y,ends=smoothstep(0.,.35+away*.4,(1.-abs(vUv.x))*vShape.y*.5);
+  // Every tile lies a hair differently, and the grooves between them reflect nothing.
+  vec2 tile=vFloor/${CELL.toFixed(2)},edge=min(fract(tile),1.-fract(tile));
+  float tilt=fract(sin(dot(floor(tile),vec2(12.98,78.23)))*43758.5453)-.5;
+  float wide=(.05+.06*vShape.x*vShape.z)/vShape.z,far=(away+tilt*.05/vShape.z-vShape.x)/wide;
+  float line=vShape.x>0.?exp(-far*far):0.;
+  float sheen=(1.-away)*(1.-away)*.22*smoothstep(0.,.1,away);
+  gl_FragColor=vec4(vColor*(line*.25+sheen*(1.+tilt*.5))*ends*smoothstep(.015,.035,min(edge.x,edge.y)),1.);
+#include <colorspace_fragment>
+}`
+});
+
 /** Procedural displays. kind: 0 code, 1 chart, 2 radar, 3 blueprint, 4 window to space, 5 arcade game, 6 curve, 7 schedule. */
 export const screenMaterial=(u:RoomUniforms,rooms:number)=>new THREE.ShaderMaterial({
   uniforms:u,vertexShader:`${activity(rooms)}
