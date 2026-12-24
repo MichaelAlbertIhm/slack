@@ -1,7 +1,10 @@
-"""Bake Dorka's character action clips to a mesh-free GLB.
+"""Bake Dorka's character action clips to mesh-free GLBs.
 
-The clips are functions of time in character_clips/actions.py (shared by everyone)
-and character_clips/signatures.py (walks and idles of single characters).
+The clips are functions of time in character_clips/: actions.py and interactions.py
+are shared by everyone, signatures.py holds the ways of single characters.
+clips.glb has the shared clips on the reference body. clips/<character id>.glb has the
+clips of one character, solved on that character's own joints: its signature clips
+and every shared clip in which hands or body touch something.
 """
 
 from __future__ import annotations
@@ -10,17 +13,20 @@ import argparse
 import functools
 import json
 import math
+import multiprocessing
 import struct
 from pathlib import Path
 
-from character_clips import signatures  # noqa: F401  registers its clips
+from character_clips import interactions, signatures  # noqa: F401  register their clips
 from character_clips.actions import CLIPS, STANCE, STEP, WALK, walk  # noqa: F401
 from character_clips.motion import (
-    SIDES, add, blend, dot, length, mul, nudge, qmul, reference_rig, rotate, solve, sub, unit,
+    BODIES, BODIES_FILE, REFERENCE, SIDES, add, blend, character_rig, dot, length, mul, nudge, qmul, rotate, solve, sub, unit,
 )
 
 OUTPUT = Path(__file__).parents[1] / "apps/cowork-desktop/assets/characters3d"
 FPS = 30
+# Shared clips in which hands meet or touch chairs, laptops, tablets, parcels or the arcade machine.
+TOUCHING = ("work", "desk", "chat", "listen", "rest", "nap", "inspect", "deliver", "clap", "high_five", "play")
 TRUNK = {"hips", "spine", "chest", "neck"}  # an error here moves the whole upper body
 
 
@@ -92,17 +98,46 @@ def walk_speed(rig):
     return 2 * STEP * rig.leg / (STANCE * WALK)
 
 
-def metadata(rig):
-    clips = {}
+def shared():
+    """Published name -> clip, for the clips that everybody can play."""
+    return {name: name for name in CLIPS if name.rsplit("_", 1)[-1] not in BODIES}
+
+
+def own(character):
+    """Published name -> clip, for the clips made for one character."""
+    found = {}
     for name, spec in CLIPS.items():
-        clips[name] = {"loop": spec["loop"]}
+        plain, _, owner = name.rpartition("_")
+        if owner == character:
+            found[plain] = name  # the enter and exit clips of its own come later in CLIPS
+            for key in ("enter", "exit"):
+                if key in spec:
+                    found.setdefault(spec[key], spec[key])
+    for name in TOUCHING:
+        found.setdefault(name, name)
+        for key in ("enter", "exit"):
+            if key in CLIPS[name]:
+                found.setdefault(CLIPS[name][key], CLIPS[name][key])
+    return found
+
+
+def metadata(rig, clips):
+    described = {}
+    for published, name in clips.items():
+        spec = CLIPS[name]
+        described[published] = {"loop": spec["loop"]}
         if "speed" in spec:
-            clips[name]["speed"] = round(walk_speed(rig), 3)
-        clips[name] |= {key: spec[key] for key in ("props", "enter", "exit") if key in spec}
-    return {"version": 1, "clips": clips}
+            described[published]["speed"] = round(walk_speed(rig), 3)
+        if "contact" in spec:  # when and where the right palm meets the other's
+            _, _, places = solve(rig, spec["at"](spec["contact"]))
+            arm = unit(sub(places["rightHand"], places["rightLowerArm"]))
+            palm = add(places["rightHand"], add(mul(arm, 0.045 * rig.size["hand"]), (0, 0, 0.02 * rig.size["hand"])))
+            described[published] |= {"contact": spec["contact"], "palm": [round(x, 3) for x in palm]}
+        described[published] |= {key: spec[key] for key in ("props", "enter", "exit") if key in spec}
+    return {"version": 1, "clips": described}
 
 
-def build(rig):
+def build(rig, clips):
     """Return the glTF JSON and its binary chunk."""
     names = list(rig.bones)
     index = {name: i for i, name in enumerate(names)}
@@ -136,7 +171,7 @@ def build(rig):
         stored[key] = len(accessors) - 1
         return stored[key]
 
-    for name, spec in CLIPS.items():
+    for published, name in clips.items():
         times, moves, turns, _ = bake(rig, name)
         samplers, channels = [], []
         tracks = [("hips", "translation", moves, 0.0004)]
@@ -147,7 +182,7 @@ def build(rig):
                 kept = [unit(q) for q in kept]
             samplers.append({"input": store(at, "SCALAR"), "output": store(kept, "VEC4" if path == "rotation" else "VEC3")})
             channels.append({"sampler": len(samplers) - 1, "target": {"node": index[bone], "path": path}})
-        animations.append({"name": name, "samplers": samplers, "channels": channels})
+        animations.append({"name": published, "samplers": samplers, "channels": channels})
 
     return {
         "asset": {"version": "2.0", "generator": "Dorka build_character_clips.py"},
@@ -171,16 +206,50 @@ def write_glb(path, document, blob):
         out.write(struct.pack("<I4s", len(blob), b"BIN\0") + blob)
 
 
+def read_bodies(models):
+    """Joints and part sizes of every character, from the finished models."""
+    bodies = {}
+    for character in BODIES:
+        raw = (models / f"{character}.glb").read_bytes()
+        document = json.loads(raw[20 : 20 + struct.unpack("<I", raw[12:16])[0]])
+        at = {node["name"]: [round(x, 5) for x in node["translation"]] for node in document["nodes"] if "translation" in node}
+        size = document["asset"]["extras"]["proportions"]
+        bodies[character] = {bone: at[bone][1] for bone in ("hips", "spine", "chest", "neck", "head")} | {
+            "shoulder": at["leftShoulder"][:2],
+            "upperArm": at["leftUpperArm"][0],
+            "lowerArm": at["leftLowerArm"][0],
+            "hand": at["leftHand"][0],
+            "upperLeg": at["leftUpperLeg"][:2],
+            "lowerLeg": at["leftLowerLeg"][1],
+            "foot": at["leftFoot"][1],
+            "size": {part: size[part] for part in ("head", "width", "depth", "hand", "foot", "thigh")},
+        }
+    return bodies
+
+
+def write(folder, name, rig, clips):
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{name}.glb"
+    write_glb(target, *build(rig, clips))
+    text = json.dumps(metadata(rig, clips), indent=1) + "\n"
+    (folder / f"{name}.json").write_text(text, encoding="utf-8")
+    return f"{target}: {len(clips)} clips, {target.stat().st_size / 1024:.0f} KiB"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path, nargs="?", default=OUTPUT)
+    parser.add_argument("--bodies", type=Path, metavar="MODELS", help="first read the joints again from the models in this folder")
     args = parser.parse_args()
-    rig = reference_rig()
-    args.folder.mkdir(parents=True, exist_ok=True)
-    target = args.folder / "clips.glb"
-    write_glb(target, *build(rig))
-    (args.folder / "clips.json").write_text(json.dumps(metadata(rig), indent=1) + "\n", encoding="utf-8")
-    print(f"{target}: {len(CLIPS)} clips, {target.stat().st_size / 1024:.0f} KiB")
+    if args.bodies:
+        lines = [f' "{name}": {json.dumps(body)}' for name, body in read_bodies(args.bodies).items()]
+        BODIES_FILE.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
+        BODIES.update(json.loads(BODIES_FILE.read_text("utf-8")))
+    jobs = [(args.folder, "clips", REFERENCE, shared())]
+    jobs += [(args.folder / "clips", character, character_rig(character), own(character)) for character in BODIES]
+    with multiprocessing.Pool() as pool:
+        for line in pool.starmap(write, jobs, chunksize=1):
+            print(line)
 
 
 if __name__ == "__main__":

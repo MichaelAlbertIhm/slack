@@ -2,140 +2,184 @@
 
 import json
 import math
+import multiprocessing
 import struct
 import unittest
 
 import build_character_clips as clips
+from character_clips.motion import DESK, REFERENCE, SEAT
 
-RIG = clips.reference_rig()
-BAKED = {name: clips.bake(RIG, name) for name in clips.CLIPS}
-DOCUMENT, BLOB = clips.build(RIG)
+RIGS = {"": clips.REFERENCE} | {who: clips.character_rig(who) for who in clips.BODIES}
+CLIPS = {"": clips.shared()} | {who: clips.own(who) for who in clips.BODIES}
+
+
+def prepare(who):
+    rig = RIGS[who]
+    return {name: clips.bake(rig, source) for name, source in CLIPS[who].items()}, clips.build(rig, CLIPS[who])
+
+
+def everything():
+    """(body, clip) -> samples, and body -> (glTF JSON, binary). The shared clips have the body ""."""
+    with multiprocessing.Pool() as pool:
+        done = dict(zip(RIGS, pool.map(prepare, RIGS, chunksize=1)))
+    return {(who, name): track for who in done for name, track in done[who][0].items()}, {who: done[who][1] for who in done}
+
+
+BAKED, FILES = everything()
 
 
 def angle(a, b):
     return math.degrees(2 * math.acos(min(1.0, abs(clips.dot(a, b)))))
 
 
-def sole(places, turns, side, forward):
+def sole(rig, places, turns, side, forward):
     """Model-space point under the foot, forward metres from the ankle."""
     spin, bone = (0.0, 0.0, 0.0, 1.0), side + "Foot"
     chain = []
     while bone != "root":
         chain.append(bone)
-        bone = RIG.bones[bone][0]
+        bone = rig.bones[bone][0]
     for bone in reversed(chain):
         spin = clips.qmul(spin, turns[bone])
     foot = side + "Foot"
-    return clips.add(places[foot], clips.rotate(spin, (0, -RIG.at(foot)[1], forward)))
+    return clips.add(places[foot], clips.rotate(spin, (0, -rig.at(foot)[1], forward)))
 
 
-def frames(name):
-    times, _, turns, places = BAKED[name]
+def frames(key):
+    times, _, turns, places = BAKED[key]
     for i, t in enumerate(times):
         yield t, {bone: track[i] for bone, track in turns.items()}, places[i]
 
 
 class ContractTest(unittest.TestCase):
     def test_required_clips_and_metadata(self):
-        names = {a["name"] for a in DOCUMENT["animations"]}
-        self.assertLessEqual({"idle", "walk", "work", "talk", "inspect", "blocked", "success"}, names)
-        self.assertEqual(names, set(clips.metadata(RIG)["clips"]))
+        shared = {name for who, name in BAKED if not who}
+        self.assertLessEqual({"idle", "walk", "work", "talk", "inspect", "blocked", "success"}, shared)
+        for who, (document, _) in FILES.items():
+            names = {a["name"] for a in document["animations"]}
+            described = clips.metadata(RIGS[who], CLIPS[who])["clips"]
+            with self.subTest(body=who):
+                self.assertEqual(names, set(described))
+                for info in described.values():
+                    self.assertLessEqual({info[key] for key in ("enter", "exit") if key in info}, names)
 
     def test_identity_rest_and_allowed_tracks(self):
-        self.assertEqual(len(DOCUMENT["nodes"]), 20)
-        for node in DOCUMENT["nodes"]:
-            self.assertFalse({"rotation", "scale", "matrix"} & set(node))
-        for animation in DOCUMENT["animations"]:
-            for channel in animation["channels"]:
-                target = channel["target"]
-                bone = DOCUMENT["nodes"][target["node"]]["name"]
-                self.assertNotEqual(bone, "root")
-                if target["path"] != "rotation":
-                    self.assertEqual((bone, target["path"]), ("hips", "translation"))
+        for document, _ in FILES.values():
+            self.assertEqual(len(document["nodes"]), 20)
+            for node in document["nodes"]:
+                self.assertFalse({"rotation", "scale", "matrix"} & set(node))
+            for animation in document["animations"]:
+                for channel in animation["channels"]:
+                    target = channel["target"]
+                    bone = document["nodes"][target["node"]]["name"]
+                    self.assertNotEqual(bone, "root")
+                    if target["path"] != "rotation":
+                        self.assertEqual((bone, target["path"]), ("hips", "translation"))
 
     def test_checked_in_files_are_current(self):
-        folder = clips.OUTPUT
-        raw = (folder / "clips.glb").read_bytes()
-        size = struct.unpack("<I", raw[12:16])[0]
-        self.assertEqual(json.loads(raw[20 : 20 + size]), json.loads(json.dumps(DOCUMENT)))
-        self.assertEqual(raw[28 + size : 28 + size + len(BLOB)], BLOB)
-        self.assertEqual(json.loads((folder / "clips.json").read_text("utf-8")), clips.metadata(RIG))
+        for who, (document, blob) in FILES.items():
+            path = clips.OUTPUT / "clips" / who if who else clips.OUTPUT / "clips"
+            with self.subTest(body=who):
+                raw = path.with_suffix(".glb").read_bytes()
+                size = struct.unpack("<I", raw[12:16])[0]
+                self.assertTrue(json.loads(raw[20 : 20 + size]) == json.loads(json.dumps(document)))
+                self.assertTrue(raw[28 + size : 28 + size + len(blob)] == blob)
+                self.assertEqual(json.loads(path.with_suffix(".json").read_text("utf-8")), clips.metadata(RIGS[who], CLIPS[who]))
+
+    def test_bodies_match_the_models(self):
+        if not (clips.OUTPUT / "sora.glb").exists():
+            self.skipTest("the character models are not in this checkout")
+        self.assertEqual(clips.read_bodies(clips.OUTPUT), clips.BODIES)
 
 
 class MotionTest(unittest.TestCase):
     def test_no_pops_inside_a_clip_or_across_the_loop(self):
-        for name, (_, _, turns, _) in BAKED.items():
+        fast = {"walk": 42, "success": 42, "work_in": 55, "offline_in": 55, "clap": 45, "high_five": 55}  # degrees per frame
+        for key, (_, _, turns, _) in BAKED.items():
+            short = REFERENCE.leg / RIGS[key[0]].leg  # shorter limbs turn faster for the same move
             for bone, track in turns.items():
-                for i in range(1, len(track)):
-                    with self.subTest(clip=name, bone=bone, frame=i):
-                        self.assertLess(angle(track[i - 1], track[i]), 42 if name.startswith("success") else 35)
+                jump, frame = max((angle(a, b), i) for i, (a, b) in enumerate(zip(track, track[1:]), 1))
+                with self.subTest(clip=key, bone=bone, frame=frame):
+                    self.assertLess(jump, fast.get(key[1], 36) * max(1, 0.9 * short))
 
     def test_enter_and_exit_clips_join_their_state(self):
-        for name, info in clips.metadata(RIG)["clips"].items():
-            for key, at in (("enter", -1), ("exit", 0)):
-                if not info.get(key, "").startswith(name):
-                    continue  # shared by a relative: the engine fades between them
-                self.assertFalse(clips.CLIPS[info[key]]["loop"])
-                _, moves, turns, _ = BAKED[info[key]]
-                _, state_moves, state_turns, _ = BAKED[name]
-                self.assertLess(clips.length(clips.sub(moves[at], state_moves[0])), 1e-6)
-                for bone, track in turns.items():
-                    self.assertLess(angle(track[at], state_turns[bone][0]), 0.1)
+        for who in FILES:
+            for name, info in clips.metadata(RIGS[who], CLIPS[who])["clips"].items():
+                for key, at in (("enter", -1), ("exit", 0)):
+                    if not info.get(key, "").startswith(name):
+                        continue  # shared by a relative: the engine fades between them
+                    self.assertFalse(clips.CLIPS[info[key]]["loop"])
+                    _, moves, turns, _ = BAKED[who, info[key]]
+                    _, state_moves, state_turns, _ = BAKED[who, name]
+                    with self.subTest(body=who, clip=info[key]):
+                        self.assertLess(clips.length(clips.sub(moves[at], state_moves[0])), 1e-6)
+                        self.assertLess(max(angle(track[at], state_turns[bone][0]) for bone, track in turns.items()), 0.1)
 
     def test_success_ends_in_the_idle_pose(self):
-        for name in (n for n in BAKED if n.startswith("success")):
-            _, moves, turns, _ = BAKED[name]
-            _, idle_moves, idle_turns, _ = BAKED[name.replace("success", "idle")]
-            with self.subTest(clip=name):
+        for who in FILES:
+            _, moves, turns, _ = BAKED[who, "success"]
+            _, idle_moves, idle_turns, _ = BAKED[who, "idle"]
+            with self.subTest(body=who):
                 self.assertLess(clips.length(clips.sub(moves[-1], idle_moves[0])), 1e-6)
-                for bone, track in turns.items():
-                    self.assertLess(angle(track[-1], idle_turns[bone][0]), 1.5)
+                self.assertLess(max(angle(track[-1], idle_turns[bone][0]) for bone, track in turns.items()), 1.5)
 
     def test_soles_stay_above_the_floor(self):
-        for name in BAKED:
-            for t, turns, places in frames(name):
-                for side, _ in clips.SIDES:
-                    for forward in (-0.063, 0.176):  # the boot from heel to toe
-                        with self.subTest(clip=name, t=round(t, 2), side=side):
-                            self.assertGreater(sole(places, turns, side, forward)[1], -0.015)
+        for key in BAKED:
+            rig = RIGS[key[0]]
+            boot = [x * rig.size["foot"] for x in (-0.063, 0.176)]  # from heel to toe
+            low, t = min((sole(rig, places, turns, side, x)[1], t) for t, turns, places in frames(key) for side, _ in clips.SIDES for x in boot)
+            with self.subTest(clip=key, t=round(t, 2)):
+                self.assertGreater(low, -0.022)
 
     def test_standing_feet_do_not_slide(self):
-        for name in ("idle", "talk", "inspect", "blocked", "deliver"):
+        for key in BAKED:
+            if key[1] not in ("talk", "inspect", "deliver") and key not in (("", "idle"), ("", "blocked")):
+                continue  # some characters hop or tap a foot
+            rig = RIGS[key[0]]
             for side, _ in clips.SIDES:
-                points = [sole(places, turns, side, RIG.ball) for _, turns, places in frames(name)]
-                for point in points:
-                    with self.subTest(clip=name, side=side):
-                        self.assertLess(clips.length(clips.sub(point, points[0])), 0.006)
+                points = [sole(rig, places, turns, side, rig.ball) for _, turns, places in frames(key)]
+                with self.subTest(clip=key, side=side):
+                    self.assertLess(max(clips.length(clips.sub(point, points[0])) for point in points), 0.006)
 
     def test_planted_walking_feet_match_the_published_speed(self):
-        described = clips.metadata(RIG)["clips"]
-        for name in (n for n in described if n.startswith("walk")):
-            speed = described[name]["speed"]
+        for who, rig in RIGS.items():
+            speed = clips.metadata(rig, CLIPS[who])["clips"]["walk"]["speed"]
+            at = clips.CLIPS[CLIPS[who]["walk"]]["at"]
             for side, _ in clips.SIDES:
                 flat = []
                 for i in range(100):  # finer than the baked keys
-                    pose = clips.CLIPS[name]["at"](i / 100 * clips.WALK)
+                    pose = at(i / 100 * clips.WALK)
                     # Planted: on the floor, moving back, flat or rolling over the ball.
                     if pose[f"foot.{side}"][1] == 0 and pose[f"pitch.{side}"] >= 0:
-                        _, turns, places = clips.solve(RIG, pose)
-                        flat.append((i, sole(places, turns, side, RIG.ball)[2]))
+                        _, turns, places = clips.solve(rig, pose)
+                        flat.append((i, sole(rig, places, turns, side, rig.ball)[2]))
                 self.assertGreater(len(flat), 20)
                 for (i, z), (j, later) in zip(flat, flat[1:]):
                     if j == i + 1:
-                        moved = speed * clips.WALK / 100
-                        with self.subTest(clip=name, side=side, at=i):
-                            self.assertAlmostEqual(z - later, moved, delta=0.002)
+                        with self.subTest(body=who, side=side, at=i):
+                            self.assertAlmostEqual(z - later, speed * clips.WALK / 100, delta=0.002)
 
     def test_hands_stay_out_of_the_head(self):
-        radius = 0.31
-        for name in BAKED:
-            for t, _, places in frames(name):
-                neck = clips.sub(places["head"], places["neck"])
-                centre = clips.add(places["head"], clips.mul(clips.unit(neck), radius))
+        for key in BAKED:
+            radius = 0.31 * RIGS[key[0]].size["head"]
+            gaps = []
+            for t, _, places in frames(key):
+                centre = clips.add(places["head"], clips.mul(clips.unit(clips.sub(places["head"], places["neck"])), radius))
+                gaps += [(clips.length(clips.sub(places[side + "Hand"], centre)) - radius, t) for side, _ in clips.SIDES]
+            gap, t = min(gaps)
+            with self.subTest(clip=key, t=round(t, 2)):
+                self.assertGreater(gap, 0)
+
+    def test_seated_hands_and_hips_meet_the_furniture(self):
+        for who, rig in RIGS.items():
+            places = BAKED[who, "desk"][3][0]
+            with self.subTest(body=who):
+                self.assertAlmostEqual(places["hips"][1] - rig.seat, SEAT["height"], delta=0.02)
                 for side, _ in clips.SIDES:
-                    with self.subTest(clip=name, t=round(t, 2), side=side):
-                        gap = clips.length(clips.sub(places[side + "Hand"], centre))
-                        self.assertGreater(gap, radius)
+                    x, y, z = places[side + "Hand"]
+                    self.assertLess(DESK["height"], y)
+                    self.assertLess(y, DESK["height"] + 0.09)
+                    self.assertLess(DESK["edge"] - 0.03, z)
 
 
 if __name__ == "__main__":

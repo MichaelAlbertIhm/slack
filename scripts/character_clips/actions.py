@@ -114,7 +114,7 @@ def work(t):
     p = stand()
     breathe(p, t, 4.0, 0.8)
     drift(p, t, 12.0, 0.7)
-    p["sit"] = 1.0
+    p["sit"] = p["lap"] = 1.0
     typing = curve(t, [(0, 1), (3.2, 1), (3.5, 0), (7.9, 0), (8.15, 1), (11.99, 1)], 12.0)
     read = curve(t, [(3.2, 0), (3.6, 1), (4.7, 1), (5.2, 0)], 12.0)
     think = curve(t, [(4.6, 0), (5.2, 1), (7.0, 1), (7.4, 0)], 12.0)
@@ -239,16 +239,10 @@ def gesture(rest, out, amount, lift=0.22):
     return add(blend(rest, out, amount), (0.10 * arc, 0, lift * arc))
 
 
-# Where work happens at a desk, in model metres from the centre of the seat cell.
-# The room builds its furniture from the same numbers, see docs/ACTION-CLIPS.md.
-SEAT = {"height": 0.30, "forward": 0.10}
-DESK = {"height": 0.52, "edge": 0.42}
-
-
 def seated(t, swing=0.0):
     """On a chair that is a little too high: the feet hang and swing."""
     p = stand()
-    p["move"] = (0, 0.14, 0.66)
+    p["perch"], p["forward"] = 1.0, 0.189
     p["hips"] = (4, 0, 0)
     p["spine"] = (8, 0, 0)
     p["chest"] = (8, 0, 0)
@@ -316,6 +310,8 @@ def hop_on(t, sitting):
         {
             "": curve(t, [(0.18, 0), (0.60, 1)]),
             "move": curve(t, [(0.16, 0), (0.50, 1)]),
+            "perch": curve(t, [(0.16, 0), (0.50, 1)]),
+            "forward": curve(t, [(0.16, 0), (0.50, 1)]),
             "head": curve(t, [(0.30, 0), (0.90, 1)]),
             "hand.left": late,
             "hand.right": late,
@@ -344,6 +340,8 @@ def hop_off(t, sitting):
         {
             "": curve(t, [(0.16, 0), (0.70, 1)]),
             "move": curve(t, [(0.18, 0), (0.54, 1)]),
+            "perch": curve(t, [(0.18, 0), (0.54, 1)]),
+            "forward": curve(t, [(0.18, 0), (0.54, 1)]),
             "foot.left": curve(t, [(0.18, 0), (0.52, 1)]),
             "foot.right": curve(t, [(0.18, 0), (0.54, 1)]),
             "pitch.left": curve(t, [(0.20, 0), (0.60, 1)]),
@@ -367,7 +365,8 @@ def on_sofa(t, kick=0.0):
     """Leaning back with the legs out on the seat, hands beside them."""
     p = stand()
     breathe(p, t, 4.0, 1.2)
-    nudge(p, "move", (0, 0.14, 0.12))
+    p["perch"], p["forward"] = 1.0, 0.034
+    nudge(p, "move", (0, -0.09, 0))  # leaning back tucks the hips under
     p["hips"] = (-12, 0, 0)
     p["spine"] = (-3, 0, 0)
     nudge(p, "chest", (4, 0, 0))
@@ -405,7 +404,7 @@ def rest(t):
 def nap(t):
     """Asleep on the sofa: the head lolls to one side, the chest rises slowly."""
     p = rest(0.0)
-    p["move"], p["chest"] = (0, 0.14, 0.12), (4, 0, 0)
+    p["move"], p["chest"] = (0, 0, 0), (4, 0, 0)
     breathe(p, t, 4.0, 1.9)
     sway = wave(t, 8.0)
     twitch = curve(t, [(5.0, 0), (5.12, 1), (5.4, 0)], 8.0)
@@ -681,6 +680,11 @@ def offline_out(t):
     return get_up(t, offline(0.0), idle(0.0))
 
 
+def ways_in_and_out(name, seat):
+    """Register the clips that sit down for a seated state and stand up again."""
+    clip(name.format("in"), 0.95, loop=False, loose=0.0)(lambda t: hop_on(t, seat(0.0)))
+    clip(name.format("out"), 0.9, loop=False, loose=0.0)(lambda t: hop_off(t, seat(0.0)))
+
+
 for _seat in (desk, chat, rest, nap):
-    clip(f"{_seat.__name__}_in", 0.95, loop=False, loose=0.0)(lambda t, seat=_seat: hop_on(t, seat(0.0)))
-    clip(f"{_seat.__name__}_out", 0.9, loop=False, loose=0.0)(lambda t, seat=_seat: hop_off(t, seat(0.0)))
+    ways_in_and_out(f"{_seat.__name__}_{{}}", _seat)

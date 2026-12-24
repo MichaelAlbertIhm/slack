@@ -3,7 +3,8 @@
 Clips are written as functions of time over a small pose vocabulary: torso
 angles, hand targets and foot targets. Two-bone IK turns those into bone
 rotations, so one clip fits any rig with the same bone names whatever its
-proportions. Only hips are translated.
+proportions. A second body is fitted to what the hands of the reference body touch.
+Only hips are translated.
 
 Space: Y up, character faces +Z, its left side is +X, metres, feet at y=0.
 Units in clips: degrees; hand targets in arm lengths from the shoulder in chest
@@ -13,7 +14,9 @@ left side and mirrored for the right.
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 
 TAU = math.tau
 
@@ -131,12 +134,14 @@ class Rig:
     """T-pose skeleton with identity rest rotations: name -> (parent, joint position).
 
     ball and heel are where the stiff boot rolls, measured from the ankle; seat is the hip
-    height when sitting on the floor.
+    height when sitting on the floor. size scales parts of the body against the reference.
     """
 
-    def __init__(self, bones, ball=0.14, heel=0.07, seat=0.13):
+    def __init__(self, bones, ball=0.14, heel=0.07, seat=0.108, size=None):
         self.bones = bones
-        self.ball, self.heel, self.seat = ball, heel, seat
+        self.size = {part: 1.0 for part in ("head", "width", "depth", "hand", "foot", "thigh")} | (size or {})
+        self.ball, self.heel = ball * self.size["foot"], heel * self.size["foot"]
+        self.seat = seat * self.size["thigh"]
         self.arm = self.span("leftUpperArm", "leftLowerArm", "leftHand")
         self.leg = self.span("leftUpperLeg", "leftLowerLeg", "leftFoot")
 
@@ -148,7 +153,7 @@ class Rig:
 
 
 def reference_rig():
-    """The joint positions that all Dorka character models share."""
+    """The body that clips are written for."""
     bones = {
         "root": (None, (0, 0, 0)),
         "hips": ("root", (0, 0.39, 0)),
@@ -171,13 +176,47 @@ def reference_rig():
     return Rig(bones)
 
 
+REFERENCE = reference_rig()
+BODIES_FILE = Path(__file__).with_name("bodies.json")
+BODIES = json.loads(BODIES_FILE.read_text("utf-8"))
+
+
+def character_rig(character):
+    """The joints and part sizes of one character's model."""
+    body = BODIES[character]
+    bones, at = {"root": (None, (0, 0, 0))}, (0, 0, 0)
+    for bone, parent in (("hips", "root"), ("spine", "hips"), ("chest", "spine"), ("neck", "chest"), ("head", "neck")):
+        at = add(at, (0, body[bone], 0))
+        bones[bone] = (parent, at)
+    for side, s in SIDES:
+        for bone, parent, step in (
+            ("Shoulder", "chest", body["shoulder"]),
+            ("UpperArm", f"{side}Shoulder", (body["upperArm"], 0)),
+            ("LowerArm", f"{side}UpperArm", (body["lowerArm"], 0)),
+            ("Hand", f"{side}LowerArm", (body["hand"], 0)),
+            ("UpperLeg", "hips", body["upperLeg"]),
+            ("LowerLeg", f"{side}UpperLeg", (0, body["lowerLeg"])),
+            ("Foot", f"{side}LowerLeg", (0, body["foot"])),
+        ):
+            bones[side + bone] = (parent, add(bones[parent][1], (s * step[0], step[1], 0)))
+    return Rig(bones, size=body["size"])
+
+
 # --------------------------------------------------------------- posing
+
+# The seat and table that seated clips use, in model metres from the centre of the seat cell.
+# The room builds its furniture from the same numbers, see docs/ACTION-CLIPS.md.
+SEAT = {"height": 0.30, "forward": 0.10}
+DESK = {"height": 0.52, "edge": 0.42}
 
 
 def stand():
     """Neutral pose. Every clip starts from this and changes channels."""
     pose = {name: (0, 0, 0) for name in ("move", "hips", "spine", "chest", "neck", "head")}
-    pose["sit"] = 0.0
+    pose["sit"] = 0.0  # 1 sits on the floor
+    pose["perch"] = 0.0  # 1 sits on a seat of SEAT height
+    pose["forward"] = 0.0  # metres, for the place on the seat
+    pose["lap"] = 0.0  # 1 keeps the hands on the laptop on the lap
     pose["grip"] = 0.0  # 1 keeps hands level, palms facing, to carry a box
     for side, _ in SIDES:
         pose |= {
@@ -186,6 +225,7 @@ def stand():
             f"elbow.{side}": (0.5, 0, -1),
             f"wrist.{side}": (0, 0, 0),
             f"palm.{side}": 0.0,
+            f"fixed.{side}": 0.0,  # 1 puts the hand at the same place in the room for every body
             f"foot.{side}": (0.02, 0, 0),
             f"pitch.{side}": 0.0,
             f"toe.{side}": 8.0,
@@ -194,20 +234,67 @@ def stand():
     return pose
 
 
-def limb(root, target, upper, lower, bend):
-    """Two-bone IK. Returns the directions of the upper and lower bone."""
+def limb(root, target, upper, lower, bend, fold=0.0):
+    """Two-bone IK. Returns the directions of the upper and lower bone, and the side of each that faces the bend.
+
+    fold is the smallest angle of the joint in degrees; the limb eases into it.
+    """
     reach = sub(target, root)
-    span = min(max(length(reach), abs(upper - lower) + 1e-4), (upper + lower) * 0.998)
+    folded = math.sqrt(upper**2 + lower**2 - 2 * upper * lower * math.cos(math.radians(fold))) + 1e-4
+    span = min(length(reach), (upper + lower) * 0.998)
+    if span < 1.5 * folded:
+        span = folded * (1 + 0.5 * (span / (1.5 * folded)) ** 3)
     line = unit(reach)
     side = unit(reject(bend, line))
     along = (upper**2 - lower**2 + span**2) / (2 * span)
     out = math.sqrt(max(upper**2 - along**2, 0))
     joint = add(mul(line, along), mul(side, out))
-    return unit(joint), unit(sub(mul(line, span), joint)), side
+    up, low, hinge = unit(joint), unit(sub(mul(line, span), joint)), cross(line, side)
+    return up, low, cross(hinge, up), cross(hinge, low)
+
+
+def ramp(x, start, end):
+    """0 to 1, smoothly, while x goes from start to end."""
+    u = min(1.0, max(0.0, (x - start) / (end - start)))
+    return u * u * (3 - 2 * u)
+
+
+def refit(rig, hand):
+    """A hand target in arm lengths, moved so that it keeps its place in front of this body.
+
+    The middle of the body stays the middle, and what was in front of the belly stays there.
+    """
+    wide, wider = REFERENCE.at("leftUpperArm")[0], rig.at("leftUpperArm")[0]
+    x, y, z = hand
+    across = wide + x * REFERENCE.arm
+    if across < wide:
+        x = (across * wider / wide - wider) / rig.arm
+    ahead, belly, reach = z * REFERENCE.arm, 0.13, REFERENCE.arm
+    if 0 < ahead < belly:
+        z = ahead * rig.size["depth"] / rig.arm
+    elif ahead >= belly:
+        front = belly * rig.size["depth"]
+        z = (front + (ahead - belly) * max(0.0, rig.arm - front) / (reach - belly)) / rig.arm
+    return x, y, z
+
+
+def touch(rig, pose, side, target, place, plain):
+    """Move a hand to what it touches: the own head, the laptop, the table or a fixed place."""
+    was = plain[f"{side}Hand"]
+    centre = add(plain["head"], (0, 0.27, 0))
+    lap = add(place["hips"], mul(sub(was, plain["hips"]), rig.size["hand"]))
+    target = blend(target, lap, pose["lap"] * (1 - ramp(was[1], 0.42, 0.52)))
+    on_table = pose["perch"] * ramp(was[2], 0.26, 0.34) * (1 - ramp(was[1], DESK["height"] + 0.12, DESK["height"] + 0.20))
+    lift = (0, 0.03 * (rig.size["hand"] - 1), 0)
+    target = blend(target, add(was, lift), max(on_table, pose[f"fixed.{side}"]))
+    near = 1 - ramp(length(sub(was, centre)), 0.36, 0.48)
+    own = add(place["head"], mul(add((0, 0.27, 0), sub(was, centre)), rig.size["head"]))
+    return blend(target, own, near * (1 - pose[f"fixed.{side}"]))
 
 
 def solve(rig, pose):
     """Pose -> (hips translation, {bone: local rotation}, {bone: joint position})."""
+    plain = None if rig is REFERENCE else solve(REFERENCE, pose)[2]
     still = (0.0, 0.0, 0.0, 1.0)
     # Model-space rotations and joint positions.
     spin, place = {"root": still}, {"root": rig.at("root")}
@@ -218,7 +305,8 @@ def solve(rig, pose):
         spin[name] = change or qmul(spin[parent], euler(local))
 
     hips = rig.at("hips")
-    drop = (0, (rig.seat - hips[1]) * pose["sit"], 0)
+    drop = (rig.seat - hips[1]) * pose["sit"] + (SEAT["height"] + rig.seat - hips[1]) * pose["perch"]
+    drop = (0, drop, pose["forward"])
     place["hips"] = add(add(hips, drop), mul(pose["move"], rig.leg))
     spin["hips"] = euler(pose["hips"])
     for name in ("spine", "chest", "neck", "head"):
@@ -234,12 +322,15 @@ def solve(rig, pose):
         a, b, c = map(rig.at, (upper, lower, hand))
         hang(upper)
         chest = spin["chest"]
-        target = add(place[upper], rotate(chest, mul(flip(pose[name("hand")]), rig.arm)))
+        hand_at = pose[name("hand")] if plain is None else refit(rig, pose[name("hand")])
+        target = add(place[upper], rotate(chest, mul(flip(hand_at), rig.arm)))
+        if plain is not None:
+            target = touch(rig, pose, side, target, place, plain)
         elbow = rotate(chest, flip(pose[name("elbow")]))
-        up, low, _ = limb(place[upper], target, length(sub(b, a)), length(sub(c, b)), elbow)
-        spin[upper] = aim(sub(b, a), (0, 0, -1), up, elbow)
+        up, low, up_out, low_out = limb(place[upper], target, length(sub(b, a)), length(sub(c, b)), elbow)
+        spin[upper] = aim(sub(b, a), (0, 0, -1), up, up_out)
         roll = s * pose[name("palm")]
-        hang(lower, qmul(turn(low, roll / 2), aim(sub(c, b), (0, 0, -1), low, elbow)))
+        hang(lower, qmul(turn(low, roll / 2), aim(sub(c, b), (0, 0, -1), low, low_out)))
         if pose["grip"]:
             hang(hand, aim((s, 0, 0), (0, -1, 0), (0, 0, 1), (-s, 0, 0)))
         else:
@@ -254,13 +345,19 @@ def solve(rig, pose):
         pivot = (0, -c[1], rig.ball if pitch > 0 else -rig.heel)
         flat = turn((0, 1, 0), s * pose[name("toe")])
         ankle = add(c, mul(flip(pose[name("foot")]), rig.leg))
+        if pose["perch"] and plain is not None:  # feet hang from the seat
+            step = sub(add(REFERENCE.at(foot), mul(flip(pose[name("foot")]), REFERENCE.leg)), plain[side + "UpperLeg"])
+            ankle = blend(ankle, add(place[side + "UpperLeg"], mul(step, rig.leg / REFERENCE.leg)), ramp(pose["perch"], 0, 0.35))
         ankle = add(ankle, sub(rotate(flat, pivot), rotate(sole, pivot)))
+        # Short legs that fold up while the hips drop push the foot out to the front.
+        tight = 0.62 * rig.leg
+        ankle = add(ankle, (0, 0, 1.2 * max(0.0, tight - length(sub(ankle, place[upper])))))
         # A hinge has no dead direction, unlike a point for the knee to aim at.
         line = sub(ankle, place[upper])
         knee = flip(cross(flip(line), pose[name("knee")]))
-        up, low, _ = limb(place[upper], ankle, length(sub(b, a)), length(sub(c, b)), knee)
-        spin[upper] = aim(sub(b, a), (0, 0, 1), up, knee)
-        hang(lower, aim(sub(c, b), (0, 0, 1), low, knee))
+        up, low, up_out, low_out = limb(place[upper], ankle, length(sub(b, a)), length(sub(c, b)), knee, fold=30.0)
+        spin[upper] = aim(sub(b, a), (0, 0, 1), up, up_out)
+        hang(lower, aim(sub(c, b), (0, 0, 1), low, low_out))
         hang(foot, sole)
 
     local = {
