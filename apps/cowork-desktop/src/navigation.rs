@@ -661,7 +661,7 @@ impl Navigation {
         ((a.0 + b.0) / 2., a.1 - CELL / 2.)
     }
 
-    /// The lights in the floor along the main corridor, as in `room/shell.ts`.
+    /// The lights and the chevrons in the floor along the main corridor, as in `room/shell.ts`.
     pub fn guide_lights(&self) -> Vec<(f32, f32)> {
         let columns = self.map["columns"].as_u64().unwrap() as usize;
         let doors = self.map["doors"].as_array().unwrap();
@@ -674,6 +674,14 @@ impl Navigation {
                     let (x, z) = self.cell_centre(row * columns + x);
                     lights.push((x, z + CELL / 2. + off));
                 }
+            }
+        }
+        // The chevrons in the lane, but not under the emblem, the planters and the grilles.
+        let lane = self.cell_centre(10 * columns).1;
+        for i in 0..=28 {
+            let x = i as f32 * CELL - 22.4;
+            if x.abs() >= 3. && (x.abs() - 16.).abs() >= 3. && (x.abs() - 10.4).abs() >= 1.5 {
+                lights.extend([(x, lane - 0.75), (x, lane + 0.75)]);
             }
         }
         lights

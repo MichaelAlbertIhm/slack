@@ -3,12 +3,12 @@
 //! room; the motion follows `room/furniture.ts`, `room/life.ts` and `room/materials.ts`.
 use crate::{
     effects::Events,
-    raster::{Canvas, Paint, Surface, cast, encode_linear, linear, look, smoothstep, to_view},
+    raster::{cast, encode_linear, linear, look, smoothstep, to_view, Canvas, Paint, Surface},
     stage::Tile,
-    world::{World, project},
+    world::{project, World},
 };
 use anyhow::{Context, Result};
-use avatar3d::{Mat4, Vec3, add, normalize, scale};
+use avatar3d::{add, normalize, scale, Mat4, Vec3};
 use serde::Deserialize;
 use std::{f32::consts::PI, path::Path, sync::Arc};
 
@@ -26,6 +26,54 @@ const SCREEN_TURNS: usize = 5;
 const ROBOT_SPEED: f32 = 1.3;
 /// Two corners of the robot's path and the one between them, in metres.
 const ROBOT_PATH: [[f32; 2]; 3] = [[-23.2, 16.4], [24.4, 16.4], [24.4, -15.04]];
+/// Seconds that the robot takes to turn on the spot.
+const ROBOT_TURN: f32 = 1.4;
+
+/// Where the cleaning robot is, and its heading, as `place` in `room/life.ts`. It drives to a
+/// stop, turns on the spot and goes on: along the front, round the corner, to the end and back.
+fn robot(time: f32) -> ([f32; 2], f32) {
+    let [start, corner, end] = ROBOT_PATH;
+    let legs = [
+        (start, corner, PI / 2., PI / 2.),
+        (corner, end, PI, PI),
+        (end, corner, 2. * PI, -PI / 2.),
+        (corner, start, 1.5 * PI, PI),
+    ];
+    let drive =
+        |from: [f32; 2], to: [f32; 2]| (to[0] - from[0]).hypot(to[1] - from[1]) / ROBOT_SPEED;
+    let lap: f32 = legs.iter().map(|l| drive(l.0, l.1) + ROBOT_TURN).sum();
+    let mut t = (time + 20.) % lap;
+    let mut leg = 0;
+    while leg < 3 && t >= drive(legs[leg].0, legs[leg].1) + ROBOT_TURN {
+        t -= drive(legs[leg].0, legs[leg].1) + ROBOT_TURN;
+        leg += 1;
+    }
+    let (from, to, face, turn) = legs[leg];
+    let along = (t / drive(from, to)).min(1.);
+    let turned = ((t - drive(from, to)) / ROBOT_TURN).clamp(0., 1.);
+    let turned = turned * turned * (3. - 2. * turned);
+    let at = [0, 1].map(|i| from[i] + (to[i] - from[i]) * along);
+    (at, face + turn * turned + (time * 2.).sin() * 0.06)
+}
+
+#[cfg(test)]
+mod robot_tests {
+    use super::*;
+
+    #[test]
+    fn robot_never_jumps() {
+        for i in 0..4000 {
+            let time = i as f32 * 0.05;
+            let (a, b) = (robot(time), robot(time + 0.05));
+            let moved = (b.0[0] - a.0[0]).hypot(b.0[1] - a.0[1]);
+            let turned = (b.1 - a.1 + PI).rem_euclid(2. * PI) - PI;
+            assert!(
+                moved < 0.07 && turned.abs() < 0.2,
+                "{time}: {moved} {turned}"
+            );
+        }
+    }
+}
 
 #[derive(Deserialize)]
 struct File {
@@ -279,7 +327,27 @@ impl Moving {
             view.is_none_or(|v| left < v[2] && right > v[0] && top < v[3] && bottom > v[1])
         };
         let mut flat = vec![];
-        for light in self.lights.iter().filter(|l| l.level > 0.) {
+        // The headlights of the robot, on the floor ahead of it.
+        let ([x, z], heading) = robot(self.time);
+        let (sin, cos) = heading.sin_cos();
+        let has_robot = self.parts.iter().any(|p| matches!(p.motion, Motion::Robot));
+        let beams = [
+            (0.75, 1.3, 1.3, 0xffffff, 0.75),
+            (0.45, 0.9, 1.1, 0x7ff0ff, 0.85),
+        ]
+        .into_iter()
+        .filter(|_| has_robot)
+        .map(|(width, length, ahead, color, level)| Light {
+            at: [x + sin * ahead, 0.04, z + cos * ahead],
+            across: [cos * width, 0., -sin * width],
+            along: [sin * length, 0., cos * length],
+            color,
+            round: true,
+            level,
+            spot: [x, z],
+        })
+        .collect::<Vec<_>>();
+        for light in self.lights.iter().chain(&beams).filter(|l| l.level > 0.) {
             let corner = |across: f32, along: f32| -> Vec3 {
                 std::array::from_fn(|n| {
                     light.at[n] + light.across[n] * across + light.along[n] * along
@@ -502,20 +570,8 @@ fn pose(motion: Motion, at: Vec3, t: f32, l: f32) -> Option<Mat4> {
             turned(lift(bob * 0.16), [0., turn * 0.35, 0.])
         }
         Motion::Robot => {
-            let [start, corner, end] = ROBOT_PATH;
-            let (first, second) = (corner[0] - start[0], corner[1] - end[1]);
-            let lap = (first + second) * 2. / ROBOT_SPEED;
-            let phase = (t + 20.) % lap;
-            let back = phase > lap / 2.;
-            let along = if back { lap - phase } else { phase } * ROBOT_SPEED;
-            let front = along < first;
-            let (x, z) = if front {
-                (start[0] + along, corner[1])
-            } else {
-                (corner[0], corner[1] - (along - first))
-            };
-            let heading = if front { PI / 2. } else { PI } + if back { PI } else { 0. };
-            turned([x, 0., z], [0., heading + (t * 2.).sin() * 0.06, 0.])
+            let ([x, z], heading) = robot(t);
+            turned([x, 0., z], [0., heading, 0.])
         }
         Motion::Shuttle(flight) => {
             // Metres right and up on the view, seconds between flights and before the first.
@@ -566,7 +622,11 @@ fn hash(x: f32, y: f32) -> f32 {
     ((x * 41.3 + y * 289.1).sin() * 43758.547).rem_euclid(1.)
 }
 fn step(edge: f32, v: f32) -> f32 {
-    if v < edge { 0. } else { 1. }
+    if v < edge {
+        0.
+    } else {
+        1.
+    }
 }
 impl Patch {
     /// From the top left, top right and bottom left corner in the room.

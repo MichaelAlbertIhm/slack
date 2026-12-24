@@ -1006,7 +1006,7 @@ impl Desktop {
             let time = world.beat * 1.6;
             let mut lights = vec![];
             for &(x, z) in &loaded.guides {
-                let way = if z > -1.6 { -1. } else { 1. };
+                let way = if z > -0.8 { -1. } else { 1. };
                 let run = (0.5 + 0.5 * (x * 0.45 + way * time).cos()).powi(6);
                 if run > 0.05 {
                     let [right, up, _] = dorka_stage3d::project([x, 0.03, z]);
