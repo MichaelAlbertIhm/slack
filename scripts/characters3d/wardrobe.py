@@ -105,15 +105,20 @@ def shoes(c, paint, sole='#3a2a30', length=.092, width=.058, height=.052, toe=1.
             rgb[(f.v[:, 2] > .086) & (f.v[:, 1] < .040)] = color(toe_cap)
         return rgb
     c.add(both(shoe), paint_shoe, rig.foot)
-    # The sole is its own rim, so its edge stays crisp.
+    # The sole is its own rim, so its edge stays crisp. 
     angle = np.linspace(0, 2 * np.pi, 26, endpoint=False)
     w, d = width + .005, length + .005
     outline = np.c_[x + .003 + w * np.sign(np.sin(angle)) * np.abs(np.sin(angle)) ** .85,
                     .040 + d * np.sign(np.cos(angle)) * np.abs(np.cos(angle)) ** .85]
     middle = outline.mean(0)
     rows = [np.c_[(middle + (outline - middle) * k)[:, 0], np.full(26, h), (middle + (outline - middle) * k)[:, 1]]
-            for k, h in ((0, -.0295), (.95, -.0295), (1, -.0255), (1, -.0140), (.96, -.0100), (0, -.0100))]
-    c.add(both(grid(np.array(rows))), sole, rig.foot)
+            for k, h in ((.90, -.0285), (1, -.0285), (1, -.0140), (.96, -.0100), (0, -.0100))]
+    rim = grid(np.array(rows))
+    # The outline follows the normals. Level ones at the lower edge draw it on the floor around the sole, not below the floor.
+    out = np.c_[outline - middle, np.zeros(26)][:, [0, 2, 1]]
+    rim.n[:26] = rim.n[26:52] = out / np.linalg.norm(out, axis=1, keepdims=True)
+    under = grid(np.array([np.c_[(middle + (outline - middle) * k)[:, 0], np.full(26, -.0280), (middle + (outline - middle) * k)[:, 1]] for k in (0, .985)]))
+    c.add(both(join(rim, under)), sole, rig.foot)
     if trim:
         h = .050 + shaft
         c.add(both(tube([(x, h - .012, -.002), (x, h + .012, -.002)], [shaft_radius + .010] * 2, 22, 4)), trim, rig.leg)
@@ -136,7 +141,7 @@ def pumps(c, paint, skin, sole='#3a2a30'):
         return np.maximum(np.maximum(shape(p), p[..., 1] - top), under - p[..., 1])
     c.add(both(wrap(bare, (x, .020, .010), 18, 14, .15)), skin, rig.foot, SKIN)
     c.add(both(wrap(low, (x, -.004, .022), 28, 18, .12)), paint, rig.foot)
-    c.add(both(tube([(x, .006, -.036), (x, -.012, -.040), (x, -.029, -.040)], [.020, .014, .012], 14, 5)), sole, rig.foot)
+    c.add(both(tube([(x, .006, -.036), (x, -.012, -.040), (x, -.0225, -.040)], [.020, .014, .012], 14, 5)), sole, rig.foot)
 
 
 def ring(c, body, y, paint, height=.012, grow=.010, weights=rig.garment, tube_=False):

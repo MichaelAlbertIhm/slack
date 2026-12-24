@@ -15,16 +15,16 @@ MUSTARD, DEEP, NAVY, CREAM = '#e9a63a', '#c9832a', '#333a5c', '#fff0dc'
 def hair(c):
     s = Scalp(center=(0, .815, -.010), radii=(.246, .246, .238), whorl=(200, 74))
     locks = [s.cap(front=32)]
-    for a, e, k in ((112, -30, 1), (138, -38, 1), (164, -42, 1), (190, -42, -1), (216, -38, -1), (244, -30, -1)):
+    for a, e, k in ((112, -20, 1), (138, -30, 1), (164, -36, 1), (190, -36, -1), (216, -30, -1), (244, -20, -1)):
         locks.append(s.lock(a, e, .062, lift=.002, flick=.016, swirl=.06 * k))
     for a, e, k in ((100, 0, 1), (128, -8, -1), (156, -14, 1), (184, -10, 1), (212, -14, -1), (238, -6, 1), (262, 0, -1)):
         locks.append(s.lock(a, e, .068, .032, lift=.012, puff=.040, flick=.115, swirl=.14 * k))
     for side in (1, -1):
-        locks += [s.lock(side * 84, -22, .048, lift=.006, flick=.020), s.lock(side * 72, 2, .054, .032, lift=.014, puff=.030, flick=.110, swirl=side * .10),
-                  s.lock(side * 64, -30, .058, .032, lift=.012, puff=.022, flick=.075, swirl=side * -.10),
-                  s.lock(side * 90, -34, .056, .032, lift=.014, puff=.026, flick=.110, swirl=side * .12)]
+        locks += [s.lock(side * 84, -12, .050, lift=.006, flick=.020), s.lock(side * 72, 2, .054, .032, lift=.014, puff=.030, flick=.110, swirl=side * .10),
+                  s.lock(side * 64, -12, .058, .032, lift=.012, puff=.026, flick=.060, swirl=side * -.10),
+                  s.lock(side * 90, -14, .058, .032, lift=.014, puff=.030, flick=.095, swirl=side * .12)]
     # The fringe sweeps to one side.
-    for a, e, width, k in ((-56, -20, .058, -.08), (-40, -4, .060, -.20), (-24, -13, .062, -.24), (-7, 1, .060, -.20), (10, -9, .062, -.22), (21, 13, .046, .10), (31, 1, .058, .16), (50, -14, .060, .22)):
+    for a, e, width, k in ((-56, -10, .058, -.08), (-40, -4, .060, -.20), (-24, -13, .062, -.24), (-7, 1, .060, -.20), (10, -9, .062, -.22), (21, 13, .046, .10), (31, 1, .058, .16), (50, -5, .060, .22)):
         locks.append(s.lock(a, e, width, .030, lift=.014, puff=.032, flick=.022, swirl=k))
     # Thin strands break up the smooth crown.
     for a, e, k in ((-40, 34, -.20), (-6, 38, -.24), (26, 36, .20)):
