@@ -28,39 +28,59 @@ export function greenery(k:Kit,x:number,y:number,z:number,size:number,kind=0){
 }
 const mug=(k:Kit,x:number,y:number,z:number,hex:number)=>k.tube(.075,.065,.16,[x,y,z],hex,{sides:12});
 
+/**
+ * Desks and chairs fit the seated clip: docs/ACTION-CLIPS.md gives the sizes for a 1.6 m figure, and actors are 1.75 times that.
+ * A desk top is thin, and the space under its near side stays open because the feet hang there.
+ */
+export const DESK_TOP=.91,DESK_EDGE=.735;
+const SLAB=.07;
+/** A chair and the open laptop in front of it, in the frame of its seat: the worker sits at the origin and faces +Z. */
+export function workplace(k:Kit,accent:number,glow:number){
+  k.pool('shadow',1.7,1.6,0,.1);
+  k.at(0,0,.175,0,()=>{
+    for(const turn of [0,Math.PI/2])k.box([.8,.06,.12],[0,.04,0],c.steelDark,{surface:'metal',rotate:[0,turn,0]});
+    k.tube(.06,.06,.32,[0,.09,0],c.steel,{surface:'metal',sides:8}).box([.9,.13,.73],[0,.395,0],accent,{round:.05})
+      .box([.12,.36,.06],[0,.42,-.5],c.steelDark).box([.86,.48,.12],[0,.65,-.47],accent,{round:.05});
+  });
+  k.box([.64,.03,.38],[0,DESK_TOP,DESK_EDGE+.24],c.steel,{round:0}).box([.54,.012,.21],[0,DESK_TOP+.03,DESK_EDGE+.2],c.dark,{round:0});
+  // The lid leans well back, so the face above it stays in view.
+  k.at(0,DESK_TOP+.03,DESK_EDGE+.43,0,()=>k.box([.64,.36,.03],[0,-.03,.09],c.steel,{rotate:[.55,0,0],round:0})
+    .screen(.56,.3,[0,.158,.072],glow,'code',[-.55,Math.PI,0]).box([.11,.11,.012],[0,.09,.112],glow,{surface:'glow',rotate:[.55,0,0],round:0}));
+}
+
 // Pieces are centred on their map cell and face +Z. Every one stays inside the
 // cells that office-world.json already blocks (checked by tests/world3d/room.test.mjs).
 export const furniture:Record<string,Piece>={
   computer:{build(k,glow){
-    k.pool('shadow',3,2.8,0,0);
-    k.box([2.1,.12,1.05],[0,1.02,-.1],c.wood,{round:.05}).box([.5,.98,.92],[.72,.04,-.1],c.cream)
-      .box([.12,1,.9],[-.9,.02,-.1],c.woodDark);
-    for(const y of [.18,.48,.78])k.box([.36,.05,.03],[.72,y,.37],c.steel,{surface:'metal'});
-    k.box([.4,.04,.3],[-.1,1.14,-.32],c.dark).box([.1,.3,.08],[-.1,1.16,-.38],c.steel,{surface:'metal'})
-      .box([1.24,.82,.09],[-.1,1.38,-.34],c.dark,{round:.04}).screen(1.12,.7,[-.1,1.79,-.288],glow,'code');
-    k.at(.79,0,0,-.38,()=>k.box([.62,.72,.08],[.02,1.36,-.18],c.dark,{round:.04}).screen(.52,.6,[.02,1.72,-.133],c.amber,'chart'));
-    k.box([.78,.04,.26],[-.15,1.14,.16],c.white,{round:.02}).box([.14,.05,.2],[.42,1.14,.16],c.white,{round:.02});
-    mug(k,-.78,1.14,.12,c.coral);
-    k.tube(.03,.03,.5,[-.86,1.14,-.4],c.steel,{sides:8}).tube(.06,.18,.16,[-.86,1.6,-.4],c.amber).ball(.07,[-.86,1.6,-.4],c.warm,{surface:'glow'});
+    k.pool('shadow',3,2.6,0,-.2);
+    k.box([2.1,SLAB,1.265],[0,DESK_TOP-SLAB,-.2325],c.wood,{round:.03}).box([.46,.8,1],[.76,.04,-.2],c.cream).box([.1,.82,1],[-.94,.02,-.2],c.woodDark)
+      .box([1.4,.6,.08],[-.18,.2,.26],c.hull).screen(1.16,.44,[-.18,.5,.305],glow,'code');
+    for(const y of [.18,.42,.66])k.box([.34,.05,.03],[.76,y,.32],c.steel,{surface:'metal'});
+    k.box([.42,.03,.3],[-.62,DESK_TOP,.12],c.white,{rotate:[0,.25,0],round:0});
+    mug(k,.6,DESK_TOP,-.5,c.coral);
+    k.tube(.13,.15,.05,[.82,DESK_TOP,.14],c.steelDark).tube(.03,.03,.5,[.82,DESK_TOP,.14],c.steel,{sides:8}).tube(.06,.18,.16,[.82,DESK_TOP+.46,.14],c.amber).ball(.07,[.82,DESK_TOP+.46,.14],c.warm,{surface:'glow'});
   }},
   table:{build(k,glow){
-    k.pool('shadow',4.8,2.9,0,0);
-    k.box([3.5,.16,1.9],[0,.95,0],c.cream,{round:.07}).box([2.5,.7,.9],[0,.25,0],c.hull).box([2.9,.12,1.25],[0,.1,0],c.dark)
-      .screen(3.1,1.52,[0,1.118,0],glow,'blueprint',[-Math.PI/2,0,0]);
-    k.box([.5,.03,.36],[-1.3,1.12,.62],c.white,{rotate:[0,.3,0],round:.01}).box([.5,.03,.36],[1.25,1.12,-.6],c.white,{rotate:[0,-.2,0],round:.01});
-    mug(k,1.4,1.12,.6,c.teal);
-    k.box([2.7,.04,.04],[0,.3,.46],glow,{surface:'glow',round:0});
+    k.pool('shadow',4.6,2.8,0,0);
+    k.box([3.265,SLAB,1.665],[-.0325,DESK_TOP-SLAB,-.0325],c.cream,{round:.03}).box([1.9,.74,.7],[.2,.1,.2],c.hull).box([2.1,.1,.9],[.2,.02,.2],c.dark)
+      .screen(2.1,.78,[.4,DESK_TOP+.008,.3],glow,'blueprint',[-Math.PI/2,0,0]);
+    k.box([.42,.03,.32],[-1.2,DESK_TOP,.56],c.white,{rotate:[0,.3,0],round:0});
+    mug(k,0,DESK_TOP,-.45,c.teal);mug(k,1.45,DESK_TOP,-.2,c.coral);
+    k.box([1.8,.04,.04],[.2,.3,.56],glow,{surface:'glow',round:0});
   }},
   analysis_station:{build(k,glow){
-    k.pool('shadow',5.8,2.8,0,0);
-    k.box([4.4,.14,1.15],[0,1,-.05],c.lilac,{round:.06}).box([1,.96,1],[-1.55,.04,-.05],c.violet).box([1,.96,1],[1.55,.04,-.05],c.violet);
-    for(const x of [-1.55,1.55])for(const y of [.25,.6])k.box([.7,.05,.03],[x,y,.46],c.cream);
-    k.box([1.9,1.15,.1],[-.7,1.3,-.4],c.dark).screen(1.76,1.01,[-.7,1.875,-.345],glow,'radar');
-    k.at(1.05,0,-.22,-.32,()=>k.box([1.25,.95,.1],[0,1.3,0],c.dark).screen(1.12,.82,[0,1.775,.055],c.cyan,'chart'));
-    k.box([1,.04,.32],[-.6,1.14,.2],c.white,{round:.02});
-    // Microscope
-    k.box([.36,.08,.44],[1.95,1.14,.12],c.white).box([.12,.55,.12],[1.95,1.2,-.02],c.white).tube(.08,.06,.42,[1.95,1.4,.14],c.steelDark,{rotate:[.35,0,0],sides:12});
-    for(let i=0;i<4;i++)k.tube(.05,.05,.22,[.55+i*.14,1.14,.3],[c.cyan,c.coral,c.amber,c.leafLight][i],{sides:10,surface:'glow'});
+    k.pool('shadow',5.8,2.8,0,-.1);
+    k.box([4.4,SLAB,1.365],[0,DESK_TOP-SLAB,-.1825],c.lilac,{round:.03});
+    for(const x of [-1.65,1.65]){
+      k.box([.95,.8,1.1],[x,.04,-.15],c.violet);
+      for(const y of [.22,.52])k.box([.62,.05,.03],[x,y,.41],c.cream);
+    }
+    k.box([2.3,.62,.1],[0,.2,.3],c.dark).screen(2.1,.48,[0,.51,.355],glow,'radar');
+    // Low scanner on one side, microscope and samples on the other: nothing stands between the worker and the view.
+    k.box([1,.2,.72],[-1.5,DESK_TOP,-.15],c.white,{round:.05}).screen(.8,.5,[-1.5,DESK_TOP+.207,-.15],c.cyan,'chart',[-Math.PI/2,0,0]);
+    k.box([.36,.08,.44],[1.85,DESK_TOP,-.1],c.white).box([.12,.5,.12],[1.85,DESK_TOP+.06,-.24],c.white).tube(.08,.06,.4,[1.85,DESK_TOP+.22,-.08],c.steelDark,{rotate:[.35,0,0],sides:12});
+    k.box([.66,.05,.2],[1.15,DESK_TOP,.2],c.cream,{round:0});
+    for(let i=0;i<4;i++)k.tube(.05,.05,.22,[.94+i*.14,DESK_TOP+.04,.2],[c.cyan,c.coral,c.amber,c.leafLight][i],{sides:10,surface:'glow'});
   }},
   bookshelf:{build(k,glow){
     k.pool('shadow',3.8,2,0,-.1);
@@ -93,12 +113,17 @@ export const furniture:Record<string,Piece>={
     k.box([.3,.3,.02],[.95,2.2,.08],c.amber,{round:0}).box([.3,.3,.02],[.95,1.84,.08],c.coral,{round:0});
   }},
   briefing_table:{build(k,glow){
-    k.pool('shadow',5,5,0,0);
-    k.tube(.75,1,.8,[0,.05,0],c.hull).tube(1.55,1.5,.16,[0,.85,0],c.cream,{sides:44}).tube(1.3,1.3,.03,[0,1.005,0],c.hullDark,{sides:44})
-      .ring(1.32,.025,[0,1.035,0],glow,{surface:'glow'}).tube(.42,.5,.08,[0,1.03,0],c.steelDark,{surface:'metal'}).tube(.3,.3,.03,[0,1.1,0],glow,{surface:'glow'});
-    for(let i=0;i<6;i++){const a=i*Math.PI/3+.5;k.box([.3,.03,.42],[Math.cos(a)*1.02,1.03,Math.sin(a)*1.02],i%2?c.white:c.dark,{rotate:[0,-a+Math.PI/2,0],round:.01});}
-  },moving:glow=>[{at:[0,1.9,0],build:k=>{for(const turn of [0,1.05,2.1])k.ring(.52,.014,[0,0,0],glow,{surface:'glow',rotate:[0,turn,0]});
-    k.ring(.52,.014,[0,0,0],glow,{surface:'glow'}).ball(.5,[0,0,0],glow,{surface:'glass'}).ring(.72,.02,[0,0,0],c.amber,{surface:'glow',rotate:[1.2,.3,0]});},pose:(p,t,l)=>{p.rotation.y=t*(.25+l*.8);p.rotation.z=.35;p.position.y=1.9+Math.sin(t)*.06;}}]},
+    // Centred a little north of its cell so that all three seats have a full place at it.
+    k.at(0,0,-.3,0,()=>{
+      k.pool('shadow',4.6,5.6,0,0);
+      k.box([3.265,SLAB,4.2],[-.0325,DESK_TOP-SLAB,0],c.cream,{round:.03}).box([1.4,.74,2.9],[.35,.1,0],c.hull,{round:.08}).box([1.7,.1,3.2],[.35,.02,0],c.dark)
+        .box([.04,.04,2.6],[1.07,.4,0],glow,{surface:'glow',round:0}).box([1.5,.02,3.5],[.45,DESK_TOP,0],c.hullDark,{round:0});
+      k.tube(.42,.5,.08,[.45,DESK_TOP+.02,0],c.steelDark,{surface:'metal'}).tube(.3,.3,.03,[.45,DESK_TOP+.09,0],glow,{surface:'glow'}).ring(.6,.02,[.45,DESK_TOP+.025,0],glow,{surface:'glow'});
+      for(const z of [-1.2,1.2])k.screen(1.2,.8,[.45,DESK_TOP+.025,z],glow,z<0?'chart':'blueprint',[-Math.PI/2,0,0]);
+      mug(k,-1.35,DESK_TOP,-.85,c.amber);mug(k,-1.35,DESK_TOP,.8,c.coral);
+    });
+  },moving:glow=>[{at:[.45,1.85,-.3],build:k=>{for(const turn of [0,1.05,2.1])k.ring(.52,.014,[0,0,0],glow,{surface:'glow',rotate:[0,turn,0]});
+    k.ring(.52,.014,[0,0,0],glow,{surface:'glow'}).ball(.5,[0,0,0],glow,{surface:'glass'}).ring(.72,.02,[0,0,0],c.amber,{surface:'glow',rotate:[1.2,.3,0]});},pose:(p,t,l)=>{p.rotation.y=t*(.25+l*.8);p.rotation.z=.35;p.position.y=1.85+Math.sin(t)*.06;}}]},
   lounge:{build(k,glow){
     k.pool('shadow',7,3.6,0,-.2);
     k.tube(1.7,1.7,.03,[.5,.01,.75],c.cream,{sides:44}).tube(1.45,1.45,.035,[.5,.012,.75],c.coralDark,{sides:44}).tube(1.2,1.2,.04,[.5,.014,.75],c.amber,{sides:44});
@@ -132,14 +157,20 @@ export const furniture:Record<string,Piece>={
     k.box([.5,.26,.03],[1.5,.3,.58],c.dark).screen(.44,.2,[1.5,.43,.6],glow,'chart');
   }},
   fabricator:{build(k,glow){
-    k.pool('shadow',7.4,3.9,0,0);
-    k.box([5.2,.96,1.5],[.4,.05,.1],c.coralDark,{round:.08}).box([4.62,.14,1.66],[.77,1.01,.1],c.cream).box([1.4,1.02,2.6],[-2.3,.05,-.2],c.orange,{round:.08}).box([1.54,.14,2.74],[-2.3,1.02,-.2],c.cream);
-    for(let i=0;i<4;i++)k.box([.95,.62,.05],[-.85+i*1.1,.22,.86],c.orange).box([.36,.06,.06],[-.85+i*1.1,.66,.89],c.cream);
-    k.box([2.4,.05,1.1],[1.4,1.15,.1],c.dark,{round:.02}).screen(2.2,.95,[1.4,1.205,.1],glow,'blueprint',[-Math.PI/2,0,0]);
-    k.box([.95,.62,.08],[-2.35,1.3,.5],c.dark,{rotate:[-.25,.35,0]}).screen(.82,.5,[-2.33,1.61,.55],glow,'code',[-.25,.35,0]);
-    k.box([.5,.34,.4],[2.55,1.15,-.25],c.amber).box([.34,.24,.3],[2.6,1.49,-.25],c.lilac).tube(.42,.5,.16,[-.35,1.14,-.05],c.steelDark,{surface:'metal'});
+    k.pool('shadow',7.4,3.9,0,-.3);
+    // Work counter along the back, a control block on the left and an output belt in front.
+    k.box([6,.79,.55],[0,.05,-.45],c.coralDark,{round:.08}).box([6.2,SLAB,1.565],[0,DESK_TOP-SLAB,-.8825],c.cream,{round:.03}).box([.12,.8,1.2],[0,.04,-.95],c.coralDark)
+      .box([1.4,.79,1.2],[-2.3,.05,.35],c.orange,{round:.08}).box([1.54,SLAB,1.35],[-2.3,DESK_TOP-SLAB,.33],c.cream,{round:.03});
+    k.box([4.5,.42,.9],[.8,.05,.42],c.orange,{round:.05}).box([4.3,.06,.66],[.8,.47,.42],c.dark,{round:0});
+    for(let i=0;i<4;i++)k.box([.8,.05,.04],[-.85+i*1.1,.3,.88],c.cream);
+    [[-.7,c.lilac,.34],[.35,c.amber,.4],[1.35,c.teal,.32],[2.35,c.coral,.38]].forEach(([x,hex,size],i)=>k.box([size,size*.8,size],[x,.53,.42],hex,{rotate:[0,i*.5-.4,0]}));
+    k.screen(1.9,.8,[-.4,DESK_TOP+.008,-.62],glow,'blueprint',[-Math.PI/2,0,0]);
+    k.box([.95,.62,.08],[-2.3,DESK_TOP+.1,.6],c.dark,{rotate:[-.25,.35,0]}).screen(.82,.5,[-2.28,DESK_TOP+.41,.65],glow,'code',[-.25,.35,0]);
+    k.tube(.42,.5,.14,[1.35,DESK_TOP,-.55],c.steelDark,{surface:'metal'});
+    k.box([.34,.24,.3],[2.8,DESK_TOP,-.35],c.lilac);
   },moving:()=>[
-    {at:[-.35,1.3,-.05],build:k=>{k.tube(.3,.34,.24,[0,0,0],c.dark).ball(.24,[0,.34,0],c.orange);},pose:(p,t,l)=>{p.rotation.y=.25+Math.sin(t*(.5+l))*.55;}},
+    // The arm always leans over the belt, never over the aisle behind the counter.
+    {at:[1.35,DESK_TOP+.14,-.55],build:k=>{k.tube(.3,.34,.24,[0,0,0],c.dark).ball(.24,[0,.34,0],c.orange);},pose:(p,t,l)=>{p.rotation.y=-.65+Math.sin(t*(.5+l))*.5;}},
     {parent:0,at:[0,.34,0],build:k=>{k.box([.24,1.25,.24],[0,0,0],c.orange,{round:.08}).ball(.19,[0,1.25,0],c.dark);},pose:(p,t,l)=>{p.rotation.z=-.55+Math.sin(t*(.8+l)+1)*.16;}},
     {parent:1,at:[0,1.25,0],build:k=>{k.box([.18,.95,.18],[0,0,0],c.amber,{round:.06}).tube(.05,.13,.22,[0,.9,0],c.steel,{sides:10}).ball(.06,[0,1.13,0],c.cyan,{surface:'glow'});},pose:(p,t,l)=>{p.rotation.z=-1.75+Math.sin(t*(1.1+l))*.22;}}
   ]},

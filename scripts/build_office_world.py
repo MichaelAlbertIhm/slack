@@ -25,6 +25,15 @@ ROOMS = [
     ('operations', '운영실', (22, 14, 29, 21), 'sage_dark'),
 ]
 
+# Cells with a chair: (column, row, side the worker faces). Navigation enters them only to sit down.
+SEATS = {
+    'development': [(4, 3, 'S'), (7, 3, 'S'), (5, 5, 'S'), (6, 5, 'S')],
+    'research': [(14, 3, 'S'), (14, 6, 'S')],
+    'review': [(25, 4, 'S'), (26, 4, 'S'), (24, 5, 'E')],
+    'meeting': [(4, 16, 'E'), (4, 17, 'E'), (4, 18, 'E')],
+    'operations': [(24, 15, 'S'), (27, 15, 'S')],
+}
+
 
 def world(x, y, z=0):
     return ((x - 15.5) * CELL, (11.5 - y) * CELL, z)
@@ -114,7 +123,7 @@ def main():
         walk.difference_update(blocked)
         furniture.append({'asset':asset,'cell':[x,y],'blocked':[list(c) for c in sorted(blocked)]})
     for args in [('computer',4,4),('computer',7,4),('table',5.5,6),
-                 ('analysis_station',14,4),('bookshelf',17.5,4),('sample_chamber',17,6),
+                 ('analysis_station',14,4),('bookshelf',17.5,4),('sample_chamber',17,6),('computer',14,7),
                  ('whiteboard',25.5,3.2),('table',25.5,5),
                  ('briefing_table',5.5,17.2),('whiteboard',5.5,15),
                  ('lounge',15.5,18.5),('galley',15.5,15.5),('hydroponics',18,17),
@@ -148,10 +157,12 @@ def main():
         # Destinations stay inside rooms; nobody stops in a doorway.
         room_data.append({'id':rid,'name':label,'cells':[y*COLS+x for x,y in cells],
                           'label_px':project(((rect[0]+rect[2])/2,rect[1]+.5))})
+    seats=[{'room':rid,'cell':y*COLS+x,'facing':facing} for rid,places in SEATS.items() for x,y,facing in places]
+    assert all((s['cell']%COLS,s['cell']//COLS) in walk for s in seats)
     data={'columns':COLS,'rows':ROWS,'image_size':[1920,1280], 'cell_world_size':CELL,
           'walkable':[y*COLS+x for x,y in sorted(walk)],
           'points':[project((x,y)) for y in range(ROWS) for x in range(COLS)],
-          'doors':[y*COLS+x for x,y in sorted(doors)],'rooms':room_data,'furniture':furniture,
+          'doors':[y*COLS+x for x,y in sorted(doors)],'rooms':room_data,'furniture':furniture,'seats':seats,
           'inaccessible':[y*COLS+x for x,y in inaccessible],
           'spawn':[y*COLS+x for y in (10,11,12) for x in range(2,30) if (x,y) in walk]}
     (OUT/'office-world.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')

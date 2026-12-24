@@ -1,7 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CameraRig} from '../../src/world3d/room/index.ts';
-import {furniture} from '../../src/world3d/room/furniture.ts';
+import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CameraRig,seats} from '../../src/world3d/room/index.ts';
+import {furniture,DESK_EDGE,DESK_TOP} from '../../src/world3d/room/furniture.ts';
 import {deck,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
 
@@ -40,8 +40,10 @@ test('every framing shows its whole target in wide and tall windows',()=>{
  }
 });
 // Floor markings are walkable; only parts between ankle and head can collide.
+// A seat's cell holds its chair, and nobody walks there.
+const chairs=new Set(seats.map(s=>s.cell));
 const obstacles=(group,offset,name)=>{
- const cells=officeMap.walkable.map(cell=>({cell,...cellToWorld(cell)}));
+ const cells=officeMap.walkable.filter(c=>!chairs.has(c)).map(cell=>({cell,...cellToWorld(cell)}));
  for(const mesh of group.children){
   if(/:(shadow|light|ink)$/.test(mesh.name))continue;
   const p=mesh.geometry.getAttribute('position');
@@ -125,4 +127,43 @@ test('pose interpolates one cell per step and faces the direction of travel',()=
  nav.phase=0;const from=nav.pose(a);nav.phase=.5;const half=nav.pose(a),dx=half.x-from.x,dz=half.z-from.z;
  assert.equal(half.state,'walking');assert.ok(Math.abs(Math.hypot(dx,dz)-.8)<1e-9);
  assert.ok(Math.abs(Math.sin(half.heading)*.8-dx)<1e-9&&Math.abs(Math.cos(half.heading)*.8-dz)<1e-9);assert.equal(STEP_SECONDS,.48);
+});
+test('every seat faces a desk edge at the height and distance the seated clips use',()=>{
+ const pieces=new THREE.Group(),flat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+ for(const {asset,cell} of officeMap.furniture){
+  const kit=new Kit(0);furniture[asset].build(kit,0xffffff);
+  const group=kit.build(Object.fromEntries(Object.keys(plain()).map(k=>[k,flat])),asset);group.position.copy({y:0,...gridToWorld(...cell)});pieces.add(group);
+ }
+ pieces.updateMatrixWorld(true);
+ const solid=pieces.children.flatMap(g=>g.children.filter(m=>/:matte$/.test(m.name))),ray=new THREE.Raycaster();
+ const top=(x,z)=>{ray.set(new THREE.Vector3(x,3,z),new THREE.Vector3(0,-1,0));return ray.intersectObjects(solid,false)[0]?.point.y??0;};
+ for(const {cell,heading} of seats){
+  const at=cellToWorld(cell),ahead=d=>top(at.x+Math.sin(heading)*d,at.z+Math.cos(heading)*d),name=`seat ${cell%32},${Math.floor(cell/32)}`;
+  assert.ok(officeMap.walkable.includes(cell),name);
+  assert.ok(ahead(DESK_EDGE-.03)<.1,name);
+  // Feet hang under the desk.
+  for(const y of [.2,.5]){ray.set(new THREE.Vector3(at.x,y,at.z),new THREE.Vector3(Math.sin(heading),0,Math.cos(heading)));ray.far=1.15;assert.equal(ray.intersectObjects(solid,false).length,0,name);ray.far=Infinity;}
+  for(const d of [.08,.25,.4])assert.ok(Math.abs(ahead(DESK_EDGE+d)-DESK_TOP)<.03,`${name}: ${ahead(DESK_EDGE+d)} at ${d}`);
+ }
+});
+test('workers take free chairs, turn to the desk, and never cross a chair',()=>{
+ const nav=new Navigation(),requests=Array.from({length:18},(_,i)=>({id:`s-${i}`,zone:zones[i%6],seat:i<12}));
+ nav.sync('room',requests);
+ const check=()=>{for(const a of nav.actors)for(const c of [a.cell,a.next])assert.ok(!chairs.has(c)||c===a.goal||a.cell===c&&a.next!==c,`${a.id} on a chair`);};
+ run(nav,200,check);
+ for(const a of nav.actors){
+  const seat=seats.find(s=>s.cell===a.cell),wants=Number(a.id.slice(2))<12&&a.zone!=='lounge';
+  assert.equal(a.cell,a.goal);assert.equal(a.seated,wants);assert.equal(!!seat,wants);
+  if(seat){assert.equal(seat.room,a.zone);assert.equal(nav.pose(a).heading,seat.heading);}
+ }
+ // Standing up frees the chair, and the change alone is enough to send the worker away.
+ nav.sync('room',requests.map(r=>({...r,seat:false})));run(nav,200,check);
+ assert.ok(nav.actors.every(a=>!a.seated&&!chairs.has(a.cell)&&a.cell===a.goal));
+});
+test('without a free chair a worker stands, and every standing place is reachable without crossing chairs',()=>{
+ const nav=new Navigation();nav.sync('room',Array.from({length:4},(_,i)=>({id:`r-${i}`,zone:'research',seat:true})));run(nav,200);
+ assert.equal(nav.actors.filter(a=>a.seated).length,2);assert.ok(nav.actors.every(a=>a.zone==='research'&&a.cell===a.goal));
+ for(const {id} of officeMap.rooms){
+  const only=new Navigation();only.sync(id,[{id:'x',zone:id}]);assert.ok(only.path(only.actors[0].cell,only.actors[0].goal,chairs));
+ }
 });
