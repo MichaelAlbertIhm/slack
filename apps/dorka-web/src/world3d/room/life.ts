@@ -50,15 +50,24 @@ export function createLife(materials:Materials):Life{
     .box([.34,.08,.06],[0,.14,.42],c.dark,{round:.02});
   for(const x of [-.08,.08])bot.box([.06,.05,.02],[x,.155,.455],c.cyan,{surface:'glow',round:0});
   for(const x of [-.38,.38])bot.tube(.13,.13,.03,[x,.02,.26],c.amber,{sides:10});
+  // Headlights on the floor ahead of it.
+  bot.pool('light',1.5,2.6,0,1.3,c.white).pool('light',.9,1.8,0,1.1,c.cyan);
   const robot=bot.build(materials,'robot');
   // The robot stays on the outer edge, which no worker route uses.
   const corner=gridToWorld(30.75,20.75),start=gridToWorld(1,20.75),end=gridToWorld(30.75,1.1);
-  const first=corner.x-start.x,second=corner.z-end.z,SPEED=1.3,lap=(first+second)*2/SPEED;
+  // It drives to a stop, turns on the spot and goes on: along the front, round the corner, to the end and back.
+  const SPEED=1.3,TURN=1.4,{PI}=Math;
+  const stops=[{...start,face:PI/2},{...corner,face:PI},{...end,x:corner.x,face:2*PI},{...corner,face:1.5*PI}].map((from,i,all)=>{
+    const to=all[(i+1)%4];
+    return {from,to,drive:Math.hypot(to.x-from.x,to.z-from.z)/SPEED};
+  });
+  const turns=[PI/2,PI,-PI/2,PI],lap=stops.reduce((sum,{drive})=>sum+drive+TURN,0),ease=(t:number)=>t*t*(3-2*t);
   const place=(time:number)=>{
-    const phase=(time+20)%lap,back=phase>lap/2,along=(back?lap-phase:phase)*SPEED;
-    const onFront=along<first;
-    robot.position.set(onFront?start.x+along:corner.x,0,onFront?corner.z:corner.z-(along-first));
-    robot.rotation.y=(onFront?Math.PI/2:Math.PI)+(back?Math.PI:0)+Math.sin(time*2)*.06;
+    let t=(time+20)%lap,leg=0;
+    while(t>=stops[leg].drive+TURN)t-=stops[leg++].drive+TURN;
+    const {from,to,drive}=stops[leg],along=Math.min(1,t/drive),turned=ease(Math.max(0,t-drive)/TURN);
+    robot.position.set(from.x+(to.x-from.x)*along,0,from.z+(to.z-from.z)*along);
+    robot.rotation.y=from.face+turns[leg]*turned+Math.sin(time*2)*.06;
   };
 
   const ship=(hull:number,stripe:number)=>{
