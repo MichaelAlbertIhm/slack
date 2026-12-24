@@ -19,6 +19,17 @@ export function deck(){
     const at=gridToWorld(x,y),path=corridor(x,y);
     k.box([CELL-.05,.06,CELL-.05],[at.x,-.06,at.z],path?((x+y)%2?c.corridor:0x567090):((x*5+y*3)%4?c.floor:c.floorAlt),{round:0});
   }
+  // Flush grilles, hatches and landing marks break up the plain plates between the rooms.
+  for(const [x,y] of [[10.5,3],[20.5,6],[10.5,19],[20.5,17],[5,11],[26,11]] as const){
+    const at=gridToWorld(x,y);
+    k.decal(1.9,1.1,at.x,at.z,c.hullDark,1);
+    for(let i=0;i<6;i++)k.decal(1.66,.07,at.x,at.z-.42+i*.168,c.trim,2);
+  }
+  for(const [x,y] of [[10.5,6.5],[20.5,3],[10.5,16],[20.5,20]] as const){
+    const at=gridToWorld(x,y);
+    k.disc(0,.72,at.x,at.z,c.groove,1).disc(.58,.64,at.x,at.z,c.trim,2);
+    for(let i=0;i<4;i++)k.at(at.x,0,at.z,i*Math.PI/2+.785,()=>k.decal(.34,.12,.3,0,c.amber,2));
+  }
   // Guide lights along the main corridor.
   for(const row of [8.5,13.5])for(let x=1;x<columns-1;x++){
     if(doors.has((row<10?8:14)*columns+x)||[10,11,20,21].includes(x))continue;
