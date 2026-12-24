@@ -14,3 +14,6 @@ dorka-stage3d = { path = "../../crates/dorka-stage3d" }
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 unicode-segmentation = "1"
+
+[build-dependencies]
+embed-resource = "3"

@@ -1,5 +1,5 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
-use cowork_client::{Activity, Client, activity, label};
+use cowork_client::{Activity, Client, Host, activity, label};
 use field::{self as input, TextInput};
 use gpui::{prelude::*, *};
 use serde_json::{Value, json};
@@ -23,6 +23,7 @@ mod editor_buffer;
 mod field;
 mod history;
 mod keyboard;
+mod launch;
 mod local_api;
 mod mission_hud;
 mod navigation;
@@ -30,6 +31,7 @@ mod shell;
 mod task_browser;
 mod theme;
 mod ui;
+mod welcome;
 mod worker_status;
 mod workroom;
 mod world3d;
@@ -90,6 +92,10 @@ fn caption(t: impl Into<SharedString>) -> Div {
 }
 
 enum Command {
+    /// Begins anew with the person's own host or with the examples.
+    Start {
+        tour: bool,
+    },
     Draft {
         owner: String,
         room: String,
@@ -116,15 +122,60 @@ enum Update {
     Sessions(Value),
     Mutation(String, Value),
     Error(String, bool),
+    /// The host is gone; nothing works until the next start.
+    Down(String),
+}
+/// The host in use. Without one every request fails and nothing is sent twice.
+struct Link(Option<Client>);
+impl Link {
+    fn request(&mut self, method: &str, path: &str, body: Value) -> anyhow::Result<Value> {
+        match &mut self.0 {
+            Some(client) => client.request(method, path, body),
+            None => anyhow::bail!("연결이 끊겼습니다. 다시 연결해 주세요."),
+        }
+    }
+    fn get(&mut self, path: &str) -> anyhow::Result<Value> {
+        self.request("GET", path, Value::Null)
+    }
+    fn failed(&self) -> bool {
+        self.0.as_ref().is_some_and(Client::failed)
+    }
 }
 fn worker(
-    mut client: Client,
+    hosts: launch::Hosts,
+    tour: bool,
     selected: Arc<Mutex<String>>,
     commands: mpsc::Receiver<Command>,
     updates: mpsc::SyncSender<Update>,
 ) {
+    let mut client = Link(None);
+    let mut start = Some(tour);
+    let mut patience = Duration::ZERO;
     loop {
-        match commands.recv_timeout(Duration::from_secs(1)) {
+        if let Some(tour) = start.take() {
+            // The old one goes first: both could want the same data.
+            client.0 = None;
+            selected.lock().unwrap().clear();
+            let host: &Host = if tour { &hosts.tour } else { &hosts.own };
+            match Client::start(host.clone()) {
+                Ok(started) => {
+                    client.0 = Some(started);
+                    patience = Duration::ZERO;
+                }
+                Err(e) => {
+                    if updates.send(Update::Down(e.to_string())).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+        let mut lost = None;
+        // Nothing to wait for before the first look at a new host.
+        match commands.recv_timeout(patience) {
+            Ok(Command::Start { tour }) => {
+                start = Some(tour);
+                continue;
+            }
             Ok(Command::Draft { owner, room, body }) => {
                 let result = client
                     .request("PUT", &format!("/api/rooms/{room}/draft"), body)
@@ -175,7 +226,10 @@ fn worker(
                         }
                         Update::Mutation(kind, v)
                     }
-                    Err(e) => Update::Error(e.to_string(), true),
+                    Err(e) => {
+                        lost = client.failed().then(|| e.to_string());
+                        Update::Error(e.to_string(), true)
+                    }
                 };
                 if updates.send(update).is_err() {
                     break;
@@ -192,6 +246,10 @@ fn worker(
             }
             Ok(Command::Refresh) | Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+        patience = Duration::from_secs(1);
+        if client.0.is_none() {
+            continue;
         }
         let result = (|| -> anyhow::Result<_> {
             let auth = client.get("/api/auth/status")?;
@@ -215,9 +273,18 @@ fn worker(
             };
             Ok(Update::Snapshot(catalog, room))
         })();
-        let update = result.unwrap_or_else(|e| Update::Error(e.to_string(), false));
+        let update = result.unwrap_or_else(|e| {
+            if client.failed() {
+                Update::Down(lost.unwrap_or_else(|| e.to_string()))
+            } else {
+                Update::Error(e.to_string(), false)
+            }
+        });
         if updates.send(update).is_err() {
             break;
+        }
+        if client.failed() {
+            client.0 = None;
         }
     }
 }
@@ -247,6 +314,12 @@ struct Desktop {
     catalog: Value,
     auth: Value,
     auth_setup: bool,
+    /// Looking at examples instead of the person's own workroom.
+    tour: bool,
+    /// Why the host is gone, if it is.
+    down: Option<String>,
+    /// When the present host was asked for.
+    begun: Instant,
     room: Option<Value>,
     session_rows: Vec<Value>,
     selected: Arc<Mutex<String>>,
@@ -291,7 +364,8 @@ struct Desktop {
 }
 impl Desktop {
     fn new(
-        client: Client,
+        hosts: launch::Hosts,
+        tour: bool,
         assets: PathBuf,
         smoke: bool,
         evidence: Option<PathBuf>,
@@ -349,7 +423,7 @@ impl Desktop {
         let (tx, commands) = mpsc::sync_channel(8);
         let (updates, rx) = mpsc::sync_channel(8);
         let worker_selection = selected.clone();
-        std::thread::spawn(move || worker(client, worker_selection, commands, updates));
+        std::thread::spawn(move || worker(hosts, tour, worker_selection, commands, updates));
         cx.subscribe(&team, |this, _, event: &Selected, cx| {
             this.selected_agent = event.0.clone();
             cx.notify();
@@ -462,6 +536,9 @@ impl Desktop {
             catalog: Value::Null,
             auth: Value::Null,
             auth_setup: false,
+            tour,
+            down: None,
+            begun: Instant::now(),
             room: None,
             session_rows: vec![],
             selected,
@@ -471,9 +548,9 @@ impl Desktop {
             document: None,
             tx,
             rx,
-            view: "chat".into(),
+            view: if tour { "scene" } else { "chat" }.into(),
             modal: String::new(),
-            notice: "Dorka 로그인 상태를 확인하는 중…".into(),
+            notice: String::new(),
             online: false,
             pending: false,
             last_success: Instant::now(),
@@ -504,6 +581,10 @@ impl Desktop {
         kind: &str,
         cx: &mut Context<Self>,
     ) {
+        if kind == "auth-logout" && self.tour {
+            self.begin(false, cx);
+            return;
+        }
         if kind == "auth-logout" && !self.drafts_settled(cx) {
             self.logout_requested = true;
             self.autosave_drafts(true, cx);
@@ -822,11 +903,17 @@ impl Desktop {
                     result,
                 } => self.draft_result(&owner, &room, result, cx),
                 Update::Auth(auth) => {
-                    if self.auth.is_null() {
-                        self.notice = text(&auth["google"], "message");
-                    }
                     if auth["authenticated"] == true && self.auth["authenticated"] != true {
-                        self.notice = "Dorka에 로그인했습니다.".into();
+                        self.notice = if self.tour {
+                            "작업자를 눌러 살펴보세요. 끌어서 움직이고 휠로 확대합니다."
+                        } else {
+                            "Dorka에 로그인했습니다."
+                        }
+                        .into();
+                    } else if self.auth["google"]["message"] != auth["google"]["message"]
+                        && auth["google"]["configured"] == true
+                    {
+                        self.notice = text(&auth["google"], "message");
                     }
                     if self.auth["me"]["id"] != auth["me"]["id"] || auth["authenticated"] != true {
                         self.chat = conversation::Conversation::default();
@@ -988,6 +1075,11 @@ impl Desktop {
                         }
                         self.open_connections(cx);
                     }
+                }
+                Update::Down(message) => {
+                    self.down = Some(message);
+                    self.online = false;
+                    self.pending = false;
                 }
                 Update::Error(message, mutation) => {
                     self.notice = message;
@@ -1517,40 +1609,7 @@ impl Render for Desktop {
             }
         }
         if self.auth["authenticated"] != true {
-            let google = &self.auth["google"];
-            let waiting = matches!(google["phase"].as_str(), Some("waiting" | "verifying"));
-            return div().tab_group().track_focus(&self.keyboard.root)
-                .on_key_down(cx.listener(Self::navigation_key)).size_full().bg(rgb(0xfafafa)).font_family("Noto Sans KR")
-                .text_color(rgb(0x18181b)).flex().items_center().justify_center()
-                .child(div().w(px(580.)).p_8().rounded_xl().bg(rgb(0xffffff))
-                    .flex().flex_col().gap_4()
-                    .child(caption("사람과 에이전트가 함께하는 작업실"))
-                    .child(div().text_size(px(40.)).child("Dorka"))
-                    .child(div().text_size(px(20.)).child("Google 계정으로 Dorka에 로그인"))
-                    .child(caption("Dorka 로그인과 LLM 계정 연결은 별도로 진행합니다."))
-                    .child(caption("처음 로그인하면 Dorka 계정이 생성됩니다."))
-                    .when(!waiting && google["configured"] == true, |d| d.child(
-                        button("google-sign-in", "Google로 계속하기").on_click(cx.listener(|this, _, _, cx| {
-                            this.request("POST", "/api/auth/google/start".into(), Value::Null, "auth-start", cx);
-                        }))))
-                    .when(waiting, |d| d.child(caption("시스템 브라우저에서 로그인 중…"))
-                        .child(button("google-cancel", "로그인 취소").on_click(cx.listener(|this, _, _, cx| {
-                            this.request("POST", "/api/auth/google/cancel".into(), Value::Null, "auth-cancel", cx);
-                        }))))
-                    .child(caption(text(google, "message")))
-                    .when(!waiting && google["configured"] == true, |d| d.child(
-                        button("google-settings", "로그인 설정").on_click(cx.listener(|this, _, _, cx| {
-                            this.auth_setup = !this.auth_setup;
-                            cx.notify();
-                        }))))
-                    .when(!waiting && (google["configured"] != true || self.auth_setup), |d| d.child(div().mt_4().flex().flex_col().gap_2()
-                        .child(caption("개발용 Google OAuth 설정 · 데스크톱 앱 클라이언트"))
-                        .child(self.field_view("oauth_path", "내려받은 OAuth JSON 파일 경로"))
-                        .child(button("google-configure", "설정 저장").on_click(cx.listener(|this, _, _, cx| {
-                            this.request("POST", "/api/auth/google/configure".into(),
-                                json!({"path":this.field("oauth_path", cx).trim().trim_matches('"')}), "auth-configure", cx);
-                        })))))
-                    .child(caption(self.notice.clone())));
+            return self.welcome(cx);
         }
         let a = self.agent();
         let have_agent = !a.is_null();
@@ -1812,11 +1871,12 @@ fn main() {
     let host = value("--host")
         .map(PathBuf::from)
         .unwrap_or_else(|| resource("host/desktop_host.py"));
-    let python = value("--python").unwrap_or("python".into());
-    let data = value("--data").map(PathBuf::from).unwrap_or_else(|| {
-        PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or(".".into()))
-            .join("CoworkDesktop/data")
-    });
+    let python = value("--python")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| launch::python(installation.as_deref()));
+    let data = value("--data")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| launch::home().join("data"));
     let assets = value("--assets")
         .map(PathBuf::from)
         .unwrap_or_else(|| resource("assets"));
@@ -1827,15 +1887,27 @@ fn main() {
             || a == "--collaboration-smoke"
             || a == "--task-history-smoke"
     });
-    let client = match Client::start(&PathBuf::from(python), &host, &data) {
-        Ok(c) => c,
-        Err(e) => {
-            let _ = std::fs::write(
-                std::env::temp_dir().join("cowork-desktop-error.txt"),
-                e.to_string(),
-            );
-            return;
-        }
+    launch::watch_for_crashes(smoke);
+    if value("--host").is_none()
+        && let Some(problem) = launch::incomplete(&host, &assets)
+    {
+        launch::tell(problem);
+        return;
+    }
+    let tour = args.iter().any(|a| a == "--tour");
+    let hosts = launch::Hosts {
+        tour: Host {
+            python: python.clone(),
+            script: host.with_file_name("tour_host.py"),
+            data: None,
+            log: Some(launch::home().join("tour-log.txt")),
+        },
+        own: Host {
+            python,
+            script: host,
+            data: Some(data),
+            log: Some(launch::home().join("host-log.txt")),
+        },
     };
     let smoke_width = value("--smoke-width")
         .and_then(|v| v.parse::<f32>().ok())
@@ -1865,7 +1937,7 @@ fn main() {
         } else {
             Bounds::centered(None, size(px(1360.), px(900.)), cx)
         };
-        cx.open_window(
+        let opened = cx.open_window(
             WindowOptions {
                 focus: false,
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -1876,25 +1948,25 @@ fn main() {
                 ..Default::default()
             },
             |window, cx| {
-                let entity = cx.new(|cx| Desktop::new(client, assets, smoke, evidence, cx));
+                let entity = cx.new(|cx| Desktop::new(hosts, tour, assets, smoke, evidence, cx));
                 entity.update(cx, |this, cx| this.start_workroom3d(cx));
                 let weak = entity.downgrade();
                 window.on_window_should_close(cx, move |_, cx| {
-                    weak.update(cx, |this, cx| {
-                        if this.drafts_settled(cx) {
-                            return true;
-                        }
-                        this.close_requested = true;
-                        this.autosave_drafts(true, cx);
-                        cx.notify();
-                        false
-                    })
+                    weak.update(cx, |this, cx| this.may_close(cx))
                     .unwrap_or(true)
                 });
                 entity
             },
-        )
-        .unwrap();
+        );
+        if let Err(error) = opened {
+            if !smoke {
+                launch::tell(&format!(
+                    "Dorka 창을 만들지 못했습니다. 그래픽 드라이버를 업데이트한 뒤 다시 실행해 주세요.\n\n{error:#}"
+                ));
+            }
+            cx.quit();
+            return;
+        }
         cx.on_window_closed(|cx| {
             if cx.windows().is_empty() {
                 cx.quit();

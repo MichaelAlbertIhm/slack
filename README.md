@@ -30,7 +30,7 @@ python -m pip install -r apps/cowork-desktop/host/requirements.txt
 $env:CARGO_NET_GIT_FETCH_WITH_CLI = 'true'
 cargo build --locked -p cowork-desktop
 python scripts/package_cowork.py --exe target/debug/cowork-desktop.exe
-.\dist\cowork-desktop\Run-Cowork.cmd
+.\dist\cowork-desktop\cowork-desktop.exe
 ```
 
 The Windows executable can also be cross-built on Linux with `mingw-w64` and Rust's `x86_64-pc-windows-gnu` target:
@@ -38,8 +38,12 @@ The Windows executable can also be cross-built on Linux with `mingw-w64` and Rus
 ```sh
 rustup target add x86_64-pc-windows-gnu
 CARGO_NET_GIT_FETCH_WITH_CLI=true cargo build --locked --release --target x86_64-pc-windows-gnu -p cowork-desktop
-python3 scripts/package_cowork.py --exe target/x86_64-pc-windows-gnu/release/cowork-desktop.exe
+python3.12 -m pip install zstandard
+python3.12 scripts/windows_python.py --output /tmp/windows-python
+python3 scripts/package_cowork.py --exe target/x86_64-pc-windows-gnu/release/cowork-desktop.exe --python /tmp/windows-python
 ```
+
+`windows_python.py` puts a private Python 3.12 with the host's packages next to the program, so that users install nothing. It downloads the files listed with their checksums in `scripts/windows-python.lock.json` from conda-forge and PyPI; their licences are included in the result.
 
 This build compiles its shaders at start-up with `d3dcompiler_47.dll`, which is part of Windows 10 and later. It has been exercised under Wine only.
 

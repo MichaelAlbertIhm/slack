@@ -1,6 +1,8 @@
 # Dorka Desktop
 
-Run `Run-Cowork.cmd` from a prepared package. Keep the executable, `host` and `assets` together. Python 3.12+ and `host/requirements.txt` must be installed; Python is not bundled.
+Run `cowork-desktop.exe` from an unpacked package. Keep it together with `host`, `assets` and `python`, the private Python that `scripts/windows_python.py` assembles. A package made without it needs Python 3.12+ and `host/requirements.txt` on the computer. The guide for users is `읽어주세요.txt`.
+
+**Looking around without signing in** starts `host/tour_host.py` instead of `host/desktop_host.py`: 15 example workers in a temporary directory that is deleted at the end. It takes no data directory and refuses every request that would reach an account, a file or the network, so it is not a way around the login. `--tour` opens it directly.
 
 1. Sign in to Dorka with Google. Application developers configure the Desktop OAuth client once in the login screen or through `DORKA_GOOGLE_CLIENT_FILE`; ordinary users use that application configuration.
 2. Create a workroom and add an agent profile with a name, role, skills and one of 15 characters. Preview its poses before saving. Use **캐릭터 변경** on a workroom card to change appearance later; the execution account and permissions are preserved.
@@ -14,10 +16,14 @@ Stopping collection after remote acceptance does not cancel execution in Orca. S
 
 ## Options
 
-- `--python <executable>`: Python interpreter; defaults to `python`.
+- `--python <executable>`: Python interpreter; defaults to `python/python.exe` next to the program, then `python`.
 - `--data <directory>`: persistent database directory; defaults to `%LOCALAPPDATA%/CoworkDesktop/data`.
 - `--host <desktop_host.py>` and `--assets <directory>`: override package resources.
 - `COWORK_ORCA_EXE`: optional override for the local Orca CLI executable.
+
+## When something goes wrong
+
+The window opens before the host does and says why the host cannot start: no Python, missing files, another Dorka on the same data, a full disk. When the host ends later, a banner offers to connect again; nothing is sent twice, and a new start asks for the login again. Python errors are in `host-log.txt` and `tour-log.txt`, a crash of the window in `error.txt`, all in `%LOCALAPPDATA%/CoworkDesktop`.
 
 ## Workroom artwork
 

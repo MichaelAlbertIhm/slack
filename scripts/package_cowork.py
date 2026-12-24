@@ -10,6 +10,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--exe', type=Path, required=True)
 parser.add_argument('--output', type=Path, default=Path('dist/cowork-desktop'))
 parser.add_argument('--web-dir', type=Path, help='Include built production web assets (no fixture or account data)')
+parser.add_argument('--python', type=Path, help='Include the Python that windows_python.py assembled')
 args = parser.parse_args()
 app = Path(__file__).resolve().parents[1] / 'apps/cowork-desktop'
 output = args.output.resolve()
@@ -21,7 +22,18 @@ for folder in ('host', 'assets'):
     shutil.copytree(app / folder, output / folder, dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns('__pycache__', '.pytest_cache', '*.pyc', '*.db', '*.sqlite*',
                                                  '*.local.json', 'client_secret*.json', '.env*', 'data', 'tests'))
-for name in ('README.md', 'DESIGN.md', 'Run-Cowork.cmd'):
+if args.python:
+    if not (args.python / 'python.exe').is_file():
+        raise ValueError('No Python for Windows in this directory')
+    shutil.copytree(args.python, output / 'python', dirs_exist_ok=True)
+shutil.copy2(app / 'Run-Cowork.cmd', output / 'Run-Cowork.cmd')
+# A byte order mark, so that every Windows editor reads the Korean correctly.
+guide = (app / '읽어주세요.txt').read_text(encoding='utf-8')
+(output / '읽어주세요.txt').write_text(guide, encoding='utf-8-sig', newline='\r\n')
+# The person needs the program and the guide; everything else goes one level down.
+output, package = output / 'docs', output
+output.mkdir(exist_ok=True)
+for name in ('README.md', 'DESIGN.md'):
     shutil.copy2(app / name, output / name)
 docs = app.parents[1] / 'docs'
 shutil.copy2(docs / 'ORCA-RECOVERY-AND-REVIEW.md', output / 'ORCA-RECOVERY-AND-REVIEW.md')
@@ -29,6 +41,7 @@ shutil.copy2(docs / 'THIRD-PARTY-INPUT.md', output / 'THIRD-PARTY-INPUT.md')
 for name in ('DORKA-DESIGN-GUIDE.md', 'DORKA-T3-UI-REFERENCE.md', 'DORKA-UI-COMPARISON.md', 'DORKA-UI-REMEDIATION.md', 'DORKA-SESSION-GOAL.md', 'ORCA-GAP-IMPLEMENTATION.md', 'VALIDATION.md'):
     shutil.copy2(docs / name, output / name)
 shutil.copytree(docs / 'licenses', output / 'licenses', dirs_exist_ok=True)
+output = package
 if args.web_dir:
     web = output / 'web'
     web.mkdir(exist_ok=True)
@@ -47,7 +60,7 @@ if args.web_dir:
         '<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><title>Dorka</title>'
         '<link rel="stylesheet" href="/dorka-web-design.css"></head><body><div id="root"></div>'
         '<script type="module" src="/dorka.js"></script></body></html>', encoding='utf-8')
-    shutil.copy2(app.parent / 'dorka-web' / 'README.md', output / 'WEB-README.md')
+    shutil.copy2(app.parent / 'dorka-web' / 'README.md', output / 'docs/WEB-README.md')
 manifest = {str(p.relative_to(output)): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in output.rglob('*') if p.is_file() and p.name != 'manifest.json'
             and '__pycache__' not in p.parts and p.suffix != '.pyc'}

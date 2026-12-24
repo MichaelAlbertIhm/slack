@@ -164,8 +164,14 @@ impl Desktop {
                 })),
             );
         }
-        if !self.online {
+        if !self.online && self.down.is_none() {
             actions = actions.child(caption("연결 확인 중…"));
+        }
+        if self.tour {
+            actions = actions.child(
+                button("tour-end", "둘러보기 끝내기")
+                    .on_click(cx.listener(|this, _, _, cx| this.begin(false, cx))),
+            );
         }
         let mut header = div()
             .h(px(theme::current().topbar_height))
@@ -209,6 +215,7 @@ impl Desktop {
             .flex()
             .flex_col()
             .when(!theme::mantine(), |d| d.child(header))
+            .children(self.lost_connection(cx))
             .child(
                 div()
                     .flex_1()
@@ -218,7 +225,10 @@ impl Desktop {
                     .when(self.view == "tasks", |d| d.child(right)),
             )
             .when(
-                !self.notice.is_empty() && self.notice != "Dorka에 로그인했습니다.",
+                // The workroom shows it in its own corner.
+                self.view != "scene"
+                    && !self.notice.is_empty()
+                    && self.notice != "Dorka에 로그인했습니다.",
                 |d| {
                     d.child(
                         div()
