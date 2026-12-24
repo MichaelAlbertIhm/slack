@@ -766,15 +766,18 @@ def ari_desk(p, t):
 
 @desks("noah", lift=4, swing=0.0, back=0.0)
 def noah_desk(p, t):
-    """Ducks behind the desk, peeks over the edge, carries on."""
-    k = span(t, 4.8, 8.6, 0.45)
-    peek = curve(t, [(5.9, 0), (6.3, 1), (7.4, 1), (7.7, 0)], IDLE)
+    """Ducks behind the desk, peeks over the edge, and pops up: nobody there!"""
+    k = span(t, 4.6, 7.3, 0.4)
+    peek = curve(t, [(5.5, 0), (5.8, 1), (6.6, 1), (6.9, 0)], IDLE)
     for side, _ in SIDES:
         raised(p, side, (-0.20, 0.16, 0.90), k * (1 - 0.35 * peek), palm=50.0, elbow=ELBOW_IN, lift=0.05)
         p[f"toe.{side}"] = -10.0
         nudge(p, f"shoulder.{side}", (0, 0, -9 * k))
-    nudge(p, "chest", (13 * k - 9 * peek, 0, 0))
-    nudge(p, "head", (9 * k - 12 * peek, 15 * peek, 6 * peek))
+    nudge(p, "chest", (15 * k - 11 * peek, 0, 0))
+    nudge(p, "head", (9 * k - 13 * peek, 18 * peek, 8 * peek))
+    pop = wide(p, t, 7.2, 9.3, hand=(0.94, 0.44, 0.48), ease=0.3)
+    for side, s in SIDES:
+        nudge(p, f"hand.{side}", (0, 0.12 * s * wave(t, 0.45) * min(pop, 1.0), 0))
 
 
 @desks("rin", lift=9, swing=0.9)
