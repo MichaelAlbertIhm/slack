@@ -16,6 +16,8 @@ const ROOMS: ([f32; 2], f32) = ([22.4, 14.4], 3.3);
 /// Share of the full resolution to draw workers at, and the frames for each new picture of
 /// those who stand or sit, from best to fastest.
 const QUALITY: [(f32, usize); 5] = [(1., 1), (1., 2), (0.8, 2), (0.65, 2), (0.5, 2)];
+/// How long the view stays in a room when it goes round by itself.
+const STAY: Duration = Duration::from_secs(9);
 /// Milliseconds per frame above and below which the quality changes.
 const PACE: (f32, f32) = (42., 36.);
 /// Seconds below the second pace before a better picture is tried. Every try that fails
@@ -270,6 +272,8 @@ pub struct Workroom3d {
     follow: Option<f32>,
     /// The room that the view was last sent to. Empty for all of them.
     room: Option<String>,
+    /// When the view last went on by itself, while it goes from room to room.
+    round: Option<Instant>,
     /// Images already replaced. They must be freed from the GPU by the window.
     stale: Vec<Arc<RenderImage>>,
     sprites: HashMap<String, Sprite>,
@@ -806,6 +810,7 @@ impl Desktop {
     pub(super) fn focus_world(&mut self, target: Option<((f32, f32), f32)>) {
         self.world3d.follow = None;
         self.world3d.room = target.is_none().then(String::new);
+        self.world3d.round = None;
         let (pan, zoom) = match target {
             None => ((0., 0.), 1.),
             Some((at, zoom)) => match self.world3d.aim(at) {
@@ -820,6 +825,7 @@ impl Desktop {
     pub(super) fn follow_worker(&mut self, zoom: Option<f32>) {
         self.world3d.follow = zoom;
         self.world3d.glide = None;
+        self.world3d.round = None;
         self.world3d.room = None;
     }
     /// Shows one room, or all of them without an id.
@@ -827,6 +833,33 @@ impl Desktop {
         let at = self.navigation.room_centre(id);
         self.focus_world(at.map(|at| (at, world_view::ROOM_ZOOM)));
         self.world3d.room = Some(id.to_owned());
+    }
+    pub(super) fn goes_round(&self) -> bool {
+        self.world3d.round.is_some()
+    }
+    /// Lets the view go from room to room by itself, or stops it where it is.
+    pub(super) fn go_round(&mut self, on: bool) {
+        self.world3d.round = None;
+        if on {
+            self.next_room();
+        }
+    }
+    /// Shows the next room with somebody in it, and all of them after the last one.
+    fn next_room(&mut self) {
+        let rooms = self.navigation.map["rooms"].as_array().unwrap();
+        let rooms: Vec<_> = rooms.iter().map(|r| text(r, "id")).collect();
+        let now = self.world3d.room.as_ref();
+        let from = rooms
+            .iter()
+            .position(|r| Some(r) == now)
+            .map_or(0, |i| i + 1);
+        let busy = |r: &&String| {
+            let here = |a: &navigation::Actor| a.zone == **r && !a.walking();
+            self.navigation.actors.iter().any(here)
+        };
+        let next = rooms[from..].iter().find(busy).cloned();
+        self.look_at_room(&next.unwrap_or_default());
+        self.world3d.round = Some(Instant::now());
     }
     pub(super) fn looks_at(&self, id: &str) -> bool {
         self.world3d.room.as_deref() == Some(id)
@@ -836,6 +869,9 @@ impl Desktop {
     }
     /// One step of the way to the place of `focus_world`.
     fn glide(&mut self) {
+        if self.world3d.round.is_some_and(|t| t.elapsed() > STAY) {
+            self.next_room();
+        }
         if let Some(zoom) = self.world3d.follow {
             let actors = &self.navigation.actors;
             let actor = actors.iter().find(|a| a.id == self.selected_agent);
@@ -852,7 +888,9 @@ impl Desktop {
             return;
         };
         let seconds = last.elapsed().as_secs_f32().min(0.1);
-        let ease = 1. - (-6. * seconds).exp();
+        // Slower when nobody asked for this place.
+        let pace = if self.goes_round() { 1.8 } else { 6. };
+        let ease = 1. - (-pace * seconds).exp();
         let near = (zoom / self.world_zoom).ln().abs() < 0.01
             && (pan.0 - self.world3d.pan.0).hypot(pan.1 - self.world3d.pan.1) < 0.05;
         if near || self.reduced_motion {
@@ -872,6 +910,7 @@ impl Desktop {
         }
         self.world3d.glide = None;
         self.world3d.room = None;
+        self.world3d.round = None;
         let old = self.world_zoom;
         self.world_zoom = (old * factor).clamp(ZOOM.0, ZOOM.1);
         let world = &mut self.world3d;
@@ -1105,6 +1144,7 @@ impl Desktop {
                 this.world3d.glide = None;
                 this.world3d.follow = None;
                 this.world3d.room = None;
+                this.world3d.round = None;
                 this.world3d.pan.0 -= f32::from(moved.x) / scale;
                 this.world3d.pan.1 -= f32::from(moved.y) / scale;
                 cx.notify();

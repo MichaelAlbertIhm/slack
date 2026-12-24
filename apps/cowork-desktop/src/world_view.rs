@@ -209,8 +209,7 @@ impl Desktop {
             .right(px(190.))
             .flex()
             .flex_wrap()
-            .gap_1()
-            .occlude();
+            .gap_1();
         for (id, name) in views {
             let here = states.iter().filter(|s| s.zone == id);
             let urgent = here.clone().any(|s| s.clip == "blocked");
@@ -219,6 +218,7 @@ impl Desktop {
             bar = bar.child(
                 div()
                     .id(SharedString::from(format!("view-{id}")))
+                    .occlude()
                     .flex()
                     .items_center()
                     .gap_1()
@@ -249,7 +249,28 @@ impl Desktop {
                     })),
             );
         }
-        bar
+        let on = self.goes_round();
+        bar.child(
+            div()
+                .id("view-round")
+                .occlude()
+                .px_3()
+                .py(px(5.))
+                .rounded_full()
+                .cursor_pointer()
+                .text_size(px(12.))
+                .bg(rgba(if on { 0xffc96bff } else { 0x142334e6 }))
+                .text_color(rgb(if on { 0x3a2503 } else { 0xffd58a }))
+                .child(if on {
+                    "■ 자동 보기 멈추기"
+                } else {
+                    "▶ 자동 보기"
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.go_round(!on);
+                    cx.notify();
+                })),
+        )
     }
 
     pub(super) fn scene(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
