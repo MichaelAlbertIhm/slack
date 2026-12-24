@@ -32,7 +32,7 @@ def build():
         def sad(q, rim=0.0):
             return np.c_[q[:, 0], np.minimum(q[:, 1], .776 + rim - .28 * np.maximum(np.abs(q[:, 0]) - .03, 0))]
         canvas.blob(middle + (shape - middle) * 1.09, '#2a1a22', .0040, 3, blink=lid, smile=lambda q: happy(q, .006), frown=lambda q: sad(q, .007))
-        canvas.blob(shape, lambda q: mix(LENS, '#f0b85a', np.clip((q[:, 1] - .690) / .11, 0, 1)), .0052, 3, blink=lid, smile=happy, frown=sad)
+        canvas.blob(shape, lambda q: mix(LENS, '#fbdf9a', np.clip((q[:, 1] - .690) / .11, 0, 1)), .0052, 3, blink=lid, smile=happy, frown=sad)
         # Two slanted glints say glass, not closed lids.
         for x, half in ((.052, .010), (.080, .005)):
             glint = np.array([(x - half - .010, .700), (x + half - .010, .700), (x + half + .016, .782), (x - half + .016, .782)]) + [side * .040 if side < 0 else 0, 0]
@@ -66,7 +66,7 @@ def build():
         return strand(path, width * swell, depth * swell, outside, count, soften=((0, .74, 0), .25))
     # Long waves all around, each ending in a hook that turns outwards and up.
     long = np.array([(.215, .790), (.300, .728), (.278, .645), (.350, .560), (.300, .458), (.350, .366), (.428, .356), (.446, .420)])
-    for azimuth, reach, width, sway in ((66, .56, .070, 5), (96, .66, .088, -6), (120, .80, .092, 6), (150, .40, .092, -5)):
+    for azimuth, reach, width, sway in ((66, .60, .070, 5), (94, .92, .088, -6), (118, .98, .092, 6), (150, .40, .092, -5)):
         for side in (1, -1):
             # The locks beside the face stop at the shoulder, and so do those at the nape: the dress and the legs show from the side and from behind.
             curls.append(curl(side * azimuth, long * [1 if azimuth < 140 else .84, reach] + [0, .790 * (1 - reach)], width, .066, side * sway, 20))
@@ -89,7 +89,7 @@ def build():
     add_hair(c, curls, paint, swing)
 
     # The cap: a red dome, a fat white lip and four teeth.
-    tilt = rotation((0, 0, 1), -7) @ rotation((1, 0, 0), -12)
+    tilt = rotation((0, 0, 1), 9) @ rotation((1, 0, 0), -4)
     middle = np.array([0, .822, -.004])
     size3 = np.array([.284, .284, .280])
     dome = ball(middle, size3)
@@ -122,9 +122,12 @@ def build():
     w.ring(c, dress, .206, WHITE, .009, .004)
     w.ring(c, dress, .335, '#b9141f', .009, .004)
     front = w.front_of(dress, 0)
-    for x, y, r in ((-.060, .410, .017), (.050, .392, .020), (-.090, .280, .024), (.004, .262, .026), (.092, .290, .022), (-.044, .228, .015), (.058, .230, .015)):
+    for x, y, r in ((-.090, .280, .024), (.004, .262, .026), (.092, .290, .022), (-.044, .228, .015), (.058, .230, .015)):
         w.badge(c, faces.oval((x, y), (r, r * .92), 16), WHITE, front, .003)
         w.badge(c, faces.oval((-x, y + .004), (r, r * .92), 16), WHITE, lambda q: dress.front(q, -1), .003, side=-1)
+    # A white sweetheart neckline.
+    line = faces.spline([(-.066, .456), (-.056, .428), (-.030, .418), (0, .432), (.030, .418), (.056, .428), (.066, .456), (0, .458), (-.066, .456)], 33)[:-1] * [1.35, 1.25] - [0, .1215]
+    w.badge(c, line, WHITE, front, .005)
     for side in (1, -1):
         c.add(tube([(side * .058, .450, .078), (side * .066, .500, .044), (side * .060, .510, -.012), (side * .054, .450, -.074)], [.0125, .0125], 9, 10, squash=.6), RED, 'chest')
     w.sleeve(c, SKINTONE, radii=(.038, .040, .037, .034, .030), end=.312, material=SKIN)

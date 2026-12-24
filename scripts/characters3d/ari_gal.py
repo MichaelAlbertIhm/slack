@@ -28,16 +28,19 @@ def build():
     edge = gals.hood(c, BROWN, BROWN_DEEP, '#8d7fd6', flare=(((.205, .640, .020), (.110, .085, .120)),))
     # Two fangs stand on the lower edge of the hood, in front of the cheeks.
     for side in (1, -1):
-        at = edge[np.argmin(np.sum((edge - [side * .064, .600, .2]) ** 2, 1))]
+        at = edge[np.argmin(np.sum((edge - [side * .092, .615, .2]) ** 2, 1))]
         c.add(strand([at + [side * .004, -.014, .010], at + [side * .002, .008, .016], at + [-side * .006, .040, .014]], [.031, .025, 0], [.020, .016, 0],
                      (0, at[1], -.4), 8), WHITE, 'head', CLOTH)
     # One full sweep of white hair juts out past the hood; its lower edge breaks into three points over her right eye.
-    fan = [gals.swoop((-.122, .862, .104), (.206, .092, .168), 30)]
-    for path, wide, deep in (([(-.020, .905, .200), (.012, .860, .262), (-.010, .762, .292)], .066, .028),
-                             ([(-.050, .895, .200), (-.090, .790, .290), (-.150, .650, .268)], .108, .040),
-                             ([(-.150, .860, .190), (-.225, .770, .238), (-.330, .690, .200)], .112, .050)):
-        fan.append(strand(path, [wide * .8, wide, wide * .62, 0], [deep, deep, deep * .7, 0], (0, .80, -.02), 13, soften=((0, .80, 0), .5)))
+    fan = [gals.swoop((-.118, .868, .100), (.196, .082, .160), 30)]
+    for path, wide, deep in (([(-.030, .905, .200), (.014, .850, .262), (.004, .748, .292)], .070, .028),
+                             ([(-.050, .895, .200), (-.074, .790, .294), (-.112, .655, .278)], .100, .042),
+                             ([(-.130, .880, .190), (-.215, .800, .250), (-.345, .690, .214)], .124, .046)):
+        fan.append(strand(path, [wide * .8, wide, wide * .78, 0], [deep, deep, deep * .7, 0], (0, .80, -.02), 13, soften=((0, .80, 0), .5)))
     add_hair(c, fan, lambda f: mix(WHITE, '#c4b8ee', np.clip((f.s - .60) / .40, 0, 1) * .75))
+    # Two lilac cuts part the points, as in the drawing.
+    for path, wide in (([(-.105, .845, .272), (-.135, .775, .306), (-.172, .705, .292)], .026), ([(-.008, .850, .274), (-.026, .790, .308), (-.048, .735, .306)], .022)):
+        c.add(strand(path, [.002, wide * .7, wide], [.004, .012, .012], (0, .80, -.02), 8), '#a596e0', 'head', 'hair_strands')
     # Black ribbons that stand up like brows.
     bow = strand([(.100, 1.035, -.02), (.128, 1.100, -.015), (.190, 1.150, -.005), (.262, 1.165, .010), (.300, 1.150, .016)], [.034, .042, .050, .056, .054],
                  [.012, .013, .013, .012, .010], lambda p: np.tile([-.35, .30, .88], (len(p), 1)), 14)
