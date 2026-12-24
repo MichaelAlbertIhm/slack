@@ -723,25 +723,45 @@ def beats(t, *at, rise=0.12, fall=0.16):
 ELBOW_IN = (0.6, -1, -0.1)
 
 
+def wide(p, t, start, end, hand=UP, ease=0.35, palm=-60.0):
+    """Both arms thrown open in the seat: the part of the free time that reads from across the room."""
+    k = curve(t, [(start, 0), (start + ease, 1.06), (start + ease + 0.15, 1), (end - ease, 1), (end, 0)], IDLE)
+    for side, _ in SIDES:
+        raised(p, side, hand, k, palm=palm)
+        nudge(p, f"shoulder.{side}", (0, 0, -9 * min(k, 1.0)))
+    nudge(p, "move", (0, 0.12 * k, 0))
+    nudge(p, "chest", (-8 * k, 0, 6 * k * wave(t, 1.1)))
+    nudge(p, "head", (-5 * k, 0, 0))
+    return k
+
+
 @desks("sora", lift=5)
 def sora_desk(p, t):
-    """Folds the arms, looks over the work and approves."""
-    k = span(t, 4.7, 8.9, 0.5)
+    """Folds the arms, looks over the work and approves: that one!"""
+    k = span(t, 4.7, 7.3, 0.45)
     raised(p, "left", (-0.62, -0.06, 0.62), k, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.1)
     raised(p, "right", (-0.58, -0.20, 0.74), k, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.1)
     nudge(p, "chest", (-9 * k, 0, 0))
-    nudge(p, "head", (-3 * k + 9 * beats(t, 7.1, 7.6), 0, 9 * k))
+    nudge(p, "head", (-3 * k + 9 * beats(t, 6.1, 6.6), 0, 9 * k))
+    shot = curve(t, [(7.2, 0), (7.55, 1.08), (7.7, 1), (8.8, 1), (9.3, 0)], IDLE)
+    raised(p, "right", (0.92, 0.36, 0.56), shot, palm=-30.0)
+    nudge(p, "chest", (-5 * shot, 0, 6 * shot))
+    nudge(p, "head", (0, 0, 8 * shot))
+    nudge(p, "move", (0, 0.12 * shot, 0))
 
 
 @desks("ari", lift=2, swing=0.0, back=0.0)
 def ari_desk(p, t):
-    """Sinks onto one fist, bored; one finger drums on the desk."""
-    k = span(t, 4.7, 9.1, 0.6)
+    """Sinks onto one fist, bored; one finger drums on the desk. Then a long stretch."""
+    k = span(t, 4.7, 7.2, 0.5)
     raised(p, "right", (-0.10, 0.18, 0.72), k, palm=-40.0, elbow=(0.9, -1, 0.1), lift=0.05)
-    drum = beats(t, 6.0, 6.2, 6.4, 7.3, 7.5, 7.7, rise=0.08, fall=0.09)
+    drum = beats(t, 5.4, 5.6, 5.8, 6.3, 6.5, 6.7, rise=0.08, fall=0.09)
     nudge(p, "wrist.left", (0, 0, 26 * drum))
     nudge(p, "chest", (4 * k, -4 * k, 7 * k))
     nudge(p, "head", (2 * k, -13 * k, -15 * k))
+    out = wide(p, t, 7.0, 9.3, hand=(0.98, 0.40, 0.48), ease=0.6)
+    nudge(p, "chest", (0, 0, 9 * out * wave(t, 1.8)))
+    nudge(p, "head", (0, 0, -6 * out * wave(t, 1.8)))
 
 
 @desks("noah", lift=4, swing=0.0, back=0.0)
@@ -772,13 +792,17 @@ def rin_desk(p, t):
 
 @desks("yuna", lift=4, back=0.0)
 def yuna_desk(p, t):
-    """Tucks the hair back and rests the chin on both hands."""
-    k = span(t, 4.7, 9.1, 0.55)
+    """Tucks the hair back and rests the chin on both hands, until an idea sparkles."""
+    k = span(t, 4.7, 7.3, 0.45)
     for side, _ in SIDES:
         raised(p, side, (-0.34, 0.20, 0.72), k, palm=-50.0, elbow=(0.8, -1, 0), lift=0.12)
-    tilt = curve(t, [(5.4, 0), (6.1, 1), (7.0, 1), (7.8, -0.8), (8.5, -0.8), (9.1, 0)], IDLE)
+    tilt = curve(t, [(5.0, 0), (5.5, 1), (6.0, 1), (6.5, -0.8), (6.9, -0.8), (7.3, 0)], IDLE)
     nudge(p, "chest", (2 * k, 0, 3 * tilt))
     nudge(p, "head", (-3 * k, -5 * tilt, 10 * tilt))
+    joy = wide(p, t, 7.2, 9.3)
+    for side, _ in SIDES:
+        nudge(p, f"hand.{side}", (0.07 * wave(t, 0.35) * min(joy, 1.0), 0, 0))
+    nudge(p, "head", (0, 0, 9 * joy * wave(t, 1.4)))
 
 
 @desks("kai", lift=2)
@@ -799,13 +823,19 @@ def kai_desk(p, t):
 
 @desks("echo", lift=2, swing=0.0, back=0.0)
 def echo_desk(p, t):
-    """Overclocks: types in fast strict steps while the head tracks the lines."""
-    k = span(t, 4.5, 9.3, 0.15)
+    """Overclocks: types in fast strict steps while the head tracks the lines. Done: both arms signal it."""
+    k = span(t, 4.5, 7.2, 0.15)
     for side, phase in (("left", 0.0), ("right", 0.5)):
         nudge(p, f"hand.{side}", (0, 0.16 * max(0.0, wave(t, 0.2, phase)) * k, 0))
-    steps = [(4.7, 0)] + [(5.0 + 0.6 * n + d, a) for n in range(7) for d, a in ((0.0, -14), (0.42, 14))] + [(9.4, 0)]
+    steps = [(4.7, 0)] + [(5.0 + 0.6 * n + d, a) for n in range(4) for d, a in ((0.0, -14), (0.42, 14))] + [(7.4, 0)]
     nudge(p, "head", (0, curve(t, steps, IDLE), 0))
     nudge(p, "head", (9 * beats(t, 9.55), 0, 0))
+    signal = curve(t, [(7.2, 0), (7.45, 1), (8.85, 1), (9.4, 0)], IDLE)
+    flip = curve(t, [(7.7, 1), (7.85, -1), (8.2, -1), (8.35, 1), (8.7, 1), (8.85, 0)], IDLE)
+    for side, s in SIDES:
+        raised(p, side, (0.94, 0.28 + 0.30 * s * flip, 0.48), signal, elbow=(1, 0, -0.2), lift=0.0)
+    nudge(p, "chest", (-6 * signal, 0, 0))
+    nudge(p, "head", (0, 0, -9 * flip * signal))
 
 
 @desks("index", lift=3, swing=0.8)
@@ -835,13 +865,13 @@ def min_desk(p, t):
 
 @desks("orbit", lift=9, swing=0.5)
 def orbit_desk(p, t):
-    """Loses gravity for a moment and has to hold on to the desk."""
+    """Loses gravity for a moment and floats over the seat with the arms out."""
     up = curve(t, [(4.7, 0), (6.3, 1), (7.6, 1), (8.4, 0)], IDLE)
     land = beats(t, 8.5, rise=0.1, fall=0.3)
     nudge(p, "move", (0, 0.34 * up + 0.03 * wave(t, 1.5) * up - 0.03 * land, 0))
     nudge(p, "hips", (10 * up, 0, 0))
     for side, s in SIDES:
-        nudge(p, f"hand.{side}", (0.10 * up, -0.34 * up, 0))
+        raised(p, side, (0.96, 0.16 + 0.16 * s * wave(t, 1.6), 0.42), up, palm=-20.0, elbow=(1, -0.4, -0.3), lift=0.05)
         nudge(p, f"foot.{side}", (0, 0.36 * up, -0.55 * up))
         p[f"pitch.{side}"] += 24 * up
         nudge(p, f"shoulder.{side}", (0, 0, -8 * up))
@@ -850,26 +880,33 @@ def orbit_desk(p, t):
 
 @desks("jin", lift=5, swing=0.0)
 def jin_desk(p, t):
-    """Strokes the chin for a while and comes to a verdict."""
-    k = span(t, 4.7, 9.0, 0.6)
-    stroke = wave(t, 0.8) * span(t, 5.4, 7.4)
+    """Strokes the chin for a while and comes to a verdict: a finger in the air."""
+    k = span(t, 4.7, 7.4, 0.5)
+    stroke = wave(t, 0.8) * span(t, 5.2, 6.8)
     raised(p, "right", (-0.42, 0.22 - 0.06 * stroke, 0.74), k, palm=0.0, elbow=ELBOW_IN, lift=0.1)
     layer(p, k, wrist_right=(0, 0, -20))
     nudge(p, "chest", (-4 * k, 0, 0))
-    nudge(p, "head", (-3 * k + 9 * beats(t, 7.7, 8.2, rise=0.22, fall=0.26), 9 * k, 6 * k))
+    nudge(p, "head", (-3 * k + 9 * beats(t, 8.1, 8.6, rise=0.22, fall=0.26), 9 * k, 6 * k))
+    verdict = curve(t, [(7.2, 0), (7.55, 1.1), (7.7, 1), (8.8, 1), (9.3, 0)], IDLE)
+    raised(p, "right", (0.84, 0.50, 0.50), verdict, palm=-40.0)
+    nudge(p, "chest", (-7 * verdict, 0, 0))
+    nudge(p, "head", (-5 * verdict, 0, -7 * verdict))
+    nudge(p, "move", (0, 0.12 * verdict, 0))
 
 
 @desks("muse", lift=5, back=0.0)
 def muse_desk(p, t):
-    """Checks for witnesses, hunches over the keys and snickers."""
-    glance = curve(t, [(4.6, 0), (4.85, 30), (5.6, 30), (5.9, -30), (6.6, -30), (6.9, 0)], IDLE)
-    k = span(t, 6.7, 9.0, 0.3)
-    shake = wave(t, 0.22) * span(t, 7.2, 8.6, 0.2)
+    """Checks for witnesses, snickers into the paws, then laughs out loud."""
+    glance = curve(t, [(4.5, 0), (4.75, 30), (5.2, 30), (5.5, -30), (5.95, -30), (6.2, 0)], IDLE)
+    k = span(t, 6.1, 7.7, 0.3)
+    shake = wave(t, 0.22) * span(t, 6.4, 8.9, 0.2)
     for side, _ in SIDES:
         raised(p, side, (-0.34, 0.0, 0.78), k, palm=0.0, elbow=(0.9, -0.5, -0.4), lift=0.0)
         nudge(p, f"shoulder.{side}", (0, 0, -9 * k - 4 * shake))
     nudge(p, "chest", (5 * k, 0.2 * glance, 0))
     nudge(p, "head", (-3 * k + 2 * shake, glance, 0.2 * glance + 8 * k))
+    laugh = wide(p, t, 7.5, 9.3, hand=(0.94, 0.34, 0.52))
+    nudge(p, "head", (3 * shake * laugh, 0, 0))
 
 
 @desks("bolt", lift=2)
@@ -888,18 +925,19 @@ def bolt_desk(p, t):
 
 @desks("patch", lift=3, back=0.0)
 def patch_desk(p, t):
-    """Washes a cheek, then a long cat stretch across the desk."""
+    """Washes a cheek, then a long cat stretch, paws to the ceiling."""
     k = span(t, 4.6, 6.7, 0.35)
     rub = wave(t, 0.5) * span(t, 4.9, 6.4, 0.2)
     raised(p, "right", (0.02, 0.16 + 0.12 * rub, 0.94), k, palm=40.0, elbow=(1, -0.8, -0.1), lift=0.1)
     nudge(p, "head", (5 * k + 4 * rub, -11 * k, 11 * k))
     reach = curve(t, [(6.8, 0), (7.5, 1), (8.3, 1), (9.0, 0)], IDLE)
-    for side, _ in SIDES:
-        raised(p, side, (0.16, 0.16, 1.0), reach, palm=0.0, elbow=(1, -0.3, 0), lift=0.05)
-        nudge(p, f"shoulder.{side}", (0, 0, -10 * reach))
-    nudge(p, "spine", (9 * reach, 0, 0))
-    nudge(p, "chest", (12 * reach, 0, 0))
-    nudge(p, "head", (-27 * reach, 0, 0))
+    for side, s in SIDES:
+        raised(p, side, (0.96, 0.50 + 0.06 * s * wave(t, 0.8), 0.46), reach, elbow=(1, -0.4, -0.2))
+        nudge(p, f"shoulder.{side}", (0, 0, -12 * reach))
+    nudge(p, "spine", (-6 * reach, 0, 0))
+    nudge(p, "chest", (-9 * reach, 0, 6 * reach * wave(t, 1.5)))
+    nudge(p, "head", (-4 * reach, 0, -4 * reach * wave(t, 1.5)))
+    nudge(p, "move", (0, 0.12 * reach, 0))
 
 
 @desks("pip", lift=1, swing=0.9)
