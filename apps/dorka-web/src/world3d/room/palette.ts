@@ -3,7 +3,7 @@ import type {RoomId} from './map.ts';
 // Hues follow the pixel workroom; values are lifted so the toon characters separate from the floor.
 export const color={
   space:0x070d1c,hull:0x2b3a55,hullDark:0x1a2540,hullLight:0x5a7196,trim:0x8fa6c4,
-  floor:0x465a78,floorAlt:0x4e6484,corridor:0x5b7394,groove:0x202c44,
+  floor:0x465a78,floorAlt:0x4e6484,corridor:0x5b7394,groove:0x33435f,
   wall:0xc9d3dc,wallShade:0x9fb0c0,cream:0xf1e4c6,white:0xf4f6f8,
   dark:0x22293c,steel:0x74859c,steelDark:0x3f4d66,wood:0xc98f55,woodDark:0x8f5f3a,
   orange:0xe8743f,amber:0xf2b04a,coral:0xe06a55,coralDark:0xa84a40,lilac:0xa493d6,violet:0x6a5aa8,

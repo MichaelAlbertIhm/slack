@@ -7,6 +7,9 @@ export type Materials=Record<Surface,THREE.Material>;
 export type Vec3=[number,number,number];
 type Options={surface?:Surface;round?:number;rotate?:Vec3};
 export type ScreenKind='code'|'chart'|'radar'|'blueprint'|'space';
+// Rows from top to bottom; each number holds three bits.
+const glyphs:Record<string,number[]>={A:[2,5,7,5,5],B:[6,5,6,5,6],C:[3,4,4,4,3],D:[6,5,5,5,6],E:[7,4,6,4,7],K:[5,5,6,5,5],L:[4,4,4,4,7],O:[2,5,5,5,2],P:[6,5,6,4,4],
+  Q:[2,5,5,6,3],R:[6,5,6,5,5],S:[3,4,2,1,6],V:[5,5,5,5,2],'<':[1,2,4,2,1],'>':[4,2,1,2,4],'/':[1,1,2,4,4],'+':[0,2,7,2,0],' ':[0,0,0,0,0]};
 const kinds:ScreenKind[]=['code','chart','radar','blueprint','space'];
 
 /**
@@ -76,9 +79,42 @@ export class Kit{
     return this.push(new THREE.PlaneGeometry(width,height),hex,at,{surface:'screen',rotate},
       [kinds.indexOf(kind),this.seed++*3.17+this.room*11,width/height,0]);
   }
+  /** Pointed leaf that starts at `at`, rises at `lift` radians and droops toward its tip. */
+  leaf(length:number,width:number,at:Vec3,turn:number,lift:number,hex:number){
+    const mid=[Math.cos(lift)*length*.55,Math.sin(lift)*length*.55],tip=[mid[0]+Math.cos(lift-.9)*length*.45,mid[1]+Math.sin(lift-.9)*length*.45];
+    const point=(along:number[],side:number,fold=0)=>[along[0],along[1]+fold,side];
+    const base=[0,0,0],a=point(mid,width/2,width*.18),b=point(mid,-width/2,width*.18),m=point(mid,0),t=point(tip,0);
+    const top=[base,a,m, base,m,b, m,a,t, m,t,b];
+    const geometry=new THREE.BufferGeometry();
+    // Both sides are separate faces, so each gets its own shading.
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute([...top,...top.map((_,i)=>top[i-i%3+2-i%3])].flat(),3));
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(new Array(48).fill(0),2));
+    geometry.computeVertexNormals();
+    return this.push(geometry,hex,at,{rotate:[0,turn,0]});
+  }
+  /** Flat floor marking that workers walk over. */
+  decal(width:number,depth:number,x:number,z:number,hex:number,level=0,surface:Surface='matte'){
+    return this.push(new THREE.PlaneGeometry(width,depth),hex,[x,.006+level*.003,z],{surface,rotate:[-Math.PI/2,0,0]});
+  }
+  disc(inner:number,outer:number,x:number,z:number,hex:number,level=0,surface:Surface='matte'){
+    return this.push(new THREE.RingGeometry(inner,outer,56,1),hex,[x,.006+level*.003,z],{surface,rotate:[-Math.PI/2,0,0]});
+  }
+  /** Light falling down a wall: an additive quad in front of it, brightest along its middle. */
+  wash(width:number,height:number,at:Vec3,hex:number){
+    return this.push(new THREE.PlaneGeometry(width,height),hex,at,{surface:'light'});
+  }
+  /** Letters built from small blocks, 3 x 5 per glyph. */
+  sign(text:string,at:Vec3,pixel:number,hex:number,surface:Surface='glow'){
+    const span=text.length*4-1;
+    [...text].forEach((letter,n)=>glyphs[letter].forEach((bits,row)=>{
+      for(let column=0;column<3;column++)if(bits>>(2-column)&1)
+        this.box([pixel*.92,pixel*.92,.06],[at[0]+(n*4+column-span/2+.5)*pixel,at[1]+(4-row)*pixel,at[2]],hex,{surface,round:0});
+    }));
+    return this;
+  }
   /** Soft quad on the floor. */
   pool(surface:'light'|'shadow',width:number,depth:number,x:number,z:number,hex=0){
-    return this.push(new THREE.PlaneGeometry(width,depth),hex,[x,surface==='light'?.022:.012,z],{surface,rotate:[-Math.PI/2,0,0]});
+    return this.push(new THREE.PlaneGeometry(width,depth),hex,[x,surface==='light'?.034:.03,z],{surface,rotate:[-Math.PI/2,0,0]});
   }
 
   build(materials:Materials,name:string){
