@@ -4,7 +4,7 @@ import numpy as np
 import faces
 import rig
 import wardrobe as w
-from forms import strand
+from forms import ball, strand, wrap
 from hair import Scalp, add_hair
 from model import Character
 from paint import color, mix
@@ -17,6 +17,8 @@ def hair(c):
     """Loose curls: every lock turns most of a circle before it runs out."""
     s = Scalp(center=(0, .820, -.016), radii=(.234, .232, .226))
     locks = [s.cap(front=30, side=2, back=-40, grow=.014)]
+    # A mound under the crown, or the sky shows through the raised curls when the head tips forward.
+    locks.append(wrap(ball((0, .955, -.030), (.196, .206, .192)), (0, .955, -.030), 24, 12, .1))
 
     def ringlet(azimuth, elevation, size, turn, start, lift=.018, sweep=235):
         """A fat curl lying on the scalp. turn is its direction, start its first angle."""
@@ -30,7 +32,7 @@ def hair(c):
         path = s.surface(flat, lift + .030 * np.sin(np.pi * k) + .020 * k)
         return strand(path, size * np.array([.25, .72, .88, .90, .84, .70, .44, 0]), size * np.array([.20, .55, .68, .70, .64, .50, .30, 0]),
                       s.center, 11, soften=(s.center, .25))
-    rows = [(76, 3, 40, .076, .030), (52, 8, 10, .072, .028), (28, 11, 24, .068, .022), (4, 13, 0, .066, .014), (-20, 13, 18, .060, .006)]
+    rows = [(76, 3, 40, .076, .016), (52, 8, 10, .072, .028), (28, 11, 24, .068, .022), (4, 13, 0, .066, .014), (-20, 13, 18, .060, .006)]
     for r, (elevation, count, turn, size, lift) in enumerate(rows):
         for i in range(count):
             azimuth = turn + i * 360 / count
