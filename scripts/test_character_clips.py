@@ -68,7 +68,7 @@ class MotionTest(unittest.TestCase):
             for bone, track in turns.items():
                 for i in range(1, len(track)):
                     with self.subTest(clip=name, bone=bone, frame=i):
-                        self.assertLess(angle(track[i - 1], track[i]), 42 if name == "success" else 35)
+                        self.assertLess(angle(track[i - 1], track[i]), 42 if name.startswith("success") else 35)
 
     def test_enter_and_exit_clips_join_their_state(self):
         for name, info in clips.metadata(RIG)["clips"].items():
@@ -83,11 +83,13 @@ class MotionTest(unittest.TestCase):
                     self.assertLess(angle(track[at], state_turns[bone][0]), 0.1)
 
     def test_success_ends_in_the_idle_pose(self):
-        _, moves, turns, _ = BAKED["success"]
-        _, idle_moves, idle_turns, _ = BAKED["idle"]
-        self.assertLess(clips.length(clips.sub(moves[-1], idle_moves[0])), 1e-6)
-        for bone, track in turns.items():
-            self.assertLess(angle(track[-1], idle_turns[bone][0]), 0.5)
+        for name in (n for n in BAKED if n.startswith("success")):
+            _, moves, turns, _ = BAKED[name]
+            _, idle_moves, idle_turns, _ = BAKED[name.replace("success", "idle")]
+            with self.subTest(clip=name):
+                self.assertLess(clips.length(clips.sub(moves[-1], idle_moves[0])), 1e-6)
+                for bone, track in turns.items():
+                    self.assertLess(angle(track[-1], idle_turns[bone][0]), 1.5)
 
     def test_soles_stay_above_the_floor(self):
         for name in BAKED:

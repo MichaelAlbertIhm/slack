@@ -168,6 +168,42 @@
   "success_sora": {
    "loop": false
   },
+  "success_ari": {
+   "loop": false
+  },
+  "success_noah": {
+   "loop": false
+  },
+  "success_rin": {
+   "loop": false
+  },
+  "success_yuna": {
+   "loop": false
+  },
+  "success_kai": {
+   "loop": false
+  },
+  "success_echo": {
+   "loop": false
+  },
+  "success_index": {
+   "loop": false
+  },
+  "success_min": {
+   "loop": false
+  },
+  "success_orbit": {
+   "loop": false
+  },
+  "success_jin": {
+   "loop": false
+  },
+  "success_muse": {
+   "loop": false
+  },
+  "success_bolt": {
+   "loop": false
+  },
   "success_patch": {
    "loop": false
   },
