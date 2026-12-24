@@ -9,7 +9,7 @@ from hair import Scalp, add_hair
 from model import CLOTH, SKIN, Character
 from paint import mix
 
-SKINTONE, BLOND, GOLD, GREEN, GREEN_DEEP, WHITE = '#e8955a', '#fbd92c', '#d9a514', '#27a344', '#157a33', '#fbfaff'
+SKINTONE, BLOND, GOLD, GREEN, GREEN_DEEP, WHITE = '#e8955a', '#ffdf1f', '#dba90f', '#27a344', '#157a33', '#fbfaff'
 
 
 def hair(c):
