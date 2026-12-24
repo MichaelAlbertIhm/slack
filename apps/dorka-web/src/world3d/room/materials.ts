@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import {CELL} from './map.ts';
+import {color as c} from './palette.ts';
 
 /** Uniforms shared by every room shader, so one write per frame drives them all. */
-export type RoomUniforms={uTime:{value:number};uActivity:{value:number[]}};
-export const roomUniforms=(rooms:number):RoomUniforms=>({uTime:{value:0},uActivity:{value:new Array<number>(rooms).fill(0)}});
+export type RoomUniforms={uTime:{value:number};uActivity:{value:number[]};/** 1 turns the lights of a room to the alarm colour. */uAlarm:{value:number[]}};
+export const roomUniforms=(rooms:number):RoomUniforms=>({uTime:{value:0},uActivity:{value:new Array<number>(rooms).fill(0)},uAlarm:{value:new Array<number>(rooms).fill(0)}});
 
+const red=new THREE.Color(c.red).toArray().map(v=>v.toFixed(3)).join();
 const activity=(rooms:number)=>`
 attribute float room;
 uniform float uActivity[${rooms}];
@@ -13,7 +15,14 @@ float roomActivity(){
   float level=0.;
   for(int i=0;i<${rooms};i++)if(abs(room-float(i))<.5)level=uActivity[i];
   return level;
+}
+uniform float uAlarm[${rooms}];
+float roomAlarm(){
+  float alarm=0.;
+  for(int i=0;i<${rooms};i++)if(abs(room-float(i))<.5)alarm=uAlarm[i];
+  return alarm;
 }`;
+const RED=`vec3(${red})`;
 // Shader includes are only recognised on a line of their own.
 const output='\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
@@ -29,7 +38,8 @@ function solid(u:RoomUniforms,rooms:number){
 ${activity(rooms)}
 attribute vec3 lamp;varying vec3 vLamp;varying vec4 vFloor;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
-vLamp=lamp*(9.+7.*roomActivity());
+float alarm=roomAlarm();
+vLamp=mix(lamp*(9.+7.*roomActivity()),${RED}*1.1,alarm*.6);
 vec4 floorAt=modelMatrix*vec4(position,1.);vFloor=vec4(floorAt.xyz,step(.9,normal.y)*step(floorAt.y,.03));`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
 varying vec4 vFloor;varying vec3 vLamp;
@@ -57,7 +67,7 @@ export const solidMaterials=(u:RoomUniforms,rooms:number)=>({
 export const glowMaterial=(u:RoomUniforms,rooms:number)=>new THREE.ShaderMaterial({
   uniforms:u,vertexShader:`${activity(rooms)}
 attribute vec3 color;varying vec3 vColor;
-void main(){vColor=color*(.72+.75*roomActivity());gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+void main(){vColor=mix(color*(.72+.75*roomActivity()),${RED}*vec3(1.4,.8,.8),roomAlarm()*.95);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 vColor;void main(){gl_FragColor=vec4(vColor,1.);${output}}`
 });
 

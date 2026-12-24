@@ -234,3 +234,12 @@ test('the arcade machine is a place to play, within reach, and used now and then
  }
  assert.ok(playing>3&&playing<18,`${playing} of 30`);
 });
+test('someone stuck turns the lights of that room red until it is solved',()=>{
+ for(const reducedMotion of [false,true]){
+  const room=createWorkroom({reducedMotion}),alarm=()=>room.group.getObjectByName('room:glow').material.uniforms.uAlarm.value;
+  room.effects.ring('a','alert',cellToWorld(seats.find(s=>s.room==='review').cell));room.effects.ring('b','work',cellToWorld(seats[0].cell));
+  let most=0;for(let i=0;i<60;i++){room.update(.05);most=Math.max(most,alarm()[zones.indexOf('review')]);}
+  assert.ok(most>.7);assert.ok(alarm().every((v,i)=>zones[i]==='review'||v===0));
+  room.effects.ring('a','work',cellToWorld(seats[4].cell));for(let i=0;i<60;i++)room.update(.05);assert.ok(alarm().every(v=>v<.01));room.dispose();
+ }
+});
