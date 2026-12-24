@@ -15,6 +15,8 @@ export class Effects{
   reducedMotion:boolean;
   /** Called for every footstep, so the room can react to people passing. */
   onStep:((at:Point)=>void)|null=null;
+  /** Called for every completed task, so its room can join in. */
+  onSuccess:((at:Point)=>void)|null=null;
   /** Called for every burst of `work`, so the desk there can light up. */
   onWork:((at:Point)=>void)|null=null;
   private readonly time={value:0};
@@ -89,6 +91,7 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float a;
   }
   /** One completed task. */
   success(at:Point){
+    this.onSuccess?.(at);
     this.spray(at,{count:46,shape:2,colors:[c.amber,c.coral,c.teal,c.leafLight,c.lilac,c.white],size:[.22,.38],life:[1.1,1.9],spread:.2,speed:[.8,2.6],lift:[3.5,6.5],gravity:6.5,height:2.4});
     this.spray(at,{count:12,shape:1,colors:[c.warm,c.white],size:[.5,.95],life:[.5,1],spread:.9,speed:[.2,1],lift:[.4,1.6],gravity:0,height:1.8});
   }
