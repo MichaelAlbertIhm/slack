@@ -157,20 +157,20 @@ def reference_rig():
     """The joint positions that all Dorka character models share."""
     bones = {
         "root": (None, (0, 0, 0)),
-        "hips": ("root", (0, 0.351, 0)),
-        "spine": ("hips", (0, 0.429, 0)),
-        "chest": ("spine", (0, 0.533, 0)),
-        "neck": ("chest", (0, 0.689, 0)),
-        "head": ("neck", (0, 0.741, 0)),
+        "hips": ("root", (0, 0.39, 0)),
+        "spine": ("hips", (0, 0.468, 0)),
+        "chest": ("spine", (0, 0.572, 0)),
+        "neck": ("chest", (0, 0.728, 0)),
+        "head": ("neck", (0, 0.78, 0)),
     }
     for side, s in SIDES:
         for bone, parent, (x, y) in (
-            ("Shoulder", "chest", (0.0585, 0.637)),
-            ("UpperArm", f"{side}Shoulder", (0.1365, 0.637)),
-            ("LowerArm", f"{side}UpperArm", (0.2535, 0.637)),
-            ("Hand", f"{side}LowerArm", (0.364, 0.637)),
-            ("UpperLeg", "hips", (0.0936, 0.338)),
-            ("LowerLeg", f"{side}UpperLeg", (0.0936, 0.2145)),
+            ("Shoulder", "chest", (0.0585, 0.676)),
+            ("UpperArm", f"{side}Shoulder", (0.1365, 0.676)),
+            ("LowerArm", f"{side}UpperArm", (0.2665, 0.676)),
+            ("Hand", f"{side}LowerArm", (0.3965, 0.676)),
+            ("UpperLeg", "hips", (0.0936, 0.377)),
+            ("LowerLeg", f"{side}UpperLeg", (0.0936, 0.234)),
             ("Foot", f"{side}LowerLeg", (0.0936, 0.091)),
         ):
             bones[side + bone] = (parent, (s * x, y, 0))
@@ -373,7 +373,7 @@ def idle(t):
 # a brief moment with both feet off the floor.
 WALK = 0.4  # seconds per two steps
 STANCE = 0.36  # share of the cycle that a foot is planted
-STEP = 0.554  # leg lengths ahead of and behind the hips
+STEP = 0.478  # leg lengths ahead of and behind the hips
 
 
 @clip("walk", WALK)
