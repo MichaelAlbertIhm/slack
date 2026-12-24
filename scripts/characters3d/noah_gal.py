@@ -58,8 +58,9 @@ def build():
     a = np.linspace(0, 2 * np.pi, 36, endpoint=False)
     for y, rx, rz, r, tip, paint_ in ((.492, .108, .096, .036, -.012, RED_DEEP), (.556, .124, .122, .052, .024, RED)):
         c.add(loop(np.c_[rx * np.sin(a), y + tip * np.sin(a + .5), rz * np.cos(a) + .014], r, 14, up=(0, 1, 0)), paint_, 'chest')
-    w.sleeve(c, RED, radii=(.050, .060, .064, .064, .058), end=.296, cuff=RED_DEEP, cuff_radius=.056)
-    w.mitts(c, RED, 1.05, CLOTH)
+    w.sleeve(c, RED, radii=(.050, .060, .064, .064, .058), end=.296, cuff=MASK, cuff_radius=.060, cuff_length=.040)
+    # Purple mittens and white cuffs: all in red, a stretched arm did not read as an arm with a hand.
+    w.mitts(c, PURPLE, 1.05, CLOTH)
     w.trousers(c, MASK, low=.030, waist=.29, radii=(.056, .052, .046, .045), grow=.0)
     w.shoes(c, PURPLE, '#3b2178', shaft=.010, shaft_radius=.054, trim='#7d55d0', width=.062)
     c.lower_head(.006)

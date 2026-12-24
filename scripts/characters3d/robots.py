@@ -43,8 +43,13 @@ def antenna(c, base, top, rod, bulb, size, joint='spring_antenna'):
     c.add(wrap(ball((x + .014, top + size * .6, z), (size, size * .86, size)), (x + .014, top + size * .6, z), 20, 14, .1), bulb, joint)
 
 
-def _shut(center, height=.10):
-    return lambda q: np.c_[q[:, 0], center + (q[:, 1] - center) * height]
+def _shut(center):
+    """Flatten a stroke but keep its thickness, so a blinking light bar stays bright."""
+    def move(q):
+        middle = np.tile(q[len(q) // 3:2 * len(q) // 3], (3, 1))
+        across = np.repeat([1, 0, -1], len(q) // 3) * .005
+        return np.c_[middle[:, 0], center + (middle[:, 1] - center) * .10 + across]
+    return move
 
 
 def happy_eyes(canvas, paint, center=(.08, .775), lift=.003, width=.034):

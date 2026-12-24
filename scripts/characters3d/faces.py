@@ -84,7 +84,7 @@ def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631
     def bend(amount, grow=1.0):
         return lambda q: np.c_[q[:, 0] * grow, q[:, 1] + amount * ((q[:, 0] / width) ** 2 - .35)]
 
-    smile, frown = bend(.009, 1.35), bend(-.009, 1.05)
+    smile, frown = bend(.009, 1.35), bend(-.014, 1.25)
     lip = np.c_[np.linspace(-width, width, 11), y - .002 + .007 * np.linspace(-1, 1, 11) ** 2]
 
     def opened(q):
@@ -101,7 +101,7 @@ def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631
                       np.c_[np.linspace(-width, width, 7)[1:-1], np.full(5, y + .009)]])
     lick = oval((0, y - .013), (width * .62, .0085), 14)
     for points, rgb, height in ((hole, inside, .0014), (lick, tongue, .0022)):
-        face.blob(points, rgb, height, 2, rest=resting, mouthOpen=lambda q: q,
+        face.blob(points, rgb, height, 2, rest=resting, mouthOpen=lambda q: np.c_[q[:, 0], y + .008 + (q[:, 1] - y - .008) * (1 + .30 * always_open)],
                   smile=lambda q: smile(resting(q)), frown=lambda q: frown(closed(q)))
     face.stroke(lip, [.0015, .0045, .0045, .0015], line, .0030, mouthOpen=opened, smile=smile, frown=frown)
 
@@ -143,8 +143,15 @@ def dot_eyes(face, center=(.095, .715), half=(.022, .034), rgb='#2b1a1c', shine=
             return np.c_[q[:, 0], cy - .006 + .010 * (1 - u * u) + (q[:, 1] - cy) * .10]
 
         def happy(q):
-            return np.c_[q[:, 0], cy + (q[:, 1] - cy) * .92 + .003]
-        eye = dict(blink=shut, smile=happy)
+            # Raised cheeks cover the lower part of the eye.
+            u = (np.abs(q[:, 0]) - cx) / half[0]
+            return np.c_[q[:, 0], np.maximum(q[:, 1], cy - half[1] * (.30 + .45 * u * u)) + .003]
+
+        def sad(q):
+            # The upper lid hangs towards the outer corner.
+            u = (np.abs(q[:, 0]) - cx) / half[0]
+            return np.c_[q[:, 0], np.minimum(q[:, 1], cy + half[1] * (.58 - .46 * u))]
+        eye = dict(blink=shut, smile=happy, frown=sad)
         middle = (side * cx, cy)
         face.blob(oval(middle, half, 24), rgb, .0030, 3, **eye)
         if iris:
@@ -162,8 +169,14 @@ def animal_mouth(face, y=.655, width=.026, line='#5a3230', inside='#8c2a33', ton
         u = np.linspace(0, 1, count)
         return np.c_[side * width * u, y - .014 * np.sin(np.pi * u) + .007 * u]
 
-    def corners(amount):
-        return lambda q: q + np.c_[np.zeros(len(q)), amount * np.clip(np.abs(q[:, 0]) / width, 0, 1) ** 1.5]
+    def grin(q):
+        u = np.clip(np.abs(q[:, 0]) / width, 0, 1)
+        return np.c_[q[:, 0] * 1.16, q[:, 1] + .011 * u ** 1.5]
+
+    def arch(q):
+        """How far a point moves when the double curve turns into one that hangs down."""
+        u = np.clip(np.abs(q[:, 0]) / width, 0, 1)
+        return .005 - .024 * u * u + .014 * np.sin(np.pi * u) - .007 * u
     a = np.linspace(np.pi, 2 * np.pi, 13)
     drop = .040
     hole = np.vstack([np.c_[width * .74 * np.cos(a), y - .002 + drop * np.sin(a)],
@@ -171,10 +184,19 @@ def animal_mouth(face, y=.655, width=.026, line='#5a3230', inside='#8c2a33', ton
 
     def closed(q):
         return np.c_[q[:, 0], y - .004 + (q[:, 1] - y + .004) * max(always_open, .02)]
+
+    def wide(q):
+        # A mouth that is open at rest opens further, or it would not move in speech.
+        return np.c_[q[:, 0], y - .004 + (q[:, 1] - y + .004) * (1 + .40 * always_open)]
+
+    def shut(q):
+        return np.c_[q[:, 0] * .8, y - .004 + (q[:, 1] - y + .004) * .02 + arch(q * [.8, 1]) - .010 * np.sin(np.pi * np.clip(np.abs(q[:, 0]) * .8 / width, 0, 1))]
     for points, rgb, lift in ((hole, inside, .0014), (oval((0, y - .028), (width * .44, .0115), 14), tongue, .0024)):
-        face.blob(points, rgb, lift, 2, rest=closed, mouthOpen=lambda q: q, smile=closed, frown=closed)
+        face.blob(points, rgb, lift, 2, rest=closed, mouthOpen=wide, smile=lambda q: grin(closed(q)), frown=shut)
     for side in (1, -1):
-        face.stroke(curve(side), [.0065, .0075, .0045], line, .0036, smile=corners(.007), frown=corners(-.010))
+        face.stroke(curve(side), [.0065, .0075, .0045], line, .0036, smile=grin,
+                    # Without a stem there is a beak, and the shut mouth hides behind it.
+                    frown=lambda q: q * [1 if stem else .6, 1] + np.c_[np.zeros(len(q)), arch(q)])
     if stem:
         face.stroke(np.c_[np.zeros(4), np.linspace(y + stem, y, 4)], [.004, .005], line, .0036)
 
