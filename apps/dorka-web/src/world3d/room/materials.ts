@@ -152,6 +152,19 @@ void main(){
     c=body*light*.8+vec3(.25,.4,.7)*pow(d,6.)*light*.5;
     if(tilt.y<0.)c=mix(c,ringColor*2.,band*.8);
   }else c+=ringColor+vec3(.12,.16,.32)*smoothstep(1.25,1.,d)*.5;
+  // Tall windows leave the sky below the deck empty: there the ship passes over a blue world.
+  float tall=smoothstep(1.,.75,aspect);
+  if(tall>0.){
+    vec2 w=vec2((vUv.x-.42)*aspect,vUv.y+1.02);float r=length(w)/1.25,land=atan(w.x,w.y);
+    float air=smoothstep(1.09,1.,r)*step(1.,r),drift=uTime*.004;
+    if(r<1.){
+      vec2 g=vec2((land+drift)*9.,sqrt(1.-r*r)*7.);float ground=noise(g)*.6+noise(g*2.7+3.)*.3+noise(g*6.)*.1;
+      vec3 world=mix(vec3(.02,.10,.26),vec3(.05,.24,.25),smoothstep(.48,.6,ground));
+      world=mix(world,vec3(.55,.66,.78),smoothstep(.52,.8,noise(g*vec2(1.6,3.4)+vec2(drift*30.,8.)))*.55);
+      float rim=smoothstep(.80,1.,r);
+      c=mix(c,world*(.25+.75*rim)+vec3(.12,.34,.62)*pow(r,26.)*.7,tall);
+    }else c+=vec3(.12,.36,.70)*air*air*.6*tall;
+  }
   gl_FragColor=vec4(c,1.);${output}
 }`
 });

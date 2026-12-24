@@ -112,6 +112,14 @@ test('a desk glows while its worker works and goes dark afterwards',()=>{
  room.effects.work(cellToWorld(seats[0].cell));room.update(.05);assert.ok(lit()>0&&lit()<=3);
  for(let i=0;i<40;i++)room.update(.05);assert.equal(lit(),0);room.dispose();
 });
+test('a finished task lights up its own room for a moment, and not with reduced motion',()=>{
+ for(const reducedMotion of [false,true]){
+  const room=createWorkroom({reducedMotion}),level=()=>[...room.group.getObjectByName('room:glow').material.uniforms.uActivity.value];
+  room.effects.success(cellToWorld(seats.find(s=>s.room==='review').cell));for(let i=0;i<9;i++)room.update(.1);
+  assert.deepEqual(level().map(v=>v>.5),zones.map(id=>id==='review'&&!reducedMotion));
+  for(let i=0;i<20;i++)room.update(.1);assert.ok(level().every(v=>v<.01));room.dispose();
+ }
+});
 test('the cleaning robot keeps to cells no worker can enter',()=>{
  const room=createWorkroom(),robot=room.group.getObjectByName('robot'),walkable=new Set(officeMap.walkable);
  for(let i=0;i<1600;i++){room.update(.1);assert.ok(!walkable.has(worldToCell(robot.position)));}
