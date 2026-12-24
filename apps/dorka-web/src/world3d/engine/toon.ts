@@ -1,5 +1,5 @@
 import {BackSide,BufferAttribute,Color,DoubleSide,Mesh,MeshBasicMaterial,MeshStandardMaterial,MeshToonMaterial,SkinnedMesh} from 'three';
-import {addCoarse,castCoarse} from './lod.ts';
+import {addCoarse,castCoarse,gridKey} from './lod.ts';
 import type {BufferGeometry,Material,Object3D} from 'three';
 
 const FLAT='flat_',NO_LINE='_noline',INK_NODE='ink';
@@ -73,9 +73,9 @@ export function addInkNormals(geometry:BufferGeometry){
   if(geometry.hasAttribute('inkNormal'))return;
   if(!geometry.hasAttribute('normal'))geometry.computeVertexNormals();
   const position=geometry.getAttribute('position'),normal=geometry.getAttribute('normal');
-  const sums=new Map<string,[number,number,number]>(),keys:string[]=[];
+  const sums=new Map<number,[number,number,number]>(),keys:number[]=[];
   for(let i=0;i<position.count;i++){
-    const key=[position.getX(i),position.getY(i),position.getZ(i)].map(v=>Math.round(v*1e4)).join();
+    const key=gridKey(position,i,1e-4);
     const sum=sums.get(key)??[0,0,0];
     sum[0]+=normal.getX(i);sum[1]+=normal.getY(i);sum[2]+=normal.getZ(i);
     sums.set(key,sum);keys.push(key);

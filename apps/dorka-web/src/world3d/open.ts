@@ -4,7 +4,7 @@ import {AssetLibrary,Stage} from './engine/index.ts';
 import type {ActorSpec,Placement,Portrait} from './engine/index.ts';
 import type {ClipManifest} from './engine/contract.ts';
 import {CELL,createWorkroom,Navigation,officeMap,STEP_SECONDS} from './room/index.ts';
-import type {NavActor} from './room/index.ts';
+import type {NavActor,NavRequest} from './room/index.ts';
 import type {Zone} from './engine/status.ts';
 
 export type CastMember=ActorSpec&{zone:Zone};
@@ -50,21 +50,24 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   const library=new AssetLibrary({characters,clips,manifest:Object.values(manifests)[0]});
   const navigation=new Navigation(),input=new AbortController();
   let cast=new Map<string,CastMember>(),dust=0,sparkle=0,room='';
-  /** The zone each worker was last sent to, and those who must stand up first. */
-  const sent=new Map<string,string>(),held=new Set<string>();
+  /** Where each worker was last sent, and those who must stand up first. */
+  const sent=new Map<string,NavRequest>(),held=new Set<string>();
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   const place=(a:NavActor):Placement=>{
     const {x,z,heading,state}=navigation.pose(a),walking=!still&&state==='walking';
     // Workers turn to the viewer when they stop.
+    if(a.seated)return {x,z,heading,speed:0,at:'seated'};
     return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?CELL/STEP_SECONDS:0,at:a.cell===a.goal?undefined:'waiting'};
   };
+  /** Work is done at desks, meetings are held at the table, and breaks are spent on the sofa. */
+  const sits=(clip:string,zone:string)=>clip==='work'||clip==='talk'&&zone==='meeting'||['idle','wait','offline'].includes(clip)&&zone==='lounge';
   const route=()=>{
     held.clear();
-    navigation.sync(room,[...cast.values()].map(({id,zone})=>{
-      const before=sent.get(id);
-      if(before!==undefined&&before!==zone&&stage.leaving(id)){held.add(id);return {id,zone:before};}
-      sent.set(id,zone);
-      return {id,zone};
+    navigation.sync(room,[...cast.values()].map(({id,zone,clip})=>{
+      const before=sent.get(id),wanted={id,zone,seat:sits(clip,zone)};
+      if(before&&(before.zone!==zone||before.seat!==wanted.seat)&&stage.leaving(id)){held.add(id);return before;}
+      sent.set(id,wanted);
+      return wanted;
     }));
   };
   /** People who talk look at the person next to them. */
@@ -89,9 +92,9 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     for(const a of navigation.actors){
       const at=place(a),clip=cast.get(a.id)?.clip;
       if(at.speed>0&&step)effects.footstep(at);
-      if(at.speed===0&&clip==='work'){busy.add(a.zone);if(spark)effects.work(at);}
+      if(at.speed===0&&at.at!=='waiting'&&clip==='work'){busy.add(a.zone);if(spark)effects.work(at);}
       if(clip==='blocked')effects.ring(a.id,'alert',at);
-      else if(clip==='work'&&at.speed===0)effects.ring(a.id,'work',at);
+      else if(clip==='work'&&at.speed===0&&!at.at)effects.ring(a.id,'work',at);
       else effects.clearRing(a.id);
     }
     for(const {id} of officeMap.rooms)workroom.setRoomActivity(id,busy.has(id)?1:0);

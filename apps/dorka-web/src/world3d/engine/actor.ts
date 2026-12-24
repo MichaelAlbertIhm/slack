@@ -1,6 +1,6 @@
 import {Group,Mesh,Object3D,PlaneGeometry,ShaderMaterial,SRGBColorSpace,Sprite,SpriteMaterial,TextureLoader} from 'three';
 import {Animator} from './animator.ts';
-import {ACTOR_SCALE,NOMINAL_HEIGHT,PROP_PREFIX,SPRING_PREFIX} from './contract.ts';
+import {ACTOR_SCALE,SEATED,NOMINAL_HEIGHT,PROP_PREFIX,SPRING_PREFIX} from './contract.ts';
 import {Face} from './face.ts';
 import type {CharacterModel} from './library.ts';
 import {Gaze} from './gaze.ts';
@@ -136,7 +136,7 @@ export class Actor {
   private wanted(){
     if(this.speed>0)return 'walk';
     if(this.at==='waiting')return 'idle';
-    return this.at==='seated'&&this.clip==='work'?'desk':this.clip;
+    return this.at==='seated'?SEATED[this.clip]??this.clip:this.clip;
   }
   private showProps(){
     const {props,animator}=this.body!;
