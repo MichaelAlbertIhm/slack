@@ -8,7 +8,7 @@ const ease=(x:number)=>{const t=Math.min(1,Math.max(0,x));return t*t*(3-2*t);};
 /** Small moving parts on props that decor.ts bakes. Positions are on the deck, so keep them in step with the layout there. */
 export function details():{room:RoomId|null;part:Moving}[]{
   const dev=corner('development'),review=corner('review'),bench=officeMap.furniture.find(f=>f.asset==='analysis_station')!,lab=gridToWorld(...bench.cell as [number,number]);
-  const globe=gridToWorld(12.3,22);
+  const globe=gridToWorld(12.3,20);
   return [
     // A card moves across the board, waits, and a new one starts over.
     {room:'development',part:{at:[dev.x+2.1,1.31,dev.z+.25],build:k=>{k.box([.64,.2,.03],[0,0,0],c.teal,{round:0});},

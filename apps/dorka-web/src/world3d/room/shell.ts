@@ -7,7 +7,7 @@ import {decorate} from './decor.ts';
 const {columns,rows}=officeMap;
 const LOW=.93,TALL=3.3,THICK=.2;
 const doors=new Set(officeMap.doors);
-const corridor=(x:number,y:number)=>y>=1&&y<rows-1&&x>=1&&x<columns-1&&((y>=9&&y<=13)||[10,11,20,21].includes(x));
+const corridor=(x:number,y:number)=>y>=1&&y<rows-1&&x>=1&&x<columns-1&&((y>=9&&y<=11)||[10,11,20,21].includes(x));
 const width=(deckEdge.right-deckEdge.left)*CELL,depth=(deckEdge.bottom-deckEdge.top)*CELL,middle=gridToWorld((deckEdge.left+deckEdge.right)/2,(deckEdge.top+deckEdge.bottom)/2);
 
 /** Deck plate, floor tiles, outer hull and cargo: everything that belongs to no single room. */
@@ -25,35 +25,34 @@ export function deck(){
     k.box([(r-l)*CELL-.05,.06,(b-t)*CELL-.05],[plate.x,-.06,plate.z],path?((x+y)%2?c.corridor:0x5e7698):((x*5+y*3)%4?c.floor:c.floorAlt),{round:0});
   }
   // Flush grilles, hatches and landing marks break up the plain plates between the rooms.
-  for(const [x,y] of [[10.5,3],[20.5,6],[10.5,19],[20.5,17],[9,11],[22,11]] as const){
+  for(const [x,y] of [[10.5,3],[20.5,6],[10.5,17],[20.5,15],[9,10],[22,10]] as const){
     const at=gridToWorld(x,y);
     // One level above the lane, which two of them lie on.
     k.decal(1.9,1.1,at.x,at.z,c.hullDark,2);
     for(let i=0;i<6;i++)k.decal(1.66,.07,at.x,at.z-.42+i*.168,c.trim,3);
   }
-  for(const [x,y] of [[10.5,6.5],[20.5,3],[10.5,16],[20.5,20]] as const){
+  for(const [x,y] of [[10.5,6.5],[20.5,3],[10.5,14],[20.5,18]] as const){
     const at=gridToWorld(x,y);
     k.disc(0,.72,at.x,at.z,c.groove,1).disc(.58,.64,at.x,at.z,c.trim,2);
     for(let i=0;i<4;i++)k.at(at.x,0,at.z,i*Math.PI/2+.785,()=>k.decal(.34,.12,.3,0,c.amber,2));
   }
   // Guide lights along the main corridor.
-  for(const row of [8.5,13.5])for(let x=1;x<columns-1;x++){
-    if(doors.has((row<10?8:14)*columns+x)||[10,11,20,21].includes(x))continue;
+  for(const row of [8.5,11.5])for(let x=1;x<columns-1;x++){
+    if(doors.has((row<10?8:12)*columns+x)||[10,11,20,21].includes(x))continue;
     const at=gridToWorld(x,row);
     k.box([.9,.03,.07],[at.x,0,at.z+(row<10?.12:-.12)],c.cyan,{surface:'glow',round:0});
   }
-  k.pool('light',width*1.05,13,middle.x,gridToWorld(0,11).z,0x6a8cc4);
+  k.pool('light',width*1.05,10,middle.x,gridToWorld(0,10).z,0x6a8cc4);
   // Side aisles and the open edge get their own soft light.
-  for(const x of [10.5,20.5])for(const y of [4.5,17.5])k.pool('light',6.5,17,gridToWorld(x,0).x,gridToWorld(0,y).z,0x5f7cae);
-  k.pool('light',width,5,middle.x,gridToWorld(0,22.2).z,0x5673a6).pool('light',5,depth,gridToWorld(30.2,0).x,middle.z,0x5673a6);
+  for(const x of [10.5,20.5])for(const y of [4.5,15.5])k.pool('light',6.5,17,gridToWorld(x,0).x,gridToWorld(0,y).z,0x5f7cae);
+  k.pool('light',width,5,middle.x,gridToWorld(0,20.2).z,0x5673a6).pool('light',5,depth,gridToWorld(30.2,0).x,middle.z,0x5673a6);
 
   // Painted lanes lead from the main corridor to each door in that room's colour.
-  const lane=gridToWorld(0,11).z;
+  const lane=gridToWorld(0,10).z;
   k.decal(width-1,3.1,middle.x,lane,0x7590b5,1).decal(width-1,.1,middle.x,lane-1.45,c.cream,2).decal(width-1,.1,middle.x,lane+1.45,c.cream,2);
   roomRects.forEach(({id,rect:[l,t,r]})=>{
-    const door=gridToWorld((l+r)/2,t<10?8.6:13.4),side=t<10?-1:1,{accent}=roomTheme[id],from=lane+side*1.45,edge=lane+side*1.55;
+    const door=gridToWorld((l+r)/2,t<10?8.6:11.4),side=t<10?-1:1,{accent}=roomTheme[id],from=lane+side*1.45,edge=lane+side*1.55;
     k.decal(1.5,Math.abs(door.z-edge),door.x,(door.z+edge)/2,accent,1);
-    for(let i=0;i<3;i++)for(const s of [-1,1])k.at(door.x+s*.2,0,from+side*(.55+i*.55),s*side*.75,()=>k.decal(.62,.13,0,0,c.cream,2));
   });
   k.disc(0,2.3,0,lane,c.hullDark,3).disc(2.05,2.17,0,lane,c.cyan,4,'glow').disc(1.45,1.5,0,lane,c.trim,4);
   for(let i=0;i<4;i++)k.at(0,0,lane,i*Math.PI/2,()=>k.blade(1.9,.7,i%2?c.amber:c.cream,5));
@@ -157,13 +156,13 @@ function cargo(k:Kit){
     k.box([.95,.62,.7],[0,.19,-.38],0xd9a873,{round:.02}).box([.97,.05,.12],[0,.79,-.38],c.cream,{round:0}).box([.8,.5,.62],[-.05,.19,.4],c.steel,{round:.04}).box([.6,.42,.5],[.02,.82,-.36],0xd9a873,{round:.02,rotate:[0,.3,0]});
   });
   // Behind the far walls only what stands tall or beside a passage shows.
-  for(const [x,y] of [[8.8,.98],[18.7,.98],[.98,7.4],[.98,20.4]])planter(x,y);
+  for(const [x,y] of [[8.8,.98],[18.7,.98],[.98,7.4],[.98,18.4]])planter(x,y);
   crate(12.9,.98,c.violet,.9);crate(23,.98,c.orange,.9);
   // The two open sides, seen from the front.
-  planter(30.05,2.3);pallet(30.05,4.3);topiary(30.05,6.6);planter(30.05,15.4);barrel(29.95,17,c.teal);barrel(30.2,17.6,c.amber);flowers(30.05,19.9,Math.PI/2);
-  topiary(2,22);flowers(4,22.02);trolley(6.2,22);planter(8.5,22);planter(14,22);topiary(18.4,22);planter(22.9,22);bins(24.9,22);drum(26.7,22);flowers(28.6,22.02);
+  planter(30.05,2.3);pallet(30.05,4.3);topiary(30.05,6.6);planter(30.05,13.4);barrel(29.95,15,c.teal);barrel(30.2,15.6,c.amber);flowers(30.05,17.9,Math.PI/2);
+  topiary(2,20);flowers(4,20.02);trolley(6.2,20);planter(8.5,20);planter(14,20);topiary(18.4,20);planter(22.9,20);bins(24.9,20);drum(26.7,20);flowers(28.6,20.02);
   // A place to sit and a round table with a chart of the world below, on the open edge below the lounge.
-  const bench=gridToWorld(16.2,22),table=gridToWorld(12.3,22);
+  const bench=gridToWorld(16.2,20),table=gridToWorld(12.3,20);
   k.pool('shadow',3.2,1.7,bench.x,bench.z);
   for(const x of [-.95,.95])k.box([.16,.42,.6],[bench.x+x,0,bench.z],c.steelDark,{round:.03});
   for(let i=0;i<3;i++)k.box([2.5,.08,.2],[bench.x,.42,bench.z-.23+i*.23],c.wood,{round:.02});

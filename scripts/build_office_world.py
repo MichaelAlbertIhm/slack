@@ -15,14 +15,14 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from workroom_wall_kit import WallKit
 OUT = ROOT / 'apps/cowork-desktop/assets'
 EVIDENCE = ROOT / 'evidence/office-world'
-COLS, ROWS, CELL = 32, 24, 1.6
+COLS, ROWS, CELL = 32, 22, 1.6
 ROOMS = [
     ('development', '개발실', (2, 2, 9, 8), 'teal_dark'),
     ('research', '분석실', (12, 2, 19, 8), 'indigo_dark'),
     ('review', '검토실', (22, 2, 29, 8), 'ochre'),
-    ('meeting', '회의실', (2, 14, 9, 21), 'teal'),
-    ('lounge', '라운지', (12, 14, 19, 21), 'coral_dark'),
-    ('operations', '운영실', (22, 14, 29, 21), 'sage_dark'),
+    ('meeting', '회의실', (2, 12, 9, 19), 'teal'),
+    ('lounge', '라운지', (12, 12, 19, 19), 'coral_dark'),
+    ('operations', '운영실', (22, 12, 29, 19), 'sage_dark'),
 ]
 
 # Cells with a chair: (column, row, side the worker faces). Navigation enters them only to sit down.
@@ -30,29 +30,29 @@ SEATS = {
     'development': [(4, 3, 'S'), (7, 3, 'S'), (5, 5, 'S'), (6, 5, 'S')],
     'research': [(14, 3, 'S'), (14, 6, 'S')],
     'review': [(25, 4, 'S'), (26, 4, 'S'), (24, 5, 'E')],
-    'meeting': [(5, 17, 'E'), (7, 16, 'S'), (5, 18, 'E'), (5, 19, 'E')],
-    'lounge': [(15, 18, 'S'), (16, 18, 'S'), (17, 18, 'S'), (13, 15, 'N')],
-    'operations': [(24, 15, 'S'), (27, 15, 'S')],
+    'meeting': [(5, 15, 'E'), (7, 14, 'S'), (5, 16, 'E'), (5, 17, 'E')],
+    'lounge': [(15, 16, 'S'), (16, 16, 'S'), (17, 16, 'S'), (13, 13, 'N')],
+    'operations': [(24, 13, 'S'), (27, 13, 'S')],
 }
 
 # Seats that are a place to do something else, standing.
-USES = {(13, 15): 'play'}
+USES = {(13, 13): 'play'}
 # Leads around the end of the sofa, so that its front is reached from inside the lounge.
-SOFA_AISLE = {(14, 20), (15, 20)}
+SOFA_AISLE = {(14, 18), (15, 18)}
 # Cells behind tall furniture or in front of a seated worker, seen from the camera.
 # Workers pass through but do not stop there.
 HIDDEN = [
     (5, 3), (8, 3), (15, 3), (16, 3), (17, 3), (18, 3), (24, 3), (5, 4), (8, 4), (16, 4), (27, 4), (7, 5),
     (16, 5), (17, 5), (27, 5), (7, 6), (15, 6), (16, 6), (24, 6), (25, 6), (27, 6), (28, 6),
-    (7, 7), (8, 7), (15, 7), (26, 7), (14, 15), (14, 16), (25, 15), (26, 15), (28, 15), (8, 16), (28, 16), (8, 17),
-    (18, 18), (15, 19), (16, 19), (17, 19), (18, 19), (26, 19), (5, 20), (6, 20), (7, 20), (14, 20), (15, 20), (18, 20),
+    (7, 7), (8, 7), (15, 7), (26, 7), (14, 13), (14, 14), (25, 13), (26, 13), (28, 13), (8, 14), (28, 14), (8, 15),
+    (18, 16), (15, 17), (16, 17), (17, 17), (18, 17), (26, 17), (5, 18), (6, 18), (7, 18), (14, 18), (15, 18), (18, 18),
 ]
 # Planters in the main corridor. Only the 3D room draws them.
-GARDENS = [(5.5, 11), (25.5, 11)]
+GARDENS = [(5.5, 10), (25.5, 10)]
 
 
 def world(x, y, z=0):
-    return ((x - 15.5) * CELL, (11.5 - y) * CELL, z)
+    return ((x - 15.5) * CELL, ((ROWS - 1) / 2 - y) * CELL, z)
 
 
 def main():
@@ -84,9 +84,9 @@ def main():
 
     box('continuous-foreground', (0, -35, -.10), (180, 140, .2), 'floor')
     walk = set()
-    for y in range(1, 23):
+    for y in range(1, ROWS - 1):
         for x in range(1, 31):
-            if 9 <= y <= 13 or x in (10, 11, 20, 21):
+            if 9 <= y <= 11 or x in (10, 11, 20, 21):
                 walk.add((x, y))
                 box(f'corridor-{x}-{y}', world(x,y,.015), (CELL,CELL,.025), 'floor_alt')
     room_cells = {}
@@ -142,9 +142,9 @@ def main():
     for args in [('computer',4,4),('computer',7,4),('table',5.5,6),
                  ('analysis_station',14,4),('bookshelf',17.5,4),('sample_chamber',17,6),('computer',14,7),
                  ('whiteboard',25.5,3.2),('table',25.5,5),
-                 ('briefing_table',6.5,18.2),('whiteboard',7.5,15),
-                 ('lounge',15.5,18.5),('galley',15.5,15.5),('hydroponics',18,17),
-                 ('fabricator',25.5,16.5),('power_cell',27,19.5),('drone_dock',24,19.5)]:
+                 ('briefing_table',6.5,16.2),('whiteboard',7.5,13),
+                 ('lounge',15.5,16.5),('galley',15.5,13.5),('hydroponics',18,15),
+                 ('fabricator',25.5,14.5),('power_cell',27,17.5),('drone_dock',24,17.5)]:
         place(*args)
     for x,y in GARDENS:
         cells = {(int(x-.5),y),(int(x+.5),y)}
@@ -191,7 +191,7 @@ def main():
           'doors':[y*COLS+x for x,y in sorted(doors)],'rooms':room_data,'furniture':furniture,'seats':seats,
           'hidden':[y*COLS+x for x,y in HIDDEN if (x,y) in walk],
           'inaccessible':[y*COLS+x for x,y in inaccessible],
-          'spawn':[y*COLS+x for y in (10,11,12) for x in range(2,30) if (x,y) in walk]}
+          'spawn':[y*COLS+x for y in (9,10,11) for x in range(2,30) if (x,y) in walk]}
     (OUT/'office-world.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
     wall_kit.export(ROOT / 'art/workroom-walls')
     (EVIDENCE/'wall-audit.json').write_text(json.dumps(wall_audit,indent=2),encoding='utf-8')

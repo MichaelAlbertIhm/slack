@@ -106,7 +106,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour}:Workroo
   const wanted=new Array<number>(rooms).fill(0),level=uniforms.uActivity.value,calmLevel=new Array<number>(rooms).fill(0),cheer=new Array<number>(rooms).fill(0);
   const alarm=uniforms.uAlarm.value,stuck=new Array<number>(rooms).fill(0);
   let calm=reducedMotion,steam=0;
-  const galley=gridToWorld(15.5,15.5);
+  const galley=gridToWorld(15.5,13.5);
   const clock=()=>{
     const now=new Date(),h=hour??now.getHours()+now.getMinutes()/60,{smoothstep}=THREE.MathUtils;
     uniforms.uNight.value=1-smoothstep(h,5.5,7.5)*(1-smoothstep(h,17,19.5));
