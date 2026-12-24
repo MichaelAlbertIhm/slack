@@ -44,7 +44,7 @@ export function deck(){
 
   // Painted lanes lead from the main corridor to each door in that room's colour.
   const lane=gridToWorld(0,11).z;
-  k.decal(width-6,3.1,0,lane,0x7590b5,1).decal(width-6,.1,0,lane-1.45,c.cream,2).decal(width-6,.1,0,lane+1.45,c.cream,2);
+  k.decal(width-1,3.1,0,lane,0x7590b5,1).decal(width-1,.1,0,lane-1.45,c.cream,2).decal(width-1,.1,0,lane+1.45,c.cream,2);
   roomRects.forEach(({id,rect:[l,t,r]})=>{
     const door=gridToWorld((l+r)/2,t<10?8.6:13.4),side=t<10?-1:1,{accent}=roomTheme[id],from=lane+side*1.45,edge=lane+side*1.55;
     k.decal(1.5,Math.abs(door.z-edge),door.x,(door.z+edge)/2,accent,1);
@@ -55,18 +55,41 @@ export function deck(){
 
   // Rear hull on the two far sides, with windows to space. It stands behind every walkable cell.
   const north=-depth/2-.1,west=-width/2-.1,height=4.6;
-  const hullWall=(length:number)=>{
+  const flags=roomRects.map(r=>roomTheme[r.id].accent);
+  /** A pressure door as wide as the main corridor's lane, with warning stripes and a porthole in each leaf. */
+  const airlock=(x:number)=>k.at(x,0,.2,0,()=>{
+    k.box([3.5,3.5,.3],[0,0,0],c.hullLight,{round:.12}).box([2.9,3.1,.1],[0,0,.13],c.dark,{round:.04});
+    for(const s of [-1,1]){
+      k.box([1.36,2.95,.12],[s*.71,.04,.18],c.trim,{round:.05}).box([1.2,.5,.04],[s*.71,.35,.25],c.dark,{round:0});
+      for(let i=0;i<3;i++)k.box([.16,.48,.03],[s*.71+(i-1)*.4,.36,.265],c.amber,{round:0,rotate:[0,0,s*.45]});
+      k.tube(.33,.33,.06,[s*.71,2.02,.22],c.hullDark,{rotate:[Math.PI/2,0,0],sides:24}).tube(.24,.24,.06,[s*.71,2.02,.245],c.cyan,{surface:'glow',rotate:[Math.PI/2,0,0],sides:24});
+      k.box([.1,2.7,.06],[s*1.6,.3,.17],c.amber,{surface:'glow',round:0});
+    }
+    k.box([1.9,.62,.12],[0,3.58,.1],c.hullDark,{round:.04}).sign('DOCK',[0,3.66,.18],.09,c.amber);
+  });
+  /** `length` metres of hull in `bays` parts. `special` replaces the window of a bay. */
+  const hullWall=(length:number,bays:number,special:Record<number,(x:number)=>void>)=>{
     k.box([length,height,.4],[0,-.1,0],c.hull,{round:.06}).box([length+.2,.24,.62],[0,height-.1,0],c.trim,{round:.08}).box([length,.5,.5],[0,0,.03],c.hullDark);
-    const bays=Math.round(length/4.8),bay=length/bays;
+    const bay=length/bays;
     for(let i=0;i<bays;i++){
       const x=-length/2+bay*(i+.5);
+      k.box([.36,height-.2,.62],[x-bay/2,-.05,.06],c.hullLight,{round:.08});
+      // A pennant in each room's colour hangs from the pillars.
+      if(i)k.box([.62,.07,.07],[x-bay/2,3.78,.44],c.steel,{round:0}).box([.52,1.5,.03],[x-bay/2,2.26,.44],flags[i%flags.length],{round:0})
+        .box([.52,.12,.032],[x-bay/2,2.42,.445],c.cream,{round:0}).gem(.13,[x-bay/2,3.2,.46],c.cream);
+      if(special[i]){special[i](x);continue;}
       k.box([bay-.9,2.5,.1],[x,1.25,.19],c.hullDark,{round:.05}).screen(bay-1.2,2.2,[x,2.5,.25],c.cyan,'space')
-        .box([bay-1.6,.06,.08],[x,4.02,.23],c.cyan,{surface:'glow',round:0}).box([.36,height-.2,.62],[x-bay/2,-.05,.06],c.hullLight,{round:.08});
+        .box([bay-1.6,.06,.08],[x,4.02,.23],c.cyan,{surface:'glow',round:0});
       k.box([.07,2.2,.05],[x,1.4,.27],c.hullLight,{round:0});
     }
     k.box([.36,height-.2,.62],[length/2,-.05,.06],c.hullLight,{round:.08});
   };
-  k.at(0,0,north,0,()=>{hullWall(width);}).at(west,0,0,Math.PI/2,()=>hullWall(depth));
+  const chart=(x:number,kind:'blueprint'|'radar')=>k.box([3.7,2.7,.12],[x,1.2,.2],c.hullLight,{round:.06}).screen(3.4,2.4,[x,2.55,.28],c.amber,kind)
+    .box([3,.06,.08],[x,4.02,.23],c.amber,{surface:'glow',round:0}).box([1.7,.5,.4],[x,.7,.4],c.hullDark,{round:.05}).box([1.5,.03,.24],[x,1.2,.44],c.amber,{surface:'glow',round:0});
+  k.at(0,0,north,0,()=>hullWall(width,11,{
+    // Ship charts face the two side aisles.
+    3:x=>chart(x,'blueprint'),7:x=>chart(x,'radar')
+  })).at(west,0,0,Math.PI/2,()=>hullWall(depth,7,{3:()=>airlock(-lane)}));
 
   // The two near sides show the ship's edge.
   const rim=(length:number)=>{
@@ -100,8 +123,15 @@ function cargo(k:Kit){
   crate(4.4,.75,c.orange);crate(5.2,.7,c.teal,.8);crate(15,.75,c.violet);crate(15.9,.7,c.amber,.8);crate(26,.75,c.teal);crate(27,.7,c.coral,.85);
   crate(.75,17,c.amber);crate(.7,17.9,c.steel,.8);crate(.75,5,c.lilac,.9);
   crate(30.4,4,c.orange,.9);crate(30.4,5,c.steel,.8);planter(30.4,7.6);planter(30.4,2.4);crate(30.4,17,c.teal,.9);planter(30.4,20.5);planter(30.4,15);
-  for(const x of [3,8.4,13,18.4,23,28.4])planter(x,22.4);
-  crate(5,22.45,c.steel,.8);crate(5.8,22.4,c.orange,.9);crate(16,22.4,c.lilac,.9);crate(25.4,22.4,c.amber,.9);crate(26.3,22.45,c.teal,.8);
+  for(const x of [3,8.4,14,18.4,23,28.4])planter(x,22.4);
+  // A place to sit and a round table with a chart of the world below, on the open edge below the lounge.
+  const bench=gridToWorld(16.2,22.35),table=gridToWorld(12.3,22.3);
+  k.pool('shadow',3.2,1.7,bench.x,bench.z);
+  for(const x of [-.95,.95])k.box([.16,.42,.6],[bench.x+x,0,bench.z],c.steelDark,{round:.03});
+  for(let i=0;i<3;i++)k.box([2.5,.08,.2],[bench.x,.42,bench.z-.23+i*.23],c.wood,{round:.02});
+  k.pool('shadow',2.4,2.4,table.x,table.z).tube(.5,.66,.12,[table.x,0,table.z],c.hullDark,{sides:28}).tube(.2,.34,.62,[table.x,.12,table.z],c.steel).tube(.62,.5,.14,[table.x,.74,table.z],c.hullLight,{sides:28})
+    .tube(.5,.5,.02,[table.x,.89,table.z],c.cyan,{surface:'glow',sides:28}).pool('light',3.4,3.4,table.x,table.z,0x7ff0e6);
+  crate(5,22.45,c.steel,.8);crate(5.8,22.4,c.orange,.9);crate(25.4,22.4,c.amber,.9);crate(26.3,22.45,c.teal,.8);
 }
 
 type Side={cells:[number,number][];turn:number;far:boolean;tall:boolean};
