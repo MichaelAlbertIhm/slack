@@ -16,7 +16,7 @@ export const roomTheme:Record<RoomId,RoomTheme>={
   development:{accent:0x2fa7a0,floor:0x3d6474,floorAlt:0x446e7e,light:0x9ff5ea,glow:0x54e0d2},
   research:{accent:0x7a68cf,floor:0x4d4c7c,floorAlt:0x565589,light:0xc9baff,glow:0xa88dff},
   review:{accent:0xe2a53c,floor:0x6d6153,floorAlt:0x776a5a,light:0xffe0a6,glow:0xffc45e},
-  meeting:{accent:0x46c2ae,floor:0x40606c,floorAlt:0x476a77,light:0xb4f3e6,glow:0x67ead2},
+  meeting:{accent:0xd8759c,floor:0x6d4f61,floorAlt:0x78596b,light:0xffd3e4,glow:0xff9fc6},
   lounge:{accent:0xd9614f,floor:0x9a6f4d,floorAlt:0xa67a56,light:0xffc79a,glow:0xffa468},
   operations:{accent:0x59a86c,floor:0x4a6258,floorAlt:0x526c61,light:0xc4f2c0,glow:0x8ce58f}
 };
