@@ -788,7 +788,7 @@ def index_desk(p, t):
     nudge(p, "head", (-4 * k + 3 * bounce, 0, 9 * k * wave(t, 2.4)))
 
 
-@desks("min", lift=3)
+@desks("min", lift=10)
 def min_desk(p, t):
     """Pushes the glasses up, leans in, and there it is: a finger in the air."""
     k = span(t, 4.7, 6.4, 0.4)
