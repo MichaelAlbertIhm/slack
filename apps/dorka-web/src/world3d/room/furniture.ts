@@ -1,4 +1,4 @@
-import type {Kit} from './kit.ts';
+import type {Kit,Vec3} from './kit.ts';
 import {color as c} from './palette.ts';
 
 /** A part that moves. It is built once at its pivot and posed every frame. */
@@ -14,6 +14,9 @@ export function plant(k:Kit,x:number,y:number,z:number,size:number){
     k.ball(size*.34,[0,size*.95,0],c.leafLight,{squash:.85,detail:1});
   });
 }
+/** Lit lampshade with a rim above and below. */
+export const shade=(k:Kit,top:number,bottom:number,[x,y,z]:Vec3)=>k.tube(top,bottom,.42,[x,y,z],0xf0c078,{surface:'glow'})
+  .tube(top+.02,top+.02,.03,[x,y+.42,z],c.cream).tube(bottom+.01,bottom+.02,.03,[x,y-.02,z],c.cream);
 /** Broad-leaved pot plant. `kind` picks the silhouette. */
 export function greenery(k:Kit,x:number,y:number,z:number,size:number,kind=0){
   const tones=[c.leaf,c.leafLight,c.leafDark];
@@ -139,7 +142,7 @@ export const furniture:Record<string,Piece>={
     k.tube(.72,.72,.1,[.8,.52,2.35],c.wood,{sides:32}).tube(.12,.32,.5,[.8,.03,2.35],c.woodDark);
     for(const [x,z,hex] of [[2.95,2.1,c.teal],[1.95,2.8,c.amber]])k.ball(.46,[x,.27,z],hex,{squash:.6,detail:1}).tube(.2,.2,.03,[x,.52,z],c.cream,{sides:12});
     mug(k,.6,.62,2.2,c.white);mug(k,1.05,.62,2.5,c.teal);k.box([.34,.05,.26],[.9,.62,2.05],c.lilac,{rotate:[0,.5,0],round:.01});
-    k.tube(.26,.32,.06,[3.35,.02,-1.6],c.steelDark).tube(.035,.035,2.2,[3.35,.06,-1.6],c.steel,{sides:8}).tube(.2,.42,.42,[3.35,2.15,-1.6],c.cream).ball(.16,[3.35,2.16,-1.6],c.warm,{surface:'glow'});
+    k.tube(.26,.32,.06,[3.35,.02,-1.6],c.steelDark).tube(.035,.035,2.2,[3.35,.06,-1.6],c.steel,{sides:8});shade(k,.2,.42,[3.35,2.15,-1.6]);
     k.pool('light',4,4,2.4,-.6,glow);
   }},
   galley:{build(k,glow){

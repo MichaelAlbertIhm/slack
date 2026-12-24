@@ -1,7 +1,7 @@
 import {CELL,gridToWorld,type RoomId} from './map.ts';
 import type {Kit,ScreenKind} from './kit.ts';
 import {color as c,roomTheme} from './palette.ts';
-import {greenery} from './furniture.ts';
+import {greenery,shade} from './furniture.ts';
 
 type Prop=(k:Kit,glow:number)=>void;
 // Props back onto a wall: the wall face is z = 0, the room is toward +Z. They stay
@@ -43,7 +43,7 @@ const arcade:Prop=(k,glow)=>k.at(0,0,.105,0,()=>{
     .screen(.8,.62,[0,1.6,.55],glow,'game',[-.12,0,0]).box([.9,.08,.36],[0,1.08,.62],c.dark,{rotate:[.2,0,0]}).tube(.02,.02,.16,[-.25,1.14,.66],c.steel,{sides:6}).ball(.06,[-.25,1.33,.66],c.red);
   [c.cyan,c.amber,c.leafLight].forEach((hex,i)=>k.tube(.045,.045,.03,[.05+i*.13,1.15,.66],hex,{sides:10,surface:'glow'}));
 });
-const lamp:Prop=(k,glow)=>{k.tube(.24,.3,.06,[0,.02,.42],c.steelDark).tube(.03,.03,1.9,[0,.06,.42],c.steel,{sides:8}).tube(.18,.38,.42,[0,1.9,.42],c.cream).ball(.15,[0,1.93,.42],c.warm,{surface:'glow',detail:1}).pool('light',4.4,4.4,0,.6,glow);};
+const lamp:Prop=(k,glow)=>{shade(k,.18,.38,[0,1.9,.42]).tube(.24,.3,.06,[0,.02,.42],c.steelDark).tube(.03,.03,1.9,[0,.06,.42],c.steel,{sides:8}).pool('light',4.4,4.4,0,.6,glow);};
 const telescope:Prop=k=>{
   k.pool('shadow',1.7,1.5,0,.45);
   for(let i=0;i<3;i++){const a=i*2.094+.5;k.box([.06,1.15,.06],[Math.sin(a)*.24,.02,.45+Math.cos(a)*.24],c.wood,{rotate:[-Math.cos(a)*.4,0,Math.sin(a)*.4],round:.01});}
