@@ -30,6 +30,8 @@ export function worldToCell({x,z}:Ground):number|null{
   const column=Math.round(x/CELL+(officeMap.columns-1)/2),row=Math.round(z/CELL+(officeMap.rows-1)/2);
   return column<0||row<0||column>=officeMap.columns||row>=officeMap.rows?null:row*officeMap.columns+column;
 }
+/** Outer edge of the ship's deck in cells, close around the walkable ones, and the height of its hull. */
+export const deckEdge={left:.4,top:.4,right:31.15,bottom:23.15,hull:4.1};
 /** `front` is the only cell a sofa seat can be entered from or left to. Chairs, with the heading (radians about Y, 0 is +Z) of whoever sits there. Lounge seats are the sofa; every other seat faces a desk.
  *  `use` marks a place to do something else, standing: 'play' is in front of the arcade machine. */
 export const seats=officeMap.seats.map(({room,cell,facing,front,use})=>({room,cell,front,use,heading:{S:0,E:Math.PI/2,N:Math.PI}[facing]??0}));

@@ -52,7 +52,7 @@ export function createLife(materials:Materials):Life{
   for(const x of [-.38,.38])bot.tube(.13,.13,.03,[x,.02,.26],c.amber,{sides:10});
   const robot=bot.build(materials,'robot');
   // The robot stays on the outer edge, which no worker route uses.
-  const corner=gridToWorld(31.1,23.1),start=gridToWorld(1,23.1),end=gridToWorld(31.1,1);
+  const corner=gridToWorld(30.75,22.75),start=gridToWorld(1,22.75),end=gridToWorld(30.75,1.1);
   const first=corner.x-start.x,second=corner.z-end.z,SPEED=1.3,lap=(first+second)*2/SPEED;
   const place=(time:number)=>{
     const phase=(time+20)%lap,back=phase>lap/2,along=(back?lap-phase:phase)*SPEED;

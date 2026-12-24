@@ -1,4 +1,4 @@
-import {CELL,gridToWorld,officeMap,roomIndex,roomRects,type RoomId} from './map.ts';
+import {CELL,deckEdge,gridToWorld,officeMap,roomIndex,roomRects,type RoomId} from './map.ts';
 import {Kit} from './kit.ts';
 import {color as c,roomTheme} from './palette.ts';
 import {greenery} from './furniture.ts';
@@ -8,16 +8,21 @@ const {columns,rows}=officeMap;
 const LOW=.93,TALL=3.3,THICK=.2;
 const doors=new Set(officeMap.doors);
 const corridor=(x:number,y:number)=>y>=1&&y<rows-1&&x>=1&&x<columns-1&&((y>=9&&y<=13)||[10,11,20,21].includes(x));
-const width=columns*CELL,depth=rows*CELL;
+const width=(deckEdge.right-deckEdge.left)*CELL,depth=(deckEdge.bottom-deckEdge.top)*CELL,middle=gridToWorld((deckEdge.left+deckEdge.right)/2,(deckEdge.top+deckEdge.bottom)/2);
 
 /** Deck plate, floor tiles, outer hull and cargo: everything that belongs to no single room. */
 export function deck(){
   const k=new Kit();
-  k.box([width+.9,.5,depth+.9],[0,-.58,0],c.hull,{round:.12}).box([width,.04,depth],[0,-.082,0],c.groove,{round:0});
+  k.box([width+.9,.5,depth+.9],[middle.x,-.58,middle.z],c.hull,{round:.12}).box([width,.04,depth],[middle.x,-.082,middle.z],c.groove,{round:0});
   for(let y=0;y<rows;y++)for(let x=0;x<columns;x++){
     if(roomRects.some(({rect:[l,t,r,b]})=>x>=l&&x<=r&&y>=t&&y<=b))continue;
-    const at=gridToWorld(x,y),path=corridor(x,y);
-    k.box([CELL-.05,.06,CELL-.05],[at.x,-.06,at.z],path?((x+y)%2?c.corridor:0x5e7698):((x*5+y*3)%4?c.floor:c.floorAlt),{round:0});
+    const path=corridor(x,y);
+    // Plates along the rim are cut to the edge.
+    const cut=(low:number,high:number,at:number)=>[Math.max(at-.5,low),Math.min(at+.5,high)] as const;
+    const [l,r]=cut(deckEdge.left,deckEdge.right,x),[t,b]=cut(deckEdge.top,deckEdge.bottom,y);
+    if(r-l<.05||b-t<.05)continue;
+    const plate=gridToWorld((l+r)/2,(t+b)/2);
+    k.box([(r-l)*CELL-.05,.06,(b-t)*CELL-.05],[plate.x,-.06,plate.z],path?((x+y)%2?c.corridor:0x5e7698):((x*5+y*3)%4?c.floor:c.floorAlt),{round:0});
   }
   // Flush grilles, hatches and landing marks break up the plain plates between the rooms.
   for(const [x,y] of [[10.5,3],[20.5,6],[10.5,19],[20.5,17],[9,11],[22,11]] as const){
@@ -37,14 +42,14 @@ export function deck(){
     const at=gridToWorld(x,row);
     k.box([.9,.03,.07],[at.x,0,at.z+(row<10?.12:-.12)],c.cyan,{surface:'glow',round:0});
   }
-  k.pool('light',width*1.05,13,0,gridToWorld(0,11).z,0x6a8cc4);
+  k.pool('light',width*1.05,13,middle.x,gridToWorld(0,11).z,0x6a8cc4);
   // Side aisles and the open edge get their own soft light.
   for(const x of [10.5,20.5])for(const y of [4.5,17.5])k.pool('light',6.5,17,gridToWorld(x,0).x,gridToWorld(0,y).z,0x5f7cae);
-  k.pool('light',width,5,0,gridToWorld(0,22.4).z,0x5673a6).pool('light',5,depth,gridToWorld(30.4,0).x,0,0x5673a6);
+  k.pool('light',width,5,middle.x,gridToWorld(0,22.2).z,0x5673a6).pool('light',5,depth,gridToWorld(30.2,0).x,middle.z,0x5673a6);
 
   // Painted lanes lead from the main corridor to each door in that room's colour.
   const lane=gridToWorld(0,11).z;
-  k.decal(width-1,3.1,0,lane,0x7590b5,1).decal(width-1,.1,0,lane-1.45,c.cream,2).decal(width-1,.1,0,lane+1.45,c.cream,2);
+  k.decal(width-1,3.1,middle.x,lane,0x7590b5,1).decal(width-1,.1,middle.x,lane-1.45,c.cream,2).decal(width-1,.1,middle.x,lane+1.45,c.cream,2);
   roomRects.forEach(({id,rect:[l,t,r]})=>{
     const door=gridToWorld((l+r)/2,t<10?8.6:13.4),side=t<10?-1:1,{accent}=roomTheme[id],from=lane+side*1.45,edge=lane+side*1.55;
     k.decal(1.5,Math.abs(door.z-edge),door.x,(door.z+edge)/2,accent,1);
@@ -54,18 +59,18 @@ export function deck(){
   for(let i=0;i<4;i++)k.at(0,0,lane,i*Math.PI/2,()=>k.blade(1.9,.7,i%2?c.amber:c.cream,5));
 
   // Rear hull on the two far sides, with windows to space. It stands behind every walkable cell.
-  const north=-depth/2-.1,west=-width/2-.1,height=4.6;
+  const north=middle.z-depth/2-.1,west=middle.x-width/2-.1,height=deckEdge.hull;
   const flags=roomRects.map(r=>roomTheme[r.id].accent);
   /** A pressure door as wide as the main corridor's lane, with warning stripes and a porthole in each leaf. */
   const airlock=(x:number)=>k.at(x,0,.2,0,()=>{
-    k.box([3.5,3.5,.3],[0,0,0],c.hullLight,{round:.12}).box([2.9,3.1,.1],[0,0,.13],c.dark,{round:.04});
+    k.box([3.5,3.15,.3],[0,0,0],c.hullLight,{round:.12}).box([2.9,2.8,.1],[0,0,.13],c.dark,{round:.04});
     for(const s of [-1,1]){
-      k.box([1.36,2.95,.12],[s*.71,.04,.18],c.trim,{round:.05}).box([1.2,.5,.04],[s*.71,.35,.25],c.dark,{round:0});
+      k.box([1.36,2.66,.12],[s*.71,.04,.18],c.trim,{round:.05}).box([1.2,.5,.04],[s*.71,.35,.25],c.dark,{round:0});
       for(let i=0;i<3;i++)k.box([.16,.48,.03],[s*.71+(i-1)*.4,.36,.265],c.amber,{round:0,rotate:[0,0,s*.45]});
-      k.tube(.33,.33,.06,[s*.71,2.02,.22],c.hullDark,{rotate:[Math.PI/2,0,0],sides:24}).tube(.24,.24,.06,[s*.71,2.02,.245],c.cyan,{surface:'glow',rotate:[Math.PI/2,0,0],sides:24});
-      k.box([.1,2.7,.06],[s*1.6,.3,.17],c.amber,{surface:'glow',round:0});
+      k.tube(.33,.33,.06,[s*.71,1.86,.22],c.hullDark,{rotate:[Math.PI/2,0,0],sides:24}).tube(.24,.24,.06,[s*.71,1.86,.245],c.cyan,{surface:'glow',rotate:[Math.PI/2,0,0],sides:24});
+      k.box([.1,2.4,.06],[s*1.6,.3,.17],c.amber,{surface:'glow',round:0});
     }
-    k.box([1.9,.62,.12],[0,3.58,.1],c.hullDark,{round:.04}).sign('DOCK',[0,3.66,.18],.09,c.amber);
+    k.box([1.9,.62,.12],[0,3.22,.1],c.hullDark,{round:.04}).sign('DOCK',[0,3.3,.18],.09,c.amber);
   });
   /** `length` metres of hull in `bays` parts. `special` replaces the window of a bay. */
   const hullWall=(length:number,bays:number,special:Record<number,(x:number)=>void>)=>{
@@ -75,21 +80,21 @@ export function deck(){
       const x=-length/2+bay*(i+.5);
       k.box([.36,height-.2,.62],[x-bay/2,-.05,.06],c.hullLight,{round:.08});
       // A pennant in each room's colour hangs from the pillars.
-      if(i)k.box([.62,.07,.07],[x-bay/2,3.78,.44],c.steel,{round:0}).box([.52,1.5,.03],[x-bay/2,2.26,.44],flags[i%flags.length],{round:0})
-        .box([.52,.12,.032],[x-bay/2,2.42,.445],c.cream,{round:0}).gem(.13,[x-bay/2,3.2,.46],c.cream);
+      if(i)k.box([.62,.07,.07],[x-bay/2,3.32,.44],c.steel,{round:0}).box([.52,1.5,.03],[x-bay/2,1.8,.44],flags[i%flags.length],{round:0})
+        .box([.52,.12,.032],[x-bay/2,1.96,.445],c.cream,{round:0}).gem(.13,[x-bay/2,2.74,.46],c.cream);
       if(special[i]){special[i](x);continue;}
-      k.box([bay-.9,2.5,.1],[x,1.25,.19],c.hullDark,{round:.05}).screen(bay-1.2,2.2,[x,2.5,.25],c.cyan,'space')
-        .box([bay-1.6,.06,.08],[x,4.02,.23],c.cyan,{surface:'glow',round:0});
-      k.box([.07,2.2,.05],[x,1.4,.27],c.hullLight,{round:0});
+      k.box([bay-.9,2.5,.1],[x,.82,.19],c.hullDark,{round:.05}).screen(bay-1.2,2.2,[x,2.07,.25],c.cyan,'space')
+        .box([bay-1.6,.06,.08],[x,3.6,.23],c.cyan,{surface:'glow',round:0});
+      k.box([.07,2.2,.05],[x,.97,.27],c.hullLight,{round:0});
     }
     k.box([.36,height-.2,.62],[length/2,-.05,.06],c.hullLight,{round:.08});
   };
-  const chart=(x:number,kind:'blueprint'|'radar')=>k.box([3.7,2.7,.12],[x,1.2,.2],c.hullLight,{round:.06}).screen(3.4,2.4,[x,2.55,.28],c.amber,kind)
-    .box([3,.06,.08],[x,4.02,.23],c.amber,{surface:'glow',round:0}).box([1.7,.5,.4],[x,.7,.4],c.hullDark,{round:.05}).box([1.5,.03,.24],[x,1.2,.44],c.amber,{surface:'glow',round:0});
-  k.at(0,0,north,0,()=>hullWall(width,11,{
+  const chart=(x:number,kind:'blueprint'|'radar')=>k.box([3.7,2.7,.12],[x,.82,.2],c.hullLight,{round:.06}).screen(3.4,2.4,[x,2.17,.28],c.amber,kind)
+    .box([3,.06,.08],[x,3.64,.23],c.amber,{surface:'glow',round:0}).box([1.7,.5,.4],[x,.7,.4],c.hullDark,{round:.05}).box([1.5,.03,.24],[x,1.2,.44],c.amber,{surface:'glow',round:0});
+  k.at(middle.x,0,north,0,()=>hullWall(width,11,{
     // Ship charts face the two side aisles.
     3:x=>chart(x,'blueprint'),7:x=>chart(x,'radar')
-  })).at(west,0,0,Math.PI/2,()=>hullWall(depth,7,{3:()=>airlock(-lane)}));
+  })).at(west,0,middle.z,Math.PI/2,()=>hullWall(depth,7,{3:()=>airlock(middle.z-lane)}));
 
   // The two near sides show the ship's edge.
   const rim=(length:number)=>{
@@ -100,38 +105,70 @@ export function deck(){
       if(i%3===0)for(const dx of [-.6,0,.6])k.box([.34,.1,.05],[x+dx,-1.32,.13],c.amber,{surface:'glow',round:0});
     }
   };
-  k.at(0,0,depth/2+.2,0,()=>{rim(width);k.box([5.2,1.25,.1],[-17,-1.88,.14],c.hullDark,{round:.03}).sign('DORKA',[-17,-1.7,.2],.18,c.cyan);}).at(width/2+.2,0,0,Math.PI/2,()=>rim(depth));
+  k.at(middle.x,0,middle.z+depth/2+.2,0,()=>{rim(width);k.box([5.2,1.25,.1],[-17,-1.88,.14],c.hullDark,{round:.03}).sign('DORKA',[-17,-1.7,.2],.18,c.cyan);}).at(middle.x+width/2+.2,0,middle.z,Math.PI/2,()=>rim(depth));
 
   k.inked=true;
   cargo(k);
   return k;
 }
 
-/** Crates and planters stand only on cells outside the rooms and corridors. */
+/** Cargo, plants and equipment stand only on cells outside the rooms and corridors. */
 function cargo(k:Kit){
-  const crate=(x:number,y:number,hex:number,size=1)=>{
-    const at=gridToWorld(x,y);
-    k.pool('shadow',size*1.9,size*1.9,at.x,at.z).box([size,size*.8,size],[at.x,0,at.z],hex,{round:.07})
-      .box([size*1.03,.09,size*1.03],[at.x,size*.52,at.z],c.dark,{round:.02}).box([size*.3,size*.16,.03],[at.x,size*.22,at.z+size*.5],c.cream,{round:0});
-  };
-  const planter=(x:number,y:number)=>{
-    const at=gridToWorld(x,y);
-    k.pool('shadow',1.8,1.8,at.x,at.z).tube(.46,.36,.55,[at.x,0,at.z],c.cream);
-    k.tube(.4,.4,.03,[at.x,.53,at.z],c.soil);greenery(k,at.x,.52,at.z,1.05,Math.round(x*3+y));
-  };
-  for(const [x,y] of [[2.2,.7],[8.8,.7],[13,.7],[18.7,.7],[23,.7],[29.6,.7],[.7,3],[.7,7.4],[.7,15],[.7,20.6]])planter(x,y);
-  crate(4.4,.75,c.orange);crate(5.2,.7,c.teal,.8);crate(15,.75,c.violet);crate(15.9,.7,c.amber,.8);crate(26,.75,c.teal);crate(27,.7,c.coral,.85);
-  crate(.75,17,c.amber);crate(.7,17.9,c.steel,.8);crate(.75,5,c.lilac,.9);
-  crate(30.4,4,c.orange,.9);crate(30.4,5,c.steel,.8);planter(30.4,7.6);planter(30.4,2.4);crate(30.4,17,c.teal,.9);planter(30.4,20.5);planter(30.4,15);
-  for(const x of [3,8.4,14,18.4,23,28.4])planter(x,22.4);
+  const put=(x:number,y:number,turn:number,build:()=>void)=>{const at=gridToWorld(x,y);k.at(at.x,0,at.z,turn,build);};
+  const crate=(x:number,y:number,hex:number,size=1)=>put(x,y,0,()=>{
+    k.pool('shadow',size*1.9,size*1.9,0,0).box([size,size*.8,size],[0,0,0],hex,{round:.07})
+      .box([size*1.03,.09,size*1.03],[0,size*.52,0],c.dark,{round:.02}).box([size*.3,size*.16,.03],[0,size*.22,size*.5],c.cream,{round:0});
+  });
+  const planter=(x:number,y:number)=>put(x,y,0,()=>{
+    k.pool('shadow',1.8,1.8,0,0).tube(.46,.36,.55,[0,0,0],c.cream).tube(.4,.4,.03,[0,.53,0],c.soil);greenery(k,0,.52,0,1.05,Math.round(x*3+y));
+  });
+  /** A clipped tree: three balls on a trunk. */
+  const topiary=(x:number,y:number)=>put(x,y,0,()=>{
+    k.pool('shadow',1.8,1.8,0,0).box([.8,.55,.8],[0,0,0],c.wood,{round:.05}).box([.66,.04,.66],[0,.54,0],c.soil,{round:0}).tube(.06,.07,1.5,[0,.55,0],c.woodDark,{sides:8});
+    ([[.46,.95,c.leafDark],[.36,1.55,c.leaf],[.25,2.02,c.leafLight]] as const).forEach(([r,up,hex])=>k.ball(r,[0,up,0],hex,{detail:1}));
+  });
+  const flowers=(x:number,y:number,turn=0)=>put(x,y,turn,()=>{
+    k.pool('shadow',3,1.5,0,0).box([2.2,.46,.7],[0,0,0],c.white,{round:.06}).box([2.02,.04,.54],[0,.45,0],c.soil,{round:0});
+    for(let i=0;i<9;i++){const at=-.88+i*.22,z=i%2?.13:-.12;k.ball(.17,[at,.52,z],i%3?c.leaf:c.leafDark,{detail:1}).ball(.085,[at+.03,.7+i%3*.04,z+.05],[c.coral,c.warm,c.lilac,c.white][i%4],{detail:1,outline:false});}
+  });
+  const barrel=(x:number,y:number,hex:number)=>put(x,y,0,()=>{
+    k.pool('shadow',1.3,1.3,0,0).tube(.36,.36,1,[0,0,0],hex,{surface:'metal'}).ring(.365,.03,[0,.34,0],c.steelDark).ring(.365,.03,[0,.68,0],c.steelDark).tube(.28,.28,.02,[0,1,0],c.dark);
+  });
+  const trolley=(x:number,y:number)=>put(x,y,0,()=>{
+    k.pool('shadow',2.4,1.6,0,0).box([1.5,.72,.74],[0,.16,0],c.coral,{round:.05}).box([1.56,.06,.8],[0,.88,0],c.steelDark,{round:.02}).box([.06,.5,.7],[-.78,.8,0],c.steel,{round:.02});
+    for(let i=0;i<3;i++)k.box([1.36,.18,.03],[0,.2+i*.22,.375],c.coralDark,{round:.01}).box([.5,.04,.04],[0,.3+i*.22,.4],c.cream,{round:0});
+    for(const dx of [-.55,.55])k.tube(.09,.09,.6,[dx,.08,-.3],c.dark,{rotate:[Math.PI/2,0,0],sides:12});
+    k.box([.4,.2,.3],[.35,.94,0],c.teal,{round:.03}).tube(.09,.09,.3,[-.3,.94,.1],c.amber,{sides:12});
+  });
+  const bins=(x:number,y:number)=>put(x,y,0,()=>{
+    k.pool('shadow',2.7,1.5,0,0);
+    [c.teal,c.amber,c.violet].forEach((hex,i)=>k.box([.62,.86,.6],[-.7+i*.7,.03,0],c.steelDark,{round:.05}).box([.66,.13,.64],[-.7+i*.7,.89,0],hex,{round:.04}).box([.3,.05,.04],[-.7+i*.7,.74,.3],c.cream,{round:0}));
+  });
+  /** A cable drum on its side. */
+  const drum=(x:number,y:number)=>put(x,y,.35,()=>{
+    k.pool('shadow',1.9,1.7,0,0);
+    for(const z of [-.4,.3])k.tube(.58,.58,.1,[0,.58,z],c.wood,{rotate:[Math.PI/2,0,0],sides:28});
+    k.tube(.42,.42,.6,[0,.58,-.3],c.orange,{rotate:[Math.PI/2,0,0],sides:28}).tube(.12,.12,.03,[0,.58,.4],c.dark,{rotate:[Math.PI/2,0,0],sides:14});
+  });
+  const pallet=(x:number,y:number)=>put(x,y,0,()=>{
+    k.pool('shadow',2.1,2.6,0,0);
+    for(let i=0;i<4;i++)k.box([1.2,.07,.34],[0,.12,-.63+i*.42],c.wood,{round:.01});
+    for(const dx of [-.5,.5])k.box([.12,.12,1.6],[dx,0,0],c.woodDark,{round:.01});
+    k.box([.95,.62,.7],[0,.19,-.38],0xd9a873,{round:.02}).box([.97,.05,.12],[0,.79,-.38],c.cream,{round:0}).box([.8,.5,.62],[-.05,.19,.4],c.steel,{round:.04}).box([.6,.42,.5],[.02,.82,-.36],0xd9a873,{round:.02,rotate:[0,.3,0]});
+  });
+  // Behind the far walls only what stands tall or beside a passage shows.
+  for(const [x,y] of [[8.8,.98],[18.7,.98],[.98,7.4],[.98,20.4]])planter(x,y);
+  crate(12.9,.98,c.violet,.9);crate(23,.98,c.orange,.9);
+  // The two open sides, seen from the front.
+  planter(30.05,2.3);pallet(30.05,4.3);topiary(30.05,6.6);planter(30.05,15.4);barrel(29.95,17,c.teal);barrel(30.2,17.6,c.amber);flowers(30.05,19.9,Math.PI/2);
+  topiary(2,22);flowers(4,22.02);trolley(6.2,22);planter(8.5,22);planter(14,22);topiary(18.4,22);planter(22.9,22);bins(24.9,22);drum(26.7,22);flowers(28.6,22.02);
   // A place to sit and a round table with a chart of the world below, on the open edge below the lounge.
-  const bench=gridToWorld(16.2,22.35),table=gridToWorld(12.3,22.3);
+  const bench=gridToWorld(16.2,22),table=gridToWorld(12.3,22);
   k.pool('shadow',3.2,1.7,bench.x,bench.z);
   for(const x of [-.95,.95])k.box([.16,.42,.6],[bench.x+x,0,bench.z],c.steelDark,{round:.03});
   for(let i=0;i<3;i++)k.box([2.5,.08,.2],[bench.x,.42,bench.z-.23+i*.23],c.wood,{round:.02});
   k.pool('shadow',2.4,2.4,table.x,table.z).tube(.5,.66,.12,[table.x,0,table.z],c.hullDark,{sides:28}).tube(.2,.34,.62,[table.x,.12,table.z],c.steel).tube(.62,.5,.14,[table.x,.74,table.z],c.hullLight,{sides:28})
     .tube(.5,.5,.02,[table.x,.89,table.z],c.cyan,{surface:'glow',sides:28}).pool('light',3.4,3.4,table.x,table.z,0x7ff0e6);
-  crate(5,22.45,c.steel,.8);crate(5.8,22.4,c.orange,.9);crate(25.4,22.4,c.amber,.9);crate(26.3,22.45,c.teal,.8);
 }
 
 type Side={cells:[number,number][];turn:number;far:boolean;tall:boolean};
