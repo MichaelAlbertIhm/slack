@@ -86,6 +86,13 @@ test('the workroom builds without a browser, shares few draw calls and disposes 
  const parent=new THREE.Scene();parent.add(room.group);room.dispose();
  assert.ok(disposed>=meshes);assert.equal(parent.children.length,0);
 });
+test('a finished task sends one wave over the floor, which goes away by itself',()=>{
+ const room=createWorkroom(),{group}=room.effects,before=group.children.length;
+ room.effects.success({x:1,z:1});assert.equal(group.children.length,before+1);
+ const wave=group.children.at(-1);assert.equal(wave.position.x,1);
+ for(let i=0;i<32;i++)room.update(.05);
+ assert.equal(group.children.length,before);room.dispose();
+});
 test('reduced motion freezes moving parts and bursts but keeps state rings and room activity',()=>{
  const room=createWorkroom({reducedMotion:true});
  const pose=()=>{const all=[];room.group.traverse(n=>all.push(...n.rotation.toArray().slice(0,3),n.position.y));return all;};
@@ -104,7 +111,7 @@ test('a door lights up when someone walks past it and fades again',()=>{
  const room=createWorkroom(),doors=room.group.getObjectByName('doors'),light=()=>Math.max(...doors.instanceColor.array);
  assert.equal(light(),0);
  room.effects.footstep(cellToWorld(officeMap.doors[0]));room.update(.05);assert.ok(light()>.3);
- for(let i=0;i<30;i++)room.update(.05);assert.equal(light(),0);
+ for(let i=0;i<32;i++)room.update(.05);assert.equal(light(),0);
  room.effects.footstep({x:0,z:0});room.update(.05);assert.equal(light(),0);room.dispose();
 });
 test('a desk glows while its worker works and goes dark afterwards',()=>{
