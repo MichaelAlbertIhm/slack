@@ -144,6 +144,8 @@ export class Stage {
     // 2 cm on the floor, but never thinner than about one CSS pixel.
     inkWidth.value=Math.min(0.05,Math.max(0.02,1.1/pixelsPerMetre))/ACTOR_SCALE;
     this.placeLabels();
+    // On a slow device shadows follow a few frames behind before they go altogether.
+    if(!this.renderer.shadowMap.autoUpdate&&this.renderer.info.render.frame%3===0)this.renderer.shadowMap.needsUpdate=true;
     this.renderer.render(this.scene,camera);
   }
   dispose(){
@@ -193,6 +195,7 @@ export class Stage {
     if(this.slow<SLOW_FRAMES)return;
     this.slow=0;
     if(this.quality>1){this.quality=Math.max(1,this.quality-0.5);this.measure();}
+    else if(this.renderer.shadowMap.autoUpdate)this.renderer.shadowMap.autoUpdate=false;
     else if(this.renderer.shadowMap.enabled){
       this.renderer.shadowMap.enabled=false;
       this.scene.traverse(node=>{if(node instanceof Mesh)for(const m of [node.material].flat())m.needsUpdate=true;});

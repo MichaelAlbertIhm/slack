@@ -115,8 +115,9 @@ export class Actor {
     if(before!==body.animator.current)this.showProps();
     if(!visible){body.springs.reset();return;}
     body.face.update(seconds,body.animator.current,this.still);
+    // Reduced motion keeps the raised head, but nothing that moves.
+    body.gaze.update(this.still?0:seconds,body.animator.current,this.group,this.still?null:this.target);
     if(!this.still){
-      body.gaze.update(seconds,body.animator.current,this.group,this.target);
       this.group.updateMatrixWorld(true);
       body.springs.update(seconds);
     }

@@ -1,4 +1,4 @@
-import {Euler,Quaternion} from 'three';
+import {Euler,Quaternion,Vector3} from 'three';
 import type {Object3D} from 'three';
 
 export type Ground={x:number;z:number};
@@ -6,20 +6,28 @@ export type Ground={x:number;z:number};
 const FREEDOM:Record<string,number>={idle:0.7,wait:0.8,offline:0.15,talk:0.75,deliver:0.5,blocked:0.35,success:0.2,walk:0.25,work:0.12,inspect:0.1};
 /** The most that clip and gaze may turn the head together. */
 const REACH=0.8;
-const turn=new Quaternion(),euler=new Euler(0,0,0,'YXZ');
+/**
+ * The camera looks down on large heads, so a head bent over a laptop is all hair. Bends beyond
+ * LEVEL (radians, negative is up) are kept only in part, so faces stay in view.
+ */
+const LEVEL=-0.2,KEPT=0.35,LIFT=0.7;
+const forward=new Vector3(),total=new Quaternion(),turn=new Quaternion(),euler=new Euler(0,0,0,'YXZ');
 
 /** Turns the head and neck a little on top of any clip: glances around, or towards a point. */
 export class Gaze {
   private readonly joints:{node:Object3D;share:number;pose:Quaternion}[];
+  private readonly spine:Object3D[]=[];
   private readonly random:()=>number;
   private yaw=0;
   private pitch=0;
+  private awake=1;
   private glance={yaw:0,pitch:0,left:0};
   private applied=false;
   constructor(root:Object3D,random:()=>number){
     this.random=random;
     this.joints=([['neck',0.35],['head',0.65]] as const).flatMap(([name,share])=>{
       const node=root.getObjectByName(name);
+      if(name==='head')for(let at=node;at&&at!==root;at=at.parent??undefined)this.spine.unshift(at);
       return node?[{node,share,pose:new Quaternion()}]:[];
     });
   }
@@ -51,9 +59,15 @@ export class Gaze {
     // Clips turn the head too, so only use what they leave of its reach.
     const clipYaw=this.joints.reduce((sum,{node:{quaternion:q}})=>sum+2*Math.atan2(q.y,q.w),0);
     yaw=Math.max(Math.min(0,-REACH-clipYaw),Math.min(Math.max(0,REACH-clipYaw),this.yaw));
+    total.identity();
+    for(const node of this.spine)total.multiply(node.quaternion);
+    const bend=Math.asin(Math.max(-1,Math.min(1,-forward.set(0,0,1).applyQuaternion(total).y)));
+    // Asleep, the head may hang.
+    this.awake+=((clip==='offline'?0:1)-this.awake)*(seconds?ease:1);
+    pitch=this.pitch-this.awake*Math.min(LIFT,Math.max(0,bend-LEVEL)*(1-KEPT));
     for(const {node,share,pose} of this.joints){
       pose.copy(node.quaternion);
-      node.quaternion.premultiply(turn.setFromEuler(euler.set(this.pitch*share,yaw*share,0,'YXZ')));
+      node.quaternion.premultiply(turn.setFromEuler(euler.set(pitch*share,yaw*share,0,'YXZ')));
     }
     this.applied=true;
   }
