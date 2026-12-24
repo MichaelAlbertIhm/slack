@@ -62,6 +62,11 @@ def build():
     # The waistcoat opens in a V over the shirt.
     c.add(vest.coat(.262, .500, lambda y: .003 + .052 * np.clip((y - .415) / .085, 0, 1), .013), WINE, w.rig.garment)
     front = w.front_of(vest, .006)
+    # The cinch strap and buckle at the back of the waistcoat.
+    back = w.back_of(vest, .006)
+    w.badge(c, w.rectangle(0, .318, .088, .0095, .2, 24), WINE_DEEP, back, .005, side=-1)
+    w.badge(c, w.rectangle(0, .318, .017, .017, .3, 20), GOLD, back, .009, side=-1)
+    w.badge(c, w.rectangle(0, .318, .009, .009, .3, 16), WINE_DEEP, back, .012, side=-1)
     for y in (.300, .340, .380):
         w.badge(c, faces.oval((.014, y), (.0065, .0065), 10), GOLD, front, .008)
     for side in (1, -1):

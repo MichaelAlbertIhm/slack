@@ -61,6 +61,10 @@ def build():
     w.sleeve(c, w.bands(NAVY, (.24, MUSTARD)), radii=(.050, .058, .059, .057, .052), borders=(.24,), cuff=NAVY, cuff_radius=.054)
     w.collar(c, NAVY, spread=.080)
     front = w.front_of(jacket, .007)
+    back = w.back_of(jacket, .007)
+    w.badge(c, w.rectangle(0, .418, .094, .0045, .2, 24), DEEP, back, .003, side=-1)
+    w.badge(c, w.rectangle(0, .352, .040, .030, .3), CREAM, back, .005, side=-1)
+    w.badge(c, w.star(0, .353, .021), NAVY, back, .009, side=-1)
     for side in (1, -1):
         w.badge(c, w.rectangle(side * .084, .340, .029, .028, .3), DEEP, front, .007)
         w.badge(c, w.rectangle(side * .084, .366, .031, .008, .5), MUSTARD, front, .011)

@@ -39,7 +39,7 @@ def forearm(c, paint, start=.12, end=.312, radii=(.036, .034, .030), material=SK
 
 
 def hands(c, paint, size=1.0, material=SKIN):
-    """Relaxed hands: a soft palm, four curled fingers and a thumb, palms down."""
+    """Relaxed hands: a soft palm, three full curled fingers and a thumb, palms down."""
     o = np.array([WRIST, SHOULDER, 0])
 
     def at(x, y, z):
@@ -47,7 +47,7 @@ def hands(c, paint, size=1.0, material=SKIN):
     palm = blend(ball(at(.032, -.001, .000), np.array([.036, .025, .035]) * size, 2.3),
                  (capsule(at(-.012, 0, 0), at(.012, 0, 0), .028 * size, .026 * size), .012))
     pieces = [wrap(palm, at(.028, 0, 0), 16, 10, .1, axis=2)]
-    for z, long, thick in ((-.0255, .030, .0108), (-.0085, .040, .0118), (.0090, .043, .0120), (.0260, .036, .0115)):
+    for z, long, thick in ((-.0225, .034, .0142), (.0015, .043, .0152), (.0250, .038, .0145)):
         pieces.append(tube([at(.040, .003, z * .92), at(.056 + long * .30, .003, z), at(.060 + long * .72, -.009, z * .98),
                             at(.060 + long * .80, -.024, z * .95)], np.array([1, 1.02, .98, .82]) * thick * size, 8, 5,
                            caps=(False, True), up=(0, 0, 1)))
@@ -158,6 +158,12 @@ def front_of(body=TRUNK, grow=.004):
     return grown.front
 
 
+def back_of(body=TRUNK, grow=.004):
+    """The same surface seen from behind; use it with badge(..., side=-1)."""
+    grown = Body([(y, w + grow, d + grow, z) for y, w, d, z in body.sections], body.power)
+    return lambda xy: grown.front(xy, -1)
+
+
 def rectangle(cx, cy, w, h, corner=.25, count=20):
     a = np.linspace(0, 2 * np.pi, count, endpoint=False) + .001
     k = 2 / (2 + 6 * (1 - corner))
@@ -175,7 +181,7 @@ def badge(c, outline, paint, surface, thick=.007, weights=rig.garment, **kw):
     outline = np.asarray(outline)
     middle = outline.mean(0)
     form = plate(outline, surface, thick, **kw)
-    point = (middle[0], middle[1], .1)
+    point = (middle[0], middle[1], .1 * kw.get('side', 1))
     return c.add(form, paint, rig.stuck_to(point, weights))
 
 

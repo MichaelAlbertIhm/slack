@@ -36,6 +36,8 @@ def build():
     w.ring(c, vest, .246, VEST_DEEP, .010, .006)
     w.trousers(c, FUR, low=.03, waist=.30, radii=(.058, .054, .048, .046), grow=-.004, material=FUR_BODY)
     front = w.front_of(vest, 0)
+    back = w.back_of(vest, 0)
+    w.badge(c, w.rectangle(0, .425, .076, .0045, .2, 24), VEST_DEEP, back, .004, side=-1)
     w.badge(c, w.rectangle(.066, .316, .036, .032, .3), VEST_DEEP, front, .008)
     w.badge(c, w.rectangle(.066, .344, .038, .008, .5), TRIM, front, .012)
     w.badge(c, w.rectangle(-.004, .372, .0045, .120, .1, 12), TRIM, front, .004)
