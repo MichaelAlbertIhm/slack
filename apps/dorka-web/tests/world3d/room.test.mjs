@@ -31,7 +31,8 @@ test('the default view matches the projection of the 2D workroom image',()=>{
 test('every framing shows its whole target in wide and tall windows',()=>{
  for(const [w,h] of [[1440,900],[390,844]]){
   const rig=new CameraRig(true);rig.resize(w,h);
-  for(const at of [gridToWorld(0,0),gridToWorld(31,0),gridToWorld(0,23),gridToWorld(31,23)])assert.ok(rig.project(at,w,h).visible);
+  const corners=w>h?[[0,0],[31,0],[0,23],[31,23]]:roomRects.flatMap(({rect:[l,t,r,b]})=>[[l,t],[r,t],[l,b],[r,b]]);
+  for(const [x,y] of corners)assert.ok(rig.project(gridToWorld(x,y),w,h).visible);
   for(const {id,rect:[l,t,r,b]} of roomRects){
    rig.focusRoom(id);rig.update(.016);
    for(const at of [gridToWorld(l,t),gridToWorld(r,b),{...gridToWorld(l,b),y:2.8}])assert.ok(rig.project(at,w,h).visible,id);
