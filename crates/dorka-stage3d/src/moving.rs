@@ -25,7 +25,7 @@ const CELL: f32 = 1.6;
 const SCREEN_TURNS: usize = 5;
 const ROBOT_SPEED: f32 = 1.3;
 /// Two corners of the robot's path and the one between them, in metres.
-const ROBOT_PATH: [[f32; 2]; 3] = [[-23.2, 18.56], [24.96, 18.56], [24.96, -16.8]];
+const ROBOT_PATH: [[f32; 2]; 3] = [[-23.2, 16.4], [24.4, 16.4], [24.4, -15.04]];
 
 #[derive(Deserialize)]
 struct File {

@@ -12,7 +12,7 @@ const FRAME: Duration = Duration::from_millis(33);
 /// Another window has the focus: keep moving, but leave the processor alone.
 const BACKGROUND_FRAME: Duration = Duration::from_millis(66);
 /// The rooms and corridors with their walls, in metres. Zoom 1 fits this in the window.
-const ROOMS: ([f32; 2], f32) = ([22.4, 16.], 3.3);
+const ROOMS: ([f32; 2], f32) = ([22.4, 14.4], 3.3);
 /// Share of the full resolution to draw workers at, and the frames for each new picture of
 /// those who stand or sit, from best to fastest.
 const QUALITY: [(f32, usize); 5] = [(1., 1), (1., 2), (0.8, 2), (0.65, 2), (0.5, 2)];
