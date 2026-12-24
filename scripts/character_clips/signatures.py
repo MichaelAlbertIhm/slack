@@ -44,7 +44,7 @@ def arms(pose, amount, hand, elbow, **more):
 
 
 POCKETS = {"hand": (0.20, -0.80, 0.24), "elbow": (1, 0, -0.8)}
-MUFF = {"hand": (-0.12, -0.63, 0.31), "elbow": (1, -0.2, -0.4)}
+MUFF = {"hand": (-0.12, -0.63, 0.20), "elbow": (1, -0.2, -0.4)}
 
 
 # --------------------------------------------------- sora: sure of herself
