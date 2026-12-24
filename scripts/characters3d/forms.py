@@ -17,6 +17,12 @@ class Form:
     s: np.ndarray           # 0..1 along the form
     a: np.ndarray           # 0..1 around the form
 
+    def keep(self, faces):
+        """Drop the other triangles and the points that only they used."""
+        used, f = np.unique(self.f[faces], return_inverse=True)
+        self.f = f.reshape(-1, 3)
+        self.v, self.n, self.s, self.a = self.v[used], self.n[used], self.s[used], self.a[used]
+
     def mirrored(self):
         flip = np.array([-1, 1, 1])
         return Form(self.v * flip, self.n * flip, self.f[:, ::-1], self.s, self.a)

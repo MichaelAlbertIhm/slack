@@ -22,7 +22,7 @@ def hair(c):
         locks += [s.lock(side * 84, -22, .048, lift=.006, flick=.020), s.lock(side * 72, 2, .054, .032, lift=.014, puff=.030, flick=.110, swirl=side * .10),
                   s.lock(side * 62, -20, .046, .028, lift=.008, puff=.016, flick=.050, swirl=side * -.08)]
     # The fringe sweeps to one side.
-    for a, e, width, k in ((-48, -14, .056, -.10), (-32, 0, .056, -.18), (-14, -11, .062, -.20), (6, 1, .056, -.12), (22, -5, .054, .10), (42, -11, .060, .16)):
+    for a, e, width, k in ((-50, -8, .056, -.10), (-33, 9, .056, -.18), (-14, 1, .062, -.20), (6, 10, .056, -.12), (23, 5, .054, .10), (44, -4, .060, .16)):
         locks.append(s.lock(a, e, width, .030, lift=.014, puff=.032, flick=.022, swirl=k))
     # Upright tufts at the crown.
     for x, tip in ((.02, (-.135, 1.180, .010)), (.05, (.150, 1.135, -.040)), (-.03, (-.160, 1.075, -.060))):
@@ -37,7 +37,7 @@ def build():
     c = Character('kai')
     canvas = faces.human_head(c, SKINTONE, ears=True)
     faces.human_eyes(canvas, ('#1f2c4d', '#3f6796', '#8fc1e6'), '#2c1a26', half=(.041, .050), lash_weight=.72, flick=.2)
-    faces.brows(canvas, '#5c343f', thickness=.014, center=(.094, .796))
+    faces.brows(canvas, '#5c343f', thickness=.017, center=(.094, .790))
     faces.human_mouth(canvas, width=.019)
     hair(c)
     w.neck(c, SKINTONE)

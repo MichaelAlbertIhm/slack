@@ -20,7 +20,7 @@ def build():
     # Straight heavy brows and a flat, unimpressed mouth.
     for side in (1, -1):
         line = faces.spline([(.046, .768), (.092, .782), (.140, .790)], 7) * [side, 1]
-        canvas.stroke(line, [.012, .015, .006], BROWN_DEEP, .0062, smile=lambda q: q + [0, .010], frown=lambda q: q - [0, .006], blink=lambda q: q - [0, .006])
+        canvas.stroke(line, [.012, .015, .006], BROWN_DEEP, .0062, smile=lambda q: q + np.c_[np.zeros(len(q)), .008 + .34 * (.105 - np.abs(q[:, 0]))], mouthOpen=lambda q: q + np.c_[np.zeros(len(q)), .10 * (.120 - np.abs(q[:, 0]))], frown=lambda q: q - [0, .006], blink=lambda q: q - [0, .006])
     u = np.linspace(-1, 1, 9)
     canvas.stroke(np.c_[u * .022, .640 - .006 * u ** 2], [.003, .006, .003], '#6a2a20', .003, smile=lambda q: np.c_[q[:, 0], 1.276 - q[:, 1]],
                   mouthOpen=lambda q: np.c_[q[:, 0] * .8, .637 + (q[:, 1] - .637) * 2.4], frown=lambda q: np.c_[q[:, 0], q[:, 1] - .010 * (q[:, 0] / .022) ** 2])
