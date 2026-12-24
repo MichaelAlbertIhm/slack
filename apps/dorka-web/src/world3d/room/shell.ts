@@ -123,15 +123,15 @@ function cargo(k:Kit){
   crate(4.4,.75,c.orange);crate(5.2,.7,c.teal,.8);crate(15,.75,c.violet);crate(15.9,.7,c.amber,.8);crate(26,.75,c.teal);crate(27,.7,c.coral,.85);
   crate(.75,17,c.amber);crate(.7,17.9,c.steel,.8);crate(.75,5,c.lilac,.9);
   crate(30.4,4,c.orange,.9);crate(30.4,5,c.steel,.8);planter(30.4,7.6);planter(30.4,2.4);crate(30.4,17,c.teal,.9);planter(30.4,20.5);planter(30.4,15);
-  for(const x of [3,8.4,13,18.4,23,28.4])planter(x,22.4);
-  // A place to sit and a round table with a chart of the world below, where the side aisles meet the open edge.
-  const bench=gridToWorld(20.5,22.35),table=gridToWorld(10.5,22.3);
+  for(const x of [3,8.4,14,18.4,23,28.4])planter(x,22.4);
+  // A place to sit and a round table with a chart of the world below, on the open edge below the lounge.
+  const bench=gridToWorld(16.2,22.35),table=gridToWorld(12.3,22.3);
   k.pool('shadow',3.2,1.7,bench.x,bench.z);
   for(const x of [-.95,.95])k.box([.16,.42,.6],[bench.x+x,0,bench.z],c.steelDark,{round:.03});
   for(let i=0;i<3;i++)k.box([2.5,.08,.2],[bench.x,.42,bench.z-.23+i*.23],c.wood,{round:.02});
   k.pool('shadow',2.4,2.4,table.x,table.z).tube(.5,.66,.12,[table.x,0,table.z],c.hullDark,{sides:28}).tube(.2,.34,.62,[table.x,.12,table.z],c.steel).tube(.62,.5,.14,[table.x,.74,table.z],c.hullLight,{sides:28})
     .tube(.5,.5,.02,[table.x,.89,table.z],c.cyan,{surface:'glow',sides:28}).pool('light',3.4,3.4,table.x,table.z,0x7ff0e6);
-  crate(5,22.45,c.steel,.8);crate(5.8,22.4,c.orange,.9);crate(16,22.4,c.lilac,.9);crate(25.4,22.4,c.amber,.9);crate(26.3,22.45,c.teal,.8);
+  crate(5,22.45,c.steel,.8);crate(5.8,22.4,c.orange,.9);crate(25.4,22.4,c.amber,.9);crate(26.3,22.45,c.teal,.8);
 }
 
 type Side={cells:[number,number][];turn:number;far:boolean;tall:boolean};
