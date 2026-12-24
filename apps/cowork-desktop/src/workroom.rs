@@ -97,9 +97,8 @@ impl Desktop {
     }
 
     pub(super) fn portrait_image(&self, id: &str, clip: &str, animate: bool) -> ImageSource {
-        self.portraits
-            .get(id)
-            .cloned()
+        self.bust(id)
+            .or_else(|| self.portraits.get(id).cloned())
             .map(ImageSource::from)
             .unwrap_or_else(|| self.character_image(id, clip, animate))
     }
@@ -174,12 +173,16 @@ impl Desktop {
                     })),
             );
         }
-        let preview = if self.preview_clip == "idle" {
+        let preview = if let Some(moving) = self.preview_image() {
+            ImageSource::from(moving)
+        } else if self.preview_clip == "idle" {
             self.portrait_image(&self.selected_character, "idle", true)
         } else {
             self.character_image(&self.selected_character, &self.preview_clip, true)
         };
-        let kind = if self
+        let kind = if self.bust(&self.selected_character).is_some() {
+            "3D 캐릭터".to_owned()
+        } else if self
             .portraits
             .contains_key(self.selected_character.as_str())
         {
@@ -191,7 +194,7 @@ impl Desktop {
             .child(caption("작업실 캐릭터 · 외형을 바꿔도 계정 연결과 역할은 유지됩니다."))
             .child(div().id("character-grid").max_h(px(354.)).overflow_y_scroll().child(grid))
             .child(div().flex().items_center().gap_3()
-                .child(img(preview).w(px(96.)).h(px(112.)))
+                .child(img(preview).w(px(132.)).h(px(154.)))
                 .child(div().flex_1().flex().flex_col().gap_2()
                     .child(format!("{} · {}", self.portrait_label(&self.selected_character), kind))
                     .child(actions).child(caption("저장을 눌러 적용합니다. 같은 캐릭터를 여러 작업자에게 지정할 수도 있습니다."))))

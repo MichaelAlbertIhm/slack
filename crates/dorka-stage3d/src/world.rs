@@ -112,7 +112,7 @@ impl World {
         top * (1. - down) + bottom * down
     }
 
-    #[cfg(test)]
+    /// Open floor without a room.
     pub(crate) fn empty() -> Self {
         Self {
             left: -33.,

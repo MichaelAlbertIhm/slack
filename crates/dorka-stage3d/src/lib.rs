@@ -10,6 +10,7 @@ mod clips;
 mod face;
 mod gaze;
 mod model;
+mod portrait;
 mod raster;
 mod springs;
 mod stage;
@@ -17,6 +18,7 @@ mod world;
 
 pub use clips::ClipSet;
 pub use model::Model;
+pub use portrait::{Framing, Picture};
 pub use raster::Sprite;
 pub use stage::{Library, Placement, Ring, Stage, Tile};
 pub use world::{World, project};

@@ -1,7 +1,9 @@
 //! The 3D workroom: loads the baked room, runs the character stage off the UI
 //! thread and keeps the camera. `world_view.rs` lays the result out.
 use super::*;
-use dorka_stage3d::{Library, Placement, Ring, Sprite, Stage, Tile, World};
+use dorka_stage3d::{
+    Framing, Library, Picture as Drawn, Placement, Ring, Sprite, Stage, Tile, World,
+};
 use std::{cell::Cell, collections::HashSet, path::Path, rc::Rc};
 
 const FRAME: Duration = Duration::from_millis(33);
@@ -13,6 +15,12 @@ const ROOMS: ([f32; 2], f32) = ([22.4, 16.], 3.3);
 const QUALITY: [f32; 4] = [1., 0.8, 0.65, 0.5];
 /// Milliseconds per frame above and below which the quality changes.
 const PACE: (f32, f32) = (42., 16.);
+/// Pixels of the pictures in lists, shown at up to 84 x 96 points.
+const BUST: (usize, usize) = (144, 168);
+/// The same for the moving picture in the character picker.
+const PREVIEW: (usize, usize) = (288, 336);
+const PREVIEW_FRAMES: usize = 36;
+const PREVIEW_RATE: f32 = 12.;
 /// How far a speaker looks for a listener, in metres.
 const EARSHOT: f32 = 7.;
 pub const ZOOM: (f32, f32) = (0.8, 4.);
@@ -45,6 +53,10 @@ impl Picture {
         self.0.iter().rev().find(wide).unwrap_or(&self.0[0]).clone()
     }
 }
+fn drawn(picture: Drawn) -> Option<Arc<RenderImage>> {
+    let (width, height) = (picture.width as u32, picture.height as u32);
+    image::RgbaImage::from_raw(width, height, picture.pixels).map(render_image)
+}
 fn render_image(image: image::RgbaImage) -> Arc<RenderImage> {
     Arc::new(RenderImage::new(vec![image::Frame::new(image)]))
 }
@@ -60,14 +72,27 @@ struct Loaded {
     rooms: (f32, f32),
     corner: (f32, f32),
     stage: Arc<Mutex<Stage>>,
+    library: Library,
     /// Characters that have a 3D model.
     modelled: HashSet<String>,
+    /// Head and shoulders of each of them.
+    busts: HashMap<String, Arc<RenderImage>>,
     problems: Vec<String>,
 }
 fn load(assets: &Path) -> anyhow::Result<Loaded> {
     let folder = assets.join("world3d");
     let world = World::load(&folder)?;
     let (library, problems) = Library::load(&assets.join("characters3d"))?;
+    let modelled: HashSet<String> = library.characters().map(str::to_owned).collect();
+    let busts = modelled
+        .iter()
+        .filter_map(|id| {
+            let picture = library
+                .pictures(id, "idle", Framing::Bust, BUST, 1, 0.1)
+                .pop()?;
+            Some((id.clone(), drawn(picture)?))
+        })
+        .collect();
     let ([x, z], wall) = ROOMS;
     let corners = [[-x, wall, -z], [x, 0., z], [-x, 0., z], [x, 0., -z]].map(|p| world.place(p));
     let (top, bottom) = (corners[0].1, corners[1].1);
@@ -81,8 +106,10 @@ fn load(assets: &Path) -> anyhow::Result<Loaded> {
         middle: ((left + right) / 2., (top + bottom) / 2.),
         rooms: (right - left, bottom - top),
         corner: (world.left, world.top),
-        modelled: library.characters().map(str::to_owned).collect(),
-        stage: Arc::new(Mutex::new(Stage::new(world, library))),
+        modelled,
+        busts,
+        stage: Arc::new(Mutex::new(Stage::new(world, library.clone()))),
+        library,
         problems,
     })
 }
@@ -103,6 +130,9 @@ pub struct Workroom3d {
     /// Images already replaced. They must be freed from the GPU by the window.
     stale: Vec<Arc<RenderImage>>,
     sprites: HashMap<String, Sprite>,
+    /// Character and clip of the moving picture in the character picker, and its frames.
+    preview: Option<(String, &'static str, Vec<Arc<RenderImage>>)>,
+    preview_start: Option<Instant>,
     last: Option<Instant>,
     /// What the present images show, to skip drawing when nothing moves.
     drawn: Option<(Vec<Placement>, f32, View)>,
@@ -192,6 +222,43 @@ impl Desktop {
                         return;
                     }
                 }
+                let Ok(wanted) = this.update(cx, |this, cx| this.next_preview(cx)) else {
+                    return;
+                };
+                if let Some((library, id, clip)) = wanted {
+                    let frames = cx
+                        .background_executor()
+                        .spawn({
+                            let id = id.clone();
+                            async move {
+                                let every = 1. / PREVIEW_RATE;
+                                library
+                                    .pictures(
+                                        &id,
+                                        clip,
+                                        Framing::Whole,
+                                        PREVIEW,
+                                        PREVIEW_FRAMES,
+                                        every,
+                                    )
+                                    .into_iter()
+                                    .filter_map(drawn)
+                                    .collect()
+                            }
+                        })
+                        .await;
+                    let applied = this.update(cx, |this, cx| {
+                        let world = &mut this.world3d;
+                        if let Some((_, _, old)) = world.preview.replace((id, clip, frames)) {
+                            world.stale.extend(old);
+                        }
+                        world.preview_start = Some(Instant::now());
+                        cx.notify();
+                    });
+                    if applied.is_err() {
+                        return;
+                    }
+                }
                 let Ok(frame) = cx.update(|cx| {
                     if cx.active_window().is_some() {
                         FRAME
@@ -208,6 +275,55 @@ impl Desktop {
             }
         })
         .detach();
+    }
+
+    /// The moving picture to draw next for the open character picker.
+    fn next_preview(&mut self, cx: &mut Context<Self>) -> Option<(Library, String, &'static str)> {
+        if self.modal != "appearance" {
+            return None;
+        }
+        let clip = match self.preview_clip.as_str() {
+            "walk" => "walk",
+            "work" => "work",
+            "success" => "success",
+            "blocked" => "blocked",
+            _ => "idle",
+        };
+        let loaded = self.world3d.loaded.as_ref()?;
+        let id = &self.selected_character;
+        if !loaded.modelled.contains(id) {
+            return None;
+        }
+        if let Some((shown, playing, _)) = &self.world3d.preview {
+            if shown == id && *playing == clip {
+                if !self.reduced_motion {
+                    cx.notify();
+                }
+                return None;
+            }
+        }
+        Some((loaded.library.clone(), id.clone(), clip))
+    }
+    /// Head and shoulders of a character with a 3D model.
+    pub(super) fn bust(&self, id: &str) -> Option<Arc<RenderImage>> {
+        self.world3d.loaded.as_ref()?.busts.get(id).cloned()
+    }
+    /// The picker's picture of the selected character at this moment.
+    pub(super) fn preview_image(&self) -> Option<Arc<RenderImage>> {
+        let world = &self.world3d;
+        let id = &self.selected_character;
+        match &world.preview {
+            Some((shown, _, frames)) if shown == id && !frames.is_empty() => {
+                let seconds = world.preview_start?.elapsed().as_secs_f32();
+                let at = if self.reduced_motion {
+                    0
+                } else {
+                    (seconds * PREVIEW_RATE) as usize % frames.len()
+                };
+                Some(frames[at].clone())
+            }
+            _ => self.bust(id),
+        }
     }
 
     /// Moves the workers along the shared clock. Safe to call at any rate.

@@ -12,7 +12,7 @@ const SHADOW: [f32; 4] = [10., 14., 30., 0.42];
 /// The baked depth map is coarser than the picture; this keeps feet on the floor.
 const DEPTH_SLACK: f32 = 0.09;
 /// Metres that something must be above a spot on the body to put it in shadow.
-const SHADOW_BIAS: f32 = 0.05;
+const SHADOW_BIAS: f32 = 0.07;
 /// Makes every distance in the room positive, so that zeroed memory means "nothing here".
 const NEAR_BIAS: f32 = 1000.;
 /// Position of the room's key light, as in `world3d/room/workroom.ts`.
@@ -410,15 +410,22 @@ impl<'a> Canvas<'a> {
     }
     /// How much light reaches a point of the body, from 0 to 1.
     fn lit(&self, [x, y, height]: Vec3) -> f32 {
-        let (x, y) = ((x - 1.).max(0.) as usize, (y - 1.).max(0.) as usize);
-        if x + 2 >= self.width || y + 2 >= self.height {
+        // Nine places around it, further apart in a large picture, so that the edge is soft.
+        let step = (self.density * 0.012).max(1.);
+        let reach = step as usize + 1;
+        let (x, y) = (x.max(0.), y.max(0.));
+        if x as usize + reach >= self.width || y as usize + reach >= self.height {
             return 1.;
         }
-        let open = [0, 2, 2 * self.width, 2 * self.width + 2]
-            .iter()
-            .filter(|&&step| self.shade[y * self.width + x + step] <= height + SHADOW_BIAS)
-            .count();
-        open as f32 / 4.
+        let mut open = 0.;
+        for down in [-step, 0., step] {
+            let row = (y + down).max(0.) as usize * self.width;
+            for right in [-step, 0., step] {
+                let above = self.shade[row + (x + right).max(0.) as usize] - height;
+                open += 1. - ((above - SHADOW_BIAS) / SHADOW_BIAS).clamp(0., 1.);
+            }
+        }
+        open / 9.
     }
     /// Distance toward the viewer of the floor in a sample row, from a floor point at row `y0`.
     fn floor_depth(&self, foot: Vec3, y0: f32, y: usize) -> f32 {

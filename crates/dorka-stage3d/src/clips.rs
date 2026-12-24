@@ -114,6 +114,9 @@ impl ClipSet {
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.clips.keys().map(String::as_str)
     }
+    pub fn looped(&self, name: &str) -> bool {
+        self.clips.get(name).is_some_and(|c| c.looped)
+    }
     pub(crate) fn get(&self, name: &str) -> &Clip {
         &self.clips[name]
     }

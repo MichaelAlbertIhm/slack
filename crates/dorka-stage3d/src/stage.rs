@@ -26,9 +26,10 @@ const RING_RADIUS: f32 = 0.82;
 /// Radius of the soft dark spot that ties the feet to the floor.
 const SPOT: f32 = 0.92;
 
-/// Characters and clips on disk.
+/// Characters and clips on disk. Copies share the data.
+#[derive(Clone)]
 pub struct Library {
-    pub clips: ClipSet,
+    pub clips: Arc<ClipSet>,
     models: HashMap<String, Arc<Model>>,
 }
 impl Library {
@@ -38,7 +39,10 @@ impl Library {
         let read = |name: &str| {
             std::fs::read(folder.join(name)).with_context(|| format!("cannot read {name}"))
         };
-        let clips = ClipSet::from_glb(&read("clips.glb")?, &read("clips.json")?)?;
+        let clips = Arc::new(ClipSet::from_glb(
+            &read("clips.glb")?,
+            &read("clips.json")?,
+        )?);
         let (mut models, mut problems) = (HashMap::new(), vec![]);
         for entry in std::fs::read_dir(folder)?.flatten() {
             let path = entry.path();
@@ -61,6 +65,10 @@ impl Library {
             }
         }
         Ok((Self { clips, models }, problems))
+    }
+    /// Metres from the floor to the top of a character, before the stage scale.
+    pub fn height(&self, character: &str) -> Option<f32> {
+        self.models.get(character).map(|m| m.height)
     }
     /// Characters that have a 3D model.
     pub fn characters(&self) -> impl Iterator<Item = &str> {
@@ -114,8 +122,10 @@ struct Body {
     face: Face,
     gaze: Gaze,
     springs: Springs,
+    /// Radians that the figure leans back, for pictures from the front.
+    lean: f32,
 }
-struct Actor {
+pub(crate) struct Actor {
     character: String,
     random: Seeded,
     body: Option<Body>,
@@ -188,7 +198,7 @@ impl Stage {
         let threads = std::thread::available_parallelism()
             .map_or(1, |n| n.get())
             .clamp(1, 8);
-        let clips = &self.library.clips;
+        let clips: &ClipSet = &self.library.clips;
         // Everyone takes the next worker when done, because 3D ones cost more than pictures.
         let queue = Mutex::new(jobs.iter_mut());
         let next = || queue.lock().unwrap_or_else(|e| e.into_inner()).next();
@@ -207,6 +217,23 @@ impl Stage {
     }
 }
 
+pub(crate) fn in_view<'a>(
+    world: &World,
+    surfaces: Vec<(Surface<'a>, Vec<Vec3>)>,
+) -> Vec<Surface<'a>> {
+    surfaces
+        .into_iter()
+        .map(|(s, points)| Surface {
+            points: to_view(world, &points),
+            floor: match s.paint {
+                Paint::Ink => vec![],
+                _ => cast(world, &points),
+            },
+            ..s
+        })
+        .collect()
+}
+
 fn ring_paint(ring: Ring, distance: f32) -> [f32; 4] {
     let ([r, g, b], strength) = match ring {
         Ring::Selected => ([124., 240., 208.], 0.95),
@@ -219,7 +246,7 @@ fn ring_paint(ring: Ring, distance: f32) -> [f32; 4] {
 }
 
 impl Actor {
-    fn new(id: &str, character: &str, library: &Library) -> Self {
+    pub(crate) fn new(id: &str, character: &str, library: &Library) -> Self {
         let mut random = Seeded::new(id);
         let body = library.models.get(character).map(|model| Body {
             model: model.clone(),
@@ -227,6 +254,7 @@ impl Actor {
             face: Face::new(&mut random),
             gaze: Gaze::default(),
             springs: Springs::new(model),
+            lean: 0.,
         });
         Self {
             character: character.to_owned(),
@@ -236,6 +264,34 @@ impl Actor {
             heading: 0.,
             placed: false,
         }
+    }
+
+    pub(crate) fn lean(&mut self, angle: f32) {
+        if let Some(body) = &mut self.body {
+            body.lean = angle;
+        }
+    }
+    /// Moves the body on and returns its surfaces. Empty without a 3D model.
+    pub(crate) fn pose(
+        &mut self,
+        clips: &ClipSet,
+        to: &Placement,
+        seconds: f32,
+        pixels_per_metre: f32,
+    ) -> Vec<(Surface<'_>, Vec<Vec3>)> {
+        let Some(body) = &mut self.body else {
+            return vec![];
+        };
+        let random = &mut self.random;
+        body.pose(
+            clips,
+            to,
+            to.heading,
+            seconds,
+            pixels_per_metre,
+            false,
+            random,
+        )
     }
 
     fn draw(
@@ -281,17 +337,7 @@ impl Actor {
                     still,
                     &mut self.random,
                 );
-                let surfaces: Vec<Surface> = surfaces
-                    .into_iter()
-                    .map(|(s, points)| Surface {
-                        points: to_view(world, &points),
-                        floor: match s.paint {
-                            Paint::Ink => vec![],
-                            _ => cast(world, &points),
-                        },
-                        ..s
-                    })
-                    .collect();
+                let surfaces = in_view(world, surfaces);
                 for p in surfaces
                     .iter()
                     .flat_map(|s| s.floor.iter().chain(&s.points))
@@ -384,6 +430,15 @@ impl Body {
         }
         let (sin, cos) = (heading / 2.).sin_cos();
         let actor = Mat4::from_trs([to.x, 0., to.z], [0., sin, 0., cos], [ACTOR_SCALE; 3]);
+        // About the line across the screen, so that the face rises toward the viewer.
+        let (sin, cos) = (self.lean / 2.).sin_cos();
+        let across = sin * std::f32::consts::FRAC_1_SQRT_2;
+        let lean = Mat4::from_trs([0.; 3], [-across, 0., across, cos], [1.; 3]);
+        let actor = if self.lean == 0. {
+            actor
+        } else {
+            lean.mul(&actor)
+        };
         let mut world = globals(&model.nodes, &model.order, &pose, &actor);
         if !still {
             self.springs.update(model, &mut pose, &mut world, seconds);
