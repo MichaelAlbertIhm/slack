@@ -6,7 +6,7 @@ from forms import ball, grid, join, loop, rotation, strand, tube, wrap
 from model import CLOTH
 
 
-def hood(c, paint, lining, center=(0, .790, -.014), radii=(.272, .276, .290), opening=47):
+def hood(c, paint, lining, inside=None, center=(0, .790, -.014), radii=(.272, .276, .290), opening=47):
     """A cloth hood around the head with a rolled edge. opening is in degrees from the front."""
     center = np.asarray(center, float)
     lump = ball(center, radii, 2.1)
@@ -24,7 +24,7 @@ def hood(c, paint, lining, center=(0, .790, -.014), radii=(.272, .276, .290), op
     c.add(join(*seams), lining, 'head', CLOTH)
     # The lining runs straight back from the edge until it meets the face.
     inner = edge * [1, 1, 1] - [0, 0, .11]
-    c.add(grid(np.stack([edge, (edge + inner) / 2, inner])), lining, 'head', CLOTH)
+    c.add(grid(np.stack([edge, (edge + inner) / 2, inner])), inside or lining, 'head', CLOTH)
     return edge
 
 
