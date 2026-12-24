@@ -110,7 +110,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   controls(canvas,rig,input.signal);
   return {
     sync(roomId:string,members:readonly CastMember[]){
-      if(roomId!==room){sent.clear();room=roomId;}
+      const opening=roomId!==room;
+      if(opening){sent.clear();room=roomId;}
       for(const {id,clip} of members){
         const before=cast.get(id);
         if(before&&before.clip!=='success'&&clip==='success')effects.success(place(actor(id)!));
@@ -121,7 +122,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       // Clips first: whoever has to stand up does so before the walk.
       stage.sync(members.filter(member=>actor(member.id)));
       route();
-      if(still)settle();
+      // The view opens on people at work. They walk only when something changes.
+      if(still||opening)settle();
       // More workers than walkable starting cells cannot be placed; the list still names them.
       stage.sync(members.filter(member=>actor(member.id)));
     },
