@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {gridToWorld,officeMap,roomIndex,roomRects,seats,cellToWorld,type RoomId} from './map.ts';
 import {Kit,type Materials} from './kit.ts';
-import {backdropMaterial,glowMaterial,poolMaterial,roomUniforms,screenMaterial,solidMaterials} from './materials.ts';
+import {backdropMaterial,glowMaterial,noiseTexture,poolMaterial,roomUniforms,screenMaterial,solidMaterials} from './materials.ts';
 import {furniture,workplace,type Moving} from './furniture.ts';
 import {details} from './details.ts';
 import {deck,roomShell} from './shell.ts';
@@ -35,7 +35,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour}:Workroo
   const group=new THREE.Group();
   group.name='workroom';
 
-  const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(2,2),backdropMaterial(uniforms));
+  const noise=noiseTexture(),backdrop=new THREE.Mesh(new THREE.PlaneGeometry(2,2),backdropMaterial(uniforms,noise));
   backdrop.name='backdrop';backdrop.frustumCulled=false;backdrop.renderOrder=-10;
   group.add(backdrop);
   const plate=deck();
@@ -106,7 +106,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour}:Workroo
   const wanted=new Array<number>(rooms).fill(0),level=uniforms.uActivity.value,calmLevel=new Array<number>(rooms).fill(0),cheer=new Array<number>(rooms).fill(0);
   const alarm=uniforms.uAlarm.value,stuck=new Array<number>(rooms).fill(0);
   let calm=reducedMotion,steam=0;
-  const galley=gridToWorld(15.5,15.5);
+  const galley=gridToWorld(15.5,13.5);
   const clock=()=>{
     const now=new Date(),h=hour??now.getHours()+now.getMinutes()/60,{smoothstep}=THREE.MathUtils;
     uniforms.uNight.value=1-smoothstep(h,5.5,7.5)*(1-smoothstep(h,17,19.5));
@@ -148,7 +148,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour}:Workroo
       effects.dispose();life.dispose();
       group.traverse(node=>{if(node instanceof THREE.Mesh)node.geometry.dispose();});
       for(const material of [...Object.values(materials),backdrop.material])material.dispose();
-      key.shadow.dispose();
+      noise.dispose();key.shadow.dispose();
       group.removeFromParent();
     }
   };

@@ -132,5 +132,5 @@ function floorPattern(k:Kit,id:RoomId,a:{x:number;z:number},b:{x:number;z:number
   if(id==='research'){k.disc(0,2.9,x+.8,z+1.1,0x3c3a6b,1).disc(2.5,2.62,x+.8,z+1.1,0x9d8cf0,2).disc(1.75,1.82,x+.8,z+1.1,0x9d8cf0,2);for(let i=0;i<12;i++){const t=i*Math.PI/6;k.disc(0,.09,x+.8+Math.cos(t)*2.2,z+1.1+Math.sin(t)*2.2,0xcabfff,3);}}
   if(id==='review')rug(k,6.4,4.6,x,z+.2,[0x7a4a2c,0xf0cf8e,0x9c5b3a,0xb56a42]);
   if(id==='meeting')k.disc(0,3.6,x+.8,z+.6,0x5a3750,1).disc(3.15,3.3,x+.8,z+.6,0xffa9cb,2).disc(0,2.7,x+.8,z+.6,0x7f4f6b,2);
-  if(id==='operations'){hazard(3.4,4,gridToWorld(24,19.5).x,gridToWorld(24,19.5).z);hazard(6.9,3.7,gridToWorld(25.5,16.5).x,gridToWorld(25.5,16.5).z);}
+  if(id==='operations'){hazard(3.4,4,gridToWorld(24,17.5).x,gridToWorld(24,17.5).z);hazard(6.9,3.7,gridToWorld(25.5,14.5).x,gridToWorld(25.5,14.5).z);}
 }

@@ -17,7 +17,7 @@ export const CELL=officeMap.cell_world_size;
 // Wall rectangles [left, top, right, bottom], from scripts/build_office_world.py.
 export const roomRects:{id:RoomId;rect:[number,number,number,number]}[]=[
   {id:'development',rect:[2,2,9,8]},{id:'research',rect:[12,2,19,8]},{id:'review',rect:[22,2,29,8]},
-  {id:'meeting',rect:[2,14,9,21]},{id:'lounge',rect:[12,14,19,21]},{id:'operations',rect:[22,14,29,21]}
+  {id:'meeting',rect:[2,12,9,19]},{id:'lounge',rect:[12,12,19,19]},{id:'operations',rect:[22,12,29,19]}
 ];
 export const roomIndex=(id:string)=>roomRects.findIndex(r=>r.id===id);
 
@@ -30,6 +30,8 @@ export function worldToCell({x,z}:Ground):number|null{
   const column=Math.round(x/CELL+(officeMap.columns-1)/2),row=Math.round(z/CELL+(officeMap.rows-1)/2);
   return column<0||row<0||column>=officeMap.columns||row>=officeMap.rows?null:row*officeMap.columns+column;
 }
+/** Outer edge of the ship's deck in cells, close around the walkable ones, and the height of its hull. */
+export const deckEdge={left:.4,top:.4,right:31.15,bottom:21.15,hull:4.1};
 /** `front` is the only cell a sofa seat can be entered from or left to. Chairs, with the heading (radians about Y, 0 is +Z) of whoever sits there. Lounge seats are the sofa; every other seat faces a desk.
  *  `use` marks a place to do something else, standing: 'play' is in front of the arcade machine. */
 export const seats=officeMap.seats.map(({room,cell,facing,front,use})=>({room,cell,front,use,heading:{S:0,E:Math.PI/2,N:Math.PI}[facing]??0}));
