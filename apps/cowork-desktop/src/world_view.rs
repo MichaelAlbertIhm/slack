@@ -2,7 +2,7 @@ use super::*;
 use worker_status::{chip, status};
 
 /// Zoom that fills the window with one room, and with one worker.
-const ROOM_ZOOM: f32 = 2.1;
+pub(super) const ROOM_ZOOM: f32 = 2.1;
 pub(super) const WORKER_ZOOM: f32 = 3.2;
 
 impl Desktop {
@@ -187,6 +187,71 @@ impl Desktop {
         list.flex_1().min_h_0().overflow_y_scroll()
     }
 
+    /// The way to each room, with how many are busy there and who waits for the person.
+    fn room_bar(&self, cx: &mut Context<Self>) -> Div {
+        let tasks = self.tasks();
+        let room = self.room.as_ref();
+        let members = room.map(|r| array(r, "members")).unwrap_or_default();
+        let agents = members.iter().filter(|m| m["kind"] == "agent");
+        let states: Vec<_> = agents
+            .map(|m| {
+                let a = &m["profile"];
+                status(&tasks, &text(a, "id"), &text(a, "role"), self.online)
+            })
+            .collect();
+        let rooms = self.navigation.map["rooms"].as_array().unwrap();
+        let mut views = vec![(String::new(), "전체".to_owned())];
+        views.extend(rooms.iter().map(|r| (text(r, "id"), text(r, "name"))));
+        let mut bar = div()
+            .absolute()
+            .top(px(16.))
+            .left(px(20.))
+            .right(px(190.))
+            .flex()
+            .flex_wrap()
+            .gap_1()
+            .occlude();
+        for (id, name) in views {
+            let here = states.iter().filter(|s| s.zone == id);
+            let urgent = here.clone().any(|s| s.clip == "blocked");
+            let count = here.count();
+            let on = self.looks_at(&id);
+            bar = bar.child(
+                div()
+                    .id(SharedString::from(format!("view-{id}")))
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .px_3()
+                    .py(px(5.))
+                    .rounded_full()
+                    .cursor_pointer()
+                    .text_size(px(12.))
+                    .bg(rgba(if on { 0x73dec7ff } else { 0x142334e6 }))
+                    .text_color(rgb(if on { 0x072b29 } else { 0xc7d4df }))
+                    .child(name)
+                    .when(count > 0, |d| {
+                        d.child(
+                            div()
+                                .text_size(px(11.))
+                                .when(urgent, |d| {
+                                    d.px(px(5.))
+                                        .rounded_full()
+                                        .bg(rgb(0xc5303b))
+                                        .text_color(rgb(0xffffff))
+                                })
+                                .child(count.to_string()),
+                        )
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.look_at_room(&id);
+                        cx.notify();
+                    })),
+            );
+        }
+        bar
+    }
+
     pub(super) fn scene(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let camera = self.camera(window);
         let mut stage = self.world_stage(camera, window, cx);
@@ -224,8 +289,7 @@ impl Desktop {
                         .on_click(cx.listener(move |this, _, _, cx| {
                             // The same label also leads back to the whole deck.
                             let close = this.world_zoom > ROOM_ZOOM * 0.9;
-                            let room = this.navigation.room_centre(&id).filter(|_| !close);
-                            this.focus_world(room.map(|at| (at, ROOM_ZOOM)));
+                            this.look_at_room(if close { "" } else { &id });
                             cx.notify();
                         }))
                         .px_2()
@@ -495,6 +559,7 @@ impl Desktop {
             );
         }
         stage = stage
+            .child(self.room_bar(cx))
             .child(self.mission_hud(cx).occlude())
             .child(tools.occlude());
         if !members.iter().any(|m| m["kind"] == "agent")

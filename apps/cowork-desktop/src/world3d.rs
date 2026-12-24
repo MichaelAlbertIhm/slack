@@ -268,6 +268,8 @@ pub struct Workroom3d {
     glide: Option<((f32, f32), f32, Instant)>,
     /// The view stays with the selected worker, at this zoom.
     follow: Option<f32>,
+    /// The room that the view was last sent to. Empty for all of them.
+    room: Option<String>,
     /// Images already replaced. They must be freed from the GPU by the window.
     stale: Vec<Arc<RenderImage>>,
     sprites: HashMap<String, Sprite>,
@@ -337,7 +339,10 @@ impl Desktop {
             let ready = loaded.is_ok();
             let shown = this.update(cx, |this, cx| {
                 match loaded {
-                    Ok(loaded) => this.world3d.loaded = Some(loaded),
+                    Ok(loaded) => {
+                        this.world3d.loaded = Some(loaded);
+                        this.world3d.room = Some(String::new());
+                    }
                     Err(error) => this.world3d.error = Some(format!("{error:#}")),
                 }
                 cx.notify();
@@ -800,6 +805,7 @@ impl Desktop {
     /// Moves the view to a point on the floor. `None` shows all rooms.
     pub(super) fn focus_world(&mut self, target: Option<((f32, f32), f32)>) {
         self.world3d.follow = None;
+        self.world3d.room = target.is_none().then(String::new);
         let (pan, zoom) = match target {
             None => ((0., 0.), 1.),
             Some((at, zoom)) => match self.world3d.aim(at) {
@@ -814,6 +820,16 @@ impl Desktop {
     pub(super) fn follow_worker(&mut self, zoom: Option<f32>) {
         self.world3d.follow = zoom;
         self.world3d.glide = None;
+        self.world3d.room = None;
+    }
+    /// Shows one room, or all of them without an id.
+    pub(super) fn look_at_room(&mut self, id: &str) {
+        let at = self.navigation.room_centre(id);
+        self.focus_world(at.map(|at| (at, world_view::ROOM_ZOOM)));
+        self.world3d.room = Some(id.to_owned());
+    }
+    pub(super) fn looks_at(&self, id: &str) -> bool {
+        self.world3d.room.as_deref() == Some(id)
     }
     pub(super) fn follows(&self) -> bool {
         self.world3d.follow.is_some()
@@ -855,6 +871,7 @@ impl Desktop {
             return;
         }
         self.world3d.glide = None;
+        self.world3d.room = None;
         let old = self.world_zoom;
         self.world_zoom = (old * factor).clamp(ZOOM.0, ZOOM.1);
         let world = &mut self.world3d;
@@ -1087,6 +1104,7 @@ impl Desktop {
                 this.world3d.drag = Some(event.position);
                 this.world3d.glide = None;
                 this.world3d.follow = None;
+                this.world3d.room = None;
                 this.world3d.pan.0 -= f32::from(moved.x) / scale;
                 this.world3d.pan.1 -= f32::from(moved.y) / scale;
                 cx.notify();
