@@ -14,7 +14,7 @@ scene.add(room.group);
 
 const zones=officeMap.rooms.map(r=>r.id),navigation=new Navigation();
 const count=Number(query.get('actors')??12);
-navigation.sync('preview',Array.from({length:count},(_,i)=>({id:'worker-'+i,zone:zones[i%zones.length]})));
+navigation.sync('preview',Array.from({length:count},(_,i)=>({id:'worker-'+i,zone:zones[i%zones.length],seat:i%3<2})));
 const bodies=navigation.actors.map((_,i)=>{
   const tint=new THREE.Color().setHSL(i*.13%1,.6,.6),body=new THREE.Group();
   const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,6,16),new THREE.MeshStandardMaterial({color:tint}));
@@ -42,7 +42,7 @@ function step(dt:number){
   const busy=new Map<string,number>();
   navigation.actors.forEach((actor,i)=>{
     const pose=navigation.pose(actor);
-    bodies[i].position.set(pose.x,0,pose.z);bodies[i].rotation.y=pose.heading;
+    bodies[i].position.set(pose.x,actor.seated?-.35:0,pose.z);bodies[i].rotation.y=pose.heading;
     if(pose.state==='walking'){if(stride)room.effects.footstep(pose);room.effects.clearRing(actor.id);}
     else if(i%5===4)room.effects.ring(actor.id,'alert',pose);
     else if(pose.state==='arrived'){busy.set(actor.zone,1);room.effects.ring(actor.id,i?'work':'select',pose);if(spark)room.effects.work(pose);}

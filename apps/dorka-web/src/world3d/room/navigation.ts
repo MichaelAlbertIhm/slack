@@ -1,12 +1,13 @@
 // TypeScript port of apps/cowork-desktop/src/navigation.rs. Keep the two in step:
 // one shared movement clock, exclusive destinations and whole-cell reservations.
 // This is presentation state only: movement never submits or completes an LLM task.
-import {cellToWorld,officeMap,type OfficeMap} from './map.ts';
+import {cellToWorld,officeMap,seats,type OfficeMap} from './map.ts';
 
 export const STEP_SECONDS=.48;
 const ROOM_CAPACITY=6;
-export type NavActor={id:string;cell:number;next:number;goal:number;zone:string;waiting:boolean;heading:number};
-export type NavRequest={id:string;zone:string};
+export type NavActor={id:string;cell:number;next:number;goal:number;zone:string;waiting:boolean;heading:number;seated:boolean};
+/** `seat` asks for a chair in the zone. Without a free one the worker gets a standing place. */
+export type NavRequest={id:string;zone:string;seat?:boolean};
 export type NavPose={x:number;z:number;heading:number;state:'walking'|'waiting'|'arrived'};
 
 export class Navigation{
@@ -14,21 +15,32 @@ export class Navigation{
   actors:NavActor[]=[];
   phase=0;rounds=0;moves=0;waits=0;
   private readonly walkable:Set<number>;
+  private readonly chairs=new Map(seats.map(s=>[s.cell,s]));
+  /** Every cell to stand on: no chairs, and nothing that can only be reached across a chair. */
+  private readonly open:number[];
+  private readonly standing=new Map<string,number[]>();
+  private sitters=new Set<string>();
   private room='';
   private desired=new Map<string,string>();
   private overrides=new Map<string,string>();
+  /** Workers who stepped aside for someone, and the zone they still want. */
+  private aside=new Map<string,string>();
 
-  constructor(map:OfficeMap=officeMap){this.map=map;this.walkable=new Set(map.walkable);}
+  constructor(map:OfficeMap=officeMap){this.map=map;this.walkable=new Set(map.walkable);
+    this.open=map.walkable.filter(c=>!this.chairs.has(c)&&this.path(map.spawn[0],c,new Set()));
+    for(const {id,cells} of map.rooms)this.standing.set(id,cells.filter(c=>this.open.includes(c)));
+  }
 
   sync(room:string,requests:NavRequest[]){
     if(this.room!==room){
-      this.actors=[];this.desired.clear();this.overrides.clear();this.phase=0;this.room=room;
+      this.actors=[];this.desired.clear();this.overrides.clear();this.sitters.clear();this.aside.clear();this.phase=0;this.room=room;
     }
     const ids=new Set(requests.map(r=>r.id));
     this.actors=this.actors.filter(a=>ids.has(a.id));
-    for(const saved of [this.desired,this.overrides])for(const id of [...saved.keys()])if(!ids.has(id))saved.delete(id);
+    for(const saved of [this.desired,this.overrides,this.aside])for(const id of [...saved.keys()])if(!ids.has(id))saved.delete(id);
+    for(const id of this.sitters)if(!ids.has(id))this.sitters.delete(id);
     const {spawn}=this.map;
-    for(const {id,zone:wanted} of requests){
+    for(const {id,zone:wanted,seat=false} of requests){
       const previous=this.desired.get(id);
       if(previous!==undefined&&previous!==wanted)this.overrides.delete(id);
       this.desired.set(id,wanted);
@@ -36,10 +48,12 @@ export class Navigation{
         const occupied=new Set(this.actors.flatMap(a=>[a.cell,a.next]));
         const offset=this.actors.length*17%spawn.length;
         const cell=[...spawn.slice(offset),...spawn.slice(0,offset)].find(c=>!occupied.has(c));
-        if(cell!==undefined)this.actors.push({id,cell,next:cell,goal:cell,zone:'',waiting:false,heading:0});
+        if(cell!==undefined)this.actors.push({id,cell,next:cell,goal:cell,zone:'',waiting:false,heading:0,seated:false});
       }
       const zone=this.overrides.get(id)??wanted;
-      if(this.actors.some(a=>a.id===id&&a.zone!==zone))this.setGoal(id,zone);
+      const changed=this.sitters.has(id)!==seat;
+      if(seat)this.sitters.add(id);else this.sitters.delete(id);
+      if(this.actors.some(a=>a.id===id&&(a.zone!==zone||changed)))this.setGoal(id,zone);
     }
   }
 
@@ -53,17 +67,27 @@ export class Navigation{
   private setGoal(id:string,zone:string){
     const actor=this.actors.find(a=>a.id===id);
     if(!actor||!this.map.rooms.some(r=>r.id===zone))return;
+    this.aside.delete(id);
     const used=new Set(this.actors.filter(a=>a.id!==id).map(a=>a.goal));
+    if(this.sitters.has(id)){
+      const chair=seats.find(s=>s.room===zone&&!used.has(s.cell));
+      if(chair){this.send(actor,chair.cell);actor.zone=zone;return;}
+    }
     // Extra workers use the least occupied office instead of filling doorways or trapping peers.
-    const rooms=this.map.rooms.map(room=>({room,count:room.cells.filter(c=>used.has(c)).length}))
+    const rooms=this.map.rooms.map(room=>({cells:this.standing.get(room.id)!,id:room.id,count:room.cells.filter(c=>used.has(c)).length}))
       .filter(r=>r.count<ROOM_CAPACITY)
-      .sort((a,b)=>Number(a.room.id!==zone)-Number(b.room.id!==zone)||a.count-b.count);
+      .sort((a,b)=>Number(a.id!==zone)-Number(b.id!==zone)||a.count-b.count);
     const hash=new TextEncoder().encode(id).reduce((h,b)=>BigInt.asUintN(64,h*31n+BigInt(b)),0n);
-    for(const {room:{cells}} of rooms){
+    for(const {cells} of rooms){
       const offset=Number(hash%BigInt(cells.length));
       const goal=[...cells.slice(offset),...cells.slice(0,offset)].find(c=>[...used].every(g=>this.distance(c,g)>=2));
-      if(goal!==undefined){actor.goal=goal;actor.zone=zone;return;}
+      if(goal!==undefined){this.send(actor,goal);actor.zone=zone;return;}
     }
+  }
+
+  private send(actor:NavActor,goal:number){
+    actor.goal=goal;
+    actor.seated=this.chairs.has(goal)&&actor.cell===goal&&actor.next===goal;
   }
 
   neighbors(cell:number){
@@ -76,13 +100,14 @@ export class Navigation{
   }
 
   // Unit-weight grid BFS is a shortest-path search; neighbors never cut corners.
+  // A chair is entered only to sit on it, never crossed.
   path(start:number,goal:number,blocked:ReadonlySet<number>):number[]|null{
     if(start===goal)return [];
     const queue=[start],parent=new Map([[start,start]]);
     for(let head=0;head<queue.length;head++){
       const cell=queue[head];
       for(const next of this.neighbors(cell)){
-        if(blocked.has(next)||parent.has(next))continue;
+        if(blocked.has(next)||parent.has(next)||next!==goal&&this.chairs.has(next))continue;
         parent.set(next,cell);
         if(next===goal){
           const path=[next];
@@ -117,8 +142,14 @@ export class Navigation{
         a.heading=Math.atan2(to.x-from.x,to.z-from.z);
       }
       a.next=next;
+      const chair=next===a.cell&&a.cell===a.goal?this.chairs.get(a.cell):undefined;
+      a.seated=!!chair;
+      if(chair)a.heading=chair.heading;
     }
-    if(this.rounds%8===0)this.clearParkedBlocker();
+    if(this.rounds%8===0){
+      for(const [id,zone] of [...this.aside])if(this.actors.some(a=>a.id===id&&a.cell===a.goal&&a.next===a.goal))this.setGoal(id,zone);
+      this.clearParkedBlocker();
+    }
   }
 
   private roomOf(cell:number){return this.map.rooms.find(r=>r.cells.includes(cell));}
@@ -127,27 +158,44 @@ export class Navigation{
     // Arrival means reaching a free spot in the requested office, not a fixed chair.
     // Prefer a reachable nearby spot when other workers occupy its aisle.
     for(const waiter of this.actors){
-      if(!waiter.waiting)continue;
+      // Nobody gives up a chair: whoever stands in front of it moves instead.
+      if(!waiter.waiting||this.chairs.has(waiter.goal))continue;
       const room=this.roomOf(waiter.goal);
       if(!room)continue;
       const others=this.actors.filter(a=>a.id!==waiter.id);
       const used=new Set(others.map(a=>a.goal)),occupied=new Set(others.flatMap(a=>[a.cell,a.next]));
-      const choice=room.cells.filter(c=>!used.has(c))
+      const choice=this.standing.get(room.id)!.filter(c=>!used.has(c))
         .flatMap(c=>{const p=this.path(waiter.cell,c,occupied);return p?[{length:p.length,cell:c}]:[];})
         .sort((a,b)=>a.length-b.length||a.cell-b.cell)[0];
-      if(choice){waiter.goal=choice.cell;return;}
+      if(choice){this.send(waiter,choice.cell);return;}
     }
     for(const waiter of this.actors){
       if(!waiter.waiting)continue;
       const path=this.path(waiter.cell,waiter.goal,new Set());
-      const blocker=path&&this.actors.find(a=>a.cell===a.goal&&path.includes(a.cell));
-      const room=blocker&&this.roomOf(blocker.cell);
-      if(!path||!blocker||!room)continue;
-      const used=new Set(this.actors.filter(a=>a.id!==blocker.id).flatMap(a=>[a.cell,a.next,a.goal]));
-      const goal=room.cells.filter(c=>!used.has(c)&&!path.includes(c))
+      // Nearest first: a parked worker further along may have nowhere to go.
+      for(const cell of path??[]){
+        const blocker=this.actors.find(a=>a.cell===cell&&a.cell===a.goal),room=blocker&&this.roomOf(cell);
+        if(!blocker||!room)continue;
+        const used=new Set(this.actors.filter(a=>a.id!==blocker.id).flatMap(a=>[a.cell,a.next,a.goal]));
+        // A packed room can seal itself off, so other rooms are the last resort.
+        const nearest=(cells:number[])=>cells.filter(c=>!used.has(c)&&!path!.includes(c))
+          .sort((a,b)=>this.distance(a,cell)-this.distance(b,cell))
+          .find(c=>this.path(cell,c,used));
+        const goal=nearest(this.standing.get(room.id)!)??nearest([...this.standing.values()].flat());
+        if(goal!==undefined){this.send(blocker,goal);return;}
+      }
+    }
+    // Two waiting workers can stand in each other's way. One steps aside and sets out again afterwards.
+    for(const waiter of this.actors){
+      if(!waiter.waiting)continue;
+      const path=this.path(waiter.cell,waiter.goal,new Set());
+      const blocker=path&&this.actors.find(a=>a.waiting&&a!==waiter&&path.includes(a.cell));
+      if(!path||!blocker)continue;
+      const used=new Set(this.actors.filter(a=>a!==blocker).flatMap(a=>[a.cell,a.next,a.goal]));
+      const goal=this.open.filter(c=>!used.has(c)&&!path.includes(c))
         .sort((a,b)=>this.distance(a,blocker.cell)-this.distance(b,blocker.cell))
         .find(c=>this.path(blocker.cell,c,used));
-      if(goal!==undefined){blocker.goal=goal;return;}
+      if(goal!==undefined){this.aside.set(blocker.id,blocker.zone);this.send(blocker,goal);return;}
     }
   }
 
