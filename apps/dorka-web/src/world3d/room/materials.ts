@@ -72,7 +72,7 @@ attribute vec3 color;varying vec3 vColor;uniform float uTime;
 void main(){
   // Pulses run along the guide lights in the deck, one way on each side of the corridor.
   float guide=step(room,-.5)*step(0.,position.y)*step(position.y,.05)*step(abs(modelMatrix[3].x),.001);
-  float run=pow(.5+.5*cos(position.x*.45+(position.z>-1.6?-1.:1.)*uTime*1.6),6.);
+  float run=pow(.5+.5*cos(position.x*.45+(position.z>-.8?-1.:1.)*uTime*1.6),6.);
   vColor=mix(color*(.72+.75*roomActivity())*mix(1.,.62+1.1*run,guide),${RED}*vec3(1.4,.8,.8),roomAlarm()*.95);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 vColor;void main(){gl_FragColor=vec4(vColor,1.);${output}}`
