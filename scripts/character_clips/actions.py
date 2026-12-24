@@ -108,6 +108,25 @@ def walk(t):
     return trot(t)
 
 
+def loaded(t, counter=20.0, hunch=4.0, head=-11.0, yaw=13.0, **manner):
+    """The same gait around a parcel: the arms are busy, the chest leans back a little."""
+    kept = {key: value for key, value in manner.items() if key not in ("front", "back", "elbow", "palm")}
+    p = trot(t, counter=min(counter, 6.0), hunch=hunch - 5, head=head, yaw=min(yaw, 9.0), **kept)
+    p["grip"] = 1.0
+    bob = wave(t, WALK / 2, 0.1)
+    for side, _ in SIDES:
+        p[f"hand.{side}"] = (-0.02, -0.44 + 0.025 * bob, 0.62)
+        p[f"elbow.{side}"] = (1, -0.7, -0.5)
+        p[f"shoulder.{side}"] = (0, 0, -2 * bob)
+    return p
+
+
+@clip("carry", WALK, loose=0.35, speed=True, props=["parcel"])
+def carry(t):
+    """The walk with a parcel in both arms."""
+    return loaded(t)
+
+
 @clip("work", 12.0, loose=0.0, props=["laptop"], enter="work_in", exit="work_out")
 def work(t, own=False):
     """Types in bursts, reads, thinks with a hand at the chin, gets it, types on.

@@ -7,13 +7,14 @@ from __future__ import annotations
 
 from .actions import (
     CLIPS, IDLE, WALK, at_desk, clip, gesture, get_up, laptop_in_hand, linger, on_sofa, seated, sit_down, stretch_up,
-    trot, ways_in_and_out, work,
+    loaded, trot, ways_in_and_out, work,
 )
 from .motion import SIDES, blend, breathe, curve, drift, hop, layer, lean, nudge, rotate, stand, turn, wave
 
 
 def walks(character, **manner):
     clip(f"walk_{character}", WALK, loose=0.35, speed=True)(lambda t: trot(t, **manner))
+    clip(f"carry_{character}", WALK, loose=0.35, speed=True, props=["parcel"])(lambda t: loaded(t, **manner))
 
 
 def idles(character, **notes):

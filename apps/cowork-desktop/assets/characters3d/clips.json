@@ -8,6 +8,13 @@
    "loop": true,
    "speed": 1.899
   },
+  "carry": {
+   "loop": true,
+   "speed": 1.899,
+   "props": [
+    "parcel"
+   ]
+  },
   "work": {
    "loop": true,
    "props": [

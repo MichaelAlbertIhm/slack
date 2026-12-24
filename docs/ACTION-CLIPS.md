@@ -39,5 +39,6 @@ Edit the clip functions rather than the GLB, rebuild, then run `python scripts/t
 - `greet` is a one-shot wave of 2 seconds for someone standing, for example when a colleague walks past.
 - `clap` is applause for a colleague, 2.6 seconds, standing.
 - `high_five` is for two people. `palm` in the JSON is where the right palm is at `contact` seconds, in model metres from the feet. Let both face opposite ways, start together, and stand so that the palms are at the same place: with A at the origin facing +Z, B is at x = A.palm.x + B.palm.x and z = A.palm.z + B.palm.z, facing -Z.
+- `carry` is the walk of someone who delivers: the same gait and `speed`, with the parcel in both arms. Cross-fade between it and `deliver`; without it, fall back to `walk`.
 - `play` loops at the arcade machine. The character faces it, with the feet 0.42 from the middle of the controls; the controls are 0.68 high. From 6.0 to 8.5 s of the 9 s the winner hops round to the viewer, who is behind and 45° to the left, takes a step of 0.3 away from the machine, celebrates and hops back.
 - `drink` is a coffee break, 12 seconds, looping and standing. The mug is the prop `mug` in the right hand and stays upright except while sipping.

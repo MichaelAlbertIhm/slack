@@ -5,6 +5,13 @@
    "loop": true,
    "speed": 1.253
   },
+  "carry": {
+   "loop": true,
+   "speed": 1.253,
+   "props": [
+    "parcel"
+   ]
+  },
   "idle": {
    "loop": true
   },
