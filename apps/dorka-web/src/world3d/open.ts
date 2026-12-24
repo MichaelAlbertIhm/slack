@@ -9,7 +9,7 @@ import type {Zone} from './engine/status.ts';
 
 export type CastMember=ActorSpec&{zone:Zone};
 /** Seconds one person speaks at a table, and how near and how often a wave is given. */
-const TURN=[11,14],WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4},COFFEE={every:47,seconds:12};
+const TURN=[11,14],WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4},GOSSIP={seconds:12,turns:3,pause:30},COFFEE={every:47,seconds:12};
 /** Metres from the middle of a sofa seat to the feet of who is about to sit down. */
 const SOFA_STEP=0.75;
 /** How far a room lights up for what goes on in it. */
@@ -68,7 +68,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   /** Where each worker was last sent, and those who must stand up first. */
   const sent=new Map<string,NavRequest>(),held=new Set<string>();
   const cheered=new Set<string>(),speakers=new Map<string,{id:string;until:number}>(),waves=new Map<string,{to:string;at:number;act:'greet'|'clap'}>();
-  let clock=0;
+  /** Who tells a story on the sofa. Quiet breaks have no `id`. */
+  let gossip={id:'',until:20,turns:0},clock=0;
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   /** At the goal, with the last step done. */
   const rests=(a:NavActor)=>a.cell===a.goal&&navigation.pose(a).state!=='walking';
@@ -87,7 +88,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     // The arcade machine is played standing.
     if(a.seated&&a.use==='play')return {x,z,heading,speed:0,aside:['idle','wait'].includes(cast.get(a.id)?.clip??'')?'play':undefined};
     if(a.seated)return {x,z,heading,speed:0,at:'seated',seat,
-      aside:!still&&cast.get(a.id)?.clip==='talk'&&(speakers.get(a.zone)?.id??a.id)!==a.id?'listen':undefined};
+      aside:!still&&cast.get(a.id)?.clip==='talk'&&(speakers.get(a.zone)?.id??a.id)!==a.id?'listen':!still&&gossip.id===a.id?'gossip':undefined};
     return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?Math.max(0.2,speed):0,at:rests(a)?undefined:'waiting',
       aside:!still&&rests(a)?waving(a.id)?.act??(thirsty(a.id)?'drink':undefined):undefined};
   };
@@ -97,6 +98,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     const phase=[...id].reduce((sum,c)=>sum*31+c.charCodeAt(0),7)%COFFEE.every;
     return ['idle','wait'].includes(cast.get(id)?.clip??'')&&(clock+phase)%COFFEE.every<COFFEE.seconds;
   };
+  /** Awake on the sofa. */
+  const chilling=(a:NavActor)=>a.seated&&a.zone==='lounge'&&a.use!=='play'&&['idle','wait'].includes(cast.get(a.id)?.clip??'');
   /** People at one table take turns to talk, and those with nothing to do wave to who walks by. */
   const mingle=(seconds:number)=>{
     clock+=seconds;
@@ -106,6 +109,13 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       const at=table.findIndex(a=>a.id===now?.id);
       if(at<0||clock>now!.until)
         speakers.set(zone,{id:table[(at+1)%table.length].id,until:clock+TURN[0]+Math.random()*(TURN[1]-TURN[0])});
+    }
+    const sofa=navigation.actors.filter(chilling);
+    if(sofa.length<2)gossip={id:'',until:clock+GOSSIP.pause/2,turns:0};
+    else if(clock>gossip.until||gossip.id&&!sofa.some(a=>a.id===gossip.id)){
+      const turns=gossip.turns+1,at=sofa.findIndex(a=>a.id===gossip.id);
+      gossip=turns>GOSSIP.turns?{id:'',until:clock+GOSSIP.pause*(0.7+Math.random()*0.6),turns:0}
+        :{id:sofa[at<0?Math.floor(Math.random()*sofa.length):(at+1)%sofa.length].id,until:clock+GOSSIP.seconds,turns};
     }
     const walkers=navigation.actors.filter(a=>navigation.pose(a).state==='walking'),shown=stage.playing();
     const heroes=navigation.actors.filter(a=>shown[a.id]==='success');
@@ -137,10 +147,10 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   const listener=(id:string)=>{
     const clip=cast.get(id)?.clip,self=actor(id);
     if(!self)return null;
-    const speaker=self.seated&&clip==='talk'?speakers.get(self.zone)?.id:undefined;
+    const speaker=self.seated&&clip==='talk'?speakers.get(self.zone)?.id:chilling(self)?gossip.id:undefined;
     const other=waving(id)?.to??(speaker!==id?speaker:undefined),seen=other?actor(other):undefined;
     if(seen)return place(seen);
-    if(clip!=='talk'&&clip!=='deliver')return null;
+    if(clip!=='talk'&&clip!=='deliver'&&gossip.id!==id)return null;
     const at=place(self);
     let best:Placement|null=null,nearest=7;
     for(const other of navigation.actors){
