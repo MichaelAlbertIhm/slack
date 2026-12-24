@@ -598,7 +598,7 @@ def jin_cheer(p, t):
         raised(p, side, (-0.24, -0.12 - 0.05 * s, 0.84), k, palm=0.0, elbow=(1, -0.4, -0.2), lift=0.05)
         nudge(p, f"hand.{side}", (0.55 * clap, 0, -0.10 * clap))
     welcome = curve(t, [(1.70, 0), (2.05, 1), (2.60, 1), (3.05, 0)])
-    jump(p, t, 1.84, 2.08, 0.20)  # the confetti waits for the highest point
+    jump(p, t, 1.82, 2.10, 0.27)  # the confetti waits for the highest point
     for side, _ in SIDES:
         raised(p, side, (0.98, -0.02, 0.52), welcome, palm=70.0, elbow=(1, -0.8, -0.3), lift=0.0)
     nod = pulse(t, 0.75, 1.30, 2.35, rise=0.24, fall=0.26)
