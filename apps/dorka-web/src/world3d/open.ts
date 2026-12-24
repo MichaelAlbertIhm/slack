@@ -9,7 +9,7 @@ import type {Zone} from './engine/status.ts';
 
 export type CastMember=ActorSpec&{zone:Zone};
 /** Seconds one person speaks at a table, and how near and how often a wave is given. */
-const TURN=[6,10],WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4};
+const TURN=[11,14],WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4},COFFEE={every:47,seconds:12};
 /** Metres from the middle of a sofa seat to the feet of who is about to sit down. */
 const SOFA_STEP=0.75;
 /** How far a room lights up for what goes on in it. */
@@ -82,12 +82,19 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       seat=middle;
     }
     // Workers turn to the viewer when they stop.
+    // The arcade machine is played standing.
+    if(a.seated&&a.use==='play')return {x,z,heading,speed:0,aside:['idle','wait'].includes(cast.get(a.id)?.clip??'')?'play':undefined};
     if(a.seated)return {x,z,heading,speed:0,at:'seated',seat,
       aside:!still&&cast.get(a.id)?.clip==='talk'&&(speakers.get(a.zone)?.id??a.id)!==a.id?'listen':undefined};
     return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?CELL/STEP_SECONDS:0,at:a.cell===a.goal?undefined:'waiting',
-      aside:!still&&!walking&&a.cell===a.goal?waving(a.id)?.act:undefined};
+      aside:!still&&!walking&&a.cell===a.goal?waving(a.id)?.act??(thirsty(a.id)?'drink':undefined):undefined};
   };
   const waving=(id:string)=>{const wave=waves.get(id);return wave&&clock-wave.at<(wave.act==='clap'?CLAP:WAVE).seconds?wave:undefined;};
+  /** Now and then an idle worker has a cup of coffee, each at a different time. */
+  const thirsty=(id:string)=>{
+    const phase=[...id].reduce((sum,c)=>sum*31+c.charCodeAt(0),7)%COFFEE.every;
+    return ['idle','wait'].includes(cast.get(id)?.clip??'')&&(clock+phase)%COFFEE.every<COFFEE.seconds;
+  };
   /** People at one table take turns to talk, and those with nothing to do wave to who walks by. */
   const mingle=(seconds:number)=>{
     clock+=seconds;
