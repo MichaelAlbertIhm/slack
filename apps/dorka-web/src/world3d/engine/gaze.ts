@@ -1,5 +1,6 @@
 import {Euler,Quaternion,Vector3} from 'three';
 import type {Object3D} from 'three';
+import {CHAIR_CLIPS,FACE_CAMERA} from './contract.ts';
 
 export type Ground={x:number;z:number};
 // How far the head may turn on top of the clip, in radians. Busy hands need steady eyes.
@@ -11,6 +12,9 @@ const REACH=0.8;
  * LEVEL (radians, negative is up) are kept only in part, so faces stay in view.
  */
 const LEVEL=-0.2,KEPT=0.35,LIFT=0.7;
+/** Those who sit stay for long, so clip and gaze together keep the face at most this far from the camera, in radians. */
+const SHOWN=Math.PI/3;
+const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle));
 const forward=new Vector3(),total=new Quaternion(),turn=new Quaternion(),euler=new Euler(0,0,0,'YXZ');
 
 /** Turns the head and neck a little on top of any clip: glances around, or towards a point. */
@@ -21,6 +25,7 @@ export class Gaze {
   private yaw=0;
   private pitch=0;
   private awake=1;
+  private shown=0;
   private glance={yaw:0,pitch:0,left:0};
   private applied=false;
   constructor(root:Object3D,random:()=>number){
@@ -47,8 +52,7 @@ export class Gaze {
     }
     let yaw=glance.yaw,pitch=glance.pitch;
     if(target){
-      const angle=Math.atan2(target.x-body.position.x,target.z-body.position.z)-body.rotation.y;
-      yaw=Math.atan2(Math.sin(angle),Math.cos(angle));
+      yaw=wrap(Math.atan2(target.x-body.position.x,target.z-body.position.z)-body.rotation.y);
       // Somebody behind the back is not worth a broken neck.
       yaw=Math.abs(yaw)>2.2?0:Math.max(-limit,Math.min(limit,yaw));
       pitch=0;
@@ -62,6 +66,10 @@ export class Gaze {
     total.identity();
     for(const node of this.spine)total.multiply(node.quaternion);
     const bend=Math.asin(Math.max(-1,Math.min(1,-forward.set(0,0,1).applyQuaternion(total).y)));
+    this.shown+=((CHAIR_CLIPS.includes(clip)&&clip!=='nap'?1:0)-this.shown)*(seconds?ease:1);
+    // On a chair that itself faces away, the head only turns no further away than the chair.
+    const chair=wrap(body.rotation.y-FACE_CAMERA),away=wrap(chair+Math.atan2(forward.x,forward.z)+yaw),most=Math.max(SHOWN,Math.abs(chair));
+    yaw+=(Math.max(-most,Math.min(most,away))-away)*this.shown;
     // Asleep, the head may hang.
     this.awake+=((clip==='offline'||clip==='nap'?0:1)-this.awake)*(seconds?ease:1);
     pitch=this.pitch-this.awake*Math.min(LIFT,Math.max(0,bend-LEVEL)*(1-KEPT));
