@@ -32,9 +32,9 @@ def build():
         c.add(strand([at + [side * .004, -.014, .010], at + [side * .003, .012, .016], at + [-side * .004, .046, .016]], [.024, .018, 0], [.018, .014, 0],
                      (0, at[1], -.4), 8), WHITE, 'head', CLOTH)
     # One full sweep of white hair juts out past the hood; its lower edge breaks into three points over her right eye.
-    fan = [gals.swoop((-.098, .846, .112), (.212, .104, .172), 27)]
-    for path, wide, deep in (([(.000, .890, .200), (.042, .835, .262), (.022, .736, .290)], .070, .028),
-                             ([(-.030, .890, .200), (-.070, .775, .296), (-.142, .630, .272)], .118, .040),
+    fan = [gals.swoop((-.122, .862, .104), (.206, .092, .168), 30)]
+    for path, wide, deep in (([(-.020, .905, .200), (.012, .860, .262), (-.010, .762, .292)], .066, .028),
+                             ([(-.050, .895, .200), (-.090, .790, .290), (-.150, .650, .268)], .108, .040),
                              ([(-.150, .860, .190), (-.225, .770, .238), (-.330, .690, .200)], .112, .050)):
         fan.append(strand(path, [wide * .8, wide, wide * .62, 0], [deep, deep, deep * .7, 0], (0, .80, -.02), 13, soften=((0, .80, 0), .5)))
     add_hair(c, fan, lambda f: mix(WHITE, '#c4b8ee', np.clip((f.s - .60) / .40, 0, 1) * .75))
