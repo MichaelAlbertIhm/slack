@@ -22,6 +22,17 @@
   "desk_out": {
    "loop": false
   },
+  "chat": {
+   "loop": true,
+   "enter": "chat_in",
+   "exit": "chat_out"
+  },
+  "chat_in": {
+   "loop": false
+  },
+  "chat_out": {
+   "loop": false
+  },
   "rest": {
    "loop": true,
    "enter": "rest_in",
@@ -45,17 +56,6 @@
    "loop": false
   },
   "work_out": {
-   "loop": false
-  },
-  "chat": {
-   "loop": true,
-   "enter": "chat_in",
-   "exit": "chat_out"
-  },
-  "chat_in": {
-   "loop": false
-  },
-  "chat_out": {
    "loop": false
   },
   "listen": {
@@ -100,6 +100,12 @@
   },
   "play": {
    "loop": true
+  },
+  "drink": {
+   "loop": true,
+   "props": [
+    "mug"
+   ]
   }
  }
 }

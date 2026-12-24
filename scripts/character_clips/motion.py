@@ -88,6 +88,13 @@ def turn(axis, degrees):
     return (*mul(axis, math.sin(half)), math.cos(half))
 
 
+def slerp(a, b, k):
+    """Between two rotations; good enough for less than half a turn."""
+    if dot(a, b) < 0:
+        b = mul(b, -1)
+    return unit(add(mul(a, 1 - k), mul(b, k)))
+
+
 def euler(angles):
     """Yaw, then pitch, then roll: x nods down, y turns left, z tilts right."""
     x, y, z = angles
@@ -214,6 +221,8 @@ def stand():
     """Neutral pose. Every clip starts from this and changes channels."""
     pose = {name: (0, 0, 0) for name in ("move", "hips", "spine", "chest", "neck", "head")}
     pose["sit"] = 0.0  # 1 sits on the floor
+    pose["cup"] = 0.0  # 1 keeps the right hand upright around a mug
+    pose["tip"] = 0.0  # degrees that the mug leans to the mouth
     pose["perch"] = 0.0  # 1 sits on a seat of SEAT height
     pose["forward"] = 0.0  # metres, for the place on the seat
     pose["lap"] = 0.0  # 1 keeps the hands on the laptop on the lap
@@ -335,6 +344,11 @@ def solve(rig, pose):
             hang(hand, aim((s, 0, 0), (0, -1, 0), (0, 0, 1), (-s, 0, 0)))
         else:
             hang(hand, qmul(turn(low, roll / 2), qmul(spin[lower], euler(turned(pose[name("wrist")])))))
+
+        if pose["cup"] and side == "right":
+            upright = aim((-1, 0, 0), (0, -1, 0), (0.6, 0, 0.8), (0.8, 0, -0.6))
+            held = qmul(spin["hips"], qmul(turn((1, 0, 0), -pose["tip"]), upright))
+            spin[hand] = slerp(spin[hand], held, pose["cup"])
 
         upper, lower, foot = (side + bone for bone in ("UpperLeg", "LowerLeg", "Foot"))
         a, b, c = map(rig.at, (upper, lower, foot))
