@@ -23,7 +23,7 @@ def build():
     robots.led_mouth(canvas, MINT, .725, lift=.012)
     robots.seam(canvas, [(0, .986), (0, .950), (0, .915)], SEAM)
     robots.back_seam(c, (0, .790, 0), (.244, .200, .222), SEAM, 100)
-    robots.ear_cups(c, .775, .068, GREY, ORANGE)
+    robots.ear_cups(c, .775, .078, GREY, ORANGE)
     robots.antenna(c, (.030, 1.0, -.01), 1.090, GREY, ORANGE, .040)
     w.neck(c, GREY, CLOTH)
     tunic = w.Body([(.215, .158, .124, 0), (.28, .146, .114, 0), (.37, .126, .100, 0), (.450, .110, .088, 0), (.500, .080, .070, 0),
@@ -42,8 +42,10 @@ def build():
         w.badge(c, w.rectangle(side * .076, .278, .043, .034, .3), OLIVE_DEEP, front, .008)
         w.badge(c, w.rectangle(side * .076, .306, .046, .012, .4), OLIVE_LIGHT, front, .012)
         w.badge(c, faces.oval((side * .076, .304), (.006, .006), 10), '#ffe4a8', front, .016)
-    w.badge(c, w.rectangle(.060, .420, .033, .031, .4), '#fff0dc', front, .007)
-    w.badge(c, w.star(.060, .421, .021), ORANGE, front, .012)
+    # A gold shield on a cream patch.
+    shield = np.array([(-.5, .5), (0, .58), (.5, .5), (.5, .05), (.32, -.35), (0, -.62), (-.32, -.35), (-.5, .05)])
+    w.badge(c, shield * .066 + [.060, .421], '#fff0dc', front, .007)
+    w.badge(c, shield * .042 + [.060, .422], ORANGE, front, .012)
     w.badge(c, w.rectangle(0, .360, .0040, .125, .1, 12), OLIVE_DEEP, front, .003)
     w.sleeve(c, w.bands(GREY, (.55, SHELL)), radii=(.044, .046, .043, .044, .042), end=.300, borders=(.55,), cuff=GREY, cuff_radius=.046, cuff_length=.018)
     w.mitts(c, SHELL, material=CLOTH)

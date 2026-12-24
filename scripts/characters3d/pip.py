@@ -24,7 +24,7 @@ def build():
     faces.dot_eyes(canvas, (.092, .756), (.026, .043))
     faces.cheeks(canvas, '#ffb9a2', (.158, .690), (.024, .014))
     z = float(canvas.depth(np.array([[0., .712]]))[0])
-    beak = blend(ball((0, .714, z + .004), (.044, .021, .036)), (ball((0, .708, z + .026), (.020, .015, .028)), .014))
+    beak = blend(ball((0, .714, z + .004), (.052, .025, .042)), (ball((0, .708, z + .026), (.024, .018, .034)), .014))
     c.add(wrap(beak, (0, .713, z + .006), 22, 14, .1), ORANGE, 'head', FUR_BODY)
     faces.animal_mouth(canvas, .698, .036, stem=0, line='#c56a22', always_open=.95)
     tufts = [curl([(x, 1.000, -.02), (x * 1.3 + .006, 1.050, -.018), (tx, ty, -.012)], [.026, .024, 0], [.016, .014, 0], (0, .95, 0), 9)

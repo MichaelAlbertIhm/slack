@@ -59,8 +59,8 @@ def build():
         at = np.array([x, y, float(canvas.depth(np.array([[x, y]]))[0])])
         c.add(both(wrap(ball(at, (.0105, .0105, .0105)), at, 8, 6, .05)), YELLOW_DEEP, 'head')
     c.add(loop(circle(middle + [0, -.165, 0], .176, .170, 36, axis=1), .013, 8, up=(0, 1, 0)), YELLOW_DEEP, 'head')
-    c.add(both(tube([(.205, .775, -.01), (.246, .775, -.01)], [.066, .060], 24, 4, dome=.10)), YELLOW_DEEP, 'head')
-    c.add(both(tube([(.246, .775, -.01), (.268, .775, -.01)], [.040, .036], 18, 4, dome=.25)), STEEL, 'head')
+    c.add(both(tube([(.205, .775, -.01), (.246, .775, -.01)], [.078, .071], 24, 4, dome=.10)), YELLOW_DEEP, 'head')
+    c.add(both(tube([(.246, .775, -.01), (.268, .775, -.01)], [.050, .045], 18, 4, dome=.25)), STEEL, 'head')
     c.add(tube([(0, .985, 0), (0, 1.012, 0)], [.076, .068], 26, 4, dome=.08), YELLOW_DEEP, 'head')
     c.add(tube([(0, 1.012, 0), (0, 1.060, 0)], [.037, .036], 20, 5, dome=.75), RED, 'head')
 
