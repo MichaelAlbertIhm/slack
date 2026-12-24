@@ -466,12 +466,23 @@ def ticks(t, *at, rise=0.13, fall=0.18):
     return sum(curve(t, [(a - rise, 0), (a, 1), (a + fall, 0)], CHECK) for a in at)
 
 
+def verdict(p, t, hand=(0.94, 0.34, 0.52), start=7.1, palm=-60.0, tilt=5.0):
+    """The free hand shows the result, wide enough for the whole room."""
+    won = curve(t, [(start, 0), (start + 0.38, 1.06), (start + 0.52, 1), (8.35, 1), (8.8, 0)], CHECK)
+    raised(p, "right", hand, won, palm=palm, lift=0.1)
+    nudge(p, "chest", (-7 * won, 0, tilt * won))
+    nudge(p, "head", (-5 * won, 0, 0))
+    nudge(p, "shoulder.right", (0, 0, -8 * won))
+    return won
+
+
 @verdicts("sora", tilt=-0.8, aside=-12)
 def sora_inspect(p, t, k):
-    """A hand on the hip and a single nod: that will do."""
+    """A hand on the hip and a single nod. Then the arm goes up: that will do!"""
     raised(p, "right", (0.40, -0.52, 0.10), k, palm=30.0, elbow=(1, 0, -0.5), lift=0.05)
     nudge(p, "hips", (0, 0, 4 * k))
-    nudge(p, "head", (9 * ticks(t, 7.4, rise=0.25, fall=0.35), -8 * k, 9 * k))
+    nudge(p, "head", (9 * ticks(t, 6.7, rise=0.25, fall=0.35), -8 * k, 9 * k))
+    verdict(p, t)
 
 
 @verdicts("ari", tilt=-0.8, aside=-6)
@@ -493,41 +504,47 @@ def noah_inspect(p, t, k):
     nudge(p, "hand.right", (0, -0.24 * (k - fright) * (t > 7.0), 0))
     nudge(p, "chest", (-7 * fright + 6 * k, 0, 0))
     nudge(p, "head", (6 * k - 4 * fright, 0, 7 * (k - fright)))
+    verdict(p, t, (0.90, 0.40, 0.48), 7.3)
 
 
 @verdicts("rin")
 def rin_inspect(p, t, k):
     """Loves it: a shimmy with an open hand."""
     shimmy = wave(t, 0.5) * k
-    raised(p, "right", (0.52, -0.02, 0.84), k, palm=-90.0, elbow=(1, -0.6, -0.3))
-    nudge(p, "hips", (0, 0, 3 * shimmy))
+    raised(p, "right", (0.86, 0.08, 0.68), k, palm=-90.0, elbow=(1, -0.6, -0.3))
+    nudge(p, "hips", (0, 0, 4 * shimmy))
     nudge(p, "chest", (-4 * k, 0, -7 * shimmy))
     nudge(p, "move", (0, 0.03 * abs(shimmy), 0))
 
 
 @verdicts("yuna")
 def yuna_inspect(p, t, k):
-    """Fingertips to the lips while thinking, then a soft yes."""
+    """Fingertips to the lips while thinking, then a bright yes."""
     raised(p, "right", (-0.26, 0.12, 0.84), k, palm=-20.0, elbow=(0.7, -1, -0.1), lift=0.05)
     nudge(p, "chest", (0, 0, 3 * k))
-    nudge(p, "head", (3 * k + 7 * ticks(t, 7.5, 7.95), 7 * k, 10 * k))
+    nudge(p, "head", (3 * k + 7 * ticks(t, 7.6, 8.0), 7 * k, 10 * k))
+    verdict(p, t, (0.96, 0.24, 0.52))
 
 
 @verdicts("kai")
 def kai_inspect(p, t, k):
-    """Whistles, scratches the back of the neck and grins at the result."""
-    scratch = wave(t, 0.3) * curve(t, [(6.4, 0), (6.6, 1), (7.8, 1), (8.0, 0)], CHECK)
+    """Whistles, scratches the back of the neck and punches the air at the result."""
+    scratch = wave(t, 0.3) * curve(t, [(6.2, 0), (6.4, 1), (7.0, 1), (7.2, 0)], CHECK)
     raised(p, "right", (0.72, 0.36 + 0.05 * scratch, 0.06), k, palm=-30.0, elbow=(1, 0.1, 0.2), lift=0.1)
     nudge(p, "chest", (-7 * k, 0, 4 * k))
     nudge(p, "head", (0, -9 * k, -8 * k))
+    won = verdict(p, t, (0.94, 0.40, 0.48))
+    nudge(p, "hand.right", (0, -0.30 * ticks(t, 7.75, rise=0.14, fall=0.16) * won, 0))
 
 
 @verdicts("echo")
 def echo_inspect(p, t, k):
-    """Compares left with right, line by line. Match. Match. Match."""
+    """Compares left with right, line by line. An arm goes up for every match."""
     steps = curve(t, [(5.8, 0), (5.92, 22), (6.5, 22), (6.62, -22), (7.2, -22), (7.32, 22), (7.8, 22), (7.92, 0)], CHECK)
     nudge(p, "head", (9 * ticks(t, 6.25, 6.95, 7.6, 8.3, rise=0.08, fall=0.1), steps, 0))
     raised(p, "right", (0.36, -0.10, 0.70), k, palm=-90.0, elbow=(0.6, -1, -0.3), lift=0.0)
+    verdict(p, t, (0.94, 0.12, 0.50), tilt=0.0)
+    nudge(p, "hand.right", (0, 0.30 * ticks(t, 7.65, 8.15, rise=0.1, fall=0.14), 0))
 
 
 @verdicts("index")
@@ -543,12 +560,13 @@ def index_inspect(p, t, k):
 
 @verdicts("min")
 def min_inspect(p, t, k):
-    """Pushes the glasses up, holds the tablet closer, then further away."""
-    push = ticks(t, 6.7, rise=0.2, fall=0.4)
+    """Pushes the glasses up, holds the tablet closer, and there is the mistake: aha!"""
+    push = ticks(t, 6.3, rise=0.2, fall=0.4)
     raised(p, "right", (-0.10, 0.34 + 0.08 * push, 0.84), k, palm=-20.0, elbow=(0.9, -0.8, 0), lift=0.08)
-    zoom = curve(t, [(6.9, 0), (7.3, 1), (7.8, 1), (8.4, 0)], CHECK)
+    zoom = curve(t, [(6.5, 0), (6.8, 1), (7.0, 1), (7.4, 0)], CHECK)
     nudge(p, "hand.left", (0, 0.12 * zoom, -0.10 * zoom))
     nudge(p, "head", (8 * zoom + 3 * k - 5 * push, 0, 0))
+    verdict(p, t, (0.84, 0.46, 0.50))
 
 
 @verdicts("orbit")
@@ -562,22 +580,25 @@ def orbit_inspect(p, t, k):
 
 @verdicts("jin")
 def jin_inspect(p, t, k):
-    """Reads it over the rim of the glasses, a slow stroke of the chin."""
+    """Reads it over the rim of the glasses, strokes the chin, and declares it good."""
     stroke = wave(t, 0.8) * k
     raised(p, "right", (-0.40, 0.18 - 0.06 * stroke, 0.76), k, palm=0.0, elbow=ELBOW_IN, lift=0.1)
     nudge(p, "chest", (-6 * k, 0, 0))
-    nudge(p, "head", (11 * k + 6 * ticks(t, 7.7, 8.15), 0, 6 * k))
+    nudge(p, "head", (11 * k + 6 * ticks(t, 6.7, 7.75), 0, 6 * k))
+    verdict(p, t, (0.80, 0.46, 0.52))
 
 
 @verdicts("muse")
 def muse_inspect(p, t, k):
     """Peeks over both shoulders and hugs the tablet: mine."""
-    glance = curve(t, [(5.9, 0), (6.15, 30), (6.8, 30), (7.1, -30), (7.8, -30), (8.2, 0)], CHECK)
+    glance = curve(t, [(5.9, 0), (6.15, 30), (6.8, 30), (7.0, -30), (7.4, -30), (7.7, 0)], CHECK)
     raised(p, "right", (-0.24, -0.26, 0.80), k, palm=0.0, elbow=(0.9, -0.5, -0.4), lift=0.0)
     for side, _ in SIDES:
         nudge(p, f"shoulder.{side}", (0, 0, -8 * k))
     nudge(p, "chest", (6 * k, 0.4 * glance, 0))
     nudge(p, "head", (0, glance, 0.2 * glance))
+    laugh = verdict(p, t, (0.94, 0.26, 0.54), 7.4)
+    nudge(p, "head", (3 * wave(t, 0.22) * laugh, 0, 0))
 
 
 @verdicts("bolt")
@@ -593,12 +614,13 @@ def bolt_inspect(p, t, k):
 
 @verdicts("patch")
 def patch_inspect(p, t, k):
-    """Something moves on the screen: pat, pat, and a puzzled look."""
+    """Something moves on the screen: pat, pat, and no idea what it was."""
     pat = ticks(t, 6.2, 6.5, 6.8, rise=0.1, fall=0.14)
     nudge(p, "hand.right", (0.04 * k, 0.12 * k - 0.24 * pat, 0))
     puzzled = curve(t, [(7.0, 0), (7.3, 1), (8.2, 1), (8.6, 0)], CHECK)
     nudge(p, "head", (7 * (k - puzzled) * (t < 7.6), 0, 17 * puzzled))
     nudge(p, "chest", (0, 0, 3 * puzzled))
+    raised(p, "right", (0.94, -0.04, 0.56), puzzled, palm=70.0, elbow=(1, -0.6, -0.4), lift=0.0)
 
 
 @verdicts("pip")

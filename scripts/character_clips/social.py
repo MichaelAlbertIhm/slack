@@ -420,12 +420,12 @@ def noah_blocked(p, t, ask, low):
 @asks("rin")
 def rin_blocked(p, t, ask, low):
     """Both arms, jumping, impossible to overlook; then falls into a pout."""
-    calls(p, t, ask, "left", (0.70, -0.04, 0.86), 0.16, 0.36)
-    calls(p, t, ask, "right", (0.70, -0.04, 0.86), -0.16, 0.36)
+    calls(p, t, ask, "left", (1.02, 0.02, 0.66), 0.10, 0.36)
+    calls(p, t, ask, "right", (1.02, 0.02, 0.66), -0.10, 0.36)
     up = max(0.0, wave(t, 0.72)) * curve(t, [(0.9, 0), (1.2, 1), (3.0, 1), (3.3, 0)], ASK)
-    nudge(p, "move", (0, 0.06 * up, 0))
+    nudge(p, "move", (0, 0.11 * up, 0))
     for side, _ in SIDES:
-        p[f"pitch.{side}"] += 16 * up
+        p[f"pitch.{side}"] += 24 * up
         raised(p, side, (0.16, -0.66, 0.24), low, palm=30.0, elbow=(1, 0, -0.35), lift=0.0)
     nudge(p, "chest", (-6 * ask + 7 * low, 0, 0))
     nudge(p, "head", (-6 * ask + 4 * low, 14 * low, 8 * low))
