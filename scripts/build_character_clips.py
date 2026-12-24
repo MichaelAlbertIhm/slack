@@ -26,7 +26,7 @@ from character_clips.motion import (
 OUTPUT = Path(__file__).parents[1] / "apps/cowork-desktop/assets/characters3d"
 FPS = 30
 # Shared clips in which hands meet or touch chairs, laptops, tablets, parcels or the arcade machine.
-TOUCHING = ("work", "desk", "chat", "listen", "rest", "nap", "inspect", "deliver", "clap", "high_five", "play")
+TOUCHING = ("work", "desk", "chat", "listen", "rest", "nap", "inspect", "deliver", "clap", "high_five", "play", "drink")
 TRUNK = {"hips", "spine", "chest", "neck"}  # an error here moves the whole upper body
 
 

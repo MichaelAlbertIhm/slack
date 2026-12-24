@@ -103,6 +103,12 @@
   },
   "play": {
    "loop": true
+  },
+  "drink": {
+   "loop": true,
+   "props": [
+    "mug"
+   ]
   }
  }
 }

@@ -37,3 +37,4 @@ Edit the clip functions rather than the GLB, rebuild, then run `python scripts/t
 - `clap` is applause for a colleague, 2.6 seconds, standing.
 - `high_five` is for two people. `palm` in the JSON is where the right palm is at `contact` seconds, in model metres from the feet. Let both face opposite ways, start together, and stand so that the palms are at the same place: with A at the origin facing +Z, B is at x = A.palm.x + B.palm.x and z = A.palm.z + B.palm.z, facing -Z.
 - `play` loops at the arcade machine. The character faces it, with the feet 0.42 from the middle of the controls; the controls are 0.68 high.
+- `drink` is a coffee break, 12 seconds, looping and standing. The mug is the prop `mug` in the right hand and stays upright except while sipping.
