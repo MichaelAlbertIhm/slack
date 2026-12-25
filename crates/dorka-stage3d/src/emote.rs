@@ -219,6 +219,26 @@ pub fn star(color: u32) -> Picture {
         vec![((short - 0.16 * (1. - long)) * middle, color)]
     })
 }
+/// A music note, in an sRGB colour.
+pub fn note(color: u32) -> Picture {
+    let color = channels(color);
+    paint(|at| {
+        // The head, the stem and the flag at its top.
+        let head = line(at, (46., 100.), (58., 96.), 36.);
+        let stem = block(at, [63., 14., 10., 86.], 3.);
+        let flag = line(at, (68., 20.), (96., 44.), 17.);
+        vec![(head.min(stem).min(flag), color)]
+    })
+}
+/// A heart, in an sRGB colour.
+pub fn heart(color: u32) -> Picture {
+    let color = channels(color);
+    paint(|at| {
+        let left = line(at, (43., 46.), (64., 82.), 46.);
+        let right = line(at, (85., 46.), (64., 82.), 46.);
+        vec![(left.min(right), color)]
+    })
+}
 /// Height of a circle on the floor for its width, as the camera sees it.
 pub const FLAT: f32 = 0.577;
 /// Two rings of light on the floor, in an sRGB colour.

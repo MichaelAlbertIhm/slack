@@ -12,6 +12,89 @@ use std::{collections::HashSet, f32::consts::TAU};
 pub const SPARKS: [u32; 3] = [0x7ff0e6, 0xf4f6f8, 0xffd49a];
 /// Colours of the confetti.
 pub const CONFETTI: [u32; 6] = [0xf2b04a, 0xe06a55, 0x3fb8a8, 0x9bd86a, 0xa493d6, 0xf4f6f8];
+/// Colours of music notes and of hearts.
+pub const NOTES: [u32; 3] = [0xf4f6f8, 0xf2b04a, 0x7ff0e6];
+pub const HEARTS: [u32; 2] = [0xe06a55, 0xff8fa8];
+
+/// What rises or falls while somebody is busy at a station, as in `room/stations.ts`.
+struct Gift {
+    clip: &'static str,
+    /// Seconds from one to the next.
+    every: f32,
+    /// Metres from the feet: to the left hand, up and ahead.
+    at: Vec3,
+    spray: Spray<'static>,
+}
+const GIFTS: [Gift; 4] = [
+    Gift {
+        clip: "music",
+        every: 0.6,
+        at: [0.2, 1.15, 1.15],
+        spray: Spray {
+            count: 1,
+            shape: Shape::Note,
+            colors: &NOTES,
+            size: (0.6, 0.8),
+            life: (1.8, 2.4),
+            spread: 0.5,
+            speed: (0.05, 0.25),
+            lift: (0.8, 1.15),
+            gravity: 0.,
+            height: 0.,
+        },
+    },
+    Gift {
+        clip: "pet",
+        every: 0.9,
+        at: [0.1, 0.7, 1.15],
+        spray: Spray {
+            count: 1,
+            shape: Shape::Heart,
+            colors: &HEARTS,
+            size: (0.45, 0.6),
+            life: (1.4, 2.),
+            spread: 0.2,
+            speed: (0.05, 0.2),
+            lift: (0.5, 0.8),
+            gravity: 0.,
+            height: 0.,
+        },
+    },
+    Gift {
+        clip: "water",
+        every: 0.09,
+        at: [0., 0.9, 0.92],
+        spray: Spray {
+            count: 3,
+            shape: Shape::Puff,
+            colors: &[0x9fe4ff, 0xf4f6f8],
+            size: (0.16, 0.24),
+            life: (0.3, 0.42),
+            spread: 0.07,
+            speed: (0.02, 0.12),
+            lift: (-0.2, 0.),
+            gravity: 5.,
+            height: 0.,
+        },
+    },
+    Gift {
+        clip: "repair",
+        every: 0.8,
+        at: [-0.0875, 0.78, 0.6],
+        spray: Spray {
+            count: 3,
+            shape: Shape::Star,
+            colors: &SPARKS,
+            size: (0.3, 0.5),
+            life: (0.3, 0.55),
+            spread: 0.05,
+            speed: (0.4, 1.1),
+            lift: (0.5, 1.3),
+            gravity: 4.,
+            height: 0.,
+        },
+    },
+];
 const MOST: usize = 600;
 /// Metres that the light of a finished task reaches across the floor.
 const WAVE: f32 = 11.;
@@ -40,6 +123,8 @@ pub enum Shape {
     /// A soft disc.
     Puff,
     Star,
+    Note,
+    Heart,
     /// Rings of light that lie on the floor. They are `FLAT` times as high as wide.
     Wave,
     /// A small rectangle, turned by this many radians.
@@ -70,6 +155,7 @@ struct Particle {
     color: u32,
     shape: Shape,
 }
+#[derive(Clone, Copy)]
 struct Spray<'a> {
     count: usize,
     shape: Shape,
@@ -87,6 +173,8 @@ pub(crate) struct Effects {
     particles: Vec<Particle>,
     random: Seeded,
     clocks: [f32; 3],
+    /// Seconds until the next of each of `GIFTS`.
+    gifts: [f32; 4],
     /// Who celebrated in the last frame.
     cheered: HashSet<String>,
 }
@@ -96,6 +184,7 @@ impl Default for Effects {
             particles: vec![],
             random: Seeded::new("effects"),
             clocks: [0.; 3],
+            gifts: [0.; 4],
             cheered: HashSet::new(),
         }
     }
@@ -142,6 +231,17 @@ impl Effects {
             }
         }
         let [dust, spark, steam] = due;
+        for (number, gift) in GIFTS.iter().enumerate() {
+            let busy = cast.iter().find(|p| p.speed == 0. && p.clip == gift.clip);
+            let Some(p) = busy else { continue };
+            self.gifts[number] -= seconds;
+            if self.gifts[number] <= 0. {
+                self.gifts[number] = gift.every;
+                let ([x, y, z], (sin, cos)) = (gift.at, p.heading.sin_cos());
+                let at = [p.x + x * cos + z * sin, y, p.z - x * sin + z * cos];
+                self.spray(at, gift.spray);
+            }
+        }
         let mut events = Events::default();
         for p in cast {
             let at = [p.x, 0., p.z];

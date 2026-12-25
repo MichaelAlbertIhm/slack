@@ -312,7 +312,11 @@ impl Stage {
                 .map(lively)
                 .fold(0., f32::max)
         };
-        self.moving.update(seconds, life, still);
+        let used = |clip: &str| {
+            let here = |p: &Placement| p.speed == 0. && p.clip == clip;
+            placements.iter().any(here)
+        };
+        self.moving.update(seconds, life, used, still);
         // The room is drawn beside the cast. Both only read the depth map.
         let mut moving = std::mem::take(&mut self.moving);
         let world = self.world.clone();

@@ -31,6 +31,11 @@ const ROBOT_PATH: [[f32; 2]; 3] = [[-23.2, 16.4], [24.4, 16.4], [24.4, -15.04]];
 /// Seconds that the robot takes to turn on the spot.
 const ROBOT_TURN: f32 = 1.4;
 
+/// The clips of the stations whose moving parts respond to somebody.
+const STATIONS: [&str; 3] = ["pet", "repair", "workout"];
+/// Metres per second of the treadmill, and between two stripes on it.
+const BELT: f32 = 2.6;
+const STRIPES: f32 = 0.38;
 /// Where the cleaning robot is, and its heading, as `place` in `room/life.ts`. It drives to a
 /// stop, turns on the spot and goes on: along the front, round the corner, to the end and back.
 fn robot(time: f32) -> ([f32; 2], f32) {
@@ -143,6 +148,8 @@ enum Motion {
     CatTail,
     /// The head of the robot that waits for repair.
     Broken,
+    /// The stripes on the treadmill.
+    Belt,
     Robot,
     Card,
     Sheet,
@@ -192,6 +199,9 @@ pub struct Moving {
     screens: Vec<Screen>,
     lights: Vec<Light>,
     rooms: Vec<String>,
+    /// How much each of `STATIONS` is in use, and how far the belt has run.
+    used: [f32; 3],
+    belt: f32,
     activity: Vec<f32>,
     /// 1 when a task was finished in the room, then falling to 0.
     cheer: Vec<f32>,
@@ -228,6 +238,7 @@ impl Moving {
                 "pet-1" => Motion::CatHead,
                 "pet-2" => Motion::CatTail,
                 "repair-0" => Motion::Broken,
+                "workout-0" => Motion::Belt,
                 "robot" => Motion::Robot,
                 "card" => Motion::Card,
                 "sheet" => Motion::Sheet,
@@ -298,8 +309,23 @@ impl Moving {
             }
         }
     }
-    /// Moves everything on. `life` tells how much goes on in a room, 0 to 1.
-    pub(crate) fn update(&mut self, seconds: f32, life: impl Fn(&str) -> f32, still: bool) {
+    /// Moves everything on. `life` tells how much goes on in a room, 0 to 1, and `used`
+    /// whether somebody is busy at the station for a clip.
+    pub(crate) fn update(
+        &mut self,
+        seconds: f32,
+        life: impl Fn(&str) -> f32,
+        used: impl Fn(&str) -> bool,
+        still: bool,
+    ) {
+        for (level, clip) in self.used.iter_mut().zip(STATIONS) {
+            *level = if still {
+                0.
+            } else {
+                *level + (f32::from(used(clip)) - *level) * (1. - (-seconds * 5.).exp())
+            };
+        }
+        self.belt = (self.belt + seconds * self.used[2] * BELT) % STRIPES;
         for (level, room) in self.activity.iter_mut().zip(&self.rooms) {
             let wanted = life(room);
             *level += (wanted - *level)
@@ -404,7 +430,12 @@ impl Moving {
         }
         let mut places: Vec<Option<Mat4>> = vec![];
         for part in &self.parts {
-            let level = part.room.filter(|_| !still).map_or(0., |r| self.level(r));
+            let level = match part.motion {
+                Motion::Cat | Motion::CatHead | Motion::CatTail => self.used[0],
+                Motion::Broken => self.used[1],
+                Motion::Belt => self.belt,
+                _ => part.room.filter(|_| !still).map_or(0., |r| self.level(r)),
+            };
             let above = part.parent.map(|p| places[p]);
             let own = if part.turn == 0. {
                 pose(part.motion, part.at, self.time, level)
@@ -575,13 +606,23 @@ fn pose(motion: Motion, at: Vec3, t: f32, l: f32) -> Option<Mat4> {
         ),
         // The stations, see `room/stations.ts`.
         Motion::Cat => turned(lift((t * 1.6).sin() * 0.006), [0.; 3]),
-        Motion::CatHead => turned(at, [(t * 0.8).sin() * 0.06, 0., (t * 1.3).sin() * 0.09]),
+        Motion::CatHead => turned(
+            at,
+            [
+                (t * 0.8).sin() * 0.06 + l * 0.16,
+                0.,
+                (t * 1.3).sin() * 0.09,
+            ],
+        ),
         Motion::CatTail => turned(at, [0.3, 0., (t * 2.1).sin() * 0.5]),
         Motion::Broken => {
-            let twitch = (t * 0.9).sin().max(0.).powi(8);
-            let nod = (t * 0.6).sin() * 0.2 + twitch * (t * 22.).sin() * 0.12;
-            turned(at, [0., nod, 0.22 - twitch * 0.3])
+            let loose = 1. - l * 0.8;
+            let twitch = (t * 0.9).sin().max(0.).powi(8) * loose;
+            let nod = (t * 0.6).sin() * 0.2 * loose + twitch * (t * 22.).sin() * 0.12;
+            turned(at, [0., nod, 0.22 * loose - twitch * 0.3])
         }
+        // Here the level is how far the belt has run.
+        Motion::Belt => turned([at[0], at[1], at[2] - l], [0.; 3]),
         // The small parts of `room/details.ts`. The file has them where they are at 0 seconds.
         Motion::Card => {
             let step = t % 14.;

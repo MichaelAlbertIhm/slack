@@ -189,6 +189,8 @@ struct Loaded {
     signs: HashMap<(Sign, bool), Picture>,
     /// Sparks by colour.
     stars: HashMap<u32, Picture>,
+    notes: HashMap<u32, Picture>,
+    hearts: HashMap<u32, Picture>,
     /// Light that runs over the floor from a finished task.
     wave: Option<Picture>,
     /// Lights in the floor of the main corridor that furniture does not hide.
@@ -196,6 +198,10 @@ struct Loaded {
     /// Confetti by colour and turn.
     chips: HashMap<(u32, usize), Picture>,
     problems: Vec<String>,
+}
+fn colored(colors: &[u32], draw: fn(u32) -> Drawn) -> HashMap<u32, Picture> {
+    let one = |&c: &u32| Some((c, Picture::drawn(draw(c), 4)?));
+    colors.iter().filter_map(one).collect()
 }
 fn load(assets: &Path, mut guides: Vec<(f32, f32)>) -> anyhow::Result<Loaded> {
     let folder = assets.join("world3d");
@@ -242,10 +248,9 @@ fn load(assets: &Path, mut guides: Vec<(f32, f32)>) -> anyhow::Result<Loaded> {
             .flat_map(|sign| [(sign, false), (sign, true)])
             .filter_map(|key| Some((key, Picture::drawn(key.0.picture(key.1), 4)?)))
             .collect(),
-        stars: dorka_stage3d::SPARKS
-            .into_iter()
-            .filter_map(|c| Some((c, Picture::drawn(dorka_stage3d::star(c), 4)?)))
-            .collect(),
+        stars: colored(&dorka_stage3d::SPARKS, dorka_stage3d::star),
+        notes: colored(&dorka_stage3d::NOTES, dorka_stage3d::note),
+        hearts: colored(&dorka_stage3d::HEARTS, dorka_stage3d::heart),
         guides,
         wave: Picture::drawn(dorka_stage3d::wave(0xfff1d6), 3),
         chips: dorka_stage3d::CONFETTI
@@ -1148,6 +1153,8 @@ impl Desktop {
         for mote in &world.motes {
             let picture = match mote.shape {
                 Shape::Star => loaded.stars.get(&mote.color),
+                Shape::Note => loaded.notes.get(&mote.color),
+                Shape::Heart => loaded.hearts.get(&mote.color),
                 // Drawn above, under the feet.
                 Shape::Wave => None,
                 Shape::Sign(sign, mirrored) => loaded.signs.get(&(sign, mirrored)),

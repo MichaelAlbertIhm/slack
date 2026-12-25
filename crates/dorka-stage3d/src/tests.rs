@@ -235,6 +235,16 @@ fn the_room_moves_and_reacts_to_people_at_work() {
     let most = (0..20).map(|_| chips(scene("success", false))).max();
     assert!(most > Some(40), "{most:?}");
     assert!(scene("idle", true).motes.is_empty());
+    // A station gives something while somebody uses it.
+    let mut shapes = |clip| -> Vec<Shape> {
+        scene("idle", true);
+        let last = (0..10).map(|_| scene(clip, false)).last().unwrap();
+        last.motes.into_iter().map(|m| m.shape).collect()
+    };
+    for (clip, shape) in [("music", Shape::Note), ("pet", Shape::Heart)] {
+        assert!(shapes(clip).contains(&shape), "{clip}");
+        assert!(!shapes("idle").contains(&shape));
+    }
 }
 
 #[test]
