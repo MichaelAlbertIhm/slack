@@ -10,15 +10,15 @@ from model import FUR_BODY, Character
 
 FUR, PINK, STITCH = '#fbd5af', '#f58d76', '#c08048'
 VEST, VEST_DEEP, TRIM, LEATHER = '#5a7a70', '#3c564e', '#d9c795', '#9a5530'
-TAIL = [(0, .285, -.075), (.02, .265, -.150), (.07, .300, -.205), (.105, .375, -.205), (.100, .430, -.180)]
+TAIL = [(0, .285, -.075), (.015, .230, -.140), (.040, .215, -.210), (.060, .260, -.265), (.065, .330, -.280)]
 
 
 def build():
     c = Character('patch', animals.ear_joints(.135, .945) + animals.tail_joints(TAIL))
-    c.build = rig.Build(head=1.08, width=1.04, torso=.90, sleeve=1.2, arm=.90, hand=1.32, leg=.68, thigh=1.10, foot=.93)
-    canvas = animals.head(c, FUR, (.254, .222, .215), (.216, .110, .175), cheek=((.178, .692, .066), (.096, .078, .086), .06))
+    c.build = rig.Build(head=1.08, width=.98, depth=.90, torso=.90, sleeve=1.14, arm=1.02, hand=1.32, leg=.68, thigh=1.10, foot=.93)
+    canvas = animals.head(c, FUR, (.254, .222, .215), (.204, .114, .180), cheek=((.150, .700, .066), (.090, .080, .090), .06))
     animals.add_ears(c, *animals.pointed_ear((.140, .870, -.005), (.196, 1.105, -.012), .128, point=1.75, inner=.62), FUR, PINK)
-    faces.dot_eyes(canvas, (.099, .782), (.026, .044))
+    faces.dot_eyes(canvas, (.112, .786), (.028, .050))
     animals.nose(c, canvas, .752, (.020, .013, .011), '#b8503c')
     faces.animal_mouth(canvas, .716, .038, stem=0, line='#3a2018')
     for side in (1, -1):

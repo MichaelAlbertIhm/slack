@@ -151,7 +151,7 @@ def dot_eyes(face, center=(.095, .715), half=(.022, .034), rgb='#2b1a1c', shine=
     for side in (1, -1):
         def shut(q):
             u = (np.abs(q[:, 0]) - cx) / half[0]
-            return np.c_[q[:, 0], cy - .006 + .010 * (1 - u * u) + (q[:, 1] - cy) * .10]
+            return np.c_[q[:, 0], cy - .006 + .010 * (1 - u * u) + (q[:, 1] - cy) * .17]
 
         def happy(q):
             # Raised cheeks cover the lower part of the eye.

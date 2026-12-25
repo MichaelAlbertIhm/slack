@@ -11,12 +11,12 @@ from paint import bands, color
 
 FUR, FUR_DEEP, CREAM, MASK = '#ad958c', '#695853', '#f0dccb', '#42363a'
 RUST, RUST_DEEP, TEAL, AMBER = '#c75f2c', '#9c431d', '#417d78', '#e8982c'
-TAIL = [(0, .285, -.080), (.055, .205, -.140), (.100, .150, -.150), (.140, .155, -.130), (.162, .225, -.105), (.188, .285, -.090)]
+TAIL = [(0, .285, -.080), (.010, .250, -.140), (.030, .215, -.210), (.055, .210, -.280), (.075, .245, -.335), (.085, .290, -.355)]
 
 
 def build():
     c = Character('muse', animals.ear_joints(.160, .940) + animals.tail_joints(TAIL))
-    c.build = rig.Build(head=1.07, width=1.08, torso=.90, sleeve=1.12, arm=.92, hand=1.29, leg=.66, thigh=1.12, foot=.92)
+    c.build = rig.Build(head=1.07, width=1.0, depth=.90, torso=.90, sleeve=1.10, arm=1.02, hand=1.29, leg=.66, thigh=1.12, foot=.92)
     def coat(form):
         # Cream from the cheeks down, further round than the patches on the face can reach.
         x, y, z = form.v.T
@@ -24,9 +24,9 @@ def build():
     canvas = animals.head(c, coat, (.226, .214, .208), (.204, .108, .172), cheek=((.176, .735, .040), (.098, .080, .084), .05),
                           muzzle=((0, .696, .185), (.062, .046, .050), .05))
     # Fluffy cheek points.
-    c.add(both(join(strand([(.150, .800, .070), (.226, .796, .070), (.292, .818, .050)], [.066, .054, 0], [.034, .026, 0], (0, .74, 0), 8),
-                    strand([(.160, .755, .080), (.236, .742, .078), (.306, .744, .058)], [.070, .056, 0], [.032, .024, 0], (0, .72, 0), 8),
-                    strand([(.140, .710, .085), (.208, .684, .080), (.268, .664, .058)], [.070, .054, 0], [.030, .022, 0], (0, .72, 0), 8))),
+    c.add(both(join(strand([(.150, .800, .070), (.226, .796, .070), (.278, .814, .050)], [.066, .054, 0], [.034, .026, 0], (0, .74, 0), 8),
+                    strand([(.160, .755, .080), (.236, .742, .078), (.292, .744, .058)], [.070, .056, 0], [.032, .024, 0], (0, .72, 0), 8),
+                    strand([(.140, .710, .085), (.208, .684, .080), (.254, .666, .058)], [.070, .054, 0], [.030, .022, 0], (0, .72, 0), 8))),
           CREAM, 'head', FUR_BODY)
     for side in (1, -1):
         animals.patch(c, canvas, faces.oval((side * .104, .792), (.112, .098), 34), CREAM, .0030)
@@ -40,7 +40,7 @@ def build():
     # They go on behind the ears, and fade out above the nape.
     for turn, end, wide in ((0, 200, .013), (13, 178, .009), (-13, 178, .009)):
         animals.back_stroke(c, canvas, (108, end), [.002, wide, wide * .8, .001], FUR_DEEP, turn)
-    faces.dot_eyes(canvas, (.088, .774), (.022, .046), rgb='#241615', iris=AMBER, pupil=False)
+    faces.dot_eyes(canvas, (.104, .774), (.026, .050), rgb='#241615', iris=AMBER, pupil=False)
     animals.nose(c, canvas, .738, (.025, .018, .014), '#2f2427')
     faces.animal_mouth(canvas, .706, .034, always_open=.95, stem=.016, height=1.25, line='#3a2018')
     animals.add_ears(c, *animals.pointed_ear((.142, .885, -.005), (.196, 1.100, -.012), .108, inner=.66, point=1.7), FUR_DEEP, CREAM)
@@ -51,8 +51,8 @@ def build():
 
     w.neck(c, FUR, FUR_BODY)
     w.top(c, CREAM, grow=.004)
-    w.sleeve(c, CREAM, end=.190, radii=(.040, .050, .058, .062, .061), cuff='#ead0b4', cuff_radius=.063, cuff_length=.018)
-    w.forearm(c, FUR_DEEP, start=.13, radii=(.038, .036, .034), material=FUR_BODY)
+    w.sleeve(c, CREAM, end=.205, radii=(.040, .050, .058, .062, .061), cuff='#ead0b4', cuff_radius=.063, cuff_length=.018)
+    w.forearm(c, FUR_DEEP, start=.15, radii=(.038, .036, .034), material=FUR_BODY)
     w.mitts(c, FUR_DEEP, material=FUR_BODY)
     w.trousers(c, FUR_DEEP, low=.03, waist=.31, radii=(.056, .052, .046, .045), grow=-.002, material=FUR_BODY)
     w.shoes(c, '#5d4a48', '#3a2d2d', shaft=.012, shaft_radius=.052)

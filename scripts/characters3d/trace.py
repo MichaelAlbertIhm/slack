@@ -68,3 +68,75 @@ def add_locks(c, groups, drawn=(), weights='head'):
         c.add(join(*locks), paint, weights, HAIR)
     for paint, locks in drawn:
         c.add(join(*locks), paint, weights, 'cloth_noline')
+
+
+class Mantle:
+    """The back of a head of hair, after the 8-direction sheets: one smooth mass that ends in broad points.
+
+    Numbers are pixels of the sheets. top: the row of the crown; wide: (row, half width, reach to the front, reach to
+    the back) where the hair is widest; low: (row, share of that width left there). clumps: (azimuth, row of its tip),
+    azimuths run from 0 in front over 90 at the figure's own left and 180 behind to 270."""
+
+    def __init__(self, clumps, top=4, wide=(20, 16, 14.5, 16), low=(35, .90), front=13, side=22, notch=4.5, groove=.055, flick=.012,
+                 power=2.15, curls=None):
+        self.clumps, self.wide, self.power, self.flick = sorted(clumps), [v * PIXEL for v in wide[1:]], power, flick
+        self.y = lambda row: .578 + (38.5 - np.asarray(row, float)) * PIXEL
+        self.top, self.middle, self.low, self.share = self.y(top), self.y(wide[0]), self.y(low[0]), low[1]
+        self.front, self.side, self.notch, self.groove = front, side, notch, groove
+
+    def radius(self, angle, y):
+        a = np.radians(angle)
+        s, c = np.abs(np.sin(a)) / self.wide[0], np.cos(a)
+        c = np.where(c > 0, c / self.wide[1], -c / self.wide[2])
+        flat = (s ** self.power + c ** self.power) ** (-1 / self.power)
+        up = np.clip((y - self.middle) / (self.top - self.middle), 0, 1)
+        down = np.clip((self.middle - y) / (self.middle - self.low), 0, 1.4)
+        return flat * np.where(y > self.middle, np.sqrt(np.maximum(1 - up ** 2, 0)), 1 - (1 - self.share) * down ** 2)
+
+    def at(self, angle, y, lift=0.0):
+        a, r = np.radians(angle), self.radius(angle, y) + lift
+        return np.stack([r * np.sin(a), np.broadcast_to(y, np.shape(r)), r * np.cos(a) - .008], -1)
+
+    def build(self):
+        """Return (the mass, the partings between its locks)."""
+        spots = [c[0] for c in self.clumps]
+        edges = [spots[0] - (spots[1] - spots[0]) / 2] + [(a + b) / 2 for a, b in zip(spots, spots[1:])] + [spots[-1] + (spots[-1] - spots[-2]) / 2]
+        columns = []
+        for (spot, tip), a, b in zip(self.clumps, edges, edges[1:]):
+            for u in (-.98, -.72, -.36, 0, .36, .72, .98):
+                angle = spot + u * (b - spot if u > 0 else spot - a)
+                columns.append((angle, tip - self.notch * abs(u) ** 1.5, self.groove * abs(u) ** 3))
+        # The open front: a hairline that comes down to the temples.
+        for u in np.linspace(0, 1, 11)[1:-1]:
+            angle = edges[-1] + u * (edges[0] + 360 - edges[-1])
+            columns.append((angle, self.side + (self.front - self.side) * np.sin(np.pi * u) ** .6, 0))
+        angle, tip, dip = np.array(columns).T
+        hem, rows = self.y(tip), []
+        for t in np.linspace(.02, 1, 17):
+            y = self.top - (self.top - hem) * (1 - np.cos(t * np.pi / 2))
+            rows.append(self.at(angle, y, -dip * self.radius(angle, y) * np.clip(t * 1.5 - .45, 0, 1) + self.flick * np.clip(t * 4 - 3, 0, 1) ** 2))
+        # Folded back inside, so that no light falls through.
+        for lift, up in ((-.018, .006), (-.050, .05)):
+            rows.append(self.at(angle, hem + up, lift))
+        form = grid(np.array(rows)[:, ::-1])
+        if np.sum(form.n * (form.v - [0, .8, 0])) < 0:
+            form.n, form.f = -form.n, form.f[:, ::-1]
+        form.n = unit(form.n * .7 + unit(form.v - [0, .78, 0]) * .3)
+        partings = []
+        for i, edge in enumerate(edges[1:-1]):
+            foot = self.y(min(self.clumps[i][1], self.clumps[i + 1][1]) - self.notch)
+            head = foot + (self.top - foot) * (.62 if i % 2 else .42)
+            y = np.linspace(head, foot, 9)
+            bend = 5 * np.sin(np.linspace(0, np.pi, 9)) * (1 if edge < 180 else -1)
+            partings.append((edge + bend, y))
+        return form, partings
+
+
+def add_mantle(c, mantle, paint, line, weights='head', width=.0075):
+    from wardrobe import _crease
+    form, partings = mantle.build()
+    c.add(form, paint, weights, HAIR)
+    for angle, y in partings:
+        path = mantle.at(angle, y, .001)
+        out = unit((path - [0, .8, 0]) * [1, .3, 1])
+        c.add(_crease(path, out, width), line, weights, 'cloth_noline')

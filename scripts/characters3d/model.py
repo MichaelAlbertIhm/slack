@@ -15,8 +15,8 @@ FACE, SKIN, HAIR, CLOTH, DRAWN = 'face_skin', 'skin_body', 'hair_main', 'cloth',
 # Animals: soft fur, and flat markings on it that carry no outline of their own.
 PATCH = 'fur_patch_noline'
 FUR_BODY = 'fur_body'
-# The drawings are outlined in dark brown, the four in the game's own style in near black.
-INK = '#3a2018'
+# Measured on the outlines of the original sprites.
+INK = '#2c1714'
 # Badges, buttons and rivets below this size keep every triangle.
 SMALL = .08
 # How much a joint's hold on the skin counts when triangles are dropped.

@@ -15,18 +15,18 @@ NAVY, NAVY_LIGHT, WHITE, ORANGE, YELLOW, YELLOW_DEEP, RED = '#515068', '#565570'
 
 def build():
     c = Character('pip', [('spring_tuft', 'head', (0, 1.005, -.02))])
-    c.build = rig.Build(head=1.10, width=1.18, depth=1.12, torso=.92, sleeve=1.31, arm=.86, hand=1.18, leg=.56, thigh=1.12, foot=1.12)
+    c.build = rig.Build(head=1.10, width=1.06, depth=.98, torso=.92, sleeve=1.31, arm=1.0, hand=1.18, leg=.56, thigh=1.12, foot=.98)
     def plumage(form):
         # The chin is white to its edge, further round than the face below can reach.
         x, y, z = form.v.T
-        return np.where((((x / .205) ** 2 + ((y - .650) / .085) ** 2 < 1) & (z > .03))[:, None], color(WHITE), color(NAVY))
-    canvas = animals.head(c, plumage, (.248, .224, .218), (.222, .116, .182), cheek=((.150, .690, .065), (.088, .072, .088), .06))
+        return np.where((((x / .232) ** 2 + ((y - .668) / .108) ** 2 < 1) & (z > .02))[:, None], color(WHITE), color(NAVY))
+    canvas = animals.head(c, plumage, (.248, .224, .218), (.204, .116, .182), cheek=((.136, .690, .065), (.080, .072, .088), .06))
     # One white face made of two brow lobes and a wide chin.
     a = np.linspace(0, 2 * np.pi, 61)[:-1]
     for side in (1, -1):
         animals.patch(c, canvas, faces.oval((side * .112, .782), (.108, .132), 36), WHITE, .0040)
     animals.patch(c, canvas, faces.oval((0, .682), (.222, .080), 48, 2.4), WHITE, .0036)
-    faces.dot_eyes(canvas, (.105, .794), (.030, .048))
+    faces.dot_eyes(canvas, (.110, .790), (.034, .056))
     z = float(canvas.depth(np.array([[0., .732]]))[0])
     beak = blend(ball((0, .746, z + .004), (.046, .030, .044)), (ball((0, .738, z + .034), (.018, .020, .034)), .014))
     c.add(wrap(beak, (0, .743, z + .006), 22, 14, .1), ORANGE, 'head', FUR_BODY)

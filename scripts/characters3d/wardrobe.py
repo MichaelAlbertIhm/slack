@@ -14,6 +14,14 @@ TRUNK = Body([(.215, .100, .078, 0), (.27, .116, .090, 0), (.34, .112, .088, 0),
               (.465, .094, .076, 0), (.500, .066, .062, 0), (.520, .046, .048, 0)])
 
 
+def slim_arm(radii):
+    """Arms are thin at the shoulder and fill out towards the hand, as on the 8-direction sheets."""
+    return np.asarray(radii, float) * np.linspace(.80, .98, len(radii))
+
+
+LEG = .85       # the sheets draw slender legs with a gap between them
+
+
 def neck(c, skin, material=SKIN):
     c.add(tube([(0, .47, -.004), (0, .54, -.002), (0, .61, 0)], [.042, .038, .040], 16, 5), skin, 'neck', material)
 
@@ -26,6 +34,7 @@ def top(c, paint, low=.262, high=.512, grow=.004, weights=rig.garment, body=TRUN
 def sleeve(c, paint, start=.060, end=.285, radii=(.044, .050, .050, .047, .046), borders=(), material=CLOTH,
            cuff=None, cuff_radius=.055, cuff_length=.030, drop=0.0):
     """A sleeve or bare arm along the T-pose, with an optional turned cuff."""
+    radii = slim_arm(radii)
     path = [(start, SHOULDER - .014, 0), (start + .05, SHOULDER - .002, 0), ((start + end) / 2, SHOULDER, 0),
             (end, SHOULDER - drop, 0)]
     c.add(both(tube(path, radii, 18, 15, borders, up=(0, 0, 1))), paint, rig.arm, material)
@@ -36,6 +45,7 @@ def sleeve(c, paint, start=.060, end=.285, radii=(.044, .050, .050, .047, .046),
 
 
 def forearm(c, paint, start=.12, end=.312, radii=(.036, .034, .030), material=SKIN):
+    radii = np.asarray(radii) * .94
     c.add(both(tube([(start, SHOULDER, 0), (end, SHOULDER, 0)], radii, 14, 9, up=(0, 0, 1))), paint, rig.arm, material)
 
 
@@ -69,6 +79,7 @@ def mitts(c, paint, size=1.0, material=SKIN):
 
 def trousers(c, paint, low=.060, waist=.335, radii=(.066, .063, .058, .056), grow=.006, cuff=None, material=CLOTH,
              borders=()):
+    radii = np.asarray(radii) * LEG
     c.add(TRUNK.solid(.226, waist, 32, 7, (), grow), paint if not callable(paint) else paint, rig.pelvis, material)
     # Even steps down the leg: bunched points would fold the cloth over itself.
     y = np.linspace(.268, low, 4)
@@ -82,6 +93,7 @@ def trousers(c, paint, low=.060, waist=.335, radii=(.066, .063, .058, .056), gro
 
 def bare_legs(c, paint, low=.03, radii=(.050, .046, .040, .038), material=SKIN, high=.262):
     """high ends the leg just inside shorts, so that no skin shows through when the knee bends."""
+    radii = np.asarray(radii) * (LEG + .03)
     path = [(.060, .262, 0), (.069, .190, 0), (.074, .110, .001), (.076, low, -.002)]
     start = np.interp(-high, [-.262, -.190], [0, 1 / 3])
     at = np.linspace(start, 1, 4)
@@ -225,6 +237,7 @@ def folds(c, paint, surface, lines, width=.0042):
 def limb_folds(c, paint, radii, spots, start=.060, end=.285, width=.0042, leg=False):
     """Creases round a sleeve, or round a trouser leg. radii are those of the cloth; a spot is
     (place along it, first angle, last angle, slant), with 0 degrees at the front and 90 on top (outside on a leg)."""
+    radii = np.asarray(radii) * LEG if leg else slim_arm(radii)
     for at, first, last, slant in spots:
         t = np.linspace(0, 1, 7)
         a, x = np.radians(first + (last - first) * t), at + slant * t

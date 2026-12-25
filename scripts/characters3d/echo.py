@@ -14,7 +14,7 @@ OLIVE, OLIVE_DEEP, OLIVE_LIGHT = '#7a8975', '#54624f', '#98a58c'
 
 def build():
     c = Character('echo', [('spring_antenna', 'head', (.030, 1.000, -.01))])
-    c.build = rig.Build(head=1.11, width=1.05, torso=.96, sleeve=1.1, arm=.92, hand=1.12, leg=.80, thigh=.90, foot=.85)
+    c.build = rig.Build(head=1.07, width=.98, depth=.90, torso=.96, sleeve=1.12, arm=1.04, hand=1.12, leg=.80, thigh=.90, foot=.85)
     canvas = robots.helmet(c, SHELL, (.234, .192, .214), (0, .785, 0))
     outline = faces.oval((0, .758), (.172, .128), 40, 2.8)
     robots.rim(c, canvas, faces.oval((0, .758), (.184, .140), 44, 2.8), SEAM)
@@ -33,13 +33,10 @@ def build():
     front = w.front_of(tunic, 0)
     w.folds(c, OLIVE_DEEP, w.front_of(tunic, .006), [[(s * .112, .440), (s * .096, .410), (s * .098, .350)] for s in (1, -1)] + [[(s * .110, .368), (s * .080, .364), (s * .034, .368)] for s in (1, -1)])
     w.worn_legs(c, '#26222a', (.058, .054, .050, .050), .030)
-    # A small power pack, with a charge light.
+    # Two plain seams across the back; the helmet has a round vent there.
     back = w.back_of(tunic, 0)
-    w.badge(c, w.rectangle(0, .378, .066, .064, .4, 24), GREY, back, .030, side=-1, rings=2)
-    w.badge(c, w.rectangle(0, .398, .042, .026, .4), GLASS, back, .036, side=-1)
-    for x in (-.022, 0, .022):
-        w.badge(c, w.rectangle(x, .398, .0065, .015, .4, 12), MINT, back, .040, side=-1)
-    w.badge(c, w.rectangle(0, .345, .036, .008, .4, 16), ORANGE, back, .036, side=-1)
+    for y, wide in ((.425, .092), (.290, .118)):
+        w.badge(c, w.rectangle(0, y, wide, .0050, .2, 24), OLIVE_DEEP, back, .003, side=-1)
     for side in (1, -1):
         w.badge(c, w.rectangle(side * .074, .292, .050, .044, .25), '#6c7b68', front, .008)
         w.badge(c, w.rectangle(side * .074, .326, .053, .013, .4), OLIVE_LIGHT, front, .012)
@@ -52,7 +49,7 @@ def build():
     w.badge(c, shield * .042 + [.060, .422], ORANGE, front, .012)
     w.badge(c, w.rectangle(0, .360, .0040, .125, .1, 12), OLIVE_DEEP, front, .003)
     w.sleeve(c, w.bands(GREY, (.55, SHELL)), radii=(.044, .046, .043, .044, .042), end=.300, borders=(.55,), cuff=GREY, cuff_radius=.046, cuff_length=.018)
-    w.mitts(c, SHELL, material=CLOTH)
+    w.mitts(c, GREY, material=CLOTH)
     w.trousers(c, GREY, low=.030, radii=(.058, .054, .050, .050), grow=0)
     w.shoes(c, GREY, '#fff0dc')
     w.collar(c, OLIVE_DEEP, spread=.070, thick=.015)

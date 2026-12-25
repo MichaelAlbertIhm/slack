@@ -4,7 +4,7 @@ import numpy as np
 import faces
 import rig
 import wardrobe as w
-from forms import ball, strand, wrap
+from forms import ball, unit, wrap
 from hair import Scalp
 from model import Character
 from trace import Trace, add_locks
@@ -20,33 +20,26 @@ def hair(c):
     # A mound under the crown, or the sky shows through the raised curls when the head tips forward.
     locks.append(wrap(ball((0, .940, -.024), (.205, .160, .200)), (0, .940, -.024), 28, 14, .3))
 
-    def ringlet(azimuth, elevation, size, turn, start, lift=.018, sweep=235):
-        """A fat curl lying on the scalp. turn is its direction, start its first angle."""
-        d = s.direction(azimuth, elevation)
-        across = np.cross([0, 1, 0], d) / np.linalg.norm(np.cross([0, 1, 0], d))
-        upward = np.cross(d, across)
-        k = np.linspace(0, 1, 8)
-        angle = np.radians(start + turn * sweep * k)
-        reach = size * (.78 + .45 * k)[:, None]
-        flat = d + (np.cos(angle)[:, None] * across + np.sin(angle)[:, None] * upward) * reach / .235
-        path = s.surface(flat, lift + .030 * np.sin(np.pi * k) + .020 * k)
-        return strand(path, size * np.array([.25, .72, .88, .90, .84, .70, .44, 0]), size * np.array([.20, .55, .68, .70, .64, .50, .30, 0]),
-                      s.center, 9, soften=(s.center, .25))
-    rows = [(76, 3, 40, .074, .012), (52, 7, 10, .073, .020), (28, 7, 24, .074, .012), (4, 9, 0, .074, .006), (-20, 7, 18, .072, .006)]
-    for r, (elevation, count, turn, size, lift) in enumerate(rows):
+    # Round curls all over the sides and the back, each with an outline of its own.
+    curls, shines = [], []
+    for r, (elevation, count, turn, size) in enumerate([(64, 3, 128, .092), (36, 6, 76, .092), (6, 7, 70, .090), (-24, 5, 96, .088), (-52, 4, 124, .080)]):
         for i in range(count):
-            azimuth = turn + i * 360 / count
-            front = np.cos(np.radians(azimuth))
-            if np.cos(np.radians(azimuth - 10)) > (.10 if elevation < 40 else .5):
-                continue
-            side = 1 if (i + r) % 2 else -1
-            locks.append(ringlet(azimuth, elevation + 4 * (i % 2), size * (1 + .10 * ((i * 7 + r) % 3 - 1)), side, 90 + side * (20 + 35 * (i % 3)), lift))
+            azimuth = turn + i * (360 - 2 * turn) / (count - 1)
+            at = s.surface(s.direction(azimuth, elevation + 5 * (i % 2))[None], np.array([-.012]))[0]
+            size_ = size * (1 + .07 * ((i * 5 + r) % 3 - 1))
+            curls.append(wrap(ball(at, (size_, size_ * .96, size_)), at, 10, 6, .2))
+            out = (at - s.center) / np.linalg.norm(at - s.center)
+            up = np.array([0, 1, 0]) - out * out[1]
+            side = np.cross(up, out)
+            k = np.radians(np.linspace(35, 145, 5))
+            path = at + size_ * 1.02 * unit(out * .80 + (np.cos(k)[:, None] * side + np.sin(k)[:, None] * up) * .60)
+            shines.append(w._crease(path, unit(path - at), .0052))
     d = Trace(s, middle=20)
     bump = dict(root=.6, belly=.5, point=3.2, thick=2.2, count=11)
     under = [d.lock([(34, 20), (36, 24), (36, 29)], 5, back=.12, **bump)]
     # The outline is a row of blunt tufts.
     over = [d.lock(line, width, back=.02, **bump) for line, width in (
-        ([(12, 12), (6, 10.5), (1, 5)], 5.5), ([(10, 16), (4, 16.5), (-1.5, 17)], 7), ([(9, 19), (4, 21), (.5, 27)], 7), ([(14, 11), (10, 7), (7.5, 4)], 6),
+        ([(13, 11), (7, 9.5), (4, 9)], 7), ([(10, 16), (4, 16.5), (-1.5, 17)], 7), ([(9, 19), (4, 21), (.5, 27)], 7), ([(14, 11), (10, 7), (7.5, 4)], 6),
         ([(15, 9), (15, 4), (18, .5)], 7), ([(20, 9), (20.5, 3), (24.5, -.5)], 7.5), ([(25, 9), (28, 4), (32, 4)], 7), ([(28, 11), (32.5, 8), (35.5, 10)], 7),
         ([(29, 14), (35, 12.5), (40, 13)], 7), ([(30, 18), (36, 18), (39, 20)], 7), ([(30, 21), (36, 21.5), (41, 23)], 7), ([(31, 21), (36, 25), (38.5, 29.5)], 6))]
     # Crown and fringe: short turns that leave the left temple free.
@@ -54,12 +47,12 @@ def hair(c):
         ([(20, 9), (14, 7.5), (9, 11)], 7.5), ([(21, 9), (27, 7.5), (32, 12)], 7.5), ([(13, 11), (8, 14), (7.5, 21.5)], 7), ([(17, 9), (12, 13), (10.5, 18.5)], 7),
         ([(18, 9), (15, 12), (14.5, 16)], 5), ([(20.5, 8), (19.5, 10.5), (19, 12.5)], 5), ([(23, 9), (23.5, 13), (23, 13)], 5), ([(24, 9), (28.5, 13), (28, 21)], 6.5), ([(27, 10), (32, 17), (29.5, 25)], 7))]
     light = [d.lock(line, 2, thick=1, lift=(.036, .046, .040)) for line in ([(12.5, 9), (10.5, 11), (10, 14)], [(17.5, 5.5), (16, 7), (16, 10)], [(26, 11), (28, 13), (28, 17)], [(33, 13), (34.5, 14.5), (34.5, 17)])]
-    add_locks(c, [(SHADE, under + locks[13:]), (HAIR, locks[:13] + over)], [(LIGHT, light)])
+    add_locks(c, [(SHADE, under + locks), (HAIR, curls + over)], [(LIGHT, light + shines)])
 
 
 def build():
     c = Character('min')
-    c.build = rig.Build(head=1.02, width=1.10, depth=1.04, torso=.94, sleeve=1.2, arm=.94, hand=1.25, leg=.80, thigh=1.04, foot=0.90)
+    c.build = rig.Build(head=1.02, width=1.02, depth=.92, torso=.94, sleeve=1.13, arm=1.04, hand=1.25, leg=.80, thigh=1.04, foot=0.90)
     canvas = faces.human_head(c, SKINTONE, blush='#d9694e', ears=True, width=.88)
     faces.human_eyes(canvas, ('#2c1a16', '#33201a', '#4a2e22'), INK, center=(.072, .730), half=(.023, .044), iris_half=(.045, .056), look=0,
                      pupil=None, white=None, lash_weight=.45, flick=0, shine=.55)
