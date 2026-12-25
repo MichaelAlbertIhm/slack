@@ -80,7 +80,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   const rose=new Set<string>();
   const cheered=new Set<string>(),social=new Social(Math.random,clip=>!!manifest?.clips[clip]);
   /** What there is to play for two. */
-  const games=[...new Set(places.filter(p=>p.partner!==undefined).map(p=>p.use as ClipName))].filter(clip=>manifest?.clips[clip]);
+  const games=[...new Set(places.filter(p=>p.partner!==undefined).map(p=>p.use as ClipName))];
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   /** At the goal, with the last step done. */
   const rests=(a:NavActor)=>a.cell===a.goal&&navigation.pose(a).state!=='walking';

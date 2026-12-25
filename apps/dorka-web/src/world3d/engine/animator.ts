@@ -68,6 +68,7 @@ export class Animator {
     if(this.leaving)return CHAIR_CLIPS.some(name=>this.clips.get(name)?.info.exit===top.name)?1-passed:0;
     return CHAIR_CLIPS.some(name=>this.clips.get(name)?.info.enter===top.name)?passed:0;
   }
+  has(name:string){return this.clips.has(name);}
   /** What somebody holds in a clip, if the clip is there. */
   propsOf(name:string):readonly string[]{return this.clips.get(name)?.info.props??[];}
   /** The clip on screen has reached its highest point. */
