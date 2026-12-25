@@ -41,6 +41,18 @@ export const seats=officeMap.seats.map(({room,cell,facing,front,use})=>({room,ce
 /** Places to stand at a piece of furniture and use it, with the clip that does so. The arcade machine is among the seats. */
 export const placesOf=(map:OfficeMap)=>map.stations.map(({room,cell,facing,use,clear,partner})=>({room,cell,use,clear,partner,heading:towards(facing)}));
 export const places=placesOf(officeMap);
+const row=(y:number,...columns:number[])=>columns.map(x=>y*officeMap.columns+x);
+/** Free floor where several people do something together. In the corridor the lanes on both sides stay free, and in the lounge nobody hides the sofa. */
+export const floors:Readonly<Record<'exercise'|'dance'|'rps'|'photo'|'huddle',readonly (readonly number[])[]>>={
+  exercise:[row(10,18,20,22,24),row(10,7,9,11,13)],
+  dance:[[...row(16,13),...row(15,14,16)]],
+  // Across the view, so that both faces show.
+  rps:[[20,10],[8,10],[28,10],[2,10],[13,16]].map(([x,y])=>[...row(y,x),...row(y-1,x+1)]),
+  // Two rows, with the back one between the heads of the front one.
+  photo:[20,9,28].map(x=>[...row(10,x),...row(9,x),...row(9,x+1),...row(10,x-1)]),
+  // One on either side and one behind, open to the viewer.
+  huddle:[20,9,28].map(x=>[...row(10,x),...row(9,x),...row(9,x+1)])
+};
 export function roomCenter(id:string):Ground{
   const found=roomRects.find(r=>r.id===id);
   if(!found)throw new Error('Unknown room '+id);
