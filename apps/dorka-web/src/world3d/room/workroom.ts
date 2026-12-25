@@ -4,7 +4,10 @@ import {Kit,type Materials} from './kit.ts';
 import {backdropMaterial,glossMaterial,glowMaterial,noiseTexture,poolMaterial,roomUniforms,screenMaterial,solidMaterials} from './materials.ts';
 import {furniture,workplace,type Moving} from './furniture.ts';
 import {details} from './details.ts';
-import {deck,roomShell} from './shell.ts';
+import {deck,deckSpots,roomShell} from './shell.ts';
+import {arrange,seedOfDay} from './arrange.ts';
+import {taken} from './decor.ts';
+import {pieces} from '../furniture/index.ts';
 import {color as c,roomTheme} from './palette.ts';
 import {Effects} from './effects.ts';
 import {createLife} from './life.ts';
@@ -12,7 +15,9 @@ import {CameraRig} from './camera.ts';
 
 export type WorkroomOptions={quality?:'high'|'low';reducedMotion?:boolean;
   /** Hour of the day, 0 to 24, for the world below. Left out, it follows the viewer's clock. */
-  hour?:number};
+  hour?:number;
+  /** Seed for the furnishing. Left out, it changes with the viewer's calendar day. */
+  furnishing?:number};
 export type Workroom={
   group:THREE.Group;rig:CameraRig;camera:THREE.OrthographicCamera;effects:Effects;
   /** 0 is a quiet room, 1 is a room with people working in it. */
@@ -28,7 +33,7 @@ const roomAt=(column:number,row:number)=>roomRects.find(({rect:[l,t,r,b]})=>colu
 const roomUnder=(at:{x:number;z:number})=>roomRects.findIndex(({rect:[l,t,r,b]})=>{const a=gridToWorld(l,t),z=gridToWorld(r,b);return at.x>=a.x&&at.x<=z.x&&at.z>=a.z&&at.z<=z.z;});
 
 /** The whole environment: deck, six rooms, lights, backdrop, camera and effects. No files are fetched. */
-export function createWorkroom({quality='high',reducedMotion=false,hour}:WorkroomOptions={}):Workroom{
+export function createWorkroom({quality='high',reducedMotion=false,hour,furnishing=seedOfDay()}:WorkroomOptions={}):Workroom{
   const rooms=roomRects.length,uniforms=roomUniforms(rooms);
   const materials:Materials={...solidMaterials(uniforms,rooms),glow:glowMaterial(uniforms,rooms),screen:screenMaterial(uniforms,rooms),
     light:poolMaterial(uniforms,rooms,'light'),gloss:glossMaterial(uniforms,rooms),shadow:poolMaterial(uniforms,rooms,'shadow')};
@@ -38,14 +43,14 @@ export function createWorkroom({quality='high',reducedMotion=false,hour}:Workroo
   const noise=noiseTexture(),backdrop=new THREE.Mesh(new THREE.PlaneGeometry(2,2),backdropMaterial(uniforms,noise));
   backdrop.name='backdrop';backdrop.frustumCulled=false;backdrop.renderOrder=-10;
   group.add(backdrop);
-  const plate=deck();
+  const placed=arrange(pieces,taken,deckSpots,furnishing),plate=deck(placed.filter(p=>!p.room));
 
   // Moving parts sit in their own group, as 'life' does, so a still render can hide both by name.
   const machines=new THREE.Group();
   machines.name='machines';
   group.add(machines);
   const moving:{node:THREE.Group;part:Moving;room:number}[]=[];
-  const shells=new Map(roomRects.map(({id,rect})=>[id,roomShell(id,rect)] as const));
+  const shells=new Map(roomRects.map(({id,rect})=>[id,roomShell(id,rect,placed.filter(p=>p.room===id))] as const));
   officeMap.furniture.forEach(({asset,cell:[column,row]},index)=>{
     const piece=furniture[asset],at=gridToWorld(column,row);
     if(!piece)throw new Error('No 3D model for '+asset);

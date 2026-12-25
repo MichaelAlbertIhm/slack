@@ -46,6 +46,10 @@ export class Pen{
   dial(radius:number,thick:number,x:number,y:number,z:number,hex:number,sides=20,surface?:Surface|'metal'){
     this.k.tube(radius,radius,thick,[x,y-thick/2,z+thick/2],hex,{sides,surface,rotate:[Math.PI/2,0,0],outline:radius>.15});return this;
   }
+  /** Triangular plate facing the front with its tip up; `y` is the middle of its circle. */
+  peak(radius:number,thick:number,x:number,y:number,z:number,hex:number){
+    this.k.tube(radius,radius,thick,[x,y-thick/2,z+thick/2],hex,{sides:3,rotate:[-Math.PI/2,0,0],outline:false});return this;
+  }
   /** Rod along X; `y` is its centre. */
   rail(radius:number,length:number,x:number,y:number,z:number,hex:number,sides=6,surface?:Surface|'metal'){
     this.k.tube(radius,radius,length,[x,y-length/2,z],hex,{sides,surface,rotate:[0,0,Math.PI/2],outline:radius>.09});return this;
@@ -133,10 +137,10 @@ export class Pen{
 }
 
 export type Size=readonly [number,number,number];
-const words={s:'작은',m:'',l:'큰',xl:'아주 큰',n:'좁은',w:'넓은',t:'높은',b:'낮은',g:'긴',o:'1인용',d:'2인용',r:'3인용'} as const;
+const words={s:'작은',m:'',l:'큰',xl:'아주 큰',n:'좁은',w:'넓은',t:'높은',b:'낮은',g:'긴',o:'1인용',d:'2인용',r:'3인용',two:'두 칸',three:'세 칸'} as const;
 type SizeKey=keyof typeof words;
 type Draw=(p:Pen,w:number,h:number,d:number)=>void;
-/** Name, sizes, drawing. `flat` marks a free top at the full height. */
+/** Name, sizes, drawing. A name that starts with = is used without the name of the kind. `flat` marks a free top at the full height. */
 export type Design=readonly [name:string,sizes:Partial<Record<SizeKey,Size>>,draw:Draw,flat?:boolean];
 
 /** All pieces of one kind. A design is a construction of its own; its sizes are drawn anew for their measures, not scaled. */
@@ -144,7 +148,7 @@ export function family(kind:string,kindName:string,mount:Mount,designs:Record<st
   let seed=kind.length;
   return Object.entries(designs).flatMap(([design,[label,sizes,draw,flat]])=>Object.entries(sizes).map(([key,size]):Piece=>{
     const [w,h,d]=size,own=seed++,word=words[key as SizeKey],against=mount==='stand'||mount==='hang';
-    return {id:`${kind}-${design}-${key}`,name:[word,label,kindName].filter(Boolean).join(' '),kind,kindName,design,mount,size,
+    return {id:`${kind}-${design}-${key}`,name:(label.startsWith('=')?[word,label.slice(1)]:[word,label,kindName]).filter(Boolean).join(' '),kind,kindName,design,mount,size,
       ...rooms&&{rooms},...flat&&{top:[h,w,d] as const},
       build(k,look){
         k.at(0,0,against?d/2:0,0,()=>{

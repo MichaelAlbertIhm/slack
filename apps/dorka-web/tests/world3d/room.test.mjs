@@ -2,9 +2,11 @@ import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CELL,CameraRig,seats} from '../../src/world3d/room/index.ts';
 import {furniture,DESK_EDGE,DESK_TOP,SEAT_TOP} from '../../src/world3d/room/furniture.ts';
-import {deck,roomShell} from '../../src/world3d/room/shell.ts';
+import {deck,deckSpots,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
-import {decorate} from '../../src/world3d/room/decor.ts';
+import {decorate,taken} from '../../src/world3d/room/decor.ts';
+import {arrange} from '../../src/world3d/room/arrange.ts';
+import {pieces} from '../../src/world3d/furniture/index.ts';
 import {Baker,boxShape} from '../../src/world3d/room/shapes.ts';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
@@ -55,38 +57,47 @@ const obstacles=(group,offset,name)=>{
    assert.ok(Math.hypot(p.getX(i)+offset.x-x,p.getZ(i)+offset.z-z)>.4,`${name} reaches cell ${cell%32},${Math.floor(cell/32)}`);
  }
 };
+// Any day can bring any arrangement, so checks run over a few fixed ones.
+const arrangements=[1,2,3,4].map(seed=>arrange(pieces,taken,deckSpots,seed));
 test('the deck, furniture, walls and decor leave room for a worker on every walkable cell',()=>{
  for(const {asset,cell} of officeMap.furniture){
   const kit=new Kit(0);furniture[asset].build(kit,0xffffff);
   obstacles(kit.build(plain(),asset),gridToWorld(...cell),asset);
  }
- obstacles(deck().build(plain(),'deck'),{x:0,z:0},'deck');
- for(const {id,rect} of roomRects)obstacles(roomShell(id,rect).build(plain(),id),{x:0,z:0},id);
+ for(const placed of arrangements){
+  obstacles(deck(placed.filter(p=>!p.room)).build(plain(),'deck'),{x:0,z:0},'deck');
+  for(const {id,rect} of roomRects)obstacles(roomShell(id,rect,placed.filter(p=>p.room===id)).build(plain(),id),{x:0,z:0},id);
+ }
 });
 test('the camera sees the upper body of a worker on every standing place',()=>{
  const nav=new Navigation(),ray=new THREE.Raycaster(),view=new THREE.Vector3(1,1,1).normalize(),flat=new THREE.MeshBasicMaterial();
- for(const {id,rect} of roomRects){
-  const pieces=[roomShell(id,rect).build(Object.fromEntries(Object.keys(plain()).map(k=>[k,flat])),id)];
-  for(const {asset,cell} of officeMap.furniture)if(cell[0]>=rect[0]&&cell[0]<=rect[2]&&cell[1]>=rect[1]&&cell[1]<=rect[3]){
-   const kit=new Kit(0);furniture[asset].build(kit,0xffffff);const piece=kit.build(Object.fromEntries(Object.keys(plain()).map(k=>[k,flat])),asset);
-   piece.position.copy({y:0,...gridToWorld(...cell)});piece.updateMatrixWorld(true);pieces.push(piece);
-  }
-  const solid=pieces.flatMap(p=>p.children.filter(m=>/:(matte)$/.test(m.name)));
-  for(const cell of nav.standing.get(id)){
-   const {x,z}=cellToWorld(cell);
-   for(const y of [1.5,2,2.5]){ray.set(new THREE.Vector3(x,y,z),view);assert.equal(ray.intersectObjects(solid,false).length,0,`${id} ${cell%32},${Math.floor(cell/32)} at ${y}`);}
+ const mats=Object.fromEntries(Object.keys(plain()).map(k=>[k,flat])),matte=group=>group.children.filter(m=>/:(matte)$/.test(m.name));
+ for(const placed of arrangements){
+  const outside=matte(deck(placed.filter(p=>!p.room)).build(mats,'deck'));
+  for(const {id,rect} of roomRects){
+   const solid=[...outside,...matte(roomShell(id,rect,placed.filter(p=>p.room===id)).build(mats,id))];
+   for(const {asset,cell} of officeMap.furniture)if(cell[0]>=rect[0]&&cell[0]<=rect[2]&&cell[1]>=rect[1]&&cell[1]<=rect[3]){
+    const kit=new Kit(0);furniture[asset].build(kit,0xffffff);const piece=kit.build(mats,asset);
+    piece.position.copy({y:0,...gridToWorld(...cell)});piece.updateMatrixWorld(true);solid.push(...matte(piece));
+   }
+   for(const cell of nav.standing.get(id)){
+    const {x,z}=cellToWorld(cell);
+    for(const y of [1.5,2,2.5]){ray.set(new THREE.Vector3(x,y,z),view);assert.equal(ray.intersectObjects(solid,false).length,0,`${id} ${cell%32},${Math.floor(cell/32)} at ${y}`);}
+   }
   }
  }
 });
 test('the workroom builds without a browser, shares few draw calls and disposes its geometry',()=>{
- const room=createWorkroom({reducedMotion:false});let meshes=0,triangles=0,casting=0,lights=0,disposed=0;
- room.group.traverse(n=>{if(n.isLight)lights++;if(n.isMesh){if(n.castShadow)casting+=n.geometry.getAttribute('position').count/3;meshes++;triangles+=n.geometry.getAttribute('position').count/3;n.geometry.addEventListener('dispose',()=>disposed++);}});
- // Phones draw this: one real light, few draw calls, and shadows from simple stand-ins only.
- assert.ok(meshes<60,`${meshes} meshes`);assert.ok(triangles<100000,`${triangles} triangles`);assert.ok(casting<20000,`${casting} casting`);assert.equal(lights,2);
- room.setRoomActivity('research',1);room.setRoomActivity('missing',1);
- for(let i=0;i<120;i++)room.update(1/60);
- const parent=new THREE.Scene();parent.add(room.group);room.dispose();
- assert.ok(disposed>=meshes);assert.equal(parent.children.length,0);
+ for(const furnishing of [1,2,3,4,5]){
+  const room=createWorkroom({reducedMotion:false,furnishing});let meshes=0,triangles=0,casting=0,lights=0,disposed=0;
+  room.group.traverse(n=>{if(n.isLight)lights++;if(n.isMesh){const count=n.geometry.getAttribute('position').count/3;if(n.castShadow)casting+=count;meshes++;triangles+=count;n.geometry.addEventListener('dispose',()=>disposed++);}});
+  // Phones draw this: one real light, few draw calls, and shadows from simple stand-ins only.
+  assert.ok(meshes<60,`${meshes} meshes`);assert.ok(triangles<100000,`${triangles} triangles`);assert.ok(casting<20000,`${casting} casting`);assert.equal(lights,2);
+  room.setRoomActivity('research',1);room.setRoomActivity('missing',1);
+  for(let i=0;i<120;i++)room.update(1/60);
+  const parent=new THREE.Scene();parent.add(room.group);room.dispose();
+  assert.ok(disposed>=meshes);assert.equal(parent.children.length,0);
+ }
 });
 test('a finished task sends one wave over the floor, which goes away by itself',()=>{
  const room=createWorkroom(),{group}=room.effects,before=group.children.length;
@@ -304,4 +315,33 @@ test('baking places shapes and keeps only the faces that are asked for',()=>{
  const {min,max}=all.boundingBox;[3,0,-1].forEach((v,i)=>assert.ok(Math.abs(min.toArray()[i]-v)<1e-6));[7,2,1].forEach((v,i)=>assert.ok(Math.abs(max.toArray()[i]-v)<1e-6));
  assert.ok(up.getAttribute('normal').array.every((v,i)=>Math.abs(v-(i%3===1?1:0))<1e-6));
  assert.deepEqual([...up.getAttribute('color').array.slice(0,3)],[1,.5,0]);assert.equal(up.getAttribute('room').getX(0),3);
+});
+/** Plain boxes of every mount and many sizes. */
+const samples=Array.from({length:300},(_,i)=>{
+ const mount=['stand','hang','top','floor','stand'][i%5],part=i*37%101/101,from=(a,b)=>a+(b-a)*part;
+ const size=mount==='stand'?[from(.5,3.2),[.9,2.2,1.4,2.8][i%4],from(.4,.85)]:mount==='hang'?[from(.4,3),from(.3,1.6),.2]:mount==='top'?[from(.2,1.6),.6,.5]:[i%2?1.4:3,1.5,1.4];
+ return {id:`${i}`,name:'',kind:`${i%23}`,mount,size,...(mount==='stand'&&size[1]===.9?{top:[.9,size[0],size[2]]}:{}),
+  build(k){k.box(size,[0,0,mount==='stand'||mount==='hang'?size[2]/2:0],0xffffff);}};
+});
+test('an arrangement is the same for one seed, differs for another, and never repeats a piece',()=>{
+ const plan=seed=>arrange(samples,taken,deckSpots,seed),list=plan(1).map(p=>[p.piece.id,p.x,p.y,p.z]);
+ assert.deepEqual(plan(1).map(p=>[p.piece.id,p.x,p.y,p.z]),list);assert.notDeepEqual(plan(2).map(p=>[p.piece.id,p.x,p.y,p.z]),list);
+ const seen=new Set();
+ for(let seed=0;seed<200;seed++){const ids=plan(seed).map(p=>p.piece.id);assert.equal(new Set(ids).size,ids.length);assert.ok(ids.length>30,`${ids.length} pieces`);ids.forEach(i=>seen.add(i));}
+ assert.ok(seen.size>samples.length*.95,`${seen.size} seen`);
+});
+test('placed pieces keep off doorways, signs and each other',()=>{
+ for(let seed=0;seed<200;seed++){
+  const plan=arrange(samples,taken,deckSpots,seed).filter(p=>p.room&&p.piece.mount!=='top');
+  const boxes=plan.map(({piece:{size:[w,h]},room,x,y,z,turn})=>({wall:room+(turn?'west':'north'),from:(turn?z:x)-w/2,to:(turn?z:x)+w/2,low:y,high:y+h}));
+  for(const {id,rect:[left,top]} of roomRects){
+   const a=gridToWorld(left,top);
+   for(const t of taken[id])if(t.hangs){const at=(t.wall==='north'?a.x:a.z)+t.at;boxes.push({wall:id+t.wall,from:at-t.width/2,to:at+t.width/2,low:1.12,high:2.9});}
+  }
+  boxes.forEach((p,i)=>boxes.slice(i+1).forEach(q=>assert.ok(p.wall!==q.wall||p.to<=q.from+1e-6||q.to<=p.from+1e-6||p.high<=q.low||q.high<=p.low,`seed ${seed}: ${JSON.stringify([p,q])}`)));
+  for(const {room,x,z,piece,turn} of plan)for(const cell of officeMap.doors){
+   const at=cellToWorld(cell),[w]=piece.size,along=turn?Math.abs(at.z-z):Math.abs(at.x-x),across=turn?Math.abs(at.x-x):Math.abs(at.z-z);
+   assert.ok(across>CELL||along>=CELL/2+w/2,`${room} blocks door ${cell}`);
+  }
+ }
 });

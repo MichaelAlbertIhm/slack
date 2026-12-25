@@ -58,7 +58,7 @@ export const storage=[
       carcass(p,w,h,d,p.wood,hue.ebony);const n=4,g=(h-.12)/n;for(let i=0;i<n;i++){if(i)p.bar(w-.12,.04,d-.1,0,.04+i*g,-.03,p.wood);p.books(-w/2+.1,w/2-.1,.08+i*g,-.05,d*.5,g*.75,i,1);}
       for(const s of [-1,1]){const x=s*(w/4-.01),l=w/2-.05;p.k.box([l,h-.1,.015],[x,.05,d/2-.03],hue.sky,{surface:'glass',round:0});for(const e of [-1,1])p.bar(.05,h-.1,.03,x+e*(l/2-.025),.05,d/2-.02,p.wood);p.bar(l,.05,.03,x,h*.5,d/2-.02,p.wood).ball(.025,s*.07,h*.48,d/2-.03,hue.brass,1,0);}
     },true],
-    corner:['모서리 선반',{n:[.7,1.9,.7],m:[.85,2.3,.85]},(p,w,h,d)=>{
+    corner:['모서리',{n:[.7,1.9,.7],m:[.85,2.3,.85]},(p,w,h,d)=>{
       p.bar(.06,h,.06,-w/2+.03,0,-d/2+.03,p.wood).bar(.05,h,.05,w/2-.05,0,-d/2+.03,p.wood).bar(.05,h,.05,-w/2+.03,0,d/2-.05,p.wood);
       for(let i=0;i<5;i++){const y=.1+i*(h-.2)/4;p.bar(w,.05,d*.4,0,y,-d*.3,p.wood).bar(w*.7,.05,d*.32,-w*.15,y,d*.06,p.wood).bar(w*.4,.05,d*.28,-w*.3,y,d*.36,p.wood);if(i<4)p.knick(i*2+1,-w*.1,y+.05,-d*.1,.3);}
     }]
@@ -133,7 +133,7 @@ export const storage=[
     }]
   }),
   ...family('locker','사물함','stand',{
-    tall:['긴 칸',{n:[.5,2.1,.5],m:[1.35,2.1,.5],w:[2.25,2.1,.5]},(p,w,h,d)=>{
+    tall:['세로 칸',{n:[.5,2.1,.5],m:[1.35,2.1,.5],w:[2.25,2.1,.5]},(p,w,h,d)=>{
       const n=Math.round(w/.45),g=w/n;p.soft(w,h-.08,d-.04,0,.08,-.02,p.main).bar(w-.06,.08,d-.08,0,0,0,c.dark);
       p.row(n,g,(x,i)=>{p.chip(g-.04,h-.18,.02,x,.12,d/2-.035,i%2?p.main:c.steel);for(let j=0;j<3;j++)p.chip(g*.45,.025,.01,x,h-.3-j*.07,d/2-.02,c.dark);p.chip(.04,.12,.03,x+g*.3,h*.5,d/2-.02,c.white);});
     }],
@@ -159,7 +159,7 @@ export const storage=[
     lateral:['가로형',{b:[1.2,.7,.5],m:[1.2,1.1,.5],l:[1.2,1.75,.5]},(p,w,h,d)=>{
       const n=Math.round(h/.37),g=(h-.1)/n;p.soft(w,h,d-.03,0,0,-.015,p.main);for(let i=0;i<n;i++)p.chip(w-.08,g-.04,.02,0,.07+i*g,d/2-.028,c.white).chip(w*.5,.03,.015,0,.07+i*g+g*.7,d/2-.003,c.steelDark);
     },true],
-    folders:['서류꽂이',{s:[.7,.9,.4],m:[1.1,1.3,.42]},(p,w,h,d)=>{
+    folders:['=서류 파일꽂이',{s:[.7,.9,.4],m:[1.1,1.3,.42]},(p,w,h,d)=>{
       carcass(p,w,h,d,c.white,hue.sand);const n=Math.round(h/.42),g=(h-.06)/n;
       for(let i=0;i<n;i++){if(i)p.bar(w-.1,.04,d-.04,0,.02+i*g,0,c.white);const m=Math.floor((w-.2)/.13);p.row(m,(w-.16)/m,(x,j)=>{const hex=[p.main,p.second,c.cream][(j>>1)%3];p.chip(.1,g-.12,d*.75,x,.06+i*g,.02,hex).chip(.05,.12,.008,x,.06+i*g+g*.35,d*.4+.02,c.white);});}
     },true],
@@ -231,7 +231,7 @@ export const storage=[
     }]
   }),
   ...family('crate','상자','floor',{
-    single:['나무',{s:[.5,.4,.4],m:[.8,.6,.6],l:[1.1,.9,.8]},(p,w,h,d)=>{
+    single:['=나무 상자',{s:[.5,.4,.4],m:[.8,.6,.6],l:[1.1,.9,.8]},(p,w,h,d)=>{
       p.bar(w-.04,h-.02,d-.04,0,0,0,c.woodDark);for(let i=0;i<4;i++){const y=.02+i*(h-.02)/4,t=(h-.02)/4-.03;p.bar(w,t,.03,0,y,d/2-.015,p.wood).bar(.03,t,d,w/2-.015,y,0,p.wood);}
       p.bar(w,.03,d,0,h-.03,0,p.wood);for(const s of [-1,1])p.chip(.07,h,.02,s*(w/2-.05),0,d/2-.004-.006,hue.oak);
     },true],
@@ -239,36 +239,36 @@ export const storage=[
       const box=(a:number,b:number,e:number,x:number,y:number,z:number,turn:number,hex=0xd9a873)=>p.at(x,y,z,turn,()=>p.bar(a,b,e,0,0,0,hex).chip(.09,b*.35,.01,0,b*.65,e/2+.004,c.cream).chip(.09,.008,e,0,b,0,c.cream));
       box(w*.5,h*.38,d*.62,-w*.2,0,-.06,.1);box(w*.38,h*.3,d*.5,w*.24,0,.06,-.15,0xc98f5c);box(w*.42,h*.32,d*.5,-w*.14,h*.38,-.05,-.12);box(w*.26,h*.22,d*.36,-w*.12,h*.7,-.04,.3,0xe5bd8c);
     }],
-    milk:['우유',{m:[.9,.75,.45]},(p,w,h,d)=>{
+    milk:['=우유 상자',{m:[.9,.75,.45]},(p,w,h,d)=>{
       for(const [x,y,hex] of [[-w/4,0,p.main],[w/4,0,p.second],[-.02,h/2,c.amber]] as const){p.bar(w/2-.04,h/2-.02,d-.02,x,y,0,hex);for(let i=0;i<3;i++)p.chip(w/2-.14,.05,.01,x,y+.07+i*.09,d/2-.005,c.dark);}
       p.tube(.05,.05,.0+.01,-.02,h-.02,0,c.dark,6);
     }],
-    treasure:['보물',{s:[.8,.6,.5],m:[1.2,.85,.7]},(p,w,h,d)=>{
+    treasure:['=보물상자',{s:[.8,.6,.5],m:[1.2,.85,.7]},(p,w,h,d)=>{
       p.soft(w,h*.55,d,0,0,0,c.wood,.03).k.tube(d*.48,d*.48,w-.02,[0,h*.55-(w-.02)/2,0],c.woodDark,{rotate:[0,0,Math.PI/2],sides:12});for(const x of [-.35,.35])p.bar(.08,h*.57,d+0,x*w,0,.0,hue.brass).k.tube(d*.495,d*.495,.08,[x*w,h*.55-.04,0],hue.brass,{rotate:[0,0,Math.PI/2],sides:12,outline:false});
       p.bar(.14,.18,.03,0,h*.42,d/2-.015,c.amber);
     }],
-    basket:['라탄 바구니',{s:[.45,.45,.45],m:[.7,.7,.7]},(p,w,h)=>{
+    basket:['=라탄 바구니',{s:[.45,.45,.45],m:[.7,.7,.7]},(p,w,h)=>{
       const r=w/2-.02;p.tube(r,r*.78,h-.04,0,0,0,hue.sand,14).tube(r-.04,r-.04,.02,0,h-.035,0,c.woodDark,12);for(let i=1;i<4;i++)p.tube(r*(.8+i*.055)+.012,r*(.78+i*.055)+.012,.03,0,h*i/4.4,0,hue.oak,14);p.ball(r*.45,-.06,h-.06,.02,p.main,.4,1).ball(r*.35,.12,h-.06,-.06,c.cream,.4,1);
     }],
-    trunk:['여행가방',{m:[.9,1.1,.55],l:[1.1,1.5,.6]},(p,w,h,d)=>{
+    trunk:['=쌓아 둔 여행가방',{m:[.9,1.1,.55],l:[1.1,1.5,.6]},(p,w,h,d)=>{
       let y=0;for(let i=0;i<3;i++){const a=w*(1-i*.16),b=h/3-.01,e=d*(1-i*.12);p.soft(a,b,e,(i%2?.04:-.02)*(i?1:0),y,0,[p.main,c.wood,p.second][i],.05);for(const s of [-1,1])p.chip(.05,b,.012,s*a*.28,y,e/2-.004-.002,c.woodDark);p.chip(.16,.04,.012,0,y+b*.6,e/2-.006,hue.brass);y+=h/3;}
     }]
   }),
   ...family('barrel','통','floor',{
-    wood:['오크',{s:[.6,.75,.6],m:[.8,1,.8]},(p,w,h)=>{
+    wood:['=오크통',{s:[.6,.75,.6],m:[.8,1,.8]},(p,w,h)=>{
       const r=w/2-.02;p.tube(r,r*.84,h/2,0,0,0,p.wood,14).tube(r*.84,r,h/2,0,h/2,0,p.wood,14);for(const y of [.12,.4,.6,.85])p.tube(r*(1.02-Math.abs(y-.5)*.33),r*(1.02-Math.abs(y-.5)*.33),.05,0,h*y-.02,0,c.steelDark,14);p.tube(r*.7,r*.7,.012,0,h-.008,0,c.woodDark,12);
     }],
-    drum:['드럼',{m:[.7,.95,.7],d:[1.4,.95,.75]},(p,w,h)=>{
+    drum:['=드럼통',{m:[.7,.95,.7],two:[1.4,.95,.75]},(p,w,h)=>{
       const one=(x:number,hex:number)=>{const r=.33;p.tube(r,r,h-.02,x,0,0,hex,16,'metal');for(const y of [.3,.62])p.tube(r+.015,r+.015,.04,x,h*y,0,c.steelDark,16);p.tube(r-.05,r-.05,.012,x,h-.012,0,p.glow,12,'glow');};
       if(w>1){one(-.35,p.main);one(.34,p.second);}else one(0,p.main);
     }],
-    bin:['분리수거',{d:[.9,.95,.5],r:[1.35,.95,.5]},(p,w,h,d)=>{
+    bin:['=분리수거함',{two:[.9,.95,.5],three:[1.35,.95,.5]},(p,w,h,d)=>{
       const n=Math.round(w/.45);p.row(n,.45,(x,i)=>{const hex=[hue.sky,c.leaf,c.amber,c.coral][(i+p.seed)%4];p.bar(.4,h-.16,d-.04,x,0,0,c.white).soft(.42,.16,d,x,h-.16,0,hex,.04).chip(.24,.06,.01,x,h-.12,d/2-.003-.002,c.dark).chip(.16,.16,.01,x,h*.4,d/2-.014,hex);});
     }],
-    pedal:['페달 휴지',{s:[.42,.6,.45],m:[.5,.85,.52]},(p,w,h)=>{
+    pedal:['=페달 휴지통',{s:[.42,.6,.45],m:[.5,.85,.52]},(p,w,h)=>{
       const r=w/2-.015;p.tube(r,r*.92,h*.78,0,.02,0,p.main,14).tube(r*.6,r,h*.14,0,h*.8,0,c.steel,14).tube(r*.94,r*.94,.03,0,0,0,c.dark,14).bar(.14,.03,.1,0,.03,r-.02,c.steelDark);
     }],
-    umbrella:['우산꽂이',{m:[.45,1.1,.45]},(p,w,h)=>{
+    umbrella:['=우산꽂이',{m:[.45,1.1,.45]},(p,w,h)=>{
       p.tube(w/2-.02,w/2-.05,.55,0,0,0,p.main,12).tube(w/2-.05,w/2-.05,.02,0,.54,0,c.dark,10);for(const [x,z,hex] of [[-.07,.03,c.coral],[.07,-.03,c.amber],[.0,.08,hue.navy]])p.tube(.012,.07,.4,x,.45,z,hex,6).tube(.014,.014,.2,x,.84,z,c.woodDark,5).bar(.08,.03,.03,x+.02,h-.08,z,c.woodDark);
     }]
   }),
@@ -277,7 +277,7 @@ export const storage=[
       for(const s of [-1,1])p.bar(.05,h,d*.45,s*(w/2-.025),0,-d*.27,p.wood).bar(.05,.12,d,s*(w/2-.025),0,0,p.wood);const n=Math.round(h/.42);
       for(let i=0;i<n;i++){const y=.12+i*(h-.2)/n,z=d*.24-i*d*.5/n;p.bar(w-.1,.34,.03,0,y,z,p.wood,[-.3,0,0]).bar(w-.1,.05,.06,0,y,z+.08,p.wood);p.row(Math.floor((w-.1)/.3),.3,(x,j)=>p.chip(.24,.32,.015,x,y+.04,z+.035,p.spine(i*3+j),[-.3,0,0]).chip(.18,.05,.01,x,y+.27,z+.01,c.white,[-.3,0,0]));}
     }],
-    spinner:['회전식',{m:[.7,1.7,.7]},(p,w,h)=>{
+    spinner:['회전',{m:[.7,1.7,.7]},(p,w,h)=>{
       p.tube(.14,w/2-.06,.08,0,0,0,c.steelDark,12).tube(.03,.03,h-.1,0,.06,0,c.steel,6);for(let i=0;i<3;i++)for(let j=0;j<4;j++)p.at(0,.25+i*.48,0,j*Math.PI/2+.785*0,()=>p.bar(.34,.03,.12,0,0,.24,c.steelDark).bar(.24,.36,.03,0,.03,.24,p.spine(i*4+j),[-.12,0,0]));p.tube(.12,.12,.05,0,h-.05,0,p.main,10);
     }],
     wire:['철망',{m:[.9,1.5,.35]},(p,w,h,d)=>{
