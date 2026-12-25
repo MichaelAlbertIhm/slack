@@ -182,19 +182,19 @@ export const storage=[
   }),
   ...family('showcase','진열장','stand',{
     tower:['유리 타워',{n:[.55,1.9,.5],m:[.8,2.2,.55]},(p,w,h,d)=>{
-      p.soft(w,.32,d,0,0,0,c.dark).bar(w,.1,d,0,h-.1,0,c.dark).k.box([w-.06,h-.42,d-.06],[0,.32,0],hue.sky,{surface:'glass',round:0});
-      p.legs(w-.03,d-.03,h-.1,c.steelDark,'square',.03).lit(w-.2,.02,.05,0,h-.12,0,c.warm);const g=(h-.42)/3;for(let i=0;i<3;i++){const y=.33+i*g;if(i)p.bar(w-.08,.025,d-.08,0,y-.02,0,hue.sky);if((i+p.seed)%3===0)p.tube(.03,.1,.12,0,y,0,c.woodDark,8).gem(.14,0,y+.26,0,p.main);else p.knick(i*2+1,0,y,0,.32);}
+      p.soft(w,.32,d,0,0,0,p.wood).rim(w,d,0,h-.06,0,p.wood,.06).tank(w-.06,h-.38,d-.06,0,.32,0,hue.sky,hue.ash);
+      p.legs(w-.03,d-.03,h-.1,c.steelDark,'square',.03).lit(w-.2,.02,.05,0,h-.05,-d*.3,c.warm);const g=(h-.42)/3;for(let i=0;i<3;i++){const y=.33+i*g;if(i)p.bar(w-.08,.025,d-.08,0,y-.02,0,hue.sky);if((i+p.seed)%3===0)p.tube(.03,.1,.12,0,y,0,c.woodDark,8).gem(.14,0,y+.26,0,p.main);else p.knick(i*2+1,0,y,0,.32);}
     }],
     counter:['카운터형',{m:[1.4,1,.6],l:[2.4,1,.6]},(p,w,h,d)=>{
-      p.soft(w,.45,d,0,0,0,p.wood).k.box([w-.04,h-.5,d-.04],[0,.45,0],hue.sky,{surface:'glass',round:0});p.bar(w,.05,d,0,h-.05,0,c.white).lit(w-.1,.02,.04,0,h-.07,-d*.3,c.warm).bar(w-.1,.03,d*.55,0,.7,-d*.12,c.white);
+      p.soft(w,.45,d,0,0,0,p.wood).tank(w-.04,h-.5,d-.04,0,.45,0,hue.sky,hue.ash).rim(w,d,0,h-.05,0,p.wood).lit(w-.1,.02,.04,0,h-.07,-d*.3,c.warm).bar(w-.1,.03,d*.55,0,.7,-d*.12,c.white);
       p.row(Math.round(w/.34),.33,(x,i)=>p.knick(i,x,.46,.1,.2).gem(.07,x,.81,-.05,p.spine(i)));
-    },true],
+    }],
     domes:['유리돔',{s:[.7,1.3,.5],m:[1.5,1.35,.5]},(p,w,h,d)=>{
       p.soft(w,.8,d,0,0,0,p.main).bar(w+0,.05,d,0,.8,0,hue.brass);const n=Math.round(w/.6);p.row(n,w/n*.96,(x,i)=>{p.tube(.2,.2,.05,x,.85,0,c.woodDark,12).k.tube(.17,.17,h-1.02,[x,.9,0],hue.sky,{surface:'glass',sides:8}).tube(.02,.17,.1,[x,h-.12,0],hue.sky,{surface:'glass',sides:8});p.tube(.012,.012,.2,x,.9,0,c.leafDark,4).ball(.08,x,1.13,0,[c.coral,c.amber,c.lilac][i%3],1,0);});
     }],
     wall:['벽면',{m:[1.8,2.2,.35],l:[2.8,2.4,.38]},(p,w,h,d)=>{
-      carcass(p,w,h,d,c.dark,p.main);const n=Math.round(w/.6),g=w/n,rows=4,q=(h-.12)/rows;for(let i=1;i<n;i++)p.bar(.04,h-.12,d-.06,-w/2+i*g,.06,0,c.dark);
-      for(let j=0;j<rows;j++){if(j)p.bar(w-.12,.04,d-.06,0,.04+j*q,0,c.dark);p.lit(w-.2,.015,.03,0,.03+(j+1)*q-.02,-d*.35,c.warm);p.row(n,g,(x,i)=>p.knick(i*2+j,x,.08+j*q,0,.27));}
+      carcass(p,w,h,d,p.wood,p.main);const n=Math.round(w/.6),g=w/n,rows=4,q=(h-.12)/rows;for(let i=1;i<n;i++)p.bar(.04,h-.12,d-.06,-w/2+i*g,.06,0,p.wood);
+      for(let j=0;j<rows;j++){if(j)p.bar(w-.12,.04,d-.06,0,.04+j*q,0,p.wood);p.lit(w-.2,.015,.03,0,.03+(j+1)*q-.02,-d*.35,c.warm);p.row(n,g,(x,i)=>p.knick(i*2+j,x,.08+j*q,0,.27));}
     }]
   }),
   ...family('dresser','화장대','stand',{

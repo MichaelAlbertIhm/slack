@@ -55,15 +55,15 @@ export const play=[
     bed:['=동물 방석',{s:[.6,.24,.5],m:[.9,.3,.7]},(p,w,h,d)=>{for(let i=0;i<8;i++){const a=i*Math.PI/4;p.ball(h*.42,Math.sin(a)*(w/2-h*.44),h*.42,Math.cos(a)*(d/2-h*.44),p.main,1,1);}p.tube(d*.36,d*.36,h*.32,0,0,0,c.cream,10).chip(w*.3,.03,.05,0,h*.33,0,c.white,[0,.5,0]);}],
     bowls:['=밥그릇 받침',{s:[.7,.3,.36]},(p,w,h,d)=>{p.bar(w,.04,d,0,h-.13,0,p.wood).bar(.04,h-.12,d-.04,-w/2+.05,0,0,p.wood).bar(.04,h-.12,d-.04,w/2-.05,0,0,p.wood);for(const s of [-1,1])p.tube(.14,.11,.08,s*.17,h-.1,0,s>0?p.main:c.steel,10).tube(.11,.11,.006,s*.17,h-.022,0,s>0?c.woodDark:hue.sky,9);}],
     cage:['=새장',{m:[.65,1.6,.6]},(p,_w,h)=>{p.tube(.18,.22,.05,0,0,0,c.dark,12).tube(.022,.022,.75,0,.04,0,c.dark,6).tube(.26,.26,.05,0,.76,0,hue.brass,12);for(let i=0;i<9;i++){const a=i*.698;p.stick([Math.sin(a)*.24,.8,Math.cos(a)*.24],[Math.sin(a)*.24,h-.34,Math.cos(a)*.24],.01,hue.brass).stick([Math.sin(a)*.24,h-.34,Math.cos(a)*.24],[0,h-.1,0],.01,hue.brass);}p.arc(.05,.014,0,h-.07,0,hue.brass,0,Math.PI,4).rail(.01,.4,0,1,0,p.wood,5).ball(.06,-.03,1.08,0,p.main,1.1,1).ball(.042,-.0,1.17,.02,p.main,1,0).gem(.018,.045,1.17,.02,c.amber);}],
-    hamster:['=햄스터 집',{s:[.85,.55,.45]},(p,w,h,d)=>{p.bar(w,.14,d,0,0,0,p.main).chip(w-.06,.01,d-.06,0,.138,0,hue.sand).dial(.14,.08,.2,.31,-.06,c.amber,12).dial(.11,.012,.2,.31,.025,c.cream,12).tube(.04,.1,.12,-.22,.14,-.04,p.second,7).ball(.05,0,.19,.08,c.wood,.9,0);p.k.box([w-.04,h-.18,d-.04],[0,.14,0],hue.sky,{surface:'glass',round:0});p.bar(w,.04,d,0,h-.04,0,p.main);}],
+    hamster:['=햄스터 집',{s:[.85,.55,.45]},(p,w,h,d)=>{p.bar(w,.14,d,0,0,0,p.main).chip(w-.06,.01,d-.06,0,.138,0,hue.sand).dial(.14,.08,.2,.31,-.06,c.amber,12).dial(.11,.012,.2,.31,.025,c.cream,12).tube(.04,.1,.12,-.22,.14,-.04,p.second,7).ball(.05,0,.19,.08,c.wood,.9,0);p.tank(w-.04,h-.18,d-.04,0,.14,0,hue.sky,hue.birch).rim(w,d,0,h-.04,0,p.main,.04);}],
     tunnel:['=놀이 터널',{m:[1.3,.55,.55]},(p,w)=>{for(let i=0;i<5;i++)p.rail(.25,(w-.04)/5,-w/2+(i+.5)*(w-.02)/5,.255,0,p.spine(i),12);p.rail(.2,.012,w/2-.008,.255,0,c.dark,12);}],
     scratcher:['=스크래처',{s:[.55,.7,.45]},(p,w,_h,d)=>p.bar(w,.05,d,0,0,0,p.main).tube(.07,.07,.52,0,.04,0,hue.sand,9).tube(.17,.17,.05,0,.55,0,p.main,12).ball(.05,.1,.64,.02,c.coral,1,0).ball(.06,-.18,.11,.12,p.second,1,0)]
   }),
   ...family('aquarium','수족관','stand',{
     stand:['장식장',{m:[1.2,1.45,.55],w:[1.8,1.45,.55],n:[.7,1.45,.5]},(p,w,h,d)=>{const y=.62,t=h-y;p.bar(w,y,d,0,0,0,p.wood);const n=Math.round(w/.6);for(let i=0;i<n;i++)p.chip(w/n-.06,y-.14,.012,-w/2+w/n*(i+.5),.07,d/2-.003-.002,p.main);fish(p,w,t,d,y);}],
-    tall:['기둥',{m:[.75,2.1,.75]},(p,w,h)=>{const r=w/2-.02;p.tube(r,r,.4,0,0,0,c.dark,14).tube(r,r,.12,0,h-.12,0,c.dark,14).tube(r*.9,r*.9,.05,0,.4,0,hue.sand,12);p.k.tube(r*.96,r*.96,h-.52,[0,.4,0],hue.sky,{surface:'glass',sides:14});for(let i=0;i<8;i++){const a=i*1.9;p.gem(.05,Math.sin(a)*r*.6,.65+i*.16,Math.cos(a)*r*.6,p.spine(i));}p.leaves(6,.6,.09,0,.44,0,1.45,.3);}],
+    tall:['기둥',{m:[.75,2.1,.75]},(p,w,h)=>{const r=w/2-.02;p.tube(r,r,.4,0,0,0,c.dark,14).tube(r,r,.07,0,h-.07,0,c.steelDark,14).tube(r*.5,r*.5,h-.5,0,.42,0,hue.water,10).tube(r*.9,r*.9,.05,0,.4,0,hue.sand,12);p.k.tube(r*.96,r*.96,h-.47,[0,.4,0],hue.sky,{surface:'glass',sides:14});for(let i=0;i<8;i++){const a=i*1.9;p.gem(.05,Math.sin(a)*r*.74,.65+i*.16,Math.cos(a)*r*.74,p.spine(i));}p.leaves(6,.6,.09,0,.44,0,1.45,.3);}],
     low:['낮은',{m:[1.4,.85,.6]},(p,w,h,d)=>{p.legs(w-.04,d-.04,.3,p.wood,'square',.06).bar(w,.05,d,0,.28,0,p.wood);fish(p,w,h-.33,d,.33);}],
-    jelly:['해파리',{m:[1,1.9,.6]},(p,w,h,d)=>{p.bar(w,.5,d,0,0,0,c.dark).bar(w,.14,d,0,h-.14,0,c.dark).lit(w-.2,.02,d-.2,0,.5,0,c.lilac);p.k.box([w-.03,h-.64,d-.03],[0,.5,0],0x7a6ad8,{surface:'glass',round:0});for(const [x,y,i] of [[-.22,1.3,0],[.2,1.5,1],[.05,.9,2]] as const){p.ball(.11,x,y,.02,i%2?hue.rose:c.cyan,.7,1,'glow');for(const s of [-1,0,1])p.stick([x+s*.05,y-.02,.02],[x+s*.06+.02,y-.26,.02],.012,i%2?hue.rose:c.cyan,'glow');}}]
+    jelly:['해파리',{m:[1,1.9,.6]},(p,w,h,d)=>{p.bar(w,.5,d,0,0,0,p.casing).rim(w,d,0,h-.06,0,c.steelDark,.06).lit(w-.2,.02,d-.2,0,.5,0,c.lilac);p.tank(w-.03,h-.56,d-.03,0,.5,0,c.lilac,0x5146a8);for(const [x,y,i] of [[-.22,1.3,0],[.2,1.5,1],[.05,.9,2]] as const){p.ball(.11,x,y,.02,i%2?hue.rose:c.cyan,.7,1,'glow');for(const s of [-1,0,1])p.stick([x+s*.05,y-.02,.02],[x+s*.06+.02,y-.26,.02],.012,i%2?hue.rose:c.cyan,'glow');}}]
   }),
   ...family('hobbystand','취미 공간','floor',{
     easel:['=이젤',{m:[.8,1.6,.75],s:[.55,1.05,.5]},(p,w,h,d)=>{for(const s of [-1,1])p.stick([s*w*.42,.02,d*.36],[s*w*.1,h-.05,0],.04,p.wood);p.stick([0,.02,-d*.42],[0,h-.1,-.03],.04,p.wood).bar(w*.8,.05,.1,0,h*.36,d*.2,p.wood).bar(w*.76,h*.42,.035,0,h*.4,d*.17,c.white,[-.14,0,0]);const face=p.leaning(h*.61,d*.17,.14,.0175);face.chip(w*.68,h*.36,0,0,hue.sky);face.chip(w*.68,h*.14,0,-h*.11,p.main);face.chip(w*.16,w*.16,w*.16,h*.1,c.amber);face.chip(w*.26,h*.1,-w*.14,-h*.02,p.second);}],
@@ -82,8 +82,8 @@ export const play=[
   })
 ];
 function fish(p:Pen,w:number,h:number,d:number,y:number){
-  p.bar(w,.05,d,0,y,0,c.dark).bar(w-.05,.06,d-.05,0,y+.04,0,hue.sand).bar(w,.06,d,0,y+h-.06,0,c.dark).lit(w-.12,.015,.08,0,y+h-.075,0,c.warm);
-  p.k.box([w-.02,h-.1,d-.02],[0,y+.05,0],hue.sky,{surface:'glass',round:0});
+  p.bar(w,.05,d,0,y,0,c.dark).bar(w-.05,.06,d-.05,0,y+.04,0,hue.sand).rim(w,d,0,y+h-.05,0,c.steelDark).lit(w-.12,.02,.07,0,y+h-.04,-d*.3,c.warm);
+  p.tank(w-.02,h-.1,d-.02,0,y+.05,0,hue.sky,hue.water);
   p.row(Math.max(2,Math.round(w/.28)),(w-.16)/Math.max(2,Math.round(w/.28)),(x,i)=>{
     if(i%2)p.leaves(3,h*.55,.08,x,y+.1,-.06,1.45,.25);else p.ball(.08,x,y+.12,-.05,i%4?hue.grey:c.coral,.8,0);
     const q=y+h*(.45+(i*2%3)*.14);p.gem(.05,x,q,.08,p.spine(i)).chip(.05,.05,.012,x-.06,q-.025,.08,p.spine(i),[0,0,.78]);

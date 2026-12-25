@@ -37,7 +37,7 @@ const petals=(p:Pen,count:number,reach:number,r:number,hex:number,level:number)=
 
 export const rugs=family('rug','러그','rug',{...plain,
   flower:['=꽃 러그',{s:[1.7,.02,1.7],m:[2.6,.02,2.6]},(p,w)=>{petals(p,6,w*.29,w*.2,p.main,1);ring(p,0,w*.3,0,0,p.main,2,12);ring(p,0,w*.15,0,0,c.amber,3,12);}],
-  cloud:['=구름 러그',{m:[2.6,.02,1.5],s:[1.8,.02,1.04]},(p,w)=>{for(const [x,z,r] of [[-.32,.06,.17],[-.1,-.07,.2],[.13,-.03,.21],[.33,.07,.16],[0,.1,.18]])ring(p,0,r*w,x*w,z*w,c.white,1,14);}],
+  cloud:['=구름 러그',{m:[2.6,.02,1.5],s:[1.8,.02,1.04]},(p,w)=>{for(const [x,z,r] of [[-.32,.06,.17],[-.1,-.07,.2],[.13,-.03,.21],[.33,.07,.16],[0,.1,.18]]){ring(p,0,r*w,x*w,z*w,hue.sky,1,14);ring(p,0,(r-.025)*w,x*w,z*w,0xdde7f0,2,14);}}],
   bear:['=곰 얼굴 러그',{m:[2.2,.02,2.2],s:[1.5,.02,1.5]},(p,w)=>{for(const s of [-1,1]){ring(p,0,w*.14,s*w*.32,-w*.32,c.wood,1,12);ring(p,0,w*.075,s*w*.32,-w*.32,c.cream,2,8);}ring(p,0,w*.42,0,w*.06,c.wood,2,20);ring(p,0,w*.17,0,w*.18,c.cream,3,14);ring(p,0,w*.055,0,w*.12,c.dark,4,8);for(const s of [-1,1])ring(p,0,w*.04,s*w*.17,-w*.04,c.dark,3,8);}],
   cat:['=고양이 발 러그',{m:[2.2,.02,2.2],s:[1.5,.02,1.5]},(p,w)=>{ring(p,0,w*.49,0,0,p.main,1,22);ring(p,0,w*.19,0,w*.14,c.cream,2,14);for(const [x,z] of [[-.28,-.02],[-.11,-.2],[.11,-.2],[.28,-.02]])ring(p,0,w*.085,x*w,z*w,c.cream,2,9);}],
   melon:['=수박 러그',{m:[2.4,.02,2.4],s:[1.6,.02,1.6]},(p,w)=>{ring(p,0,w*.49,0,0,c.leafDark,1);ring(p,0,w*.43,0,0,c.cream,2,20);ring(p,0,w*.39,0,0,c.coral,3,20);for(let i=0;i<7;i++){const a=i*.898;ring(p,0,w*.022,Math.sin(a)*w*.24,Math.cos(a)*w*.24,c.dark,4,4);}}],
