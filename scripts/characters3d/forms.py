@@ -308,15 +308,19 @@ def blend(first, *others):
     return distance
 
 
-def wrap(distance, center, ring=36, count=20, reach=.6, low=-90, high=90, axis=1, borders=()):
+def wrap(distance, center, ring=36, count=20, reach=.6, low=-90, high=90, axis=1, borders=(), seams=()):
     """Wrap a latitude-longitude grid around a lump that is star-shaped from center.
-    borders are latitudes where a colour changes; 0 is level with center."""
+    borders are latitudes where a colour changes; 0 is level with center. seams are the same for
+    angles from the front, on both sides."""
     center = np.asarray(center, float)
     lat = np.linspace(low, high, count)
     for b in borders:
         lat = np.sort(np.append(lat[np.abs(lat - b) > 2], [b - .02, b + .02]))
     lat = np.radians(lat)
-    lon = np.linspace(0, 2 * np.pi, ring, endpoint=False)
+    lon = np.linspace(0, 360, ring, endpoint=False)
+    for b in [x for s in seams for x in (s, 360 - s)]:
+        lon = np.sort(np.append(lon[np.abs(lon - b) > 2], [b - .02, b + .02]))
+    lon = np.radians(lon)
     lat, lon = np.meshgrid(lat, lon, indexing='ij')
     d = np.stack([np.sin(lon) * np.cos(lat), np.sin(lat), np.cos(lon) * np.cos(lat)], -1)
     d = np.roll(d, axis - 1, -1)

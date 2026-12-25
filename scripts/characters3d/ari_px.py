@@ -9,7 +9,7 @@ from forms import both, circle, join, loop, spline, strand
 from model import FUR_BODY, Character
 from paint import bands, color
 
-FUR, FUR_DEEP, CREAM, INK = '#f08a40', '#d06a2c', '#fcdcb6', '#3a1a12'
+FUR, FUR_DEEP, CREAM, INK = '#f98c3e', '#d86c2a', '#fcdcb6', '#3a1a12'
 SCARF, SCARF_DEEP, VEST, VEST_DEEP, TRIM, BROWN, BROWN_DEEP, GOLD = '#e8674f', '#b9443a', '#4e6a68', '#33484a', '#d9b56a', '#80492f', '#552d1e', '#efa63a'
 TAIL = [(0, .290, -.075), (.050, .228, -.130), (.100, .188, -.185), (.142, .185, -.245), (.166, .220, -.290), (.172, .270, -.315)]
 
@@ -21,11 +21,11 @@ def build():
     def coat(form):
         # The chin is cream all the way round; the drawn patch gives it a clean upper edge in front.
         x, y, z = form.v.T
-        return np.where((y < np.minimum(.690, .655 + .30 * z))[:, None], color(CREAM), color(FUR))
-    canvas = animals.head(c, coat, (.244, .212, .212), (.208, .106, .172), cheek=((.186, .712, .050), (.078, .062, .078), .06), muzzle=((0, .690, .168), (.080, .050, .070), .07))
+        return np.where(((y < .690) & (np.abs(np.arctan2(x, z)) < np.radians(118)))[:, None], color(CREAM), color(FUR))
+    canvas = animals.head(c, coat, border=.690, seam=118, radii= (.244, .212, .212), jaw=(.208, .106, .172), cheek=((.186, .712, .050), (.078, .062, .078), .06), muzzle=((0, .690, .168), (.080, .050, .070), .07))
     # Pointed cheeks.
     c.add(both(strand([(.170, .735, .040), (.232, .722, .038), (.300, .738, .016)], [.060, .050, 0], [.034, .026, 0], (0, .74, 0), 8)), FUR, 'head', FUR_BODY)
-    animals.patch(c, canvas, faces.oval((0, .652), (.196, .064), 48, 2.6), CREAM, .0034)
+    animals.patch(c, canvas, faces.oval((0, .655), (.200, .064), 48, 2.8), CREAM, .0034)
     animals.patch(c, canvas, faces.oval((0, .706), (.060, .036), 30, 2.2), CREAM, .0036)
     faces.human_eyes(canvas, ('#3f1a12', '#6b3019', '#a85a2c'), INK, center=(.104, .756), half=(.050, .050), iris_half=(.034, .054), look=-.014,
                      pupil='#2f120c', lash_weight=1.25, flick=0, white=('#ffffff', '#f0e2da'))
@@ -35,7 +35,7 @@ def build():
     for i in range(7):
         y = .985 - i * .034
         canvas.stroke(spline([(.012 - .002 * i, y), (.010 - .002 * i, y - .018)], 4), [.010, .010], '#ffd9a4', .002)
-    animals.add_ears(c, *animals.pointed_ear((.122, .905, -.005), (.196, 1.125, -.012), .165, point=1.6, inner=.62, turn=48), FUR_DEEP, CREAM)
+    animals.add_ears(c, *animals.pointed_ear((.128, .905, -.005), (.204, 1.150, -.012), .172, point=1.72, inner=.68, turn=48), FUR_DEEP, CREAM)
     # The seam runs on over the crown.
     for a in range(92, 142, 10):
         animals.back_stroke(c, canvas, (a, a + 5.5), [.008, .008], '#ffd9a4')
@@ -54,7 +54,7 @@ def build():
     w.satchel(c, BROWN, '#96562f', body=vest, clasp=GOLD, side=1, shoulder=-1, size=1.15)
     # The scarf: two soft turns and one end over the chest.
     a = np.linspace(0, 2 * np.pi, 36, endpoint=False)
-    c.add(join(*[loop(np.c_[rx * np.sin(a), y + .006 * np.sin(a + .5), rz * np.cos(a) + .010], r, 12, up=(0, 1, 0)) for y, rx, rz, r in ((.498, .104, .094, .034), (.540, .094, .088, .032))]), SCARF, 'chest')
+    c.add(join(*[loop(np.c_[rx * np.sin(a), y + .006 * np.sin(a + .5), rz * np.cos(a) + .010], r, 12, up=(0, 1, 0)) for y, rx, rz, r in ((.498, .104, .094, .041), (.546, .096, .090, .036))]), SCARF, 'chest')
     w.badge(c, np.array([(-.088, .500), (-.030, .500), (-.026, .392), (-.056, .374), (-.092, .392)]), SCARF, front, .024)
     w.badge(c, np.array([(-.090, .412), (-.028, .412), (-.027, .396), (-.091, .396)]), SCARF_DEEP, front, .029)
     w.mitts(c, BROWN, 1.05)

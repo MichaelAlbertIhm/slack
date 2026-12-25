@@ -22,7 +22,7 @@ def hair(c):
     def pair(line, width, **kw):
         return both(d.lock(line, width, **kw))
     long = dict(root=.6, belly=.45, point=2.4)
-    under = [pair([(32, 14), (37, 24), (37, 30), (34, 36.5)], 7, back=.05, **long)]
+    under = [pair([(28, 10), (32.5, 16), (34, 25)], 7, back=.015, lift=(.0, .006, .006), root=.7, belly=.4, point=4), pair([(32, 14), (37, 24), (37, 30), (34, 36.5)], 7, back=.05, **long)]
     over = [
         # Wings arch off the head, broad locks frame the cheeks.
         pair([(28, 9), (36.5, 15), (41.5, 21.5), (41, 27)], 5.5, back=.03, **long),
@@ -58,7 +58,7 @@ def build():
     c = Character('sora-px', [('spring_hair_left', 'head', tuple(TIE)), ('spring_hair_right', 'head', tuple(TIE * [-1, 1, 1])),
                            ('spring_hair_top', 'head', (.060, 1.030, -.01)), ('spring_hair_top_tip', 'spring_hair_top', (-.010, 1.090, .0))])
     c.build = rig.Build(head=1.05, width=.98, depth=.90, torso=.92, sleeve=1.10, arm=1.02, hand=1.16, leg=.86, thigh=1.08, foot=0.8)
-    canvas = faces.human_head(c, SKINTONE, width=.92, crown=.905)
+    canvas = faces.human_head(c, SKINTONE, width=.92, crown=.880)
     faces.human_eyes(canvas, ('#421a17', '#7a3418', '#e09a36'), INK, center=(.080, .702), half=(.047, .056), iris_half=(.034, .055), look=-.012,
                      pupil='#35140f', lash_weight=1.25, flick=.1, white=('#ffffff', '#eadbe0'))
     faces.human_mouth(canvas, line='#a5584c', y=.622, width=.016)

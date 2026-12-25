@@ -32,7 +32,7 @@ def hair(c):
 
 
 def beret(c):
-    lump = blend(ball((.012, .960, .002), (.226, .060, .228)), (ball((.048, 1.010, -.010), (.216, .074, .214)), .05))
+    lump = blend(ball((.012, .960, .002), (.226, .060, .216)), (ball((.048, 1.010, -.010), (.216, .074, .204)), .05))
     c.add(wrap(lump, (.036, .990, -.016), 40, 24), RED, 'head')
     c.add(tube([(.045, 1.070, -.020), (.050, 1.100, -.020), (.066, 1.122, -.020)], [.013, .012, .012], 10, 6), RED, 'head')
     # The band shows at the back only; in front the fringe covers it.

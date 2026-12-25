@@ -47,8 +47,8 @@ def build():
 
     def skin(form):
         x, y, z = form.v.T
-        return np.where(((y < THROAT) & (np.abs(np.arctan2(x, z)) < np.radians(121.3)))[:, None], color(CREAM), color(SKINTONE))
-    canvas = animals.head(c, skin, (.252, .186, .206), (.212, .104, .178), cheek=((.150, .705, .066), (.096, .080, .092), .06), center=(0, .786, 0), border=THROAT)
+        return np.where(((y < THROAT) & (np.abs(np.arctan2(x, z)) < np.radians(118)))[:, None], color(CREAM), color(SKINTONE))
+    canvas = animals.head(c, skin, (.252, .186, .232), (.212, .104, .200), cheek=((.150, .705, .066), (.096, .080, .092), .06), center=(0, .786, 0), border=THROAT, seam=118)
     canvas.base = .003
     eyes(c)
     faces.human_mouth(canvas, line=LINE, y=.722, width=.128, drop=.060, curve=.024, thick=.0115, inside='#8a3038')

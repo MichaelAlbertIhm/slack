@@ -82,6 +82,6 @@ def build():
         w.badge(c, faces.oval((x, y), (r, r * .8), 14), GREEN_DEEP, front, .0035)
     # Slouched white socks over green trainers.
     c.add(both(w.tube([(.0745, .138, 0), (.0755, .050, 0)], [.050, .052], 18, 5)), WHITE, w.rig.leg)
-    w.shoes(c, GREEN, WHITE, shaft=.004, shaft_radius=.058, width=.068, length=.092, height=.056, splay=26, apart=.014)
+    w.shoes(c, GREEN, WHITE, shaft=.004, shaft_radius=.058, width=.068, length=.092, height=.056, splay=26, apart=.014, reach=0)
     c.lower_head(.012)
     return c
