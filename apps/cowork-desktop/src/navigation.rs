@@ -90,6 +90,8 @@ struct Seat {
     purpose: Option<&'static str>,
     /// In the list of stations, and not of seats.
     station: bool,
+    /// A chair that would hide who stands here.
+    clear: Option<usize>,
     room: String,
     cell: usize,
     heading: f32,
@@ -144,6 +146,7 @@ impl Navigation {
             },
             purpose: USES.into_iter().find(|name| s["use"] == *name),
             station,
+            clear: s["clear"].as_u64().map(|cell| cell as usize),
         });
         let rooms = map["rooms"].as_array().unwrap().iter();
         let rooms: Vec<_> = rooms
@@ -327,13 +330,15 @@ impl Navigation {
         let hash = id
             .bytes()
             .fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(u64::from(b)));
+        let taken = self.seats.iter().filter(|s| used.contains(&s.cell));
+        let kept: Vec<_> = taken.filter_map(|s| s.clear).collect();
         let sits = self.sitters.contains(id);
         let uses = self.uses.get(id).map_or(&[][..], Vec::as_slice);
         let suits = |s: &&Seat| {
             let wanted = if s.station {
                 s.purpose.is_some_and(|p| uses.contains(&p))
             } else {
-                sits && s.room == zone
+                sits && s.room == zone && !kept.contains(&s.cell)
             };
             wanted && !used.contains(&s.cell)
         };
@@ -363,6 +368,12 @@ impl Navigation {
         if let Some(cell) = place {
             self.actors[index].goal = cell;
             self.actors[index].zone = zone.into();
+            let clear = self.seats.iter().find(|s| s.cell == cell);
+            let hides = |a: &&Actor| clear.and_then(|s| s.clear) == Some(a.goal);
+            if let Some(other) = self.actors.iter().find(hides) {
+                let (id, zone) = (other.id.clone(), other.zone.clone());
+                self.set_goal(&id, &zone, None);
+            }
             return;
         }
         // Nothing else to do, so stay.
@@ -1136,6 +1147,26 @@ mod tests {
         few.wander(&id);
         walk(&mut few);
         assert_eq!(at(&few), None);
+    }
+
+    #[test]
+    fn nobody_sits_in_front_of_the_one_at_the_board() {
+        let mut nav = Navigation::new();
+        let mut table: Vec<_> = (0..4)
+            .map(|i| request(format!("m{i}"), "meeting", true))
+            .collect();
+        nav.sync("room", &table);
+        let board = nav.seats.iter().find(|s| s.clear.is_some()).unwrap();
+        let (board, chair) = (board.cell, board.clear.unwrap());
+        let sits = nav.actors.iter().find(|a| a.goal == chair).unwrap();
+        let speaker = table.iter().position(|r| r.id != sits.id).unwrap();
+        table[speaker].uses = vec!["present"];
+        table[speaker].seat = false;
+        nav.sync("room", &table);
+        assert!(nav.actors.iter().any(|a| a.goal == board));
+        assert!(nav.actors.iter().all(|a| a.goal != chair));
+        let goals: HashSet<_> = nav.actors.iter().map(|a| a.goal).collect();
+        assert_eq!(goals.len(), 4);
     }
 
     #[test]

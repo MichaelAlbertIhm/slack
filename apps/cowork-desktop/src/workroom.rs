@@ -23,7 +23,7 @@ pub(super) const POSES: [(&str, &str); 28] = [
     ("yawn", "하품"),
     ("snack", "간식"),
     ("water", "물 주기"),
-    ("pet", "로봇 쓰다듬기"),
+    ("pet", "고양이 쓰다듬기"),
     ("phone", "통화"),
     ("read", "읽기"),
     ("present", "발표"),
@@ -160,8 +160,8 @@ impl Desktop {
             grid = grid.child(
                 div()
                     .id(SharedString::from(format!("character-{id}")))
-                    .w(px(99.))
-                    .h(px(110.))
+                    .w(px(92.))
+                    .h(px(108.))
                     .flex()
                     .flex_col()
                     .items_center()

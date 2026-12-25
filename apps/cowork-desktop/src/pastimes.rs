@@ -83,10 +83,13 @@ impl Pastimes {
             return None;
         }
         self.next_walk = self.clock + self.between(WANDER);
-        let since = |id: &String| self.clock - self.moved.get(id).copied().unwrap_or(0.);
-        let ready: Vec<_> = resting.iter().filter(|id| since(id) > STAY).collect();
-        let chosen = (self.random.next() * ready.len() as f32) as usize;
-        let id = (*ready.get(chosen)?).clone();
+        let moved = |id: &String| self.moved.get(id).copied().unwrap_or(0.);
+        let ready = resting.iter().filter(|id| self.clock - moved(id) > STAY);
+        let ready: Vec<_> = ready.collect();
+        // Of two picked by chance, the one who has been there longer.
+        let mut pick = || (self.random.next() * ready.len() as f32) as usize;
+        let (a, b) = (*ready.get(pick())?, *ready.get(pick())?);
+        let id = if moved(b) < moved(a) { b } else { a }.clone();
         self.moved.insert(id.clone(), self.clock);
         Some(id)
     }

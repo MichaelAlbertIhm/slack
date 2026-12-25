@@ -1525,7 +1525,12 @@ impl Desktop {
             .bg(hsla(0., 0., 0., 0.4))
             .child(
                 div()
-                    .w(px(620.))
+                    // Wide enough for the whole cast in three rows.
+                    .w(px(if self.modal == "appearance" {
+                        860.
+                    } else {
+                        620.
+                    }))
                     .max_h(relative(0.92))
                     .id("modal-scroll")
                     .overflow_y_scroll()

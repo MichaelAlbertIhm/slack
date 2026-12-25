@@ -1,7 +1,6 @@
 //! Blinks, talks and shows a mood. A port of `world3d/engine/face.ts`.
 
 /// Small repeatable random numbers, so one worker always behaves the same way.
-/// Small repeatable random numbers.
 pub struct Seeded(u32);
 impl Seeded {
     pub fn new(text: &str) -> Self {
@@ -48,28 +47,33 @@ impl Face {
         };
         // Low lids for focus, nearly shut ones for sleep.
         let (happy, sad, lids) = match clip {
-            "idle" | "walk" | "rest" => (0.3, 0., 0.),
+            "idle" | "walk" | "rest" | "drink" | "workout" => (0.3, 0., 0.),
             "wait" => (0., 0., 0.25),
-            "work" | "desk" | "inspect" => (0., 0., 0.12),
-            "talk" | "chat" | "gossip" | "play" => (0.8, 0., 0.),
+            "work" | "desk" | "inspect" | "repair" | "read" => (0., 0., 0.12),
+            "talk" | "chat" | "gossip" | "play" | "present" | "music" | "snack" => (0.8, 0., 0.),
             "listen" => (0.45, 0., 0.),
-            "carry" => (0.5, 0., 0.),
-            "greet" | "clap" | "deliver" | "success" => (1., 0., 0.),
+            "carry" | "phone" | "water" => (0.5, 0., 0.),
+            "greet" | "clap" | "deliver" | "success" | "pet" | "dance" => (1., 0., 0.),
             "blocked" => (0., 1., 0.),
             "offline" | "nap" => (0., 0., 0.95),
+            "yawn" => (0., 0., 0.8),
+            "stretch" => (0., 0., 0.6),
             _ => (0., 0., 0.),
         };
-        let speaking = !still && matches!(clip, "talk" | "chat" | "gossip" | "deliver");
+        let speaking = !still && matches!(clip, "talk" | "chat" | "gossip" | "deliver" | "present");
         let t = self.clock;
+        let yawns = clip == "yawn";
         let open = if speaking {
             (0.45 + 0.35 * (t * 17.).sin() + 0.3 * (t * 7.3).sin()).clamp(0., 1.)
+        } else if yawns {
+            0.9
         } else {
             0.
         };
         let [blink, mouth, smile, frown] = &mut self.weights;
         *smile += (happy - *smile) * ease(10.);
         *frown += (sad - *frown) * ease(10.);
-        *mouth += (open - *mouth) * ease(25.);
+        *mouth += (open - *mouth) * ease(if yawns { 3. } else { 25. });
         self.lids += (lids - self.lids) * ease(4.);
         let since = t - self.next_blink;
         let shut: f32 = if !still && since > 0. && since < 0.16 {

@@ -11,15 +11,18 @@ fn freedom(clip: &str) -> f32 {
     match clip {
         "idle" => 0.7,
         "wait" => 0.8,
-        "offline" | "nap" => 0.,
+        "offline" | "nap" | "observe" | "yawn" => 0.,
         "talk" | "chat" | "gossip" => 0.75,
         "rest" => 0.6,
-        "deliver" => 0.5,
+        "deliver" | "present" => 0.5,
+        "snack" => 0.4,
+        "music" | "dance" => 0.3,
+        "pet" | "water" => 0.15,
         "blocked" => 0.35,
         "walk" | "carry" => 0.25,
         "work" => 0.12,
         "desk" => 0.2,
-        "inspect" => 0.1,
+        "inspect" | "repair" | "read" | "workout" | "stretch" | "phone" => 0.1,
         _ => 0.2,
     }
 }
@@ -106,7 +109,8 @@ impl Gaze {
         let ease = 1. - (-6. * seconds).exp();
         self.yaw += (yaw - self.yaw) * ease;
         self.pitch += (pitch - self.pitch) * ease;
-        let awake = if matches!(clip, "offline" | "nap") {
+        // An eye at a telescope has to stay there.
+        let awake = if matches!(clip, "offline" | "nap" | "observe") {
             0.
         } else {
             1.
@@ -114,7 +118,7 @@ impl Gaze {
         let ease = if seconds > 0. { ease } else { 1. };
         self.awake += (awake - self.awake) * ease;
         let shown = match clip {
-            "desk" | "chat" | "listen" | "rest" | "gossip" => 1.,
+            "desk" | "chat" | "listen" | "rest" | "gossip" | "phone" | "snack" => 1.,
             _ => 0.,
         };
         self.shown += (shown - self.shown) * ease;
