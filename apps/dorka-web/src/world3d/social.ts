@@ -20,8 +20,10 @@ const WANDER=[9,16],STAY=30;
 /** A game for two: seconds from one to the next, how long it lasts, and how long the players may take to get there. */
 const GAME={rest:[25,50],seconds:[30,45],arrive:30};
 /** What several people do together, all in time: how many, seconds from one to the next, and how long it lasts in whole rounds of the clip. */
-const TOGETHER={exercise:{people:[3,4],rest:[150,240],seconds:32},dance:{people:[2,3],rest:[70,130],seconds:16}} as const;
+const TOGETHER={exercise:{people:[3,4],rest:[150,240],seconds:32},dance:{people:[2,3],rest:[70,130],seconds:16},rps:{people:[2,2],rest:[50,90],seconds:19.2}} as const;
 export type Together=keyof typeof TOGETHER;
+/** Seconds for the step towards an opponent. */
+const STEP_UP=0.5;
 /** How near, how long and how often, in metres and seconds. */
 const WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4};
 /** People look at a neighbour up to this many metres away. */
@@ -45,7 +47,7 @@ export class Social {
   private game={ids:[] as string[],until:0,on:false};
   private nextGame=GAME.rest[0];
   private group={clip:'' as Together|'',ids:[] as string[],keep:'',from:0,until:0,on:false};
-  private readonly nextGroup:Record<Together,number>={exercise:TOGETHER.exercise.rest[0]/2,dance:TOGETHER.dance.rest[0]/2};
+  private readonly nextGroup:Record<Together,number>={exercise:TOGETHER.exercise.rest[0]/2,dance:TOGETHER.dance.rest[0]/2,rps:TOGETHER.rps.rest[0]/2};
   /** When somebody was sent to the present place. */
   private readonly moved=new Map<string,number>();
   private clock=0;
@@ -103,6 +105,7 @@ export class Social {
     const on=ids.every((id,i)=>this.people.get(id)?.with===ids[1-i]);
     if(on&&!game.on){game.on=true;game.until=clock+GAME.seconds[0]+this.random()*(GAME.seconds[1]-GAME.seconds[0]);}
     if(clock<game.until&&(on||!game.on))return [];
+    if(game.on&&on)this.applaud(ids[0]);
     this.game={ids:[],until:0,on:false};
     this.nextGame=clock+GAME.rest[0]+this.random()*(GAME.rest[1]-GAME.rest[0]);
     for(const id of ids)this.moved.set(id,clock);
@@ -128,6 +131,12 @@ export class Social {
   gathered(ids:string[]){this.group.ids=ids;}
   /** Seconds since everybody was there and began, for somebody in a group. */
   together(id:string){const {group}=this;return group.on&&group.ids.includes(id)?this.clock-group.from:undefined;}
+  /** The other one, for two people who play rock, paper, scissors, whether this one is first, and how far they have stepped up to each other, from 0 to 1. */
+  opponent(id:string):{id:string;first:boolean;near:number}|undefined{
+    const {clip,ids,on,from,until}=this.group,at=ids.indexOf(id);
+    if(!on||clip!=='rps'||at<0||ids.length!==2)return;
+    return {id:ids[1-at],first:at===0,near:Math.max(0,Math.min(1,(this.clock-from)/STEP_UP,(until-this.clock)/STEP_UP))};
+  }
   /** The people of a group that is over. Whoever is called to work drops out before. */
   parted():readonly string[]{
     const {group,clock}=this;
@@ -170,15 +179,16 @@ export class Social {
   partner(id:string):string|undefined{
     const person=this.people.get(id);
     if(!person)return;
-    if(person.with)return person.with;
-    const speaker=!person.seated?'':person.clip==='talk'?this.speakers.get(person.zone)?.id:relaxed(person)?this.story.id:'';
-    const other=this.sign(id)?.to??(speaker!==id?speaker:'');
+    const other=person.with??this.opponent(id)?.id;
     if(other)return other;
+    const speaker=!person.seated?'':person.clip==='talk'?this.speakers.get(person.zone)?.id:relaxed(person)?this.story.id:'';
+    const there=this.sign(id)?.to??(speaker!==id?speaker:'');
+    if(there)return there;
     if(person.clip!=='talk'&&person.clip!=='deliver'&&this.story.id!==id)return;
     let best:string|undefined,nearest=NEIGHBOUR;
-    for(const there of this.people.values()){
-      const distance=between(person,there);
-      if(there!==person&&distance<nearest){nearest=distance;best=there.id;}
+    for(const next of this.people.values()){
+      const distance=between(person,next);
+      if(next!==person&&distance<nearest){nearest=distance;best=next.id;}
     }
     return best;
   }
@@ -216,6 +226,11 @@ export class Social {
       const walker=near(walkers,WAVE.reach);
       if(walker)this.signs.set(person.id,{to:walker.id,at:this.clock,act:'greet'});
     }
+  }
+  /** Whoever stands idle near the table claps for a game. */
+  private applaud(player:string){
+    const hero=this.people.get(player);
+    if(hero)for(const p of this.people.values())if(!p.seated&&p.resting&&!this.busy(p.id)&&IDLE.includes(p.clip)&&between(p,hero)<CLAP.reach)this.signs.set(p.id,{to:player,at:this.clock,act:'clap'});
   }
   private sign(id:string){
     const sign=this.signs.get(id);

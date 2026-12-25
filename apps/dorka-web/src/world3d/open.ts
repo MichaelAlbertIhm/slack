@@ -20,6 +20,8 @@ const ACTIVITY:Record<string,number>={work:1,talk:0.6,deliver:0.6,inspect:0.6};
 const LINGER=3;
 /** The share of the loop between the hit of one player and the answer of the other. */
 const ANSWER=1/16;
+/** Metres between two people who play rock, paper, scissors. */
+const DUEL=1.75;
 const STEP_DUST=0.24,SPARKLE=0.45;
 
 const sofas=seats.filter(s=>s.front!==undefined);
@@ -105,7 +107,13 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       return {x,z,heading,speed:0,aside,beat,...a.use?{}:{at:'seated',seat}};
     }
     // Workers turn to the viewer when they stop.
-    const since=social.together(a.id),beat=since===undefined?undefined:{seconds:since,share:0};
+    const since=social.together(a.id),foe=social.opponent(a.id),other=actor(foe?.id??'');
+    // One of two who play a round throws half a loop later, so that each wins once.
+    const beat=since===undefined?undefined:{seconds:since,share:foe&&!foe.first?-0.5:0};
+    if(foe&&other&&!still){
+      const to=navigation.pose(other),dx=to.x-x,dz=to.z-z,step=foe.near*Math.max(0,1-DUEL/Math.hypot(dx,dz))/2;
+      return {x:x+dx*step,z:z+dz*step,heading:Math.atan2(dx,dz),speed:walking?speed:0,beat,aside};
+    }
     return {beat,x,z,heading:walking?heading:FACE_CAMERA,speed:walking?Math.max(0.2,speed):0,aside,at:rests(a)?undefined:'waiting'};
   };
   const mingle=(seconds:number)=>{
@@ -187,7 +195,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
           for(const id of social.parted())rising(()=>navigation.dismiss(id));
           const group=social.invite((id,clip)=>!engaged(id)&&stage.can(id,clip));
           if(group)rising(()=>{
-            const ways=floors[group.clip];
+            const ways=[...floors[group.clip]].sort(()=>Math.random()-0.5);
             let came:string[]=[];
             for(const floor of ways)if(!came.length)came=navigation.gather(group.ids,floor,group.least);
             social.gathered(came);

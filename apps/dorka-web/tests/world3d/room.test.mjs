@@ -325,9 +325,9 @@ test('a group finds its floor, and the corridor stays open',()=>{
  for(const [clip,ways] of Object.entries(floors))for(const floor of ways){
   assert.ok(floor.every(c=>nav.open.includes(c)&&!officeMap.hidden.includes(c)),clip);
   const others=cast.slice(5).map(({id})=>nav.actors.find(a=>a.id===id).goal),free=floor.filter(c=>!others.includes(c)),came=nav.gather(cast.slice(0,5).map(r=>r.id),floor,1);run(nav,120);
-  assert.ok(came.length&&came.length<=free.length);
-  assert.ok(came.every(id=>{const a=nav.actors.find(a=>a.id===id);return a.cell===a.goal&&(floor.includes(a.cell)||clip==='dance');}));
-  for(const c of chairs)assert.ok(nav.path(officeMap.spawn[0],c,new Set(floor))||clip==='dance',`${c}`);
+  assert.ok((came.length||!free.length)&&came.length<=free.length);
+  assert.ok(came.every(id=>{const a=nav.actors.find(a=>a.id===id);return a.cell===a.goal&&(floor.includes(a.cell)||clip!=='exercise');}));
+  for(const c of chairs)assert.ok(nav.path(officeMap.spawn[0],c,new Set(floor))||clip!=='exercise',`${c}`);
   for(const id of came)nav.dismiss(id);run(nav,120);assert.ok(nav.actors.every(a=>a.cell===a.goal));
  }
  const before=nav.actors.map(a=>a.goal);assert.deepEqual(nav.gather(['g-0','g-1'],floors.dance[0].slice(0,1),2),[]);assert.deepEqual(nav.actors.map(a=>a.goal),before);

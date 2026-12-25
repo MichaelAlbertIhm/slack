@@ -43,9 +43,11 @@ export const placesOf=(map:OfficeMap)=>map.stations.map(({room,cell,facing,use,c
 export const places=placesOf(officeMap);
 const row=(y:number,...columns:number[])=>columns.map(x=>y*officeMap.columns+x);
 /** Free floor where several people do something together. In the corridor the lanes on both sides stay free, and in the lounge nobody hides the sofa. */
-export const floors:Readonly<Record<'exercise'|'dance',readonly (readonly number[])[]>>={
+export const floors:Readonly<Record<'exercise'|'dance'|'rps',readonly (readonly number[])[]>>={
   exercise:[row(10,18,20,22,24),row(10,7,9,11,13)],
-  dance:[[...row(16,13),...row(15,14,16)]]
+  dance:[[...row(16,13),...row(15,14,16)]],
+  // Across the view, so that both faces show.
+  rps:[[20,10],[8,10],[28,10],[2,10],[13,16]].map(([x,y])=>[...row(y,x),...row(y-1,x+1)])
 };
 export function roomCenter(id:string):Ground{
   const found=roomRects.find(r=>r.id===id);

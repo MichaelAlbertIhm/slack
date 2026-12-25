@@ -98,9 +98,11 @@ export class Navigation{
   }
   /** Sends people to stand on `floor`, each to the nearest cell. Returns those who found one: all of them, or nobody if there is no room for `least`. */
   gather(ids:readonly string[],floor:readonly number[],least:number):string[]{
-    const goals=new Set(this.actors.map(a=>a.goal)),free=new Set(floor.filter(c=>!goals.has(c)&&!this.chairs.has(c)&&this.walkable.has(c)));
+    const goals=new Set(this.actors.filter(a=>!ids.includes(a.id)).map(a=>a.goal)),free=new Set(floor.filter(c=>!goals.has(c)&&!this.chairs.has(c)&&this.walkable.has(c)));
     const plan:[NavActor,number][]=[];
-    for(const id of ids){
+    // Whoever already stands there stays.
+    const there=(id:string)=>Number(free.has(this.actors.find(a=>a.id===id)?.goal??-1));
+    for(const id of [...ids].sort((a,b)=>there(b)-there(a))){
       const actor=this.actors.find(a=>a.id===id);
       const [best]=actor?[...free].flatMap(cell=>{const path=this.path(actor.next,cell,new Set());return path?[{cell,far:path.length}]:[];}).sort((a,b)=>a.far-b.far):[];
       if(best){free.delete(best.cell);plan.push([actor!,best.cell]);}

@@ -25,7 +25,7 @@ export const clipFallback={wait:'idle',deliver:'talk',offline:'idle',desk:'work'
   // At a station.
   read:'inspect',observe:'inspect',present:'talk',water:'idle',music:'idle',repair:'idle',workout:'idle',pet:'idle',
   // For two people, facing each other.
-  pingpong:'idle',
+  pingpong:'idle',rps:'idle',
   // For a group, all in time.
   exercise:'idle',
   // For a change, while idle.

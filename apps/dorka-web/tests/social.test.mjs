@@ -106,7 +106,7 @@ test('a game ends when one player is called away or never comes',()=>{
 test('a group begins together once everybody is there, and lasts whole rounds',()=>{
   const social=new Social(()=>0.5),people=Array.from({length:8},(_,i)=>person(`p${i}`));
   let group;
-  run(social,people,80,()=>{group??=social.invite(()=>true);});
+  run(social,people,80,()=>{group??=social.invite((id,clip)=>clip==='exercise');});
   assert.equal(group.clip,'exercise');assert.equal(group.ids.length,4);
   const members=people.filter(p=>group.ids.includes(p.id)),last=members.at(-1);
   last.resting=false;
@@ -135,4 +135,17 @@ test('people dance only to music, and who plays it stays there',()=>{
   social.update(0.1,people);assert.equal(social.parted().length,0);
   for(const id of group.ids.slice(1))people.find(p=>p.id===id).clip='work';
   social.update(0.1,people);assert.deepEqual(social.parted(),group.ids.slice(0,1));
+});
+test('two people play rock, paper, scissors for whole loops, facing each other',()=>{
+  const social=new Social(()=>0.5),people=Array.from({length:5},(_,i)=>person(`p${i}`)),able=(id,clip)=>clip==='rps';
+  let group,lasted=0;
+  run(social,people,50,()=>{group??=social.invite(able);});
+  assert.equal(group.clip,'rps');
+  const [a,b]=group.ids;
+  social.parted();social.update(0.1,people);
+  for(let over=[];!over.length;){
+    assert.deepEqual([a,b].map(id=>{const {id:to,first}=social.opponent(id);return [to,first];}),[[b,true],[a,false]]);assert.equal(social.opponent(a).near,social.opponent(b).near);assert.equal(social.partner(a),b);
+    social.update(0.1,people);lasted+=0.1;over=social.parted();
+  }
+  assert.ok(Math.abs(lasted-19.2)<0.3,`${lasted}`);assert.equal(social.opponent(a),undefined);
 });
