@@ -6,7 +6,7 @@ import faces
 import rig
 import wardrobe as w
 from forms import ball, both, circle, join, loop, rotation, strand, tube, wrap
-from model import FUR_BODY, Character
+from model import FUR_BODY, PATCH, Character
 
 SKINTONE, DEEP, GILL, GILL_DEEP, INK = '#f7bcc4', '#dc8f9d', '#e4607a', '#b8405c', '#3a1c26'
 COAT, COAT_SHADE, SEAM, TEAL, TROUSER, STRAP, GLASS = '#f8f1e8', '#cfc5c6', '#8d7f86', '#3f9a9c', '#59627f', '#5b4a5c', '#6fd0cc'
@@ -50,7 +50,7 @@ def build():
         frame = join(tube([(0, 0, -.030), (0, 0, .012)], [.062, .062], 26, 4, dome=.05), loop(circle((0, 0, .014), (.058), count=26), .0070, 8))
         c.add(frame.turned(spin).moved(at), STRAP, 'head')
         c.add(wrap(ball((0, 0, .010), (.056, .056, .022)), (0, 0, .010), 22, 12, .1, axis=2).turned(spin).moved(at), GLASS, 'head', 'flat_glass')
-        c.add(wrap(ball((-.018, .018, .026), (.015, .011, .006)), (-.018, .018, .026), 12, 8, .1, axis=2).turned(spin).moved(at), '#ffffff', 'head', 'flat_glass_noline')
+        c.add(wrap(ball((-.018, .018, .026), (.015, .011, .006)), (-.018, .018, .026), 12, 8, .1, axis=2).turned(spin).moved(at), '#ffffff', 'head', PATCH)
 
     w.neck(c, SKINTONE, FUR_BODY)
     w.top(c, TEAL)
