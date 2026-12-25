@@ -4,7 +4,7 @@ import {CHAIR_CLIPS,FACE_CAMERA} from './contract.ts';
 
 export type Ground={x:number;z:number};
 // How far the head may turn on top of the clip, in radians. Busy hands need steady eyes.
-const FREEDOM:Record<string,number>={idle:0.7,wait:0.8,offline:0,nap:0,talk:0.75,deliver:0.5,blocked:0.35,success:0.2,walk:0.25,carry:0.25,work:0.12,pingpong:0.3,exercise:0.1,rps:0.2,desk:0.2,chat:0.75,gossip:0.75,rest:0.6,inspect:0.1,
+const FREEDOM:Record<string,number>={idle:0.7,wait:0.8,offline:0,nap:0,talk:0.75,deliver:0.5,blocked:0.35,success:0.2,walk:0.25,carry:0.25,work:0.12,pingpong:0.3,exercise:0.1,rps:0.17,desk:0.2,chat:0.75,gossip:0.75,rest:0.6,inspect:0.1,
   observe:0,yawn:0,present:0.5,pet:0.15,water:0.15,music:0.3,repair:0.1,read:0.1,workout:0.1,dance:0.3,stretch:0.1,phone:0.1,snack:0.4};
 /** Asleep the head may hang, and an eye at a telescope has to stay there. */
 const BENT:readonly string[]=['offline','nap','observe'];

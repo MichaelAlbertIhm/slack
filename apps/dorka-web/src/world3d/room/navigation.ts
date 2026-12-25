@@ -34,8 +34,8 @@ export class Navigation{
   private room='';
   private desired=new Map<string,string>();
   private overrides=new Map<string,string>();
-  /** Workers who stepped aside for someone, and the zone they still want. */
-  private aside=new Map<string,string>();
+  /** Workers who stepped aside for someone, and the cell they still want. */
+  private aside=new Map<string,number>();
 
   constructor(map:OfficeMap=officeMap){this.map=map;this.places=placesOf(map);this.chairs=new Map([...seats,...this.places].map(s=>[s.cell,s]));this.walkable=new Set(map.walkable);
     this.open=map.walkable.filter(c=>!this.chairs.has(c)&&this.path(map.spawn[0],c,new Set()));
@@ -197,6 +197,9 @@ export class Navigation{
     actor.use=actor.seated?this.chairs.get(goal)!.use:undefined;
   }
 
+  /** Whether somebody has only stepped aside and is still on the way. */
+  strayed(id:string){return this.aside.has(id);}
+
   neighbors(cell:number){
     const width=this.map.columns,near:number[]=[];
     if(cell%width>0)near.push(cell-1);
@@ -258,7 +261,13 @@ export class Navigation{
       if(chair)a.heading=chair.heading;
     }
     if(this.rounds%8===0){
-      for(const [id,zone] of [...this.aside])if(this.actors.some(a=>a.id===id&&a.cell===a.goal&&a.next===a.goal))this.setGoal(id,zone);
+      for(const [id,cell] of [...this.aside]){
+        const actor=this.actors.find(a=>a.id===id&&a.cell===a.goal&&a.next===a.goal);
+        if(!actor)continue;
+        // Back to the same place, unless somebody has taken it.
+        if(this.actors.some(a=>a!==actor&&a.goal===cell))this.setGoal(id,actor.zone);
+        else{this.aside.delete(id);this.send(actor,cell);}
+      }
       this.clearParkedBlocker();
     }
   }
@@ -313,7 +322,7 @@ export class Navigation{
     // Two waiting workers can stand in each other's way. One steps aside and sets out again afterwards.
     for(const {waiter,path} of routes){
       const blocker=waiters.find(a=>a!==waiter&&path.includes(a.cell)),goal=blocker&&nearest(blocker,this.open);
-      if(goal!==undefined){this.aside.set(blocker!.id,blocker!.zone);this.send(blocker!,goal);return;}
+      if(goal!==undefined){if(!this.aside.has(blocker!.id))this.aside.set(blocker!.id,blocker!.goal);this.send(blocker!,goal);return;}
     }
   }
 

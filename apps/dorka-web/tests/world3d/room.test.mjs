@@ -332,6 +332,14 @@ test('a group finds its floor, and the corridor stays open',()=>{
  }
  const before=nav.actors.map(a=>a.goal);assert.deepEqual(nav.gather(['g-0','g-1'],floors.dance[0].slice(0,1),2),[]);assert.deepEqual(nav.actors.map(a=>a.goal),before);
 });
+test('whoever steps aside on the way still gets to the group',()=>{
+ // Every four of ten who sit and stand close together set out at the same time.
+ for(let turn=0;turn<40;turn++){
+  const nav=new Navigation(),cast=Array.from({length:10},(_,i)=>({id:`s${turn}-${i}`,zone:'lounge',seat:true}));nav.sync('room',cast);run(nav,150);
+  const ids=[0,1,2,3].map(i=>cast[(i*(1+turn%3)+turn)%10].id),came=nav.gather([...new Set(ids)],floors.exercise[turn%2],3);
+  run(nav,120);assert.ok(came.every(id=>floors.exercise[turn%2].includes(nav.actors.find(a=>a.id===id).cell)&&!nav.strayed(id)),`${turn}`);
+ }
+});
 test('when every place is taken two people change over, and nobody gets stuck',()=>{
  const uses=['play','water','music','drink','workout','pet','observe'],nav=new Navigation(),cast=Array.from({length:18},(_,i)=>({id:`t-${i}`,zone:'lounge',seat:true,uses})),used=new Map(cast.map(({id})=>[id,new Set()]));
  nav.sync('room',cast);run(nav,300);

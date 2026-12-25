@@ -22,6 +22,8 @@ const LINGER=3;
 const ANSWER=1/16;
 /** Metres between two people who play rock, paper, scissors. */
 const DUEL=1.75;
+/** Radians that both turn from each other to the viewer. */
+const OPEN=0.6;
 const STEP_DUST=0.24,SPARKLE=0.45;
 
 const sofas=seats.filter(s=>s.front!==undefined);
@@ -85,7 +87,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   const games=[...new Set(places.filter(p=>p.partner!==undefined).map(p=>p.use as ClipName))];
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   /** At the goal, with the last step done. */
-  const rests=(a:NavActor)=>a.cell===a.goal&&navigation.pose(a).state!=='walking';
+  const rests=(a:NavActor)=>a.cell===a.goal&&!navigation.strayed(a.id)&&navigation.pose(a).state!=='walking';
   const place=(a:NavActor):Placement=>{
     let {x,z}=navigation.pose(a),seat:Placement['seat'];
     const {heading,state,speed}=navigation.pose(a),walking=!still&&state==='walking';
@@ -112,7 +114,9 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     const beat=since===undefined?undefined:{seconds:since,share:foe&&!foe.first?-0.5:0};
     if(foe&&other&&!still){
       const to=navigation.pose(other),dx=to.x-x,dz=to.z-z,step=foe.near*Math.max(0,1-DUEL/Math.hypot(dx,dz))/2;
-      return {x:x+dx*step,z:z+dz*step,heading:Math.atan2(dx,dz),speed:walking?speed:0,beat,aside};
+      // Half turned to the viewer, so that the face shows.
+      const towards=Math.atan2(dx,dz),side=Math.atan2(Math.sin(FACE_CAMERA-towards),Math.cos(FACE_CAMERA-towards));
+      return {x:x+dx*step,z:z+dz*step,heading:towards+Math.max(-OPEN,Math.min(OPEN,side)),speed:walking?speed:0,beat,aside};
     }
     return {beat,x,z,heading:walking?heading:FACE_CAMERA,speed:walking?Math.max(0.2,speed):0,aside,at:rests(a)?undefined:'waiting'};
   };
