@@ -13,7 +13,7 @@ from .actions import WALK, clip, gesture, on_sofa, trot
 from .motion import BODIES, SIDES, add, breathe, curve, drift, hop, layer, lean, mul, nudge, stand, wave
 from .signatures import raised
 
-NAMES = ("music", "water", "workout", "pet", "repair", "observe", "read", "present", "stretch", "dance", "yawn", "phone", "snack", "pingpong", "exercise")
+NAMES = ("music", "water", "workout", "pet", "repair", "observe", "read", "present", "stretch", "dance", "yawn", "phone", "snack", "pingpong", "exercise", "rps")
 BOLT = (-0.05, 0.45, 0.34)  # the one to turn, on the robot
 
 
@@ -375,6 +375,63 @@ def pingpong(t, who):
     return p
 
 
+ROUND = 4.8  # one game of rock, paper, scissors; the second player starts one round later
+
+
+def rps(t, who):
+    """Rock, paper, scissors: wins the first round and loses the second.
+
+    Three swings of the fist and the throw. The other player runs the same clip one
+    round later, so that one cheers while the other droops.
+    """
+    e = who.energy
+    won, now = t < ROUND, t % ROUND
+    p = stand()
+    breathe(p, t, 2.4, 0.6)
+    ready = curve(now, [(0.0, 0), (0.35, 1), (2.9, 1), (3.25, 0)])
+    throw = curve(now, [(1.92, 0), (2.06, 1), (2.85, 1), (3.2, 0)])
+    fist = sum(curve(now, [(a, 0), (a + 0.26, 1), (a + 0.46, 0)]) for a in (0.42, 0.92, 1.42))
+    cock = curve(now, [(1.72, 0), (1.92, 1), (2.06, 0)])
+    tense = curve(now, [(2.1, 0), (2.25, 1), (2.75, 1), (2.95, 0)])
+    nudge(p, "move", (0, -0.09 * ready + 0.10 * fist - 0.07 * throw, 0.05 * throw))
+    nudge(p, "hips", (5 * ready, 0, 0))
+    nudge(p, "chest", (5 * throw - 5 * cock, 9 * ready * (1 - throw) - 12 * cock + 15 * throw, 0))
+    nudge(p, "head", (-11 - 5 * tense - 3 * fist, -7 * throw, 4 * who.tilt * tense))
+    # The fist swings beside the body in front, then shoots to the other player.
+    raised(p, "right", (0.62, -0.42 + 0.92 * fist + 0.80 * cock, 0.56), ready * (1 - throw), palm=0.0, elbow=(1, -0.4, -0.5), lift=0)
+    raised(p, "right", (0.20, 0.20, 0.96), throw, palm=-40.0, elbow=(1, -0.3, -0.2), lift=0)
+    raised(p, "left", (0.16, -0.66, 0.24), ready, palm=30.0, elbow=(1, 0, -0.35), lift=0)
+    for side, _ in SIDES:
+        p[f"pitch.{side}"] += 9 * fist
+
+    if won:
+        k = curve(now, [(2.85, 0), (3.15, 1), (4.35, 1), (4.75, 0)])
+        air = hop(now, 3.02, 3.42, 1.0) + hop(now, 3.48, 3.88, 0.8)
+        pump = 0.5 + 0.5 * wave(now - 3.0, 0.46)
+        raised(p, "right", (0.66, 0.50 + 0.18 * pump, 0.44), k, palm=-50.0, elbow=(1, -0.5, -0.2), lift=0.1)
+        raised(p, "left", (0.80, 0.10 + 0.30 * pump * e, 0.44), k, palm=-50.0, elbow=(1, -0.6, -0.3), lift=0)
+        nudge(p, "move", (0, 0.40 * air * who.spring, 0))
+        nudge(p, "chest", (-6 * k, 0, 0))
+        nudge(p, "head", (-4 * k, 0, 9 * k * who.tilt))
+        for side, _ in SIDES:
+            nudge(p, f"foot.{side}", (0.05 * k, 0.36 * air * who.spring, 0))
+            p[f"pitch.{side}"] += 22 * air
+    else:
+        k = curve(now, [(2.8, 0), (3.15, 1), (4.2, 1), (4.75, 0)])
+        shake = wave(now - 3.2, 0.62) * k
+        nudge(p, "move", (0, -0.24 * k, -0.06 * k))
+        nudge(p, "hips", (10 * k, 0, 0))
+        nudge(p, "spine", (12 * k, 0, 2 * shake))
+        nudge(p, "chest", (12 * k, 0, 0))
+        nudge(p, "head", (-13 * k, 11 * shake, 11 * k * who.tilt))
+        for side, s in SIDES:
+            # The arms dangle, and swing a little with the head.
+            raised(p, side, (0.30 + 0.08 * s * shake, -0.66, 0.62), k, palm=0.0, elbow=(1, -0.2, -0.6), lift=0)
+            nudge(p, f"shoulder.{side}", (0, 0, -12 * k))
+            nudge(p, f"foot.{side}", (0.03 * k, 0, 0))
+    return p
+
+
 # -------------------------------------------------------- everybody together
 
 
@@ -611,7 +668,7 @@ DANCES = {
 
 SECONDS = {
     "music": 9.6, "water": 8.0, "workout": 12 * WALK, "pet": 8.0, "repair": 8.0, "observe": 10.0, "read": 10.0, "present": 10.0,
-    "stretch": 6.0, "dance": DANCE, "yawn": 5.0, "phone": 10.0, "snack": 10.0, "pingpong": STROKE * len(RALLY), "exercise": 16.0,
+    "stretch": 6.0, "dance": DANCE, "yawn": 5.0, "phone": 10.0, "snack": 10.0, "pingpong": STROKE * len(RALLY), "exercise": 16.0, "rps": 2 * ROUND,
 }
 NOTES = {
     "water": {"props": ["can"]}, "repair": {"props": ["wrench"]}, "read": {"props": ["book"]}, "workout": {"speed": True},
@@ -621,7 +678,7 @@ NOTES = {
 }
 SHARED = {
     "music": music, "water": water, "workout": workout, "pet": pet, "repair": repair, "observe": observe, "read": read,
-    "present": present, "stretch": stretch, "dance": lambda t, who: finale(disco(t, who), t), "yawn": yawn, "phone": phone, "snack": snack, "pingpong": pingpong, "exercise": exercise,
+    "present": present, "stretch": stretch, "dance": lambda t, who: finale(disco(t, who), t), "yawn": yawn, "phone": phone, "snack": snack, "pingpong": pingpong, "exercise": exercise, "rps": rps,
 }
 
 

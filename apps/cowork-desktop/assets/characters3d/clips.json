@@ -212,6 +212,9 @@
   },
   "exercise": {
    "loop": true
+  },
+  "rps": {
+   "loop": true
   }
  }
 }
