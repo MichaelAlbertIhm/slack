@@ -374,16 +374,12 @@ def muse(p, t):
 
 # ------------------------------------------------ bolt: strong and heavy
 
-walks("bolt", roll=9, yaw=9, counter=13, bounce=0.09, width=0.08, toe=0, head=-9, nod=5, front=(0.64, -0.54, 0.50), back=(0.66, -0.66, -0.22), elbow=(0.9, 0, -0.7), palm=20.0)
+walks("bolt", roll=9, yaw=9, counter=13, bounce=0.09, width=0.03, toe=0, head=-9, nod=5, front=(0.64, -0.54, 0.50), back=(0.66, -0.66, -0.22), elbow=(0.9, 0, -0.7), palm=20.0)
 
 
 @idles("bolt")
 def bolt(p, t):
-    """Stands wide; flexes twice."""
-    for side, _ in SIDES:
-        nudge(p, f"foot.{side}", (0.10, 0, 0))
-        p[f"toe.{side}"] = 5.0
-    nudge(p, "move", (0, -0.025, 0))
+    """Stands like a post; flexes twice."""
     arms(p, 1.0, (0.46, -0.80, 0.02), (1, 0, -0.25))
     k = span(t, 7.7, 10.8)
     flex = sum(curve(t, [(at - 0.25, 0), (at, 1), (at + 0.35, 1), (at + 0.6, 0)], IDLE) for at in (8.5, 9.6))

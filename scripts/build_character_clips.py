@@ -4,7 +4,8 @@ The clips are functions of time in character_clips/: actions.py and interactions
 are shared by everyone, signatures.py, quiet.py and social.py hold the ways of single characters.
 clips.glb has the shared clips on the reference body. clips/<character id>.glb has the
 clips of one character, solved on that character's own joints: its signature clips
-and every shared clip in which hands or body touch something.
+and every shared clip in which hands or body touch something. pastimes/<character id>.glb
+has what it does in a break; an app may load that later.
 """
 
 from __future__ import annotations
@@ -17,8 +18,8 @@ import multiprocessing
 import struct
 from pathlib import Path
 
-from character_clips import breaks, chairs, interactions, moments, quiet, signatures, social  # noqa: F401  register their clips
-from character_clips.actions import CLIPS, STANCE, STEP, WALK, walk  # noqa: F401
+from character_clips import breaks, chairs, interactions, moments, pastimes, quiet, signatures, social  # noqa: F401  register their clips
+from character_clips.actions import CLIPS, STANCE, STEP, TAKES_AFTER, WALK, walk  # noqa: F401
 from character_clips.motion import (
     BODIES, BODIES_FILE, REFERENCE, SIDES, add, blend, character_rig, dot, length, mul, nudge, qinv, qmul, rotate, solve, sub, unit,
 )
@@ -26,7 +27,7 @@ from character_clips.motion import (
 OUTPUT = Path(__file__).parents[1] / "apps/cowork-desktop/assets/characters3d"
 FPS = 30
 # Shared clips in which hands meet or touch chairs, laptops, tablets, parcels or the arcade machine.
-TOUCHING = ("work", "desk", "chat", "listen", "rest", "gossip", "nap", "inspect", "deliver", "clap", "high_five", "play", "drink")
+TOUCHING = ("work", "desk", "chat", "listen", "rest", "gossip", "nap", "inspect", "deliver", "clap", "high_five", "play", "drink", *pastimes.NAMES)
 TRUNK = {"hips", "spine", "chest", "neck"}  # an error here moves the whole upper body
 
 
@@ -220,7 +221,7 @@ def build(rig, clips):
         times, moves, turns, _ = bake(rig, name)
         samplers, channels = [], []
         tracks = [("hips", "translation", moves, 0.0004)]
-        tracks += [(bone, "rotation", track, 0.0018 if bone in TRUNK else 0.003) for bone, track in turns.items()]
+        tracks += [(bone, "rotation", track, 0.0022 if bone in TRUNK else 0.004) for bone, track in turns.items()]
         for bone, path, values, tolerance in tracks:
             at, kept = thin(times, values, tolerance)
             if path == "rotation":
@@ -254,7 +255,7 @@ def write_glb(path, document, blob):
 def read_bodies(models):
     """Joints and part sizes of every character, from the finished models."""
     bodies = {}
-    for character in BODIES:
+    for character in dict.fromkeys((*BODIES, *TAKES_AFTER)):
         raw = (models / f"{character}.glb").read_bytes()
         document = json.loads(raw[20 : 20 + struct.unpack("<I", raw[12:16])[0]])
         at = {node["name"]: [round(x, 5) for x in node["translation"]] for node in document["nodes"] if "translation" in node}
@@ -291,7 +292,12 @@ def main():
         BODIES_FILE.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
         BODIES.update(json.loads(BODIES_FILE.read_text("utf-8")))
     jobs = [(args.folder, "clips", REFERENCE, shared())]
-    jobs += [(args.folder / "clips", character, character_rig(character), own(character)) for character in BODIES]
+    for character in BODIES:
+        rig, clips = character_rig(character), own(character)
+        jobs += [
+            (args.folder / "clips", character, rig, {k: v for k, v in clips.items() if k not in pastimes.NAMES}),
+            (args.folder / "pastimes", character, rig, {k: v for k, v in clips.items() if k in pastimes.NAMES}),
+        ]
     with multiprocessing.Pool() as pool:
         for line in pool.starmap(write, jobs, chunksize=1):
             print(line)

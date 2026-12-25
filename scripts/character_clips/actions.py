@@ -23,8 +23,19 @@ def clip(name, seconds, loop=True, loose=1.0, **notes):
     return register
 
 
+# Newcomers take after somebody in most things and after somebody else in a few.
+TAKES_AFTER = {
+    "mori": {"": "noah-px", "walks": "index", "cheers": "index", "naps": "bolt", "greets": "min", "gives": "pip"},
+    "coral": {"": "orbit", "walks": "kai", "idles": "muse", "cheers": "pip", "chats": "jin", "drinks": "yuna", "claps": "muse"},
+    "momo": {"": "ari-px", "walks": "min", "cheers": "yuna", "desks": "min", "queues": "index", "drinks": "noah"},
+    "haru": {"": "yuna", "walks": "sora-px", "cheers": "rin", "verdicts": "jin", "chats": "sora-px", "greets": "kai", "rests": "rin"},
+    "dot": {"": "echo", "walks": "patch", "cheers": "kai", "greets": "bolt", "chats": "patch", "claps": "patch", "queues": "kai"},
+}
+
+
 def for_both_designs(manner):
-    """Let what is registered for a character also hold for its pixel-art design, "<character>-px".
+    """Let what is registered for a character also hold for its pixel-art design, "<character>-px",
+    and for newcomers who take after either.
 
     Something registered for the pixel-art design itself afterwards replaces that.
     """
@@ -32,6 +43,9 @@ def for_both_designs(manner):
     @functools.wraps(manner)
     def spread(character, *args, **notes):
         names = [name for name in (character, f"{character}-px") if name in BODIES]
+        for newcomer, models in TAKES_AFTER.items():
+            if newcomer in BODIES and models.get(manner.__name__, models[""]) in names:
+                names.append(newcomer)
         registers = [manner(name, *args, **notes) for name in names]
 
         def register(change):
@@ -573,7 +587,7 @@ def inspect(t, looks=1.0, tilt=1.0):
     oh = curve(t, [(3.2, 0), (3.42, 1), (3.66, 1), (3.95, 0)], 10.0)  # up on the knees, then down to the screen
     nudge(p, "chest", (3 + 10 * find - 17 * oh - 2 * look, 0.3 * around + 0.45 * read, 0))
     nudge(p, "head", (1 + 3 * find - 9 * oh - 7 * look, 0.8 * read + around, tilt * (3 + 8 * find - 3 * look)))
-    nudge(p, "move", (0, -0.09 * find + 0.055 * oh - 0.04 * max(0.0, wave(t, 1.05)) * (1 - find) * (t < 3.2), -0.03 * find))
+    nudge(p, "move", (0, -0.09 * find + 0.045 * oh - 0.04 * max(0.0, wave(t, 1.05)) * (1 - find) * (t < 3.2), -0.03 * find))
     p["hand.left"] = (-0.12, -0.54 + 0.02 * wave(t, 2.5) + 0.10 * find, 0.76)
     p["elbow.left"] = (0.9, -0.8, -0.3)
     p["palm.left"] = -96.0

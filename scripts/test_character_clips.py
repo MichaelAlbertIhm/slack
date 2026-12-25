@@ -13,19 +13,33 @@ RIGS = {"": clips.REFERENCE} | {who: clips.character_rig(who) for who in clips.B
 CLIPS = {"": clips.shared()} | {who: clips.own(who) for who in clips.BODIES}
 
 
+def parts(who):
+    """File -> the clips in it."""
+    if not who:
+        return {clips.OUTPUT / "clips": CLIPS[""]}
+    late = clips.pastimes.NAMES
+    return {
+        clips.OUTPUT / "clips" / who: {k: v for k, v in CLIPS[who].items() if k not in late},
+        clips.OUTPUT / "pastimes" / who: {k: v for k, v in CLIPS[who].items() if k in late},
+    }
+
+
 def prepare(who):
     rig = RIGS[who]
-    return {name: clips.bake(rig, source) for name, source in CLIPS[who].items()}, clips.build(rig, CLIPS[who])
+    baked = {name: clips.bake(rig, source) for name, source in CLIPS[who].items()}
+    return baked, clips.build(rig, CLIPS[who]), {path: clips.build(rig, found) for path, found in parts(who).items()}
 
 
 def everything():
-    """(body, clip) -> samples, and body -> (glTF JSON, binary). The shared clips have the body ""."""
+    """(body, clip) -> samples, body -> (glTF JSON, binary), and the same per file. The shared clips have the body ""."""
     with multiprocessing.Pool() as pool:
         done = dict(zip(RIGS, pool.map(prepare, RIGS, chunksize=1)))
-    return {(who, name): track for who in done for name, track in done[who][0].items()}, {who: done[who][1] for who in done}
+    return {(who, name): track for who in done for name, track in done[who][0].items()}, {who: done[who][1] for who in done}, {
+        who: done[who][2] for who in done
+    }
 
 
-BAKED, FILES = everything()
+BAKED, FILES, PARTS = everything()
 
 
 def angle(a, b):
@@ -77,14 +91,13 @@ class ContractTest(unittest.TestCase):
                         self.assertEqual((bone, target["path"]), ("hips", "translation"))
 
     def test_checked_in_files_are_current(self):
-        for who, (document, blob) in FILES.items():
-            path = clips.OUTPUT / "clips" / who if who else clips.OUTPUT / "clips"
-            with self.subTest(body=who):
+        for who, path, (document, blob) in ((who, path, built) for who in PARTS for path, built in PARTS[who].items()):
+            with self.subTest(file=str(path)):
                 raw = path.with_suffix(".glb").read_bytes()
                 size = struct.unpack("<I", raw[12:16])[0]
                 self.assertTrue(json.loads(raw[20 : 20 + size]) == json.loads(json.dumps(document)))
                 self.assertTrue(raw[28 + size : 28 + size + len(blob)] == blob)
-                self.assertEqual(json.loads(path.with_suffix(".json").read_text("utf-8")), clips.metadata(RIGS[who], CLIPS[who]))
+                self.assertEqual(json.loads(path.with_suffix(".json").read_text("utf-8")), clips.metadata(RIGS[who], parts(who)[path]))
 
     def test_bodies_match_the_models(self):
         if not (clips.OUTPUT / "sora.glb").exists():
