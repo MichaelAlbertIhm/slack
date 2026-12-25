@@ -94,13 +94,11 @@ class ContractTest(unittest.TestCase):
 
 class MotionTest(unittest.TestCase):
     def test_no_pops_inside_a_clip_or_across_the_loop(self):
-        fast = {"walk": 42, "carry": 42, "success": 42, "cheer": 42, "work_in": 55, "offline_in": 55, "clap": 45, "high_five": 55}  # degrees per frame
         for key, (_, _, turns, _) in BAKED.items():
-            short = REFERENCE.leg / RIGS[key[0]].leg  # shorter limbs turn faster for the same move
             for bone, track in turns.items():
                 jump, frame = max((angle(a, b), i) for i, (a, b) in enumerate(zip(track, track[1:]), 1))
                 with self.subTest(clip=key, bone=bone, frame=frame):
-                    self.assertLess(jump, fast.get(key[1], 36) * max(1, 0.9 * short))
+                    self.assertLess(jump, clips.turn_limit(RIGS[key[0]], key[1]))
 
     def test_enter_and_exit_clips_join_their_state(self):
         for who in FILES:

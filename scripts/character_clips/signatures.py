@@ -182,7 +182,7 @@ walks("echo", roll=2, yaw=5, counter=12, bounce=0.04, head=-13, nod=0.5, steady=
 @idles("echo", loose=0.0)
 def echo(p, t):
     """Scans the room in steps, then beeps with a double nod."""
-    arms(p, 1.0, (0.54, -0.76, 0.02), (1, 0, -0.25))
+    arms(p, 1.0, (0.44, -0.82, 0.02), (1, 0, -0.25))
     steps = [(7.8, 0), (7.95, 16), (8.3, 16), (8.45, 32), (8.9, 32), (9.1, 0), (9.3, 0), (9.45, -16), (9.8, -16), (9.95, -32), (10.4, -32), (10.6, 0)]
     nudge(p, "head", (0, curve(t, steps, IDLE), 0))
     beep = sum(curve(t, [(at - 0.12, 0), (at, 1), (at + 0.14, 0)], IDLE) for at in (10.95, 11.3))
@@ -253,7 +253,7 @@ def orbit(p, t):
     """The arms float up while the eyes follow a star across the sky."""
     float_up = curve(t, [(6.9, 0), (8.6, 1), (10.0, 1), (11.6, 0)], IDLE)
     bob = wave(t, 3.0)
-    arms(p, 1.0, (0.56, -0.74, 0.06), (1, 0, -0.3))
+    arms(p, 1.0, (0.44, -0.80, 0.06), (1, 0, -0.3))
     arms(p, float_up, (0.92, -0.10 + 0.08 * bob, 0.28), (0.2, -1, -0.5))
     star = curve(t, [(7.4, 0), (8.2, 24), (10.3, -24), (11.2, 0)], IDLE)
     nudge(p, "head", (-15 * float_up, star, -0.2 * star))
@@ -313,7 +313,7 @@ def bolt(p, t):
         nudge(p, f"foot.{side}", (0.10, 0, 0))
         p[f"toe.{side}"] = 5.0
     nudge(p, "move", (0, -0.025, 0))
-    arms(p, 1.0, (0.58, -0.72, 0.02), (1, 0, -0.25))
+    arms(p, 1.0, (0.46, -0.80, 0.02), (1, 0, -0.25))
     k = span(t, 7.7, 10.8)
     flex = sum(curve(t, [(at - 0.25, 0), (at, 1), (at + 0.35, 1), (at + 0.6, 0)], IDLE) for at in (8.5, 9.6))
     arms(p, k, (0.88 - 0.24 * flex, 0.02 + 0.34 * flex, 0.26), (0.6, -1, -0.2), palm=20.0)

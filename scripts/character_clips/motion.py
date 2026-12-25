@@ -233,7 +233,7 @@ def stand():
     for side, _ in SIDES:
         pose |= {
             f"shoulder.{side}": (0, 0, 0),
-            f"hand.{side}": (0.62, -0.71, 0.10),  # beside the hips and a little away from them, like in the original art
+            f"hand.{side}": (0.42, -0.82, 0.07),  # beside the hips and a little away from them, like in the original art
             f"elbow.{side}": (1, 0, -0.50),
             f"wrist.{side}": (0, 0, 0),
             f"palm.{side}": 0.0,

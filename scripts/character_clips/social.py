@@ -930,7 +930,7 @@ def muse_wait(p, t):
 @queues("bolt", side=0.2)
 def bolt_wait(p, t):
     """Stands like a lighthouse; one hand over the lens, the helmet sweeps once around."""
-    arms(p, 1.0, (0.62, -0.70, 0.06), (1, 0, -0.35))  # clear of the pouch
+    arms(p, 1.0, (0.50, -0.78, 0.04), (1, 0, -0.35))  # clear of the pouch
     sweep = curve(t, [(0.6, 0), (2.0, 32), (2.6, 32), (5.2, -32), (5.8, -32), (7.4, 0)], QUEUE)
     nudge(p, "chest", (-5, 0.3 * sweep, 0))
     nudge(p, "head", (0, sweep, 0))
