@@ -71,6 +71,9 @@
   },
   "rps": {
    "loop": true
+  },
+  "photo": {
+   "loop": true
   }
  }
 }
