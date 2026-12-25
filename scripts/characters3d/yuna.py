@@ -17,7 +17,7 @@ LAVENDER, LAVENDER_DEEP, CREAM, CHAR, TIGHTS, NAVY, FOLD = '#a98bbd', '#7f6596',
 def hair(c):
     s = Scalp(center=(0, .830, -.012), radii=(.202, .246, .205), whorl=(150, 74))
     d = Trace(s, middle=20, chin=39.5)
-    long, hang = dict(root=.6, belly=.45, point=2.6, count=12), dict(root=.7, belly=.4, point=6, count=11)
+    long, hang = dict(root=.6, belly=.45, point=2.6, count=11), dict(root=.7, belly=.4, point=6, count=11)
     under = [s.cap(front=36, side=-30, back=-45)] + shingles(s, [(30, -44, 7, .004), (0, -76, 8, .006)], width=.090, flick=.02, puff=.016, seed=3)
     under += [d.lock([(20, 6), (12, 11), (6, 18), (3, 23)], 9, lift=(.0, .020, .016), **long),
               # Shoulder length on both sides, with blunt ends.

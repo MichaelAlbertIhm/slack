@@ -42,7 +42,7 @@ def hair(c):
             side = 1 if (i + r) % 2 else -1
             locks.append(ringlet(azimuth, elevation + 4 * (i % 2), size * (1 + .10 * ((i * 7 + r) % 3 - 1)), side, 90 + side * (20 + 35 * (i % 3)), lift))
     d = Trace(s, middle=20)
-    bump = dict(root=.6, belly=.5, point=3.2, thick=2.2, count=12)
+    bump = dict(root=.6, belly=.5, point=3.2, thick=2.2, count=11)
     under = [d.lock([(34, 20), (36, 24), (36, 29)], 5, back=.12, **bump)]
     # The outline is a row of blunt tufts.
     over = [d.lock(line, width, back=.02, **bump) for line, width in (
