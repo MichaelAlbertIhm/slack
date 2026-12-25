@@ -21,10 +21,10 @@ export const stations:Readonly<Record<string,Station>>={
   }},
   workout:{build(k,accent,glow){
     k.pool('shadow',1.7,2.8,0,0);
-    k.box([1.02,.03,2.05],[0,0,-.02],accent,{round:0}).box([.8,.012,1.9],[0,.03,-.02],c.dark,{round:0});
+    k.box([1.06,.05,2.05],[0,-.02,-.02],c.cream,{round:0}).box([.8,.012,1.9],[0,.03,-.02],c.dark,{round:0});
     for(let i=0;i<5;i++)k.box([.8,.004,.03],[0,.042,-.85+i*.4],c.steelDark,{round:0,outline:false});
-    for(const s of [-1,1])k.box([.08,1,.08],[s*.5,.02,.94],c.steel).box([.07,.07,.5],[s*.5,.87,.7],c.dark);
-    k.box([1.08,.07,.07],[0,.885,.83],c.dark).box([.7,.34,.08],[0,.95,.98],c.hull,{rotate:[-.35,0,0]}).screen(.58,.24,[0,1.12,.925],glow,'line',[.35,Math.PI,0]);
+    for(const s of [-1,1])k.box([.08,1,.08],[s*.5,.02,.94],c.cream).box([.08,.08,.5],[s*.5,.865,.7],c.orange);
+    k.box([1.08,.07,.07],[0,.885,.83],c.orange).box([.7,.34,.08],[0,.95,.98],accent,{rotate:[-.35,0,0]}).screen(.58,.24,[0,1.12,.925],glow,'line',[.35,Math.PI,0]);
   }},
   pet:{build(k,accent){
     k.pool('shadow',1,1.2,0,.78).tube(.42,.46,.04,[0,0,.78],accent,{sides:18}).tube(.13,.1,.07,[.68,0,.7],c.cyan,{sides:12});
