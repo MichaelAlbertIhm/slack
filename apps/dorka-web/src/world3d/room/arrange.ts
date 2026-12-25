@@ -48,11 +48,20 @@ function wallsOf(rect:readonly [number,number,number,number]){
 /** Places on the open deck: centre in cells, room for the piece in metres, and heading. */
 export type Spot={x:number;y:number;width:number;depth:number;turn:number};
 
+/** Kinds that would look out of place in some rooms, with the rooms they suit. The deck takes any kind. */
+const suits:Readonly<Record<string,readonly RoomId[]>>={
+  daybed:['lounge','development'],dresser:['lounge'],laundry:['lounge','operations'],stove:['lounge'],sink:['lounge','research'],
+  counter:['lounge','meeting'],fridge:['lounge','meeting','research'],dispenser:['lounge','meeting','development'],
+  wardrobe:['lounge','meeting','operations'],shoerack:['lounge','operations'],workbench:['operations','development','research'],
+  wallgear:['operations','development','research']
+};
+const fitsRoom=(piece:Piece,room:RoomId)=>(piece.rooms??suits[piece.kind]??[room]).includes(room);
+
 /** Chooses and places pieces for a seed. The same piece never appears twice. */
 export function arrange(pieces:readonly Piece[],taken:Partial<Record<RoomId,readonly Taken[]>>,spots:readonly Spot[],seed:number):Placed[]{
   const random=dice(seed),used=new Set<string>(),kinds=new Map<string,number>(),placed:Placed[]=[];
   const pick=(mount:Mount,width:number,depth:number,height:number,room:RoomId|null)=>{
-    const fits=pieces.filter(p=>p.mount===mount&&p.size[0]<=width&&p.size[1]<=height&&p.size[2]<=depth&&!used.has(p.id)&&(!p.rooms||room===null||p.rooms.includes(room)));
+    const fits=pieces.filter(p=>p.mount===mount&&p.size[0]<=width&&p.size[1]<=height&&p.size[2]<=depth&&!used.has(p.id)&&(room===null||fitsRoom(p,room)));
     if(!fits.length)return null;
     // First a kind that is not here yet, then one of its pieces: large families do not crowd out small ones.
     const names=[...new Set(fits.map(p=>p.kind))],least=Math.min(...names.map(n=>kinds.get(`${room} ${n}`)??0)),fresh=names.filter(n=>(kinds.get(`${room} ${n}`)??0)===least);
@@ -61,7 +70,7 @@ export function arrange(pieces:readonly Piece[],taken:Partial<Record<RoomId,read
     return piece;
   };
   /** Pieces side by side in a free span, spread evenly over it. */
-  const row=(mount:Mount,[from,to]:Span,depth:number,height:number,room:RoomId,space:number)=>{
+  const row=(mount:Mount,[from,to]:Span,depth:number,height:number,room:RoomId|null,space:number)=>{
     const chosen:Piece[]=[];
     let left=to-from-space*.5;
     while(left>.5){
@@ -98,7 +107,7 @@ export function arrange(pieces:readonly Piece[],taken:Partial<Record<RoomId,read
       }
       const open=gaps(whole,[...blocked,...signs]),below=gaps(whole,[...blocked,...gaps(whole,signs)]);
       // Only low things stand below a sign or a display.
-      const standing=[...open.flatMap(free=>row('stand',free,.85,tall?2.8:2.1,id,.5)),...below.flatMap(free=>row('stand',free,.85,OVER,id,.5))];
+      const standing=[...open.flatMap(free=>row('stand',free,.85,tall?2.8:2.3,id,.5)),...below.flatMap(free=>row('stand',free,.85,OVER,id,.5))];
       for(const {piece,at} of standing){
         put(piece,at,0);
         const board=piece.top&&!signs.some(([a,b])=>at+piece.size[0]/2>a&&at-piece.size[0]/2<b)&&pick('top',piece.top[1],piece.top[2],.75,id);
@@ -107,8 +116,10 @@ export function arrange(pieces:readonly Piece[],taken:Partial<Record<RoomId,read
     }
   }
   for(const {x,y,width,depth,turn} of spots){
-    const piece=pick('floor',width,depth,3,null),at=gridToWorld(x,y);
-    if(piece)placed.push({piece,room:null,x:at.x,y:0,z:at.z,turn});
+    // A small piece gets company until the place is full.
+    const middle=gridToWorld(x,y);
+    for(const {piece,at} of row('floor',[-width/2-.06,width/2+.06],depth,3,null,.12))
+      placed.push({piece,room:null,x:middle.x+at*Math.cos(turn),y:0,z:middle.z-at*Math.sin(turn),turn});
   }
   return placed;
 }
