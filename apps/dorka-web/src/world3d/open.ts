@@ -5,8 +5,8 @@ import {featured} from '../placement';
 import {AssetLibrary,Stage} from './engine/index.ts';
 import type {ActorSpec,Placement,Portrait} from './engine/index.ts';
 import {FACE_CAMERA} from './engine/contract.ts';
-import type {ClipManifest} from './engine/contract.ts';
-import {cellToWorld,createWorkroom,Navigation,officeMap,seats,STEP_SECONDS} from './room/index.ts';
+import type {ClipManifest,ClipName} from './engine/contract.ts';
+import {cellToWorld,createWorkroom,Navigation,officeMap,places,seats,STEP_SECONDS} from './room/index.ts';
 import type {NavActor,NavRequest} from './room/index.ts';
 import {Social} from './social.ts';
 import type {Zone} from './engine/status.ts';
@@ -77,6 +77,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   /** Those whose first frame of standing up has been shown. */
   const rose=new Set<string>();
   const cheered=new Set<string>(),social=new Social(Math.random,clip=>!!manifest?.clips[clip]);
+  /** What there is to play for two. */
+  const games=[...new Set(places.filter(p=>p.partner!==undefined).map(p=>p.use as ClipName))].filter(clip=>manifest?.clips[clip]);
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   /** At the goal, with the last step done. */
   const rests=(a:NavActor)=>a.cell===a.goal&&navigation.pose(a).state!=='walking';
@@ -95,7 +97,11 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     // Gets up from the chair before the walk.
     if(a.hold)return {x,z,heading,speed:0,at:'waiting',seat};
     // Stations are used standing.
-    if(a.seated)return {x,z,heading,speed:0,aside,...a.use?{}:{at:'seated',seat}};
+    if(a.seated){
+      // Two people at one game share a clock, half a loop apart.
+      const other=navigation.opposite(a.id),beat=other&&{seconds:social.beat,share:a.cell<other.cell?0:0.5};
+      return {x,z,heading,speed:0,aside,beat,...a.use?{}:{at:'seated',seat}};
+    }
     // Workers turn to the viewer when they stop.
     return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?Math.max(0.2,speed):0,aside,at:rests(a)?undefined:'waiting'};
   };
@@ -103,7 +109,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     const shown=stage.playing();
     social.update(seconds,navigation.actors.map(a=>{
       const {x,z,state}=navigation.pose(a);
-      return {id:a.id,zone:a.zone,x,z,clip:cast.get(a.id)?.clip??'',shown:shown[a.id]??'',seated:a.seated,use:a.use,walking:state==='walking',resting:rests(a)};
+      return {id:a.id,zone:a.zone,x,z,clip:cast.get(a.id)?.clip??'',shown:shown[a.id]??'',seated:a.seated,use:a.use,with:navigation.opposite(a.id)?.id,walking:state==='walking',resting:rests(a)};
     }));
   };
   /** Work is done at desks, meetings are held at the table, and breaks are spent on the sofa. */
@@ -164,6 +170,9 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
           navigation.tick(seconds);mingle(seconds);
           const id=social.restless();
           if(id!==undefined&&!engaged(id))rising(()=>navigation.wander(id));
+          for(const player of social.finished())rising(()=>navigation.part(player));
+          const two=games.length?social.challenge(id=>!engaged(id)&&games.every(clip=>stage.can(id,clip))):undefined;
+          if(two)rising(()=>navigation.pair(...two));
         }
         decorate(seconds);
       },

@@ -69,3 +69,36 @@ test('breaks vary, and only show clips that are there',()=>{
   assert.deepEqual([...seen].filter(Boolean).sort(),['dance','drink','stretch','yawn']);
   assert.deepEqual([...known].filter(Boolean),['drink']);
 });
+
+test('two idle people are sent to a game, which starts when both are there and comes to an end',()=>{
+  const social=new Social(()=>0.5),people=['a','b','c'].map(id=>person(id)),able=id=>id!=='c';
+  let two;
+  run(social,people,40,()=>{two??=social.challenge(able);});
+  assert.deepEqual([...two].sort(),['a','b']);
+  assert.equal(social.challenge(able),undefined);
+  const [first,second]=two.map(id=>people.find(p=>p.id===id));
+  Object.assign(first,{seated:true,use:'pingpong'});
+  run(social,people,5,()=>assert.notEqual(social.aside(first.id),'pingpong'));
+  Object.assign(second,{seated:true,use:'pingpong',with:first.id});first.with=second.id;
+  let ended,played=0;
+  run(social,people,60,()=>{
+    if(ended)return;
+    assert.equal(social.aside(first.id),'pingpong');assert.equal(social.partner(second.id),first.id);
+    played+=0.1;
+    const over=social.finished();
+    if(over.length)ended=over;
+  });
+  assert.deepEqual(ended,two);assert.ok(played>29&&played<46,`${played}`);
+});
+test('a game ends when one player is called away or never comes',()=>{
+  for(const comes of [true,false]){
+    const social=new Social(()=>0.5),people=['a','b'].map(id=>person(id));
+    let two,ended;
+    run(social,people,40,()=>{two??=social.challenge(()=>true);social.finished();});
+    if(comes){people[0].with='b';people[1].with='a';}
+    run(social,people,2,()=>assert.equal(social.finished().length,0));
+    if(comes)people[0].with=people[1].with=undefined;
+    run(social,people,comes?0.3:31,()=>{const over=social.finished();if(over.length)ended=over;});
+    assert.deepEqual(ended,two);
+  }
+});

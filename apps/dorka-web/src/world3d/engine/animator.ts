@@ -106,6 +106,13 @@ export class Animator {
     }
     this.advance(next,false);
   }
+  /** Puts a loop where a shared clock says, `share` of its length ahead, so that two people move together. */
+  keepTime(name:string,seconds:number,share:number){
+    const top=this.layers.at(-1);
+    if(top?.name!==name||!top.info.loop)return;
+    const {duration}=top.action.getClip(),time=(seconds+share*duration)%duration;
+    top.action.time=time<0?time+duration:time;
+  }
   /** Playback rate of the walk clip, to match the feet to the ground speed. */
   setWalkSpeed(speed:number,scale:number){
     const natural=(this.clips.get('walk')?.info.speed??0)*scale;

@@ -19,6 +19,16 @@ const actor=()=>{const scene=clipScene();return {scene,animator:new Animator(sce
 const weights=a=>a.layers.map(l=>l.action.getEffectiveWeight());
 const url=data=>'data:model/gltf-binary;base64,'+data.toString('base64');
 
+test('two people at one game stay half a loop apart',()=>{
+  const two=[actor(),actor()].map(a=>a.animator),{duration}=set().get('talk').clip,time=a=>a.layers.at(-1).action.time;
+  for(const a of two)a.play('idle');
+  two[0].play('talk');two[0].update(0.3);two[1].play('talk');
+  for(let clock=5;clock<9;clock+=0.05){
+    two.forEach((a,i)=>{a.keepTime('talk',clock-0.05,i/2);a.update(0.05);});
+    const apart=((time(two[1])-time(two[0]))%duration+duration)%duration;
+    assert.ok(Math.abs(apart-duration/2)<1e-6,`${apart} of ${duration}`);
+  }
+});
 test('states map to the same clips as the native worker status',()=>{
   const room=(state,result,more={})=>({tasks:[{id:'t',agent_id:'a',state,result}],approvals:[],collaborations:[],...more});
   const clip=(...args)=>workerStatus(room(...args),'a','개발').clip;

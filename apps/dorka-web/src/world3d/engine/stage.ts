@@ -4,6 +4,7 @@ import {Actor} from './actor.ts';
 import type {Placement,Portrait} from './actor.ts';
 import type {Ground} from './gaze.ts';
 import {ACTOR_SCALE,NOMINAL_HEIGHT} from './contract.ts';
+import type {ClipName} from './contract.ts';
 import type {AssetLibrary} from './library.ts';
 import {signSide} from './emote.ts';
 import {Pace} from './pace.ts';
@@ -128,6 +129,8 @@ export class Stage {
   }
   /** True while an actor finishes its state on the spot, such as standing up. Keep it in place. */
   leaving(id:string){return !!this.actors.get(id)?.leaving;}
+  /** Whether a worker's model is there and holds what the clip needs. */
+  can(id:string,clip:ClipName){return !!this.actors.get(id)?.can(clip);}
   /** True from the top of the jump until a success is over. */
   leapt(id:string){return !!this.actors.get(id)?.leapt;}
   setReducedMotion(still:boolean){
