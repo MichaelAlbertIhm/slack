@@ -112,7 +112,21 @@ impl Library {
         let has = |m: &Arc<Model>| m.meshes.iter().any(|m| m.prop.as_deref() == Some(prop));
         self.models.get(character).is_some_and(has)
     }
-    /// Characters that have a 3D model.
+    /// Whether a character has a clip, and a model of everything that it holds in it.
+    pub fn can_show(&self, character: &str, clip: &str) -> bool {
+        let clips = self.clips_of(character);
+        clips.duration(clip).is_some()
+            && clips
+                .get(clip)
+                .props
+                .iter()
+                .all(|p| self.has_prop(character, p))
+    }
+    /// The clips that anybody has.
+    pub fn clip_names(&self) -> HashSet<String> {
+        let sets = self.own.values().chain([&self.clips]);
+        sets.flat_map(|s| s.names()).map(str::to_owned).collect()
+    }
     /// Seconds that a clip lasts for this character, if there is such a clip.
     pub fn duration(&self, character: &str, clip: &str) -> Option<f32> {
         self.clips_of(character).duration(clip)
@@ -120,6 +134,7 @@ impl Library {
     pub fn looped(&self, character: &str, clip: &str) -> bool {
         self.clips_of(character).looped(clip)
     }
+    /// Characters that have a 3D model.
     pub fn characters(&self) -> impl Iterator<Item = &str> {
         self.models.keys().map(String::as_str)
     }
@@ -262,8 +277,8 @@ impl Stage {
             self.effects.clear();
         } else {
             let cheering = |id: &str| self.actors.get(id).is_some_and(Actor::cheering);
-            let mug = |character: &str| self.library.has_prop(character, "mug");
-            self.mingle.update(seconds, &mut cast, cheering, mug);
+            let can = |character: &str, clip: &str| self.library.can_show(character, clip);
+            self.mingle.update(seconds, &mut cast, cheering, can);
             // Confetti belongs to the top of the jump, which may come after a climb on the chair.
             let leapt = |id: &str| {
                 let actor = self.actors.get(id).filter(|a| a.cheering());
@@ -276,7 +291,7 @@ impl Stage {
             let here = |p: &&Placement| p.speed == 0. && p.room == room;
             let lively = |p: &Placement| match p.clip {
                 "work" | "desk" => 1.,
-                "talk" | "chat" | "deliver" | "inspect" => 0.6,
+                "talk" | "chat" | "deliver" | "inspect" | "present" | "read" => 0.6,
                 "offline" | "nap" => 0.,
                 _ => 0.3,
             };
@@ -647,6 +662,10 @@ pub(crate) fn widen(bounds: &mut [f32; 4], lines: Option<Lines>) {
     }
 }
 
+/// Clips whose hands must meet furniture, so the body does not lean.
+const UPRIGHT: [&str; 7] = [
+    "play", "water", "music", "repair", "workout", "pet", "observe",
+];
 impl Body {
     /// One dot of the pixel art is 4 cm on a figure. The lines keep that weight at any zoom.
     fn lines(&self, pixels_per_metre: f32) -> Lines {
@@ -696,8 +715,8 @@ impl Body {
         }
         let (sin, cos) = (heading / 2.).sin_cos();
         let turn = Mat4::from_trs([0.; 3], [0., sin, 0., cos], [ACTOR_SCALE; 3]);
-        // On a chair and at the arcade the hands must stay where the furniture is.
-        let upright = if self.animator.current() == "play" {
+        // On a chair and at a station the hands must stay where the furniture is.
+        let upright = if UPRIGHT.contains(&self.animator.current()) {
             1.
         } else {
             self.animator.sunk(clips)

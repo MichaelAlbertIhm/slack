@@ -21,18 +21,30 @@ const ROOM_CAPACITY: usize = 6;
 /// it to leave.
 const APPROACH: usize = 2;
 
-/// One in this many prefers the arcade machine to the sofa.
-const PLAY_EVERY: u64 = 3;
+/// One in this many prefers the arcade machine or a station to a chair.
+const USE_EVERY: u64 = 3;
+
+/// Clips that belong to a place, see `use` in the map.
+const USES: [&str; 10] = [
+    "play", "read", "observe", "present", "drink", "water", "music", "repair", "workout", "pet",
+];
 
 /// Rounds after which even a crowd has arrived.
 const LONGEST_WALK: usize = 400;
 
 /// Where a worker should go. `seat` asks for a chair in the zone; without a free one the
-/// worker gets a standing place.
+/// worker gets a standing place. `uses` names the stations that would do as well.
 pub struct Request {
     pub id: String,
     pub zone: String,
     pub seat: bool,
+    pub uses: Vec<&'static str>,
+}
+/// Why somebody changes places without a new state: for a station, or back to a chair.
+#[derive(Clone, Copy, PartialEq)]
+enum Change {
+    Use,
+    Leave,
 }
 pub struct Actor {
     pub id: String,
@@ -43,7 +55,7 @@ pub struct Actor {
     pub goal: usize,
     pub zone: String,
     pub waiting: bool,
-    /// Heading of the chair that it is on.
+    /// Heading of the chair or station that it is at.
     pub chair: Option<f32>,
     /// The figure sits, on a chair or on the floor. It must stand up before it can leave, see `rising`.
     pub seated: bool,
@@ -74,8 +86,10 @@ impl Actor {
 struct Seat {
     /// The only cell from which a sofa seat is entered, and to which it is left.
     front: Option<usize>,
-    /// Not a chair, but the place in front of the arcade machine.
-    play: bool,
+    /// Not a chair, but a place to stand and do this.
+    purpose: Option<&'static str>,
+    /// In the list of stations, and not of seats.
+    station: bool,
     room: String,
     cell: usize,
     heading: f32,
@@ -101,6 +115,7 @@ pub struct Navigation {
     desired: HashMap<String, String>,
     overrides: HashMap<String, String>,
     sitters: HashSet<String>,
+    uses: HashMap<String, Vec<&'static str>>,
     /// Workers who stepped aside for someone, and the zone they still want.
     aside: HashMap<String, String>,
 }
@@ -114,16 +129,21 @@ impl Navigation {
     pub fn new() -> Self {
         let map: Value = serde_json::from_str(include_str!("../assets/office-world.json")).unwrap();
         let name = |v: &Value| v.as_str().unwrap().to_owned();
-        let seats = map["seats"].as_array().unwrap().iter().map(|s| Seat {
+        let list = |key: &str| map[key].as_array().unwrap().iter();
+        let places = list("seats").map(|s| (s, false));
+        let places = places.chain(list("stations").map(|s| (s, true)));
+        let seats = places.map(|(s, station)| Seat {
             room: name(&s["room"]),
             cell: s["cell"].as_u64().unwrap() as usize,
             front: s["front"].as_u64().map(|cell| cell as usize),
             heading: match s["facing"].as_str() {
                 Some("E") => std::f32::consts::FRAC_PI_2,
                 Some("N") => std::f32::consts::PI,
+                Some("W") => -std::f32::consts::FRAC_PI_2,
                 _ => 0.,
             },
-            play: s["use"] == "play",
+            purpose: USES.into_iter().find(|name| s["use"] == *name),
+            station,
         });
         let rooms = map["rooms"].as_array().unwrap().iter();
         let rooms: Vec<_> = rooms
@@ -148,6 +168,7 @@ impl Navigation {
             desired: HashMap::new(),
             overrides: HashMap::new(),
             sitters: HashSet::new(),
+            uses: HashMap::new(),
             aside: HashMap::new(),
         };
         let reachable = |c: &usize| {
@@ -195,6 +216,7 @@ impl Navigation {
             self.desired.clear();
             self.overrides.clear();
             self.sitters.clear();
+            self.uses.clear();
             self.aside.clear();
             self.phase = 0.;
             self.room = room.into();
@@ -203,10 +225,17 @@ impl Navigation {
         let known = |id: &str| requests.iter().any(|r| r.id == id);
         self.actors.retain(|a| known(&a.id));
         self.sitters.retain(|id| known(id));
+        self.uses.retain(|id, _| known(id));
         for saved in [&mut self.desired, &mut self.overrides, &mut self.aside] {
             saved.retain(|id, _| known(id));
         }
-        for Request { id, zone, seat } in requests {
+        for Request {
+            id,
+            zone,
+            seat,
+            uses,
+        } in requests
+        {
             if self.desired.get(id).is_some_and(|old| old != zone) {
                 self.overrides.remove(id);
             }
@@ -238,17 +267,22 @@ impl Navigation {
                 }
             }
             let zone = self.overrides.get(id).unwrap_or(zone).clone();
-            let changed = if *seat {
+            let mut changed = if *seat {
                 self.sitters.insert(id.clone())
             } else {
                 self.sitters.remove(id)
             };
+            changed |= self
+                .uses
+                .insert(id.clone(), uses.clone())
+                .unwrap_or_default()
+                != *uses;
             if self
                 .actors
                 .iter()
                 .any(|a| &a.id == id && (a.zone != zone || changed))
             {
-                self.set_goal(id, &zone);
+                self.set_goal(id, &zone, None);
             }
         }
         // The view opens on people at work. They walk only when something changes.
@@ -280,7 +314,7 @@ impl Navigation {
         }
     }
 
-    fn set_goal(&mut self, id: &str, zone: &str) {
+    fn set_goal(&mut self, id: &str, zone: &str, change: Option<Change>) {
         let Some(index) = self.actors.iter().position(|a| a.id == id) else {
             return;
         };
@@ -293,18 +327,47 @@ impl Navigation {
         let hash = id
             .bytes()
             .fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(u64::from(b)));
-        if self.sitters.contains(id) {
-            let free = |s: &&Seat| s.room == zone && !used.contains(&s.cell);
-            // Chairs come first. Now and then someone prefers to play.
-            let mood = (hash % PLAY_EVERY + (self.rounds >> 6) as u64) % PLAY_EVERY;
-            let wanted = |s: &&Seat| free(s) && s.play == (mood == 0);
-            let mut seats = self.seats.iter();
-            let seat = seats.find(wanted).or_else(|| self.seats.iter().find(free));
-            if let Some(cell) = seat.map(|s| s.cell) {
-                self.actors[index].goal = cell;
-                self.actors[index].zone = zone.into();
-                return;
-            }
+        let sits = self.sitters.contains(id);
+        let uses = self.uses.get(id).map_or(&[][..], Vec::as_slice);
+        let suits = |s: &&Seat| {
+            let wanted = if s.station {
+                s.purpose.is_some_and(|p| uses.contains(&p))
+            } else {
+                sits && s.room == zone
+            };
+            wanted && !used.contains(&s.cell)
+        };
+        let free: Vec<&Seat> = self.seats.iter().filter(suits).collect();
+        let chair = free.iter().find(|s| s.purpose.is_none()).copied();
+        let (here, elsewhere): (Vec<&Seat>, Vec<&Seat>) = free
+            .iter()
+            .filter(|s| s.purpose.is_some())
+            .partition(|s| s.room == zone);
+        let turn = hash.wrapping_add((self.rounds >> 6) as u64);
+        let some = |list: &[&'_ Seat]| {
+            let at = (turn / USE_EVERY) as usize % list.len().max(1);
+            list.get(at).map(|s| s.cell)
+        };
+        let chair = chair.map(|s| s.cell);
+        // Chairs come first. Now and then someone prefers something else to do. Stations in
+        // other rooms are for when this one is full, or for a change.
+        let place = match change {
+            Some(Change::Use) => some(&[here, elsewhere].concat()),
+            Some(Change::Leave) => chair,
+            None => chair
+                .filter(|_| turn % USE_EVERY != 0)
+                .or_else(|| some(&here))
+                .or(chair)
+                .or_else(|| elsewhere.first().map(|s| s.cell)),
+        };
+        if let Some(cell) = place {
+            self.actors[index].goal = cell;
+            self.actors[index].zone = zone.into();
+            return;
+        }
+        // Nothing else to do, so stay.
+        if change == Some(Change::Use) || change == Some(Change::Leave) && sits {
+            return;
         }
         // Extra workers use the least occupied office instead of filling doorways or
         // trapping peers.
@@ -346,7 +409,30 @@ impl Navigation {
 
     pub fn move_to(&mut self, id: &str, zone: &str) {
         self.overrides.insert(id.into(), zone.into());
-        self.set_goal(id, zone);
+        self.set_goal(id, zone, None);
+    }
+
+    /// At the goal, with the last step done.
+    pub fn rests(&self, a: &Actor) -> bool {
+        a.cell == a.goal && !a.walking()
+    }
+    pub fn has_stations(&self, id: &str) -> bool {
+        self.uses.get(id).is_some_and(|uses| !uses.is_empty())
+    }
+    /// Sends somebody who has had enough of a chair to a station, or back.
+    pub fn wander(&mut self, id: &str) {
+        let Some(a) = self.actors.iter().find(|a| a.id == id) else {
+            return;
+        };
+        if self.rests(a) {
+            let change = if self.purpose(a).is_some() {
+                Change::Leave
+            } else {
+                Change::Use
+            };
+            let zone = a.zone.clone();
+            self.set_goal(id, &zone, Some(change));
+        }
     }
 
     fn neighbors(&self, cell: usize) -> Vec<usize> {
@@ -459,7 +545,7 @@ impl Navigation {
                 .map(|(id, zone)| (id.clone(), zone.clone()))
                 .collect();
             for (id, zone) in back {
-                self.set_goal(&id, &zone);
+                self.set_goal(&id, &zone, None);
             }
             self.clear_parked_blocker();
         }
@@ -612,10 +698,10 @@ impl Navigation {
         let short = (SOFA_STEP - past).max(0.);
         ((x + ahead_x * short, z + ahead_z * short), Some(middle))
     }
-    /// Whether the worker stands at the arcade machine.
-    pub fn plays(&self, a: &Actor) -> bool {
-        let here = |s: &Seat| s.play && s.cell == a.cell;
-        a.chair.is_some() && self.seats.iter().any(here)
+    /// The clip that belongs to the station or the arcade machine where the worker stands.
+    pub fn purpose(&self, a: &Actor) -> Option<&'static str> {
+        let here = self.seats.iter().find(|s| s.cell == a.cell);
+        a.chair.and(here).and_then(|s| s.purpose)
     }
 
     /// Turn about the vertical axis of a walking actor and its metres a second. 0 faces the
@@ -718,6 +804,7 @@ mod tests {
             id: id.into(),
             zone: zone.into(),
             seat,
+            uses: vec![],
         }
     }
     #[test]
@@ -1001,7 +1088,54 @@ mod tests {
         run(&mut nav, 300);
         assert!(nav.actors.iter().all(|a| a.cell == a.goal));
         let seated = nav.actors.iter().filter(|a| a.chair.is_some()).count();
-        assert_eq!(seated, nav.seats.len());
+        assert_eq!(seated, nav.seats.iter().filter(|s| !s.station).count());
+    }
+
+    #[test]
+    fn idle_people_go_to_stations_and_come_back() {
+        let mut nav = Navigation::new();
+        assert!(nav.seats.iter().all(|s| !s.station || s.purpose.is_some()));
+        let all: Vec<_> = USES.into_iter().filter(|u| *u != "present").collect();
+        let ask = |uses: &[&'static str]| -> Vec<_> {
+            let one = |i| Request {
+                uses: uses.to_vec(),
+                ..request(format!("i{i}"), "lounge", true)
+            };
+            (0..14).map(one).collect()
+        };
+        let walk = |nav: &mut Navigation| {
+            for _ in 0..1500 {
+                nav.tick(0.2);
+            }
+            assert!(nav.actors.iter().all(|a| nav.rests(a)));
+        };
+        nav.sync("room", &ask(&all));
+        walk(&mut nav);
+        let doing = |nav: &Navigation| {
+            let each = nav.actors.iter().filter_map(|a| nav.purpose(a));
+            each.collect::<HashSet<_>>().len()
+        };
+        // Three on the sofa and one at every other place, then two without a place.
+        assert_eq!(doing(&nav), all.len());
+        // A chair is left for a station, and the station for a chair.
+        let sitter = |nav: &Navigation| {
+            let sits = |a: &&Actor| a.chair.is_some() && nav.purpose(a).is_none();
+            nav.actors.iter().find(sits).unwrap().id.clone()
+        };
+        let mut few = Navigation::new();
+        few.sync("room", &ask(&["pet"])[..2]);
+        walk(&mut few);
+        let id = sitter(&few);
+        let at = |nav: &Navigation| {
+            let a = nav.actors.iter().find(|a| a.id == id).unwrap();
+            nav.purpose(a)
+        };
+        few.wander(&id);
+        walk(&mut few);
+        assert!(at(&few).is_some());
+        few.wander(&id);
+        walk(&mut few);
+        assert_eq!(at(&few), None);
     }
 
     #[test]

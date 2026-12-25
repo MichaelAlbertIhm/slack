@@ -1,7 +1,8 @@
 //! Blinks, talks and shows a mood. A port of `world3d/engine/face.ts`.
 
 /// Small repeatable random numbers, so one worker always behaves the same way.
-pub(crate) struct Seeded(u32);
+/// Small repeatable random numbers.
+pub struct Seeded(u32);
 impl Seeded {
     pub fn new(text: &str) -> Self {
         Self(

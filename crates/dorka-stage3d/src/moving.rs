@@ -87,6 +87,9 @@ struct PartFile {
     room: String,
     parent: Option<usize>,
     at: Vec3,
+    /// Heading of the station that it belongs to.
+    #[serde(default)]
+    turn: f32,
     shapes: Vec<ShapeFile>,
 }
 #[derive(Deserialize)]
@@ -121,6 +124,7 @@ struct Part {
     room: Option<usize>,
     parent: Option<usize>,
     at: Vec3,
+    turn: f32,
     shapes: Vec<Shape>,
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -132,6 +136,11 @@ enum Motion {
     ArmLower,
     ArmUpper,
     Drone,
+    Cat,
+    CatHead,
+    CatTail,
+    /// The head of the robot that waits for repair.
+    Broken,
     Robot,
     Card,
     Sheet,
@@ -213,6 +222,10 @@ impl Moving {
                 "fabricator-1" => Motion::ArmLower,
                 "fabricator-2" => Motion::ArmUpper,
                 "drone_dock-0" => Motion::Drone,
+                "pet-0" => Motion::Cat,
+                "pet-1" => Motion::CatHead,
+                "pet-2" => Motion::CatTail,
+                "repair-0" => Motion::Broken,
                 "robot" => Motion::Robot,
                 "card" => Motion::Card,
                 "sheet" => Motion::Sheet,
@@ -235,6 +248,7 @@ impl Moving {
                 room: room(&p.room),
                 parent: p.parent,
                 at: p.at,
+                turn: p.turn,
                 shapes: p.shapes.into_iter().map(shape).collect::<Result<_>>()?,
             });
         }
@@ -390,7 +404,12 @@ impl Moving {
         for part in &self.parts {
             let level = part.room.filter(|_| !still).map_or(0., |r| self.level(r));
             let above = part.parent.map(|p| places[p]);
-            let own = pose(part.motion, part.at, self.time, level);
+            let own = if part.turn == 0. {
+                pose(part.motion, part.at, self.time, level)
+            } else {
+                let frame = turned(part.at, [0., part.turn, 0.]);
+                pose(part.motion, [0.; 3], self.time, level).map(|own| frame.mul(&own))
+            };
             places.push(match above {
                 Some(above) => above.zip(own).map(|(a, b)| a.mul(&b)),
                 None => own,
@@ -552,6 +571,15 @@ fn pose(motion: Motion, at: Vec3, t: f32, l: f32) -> Option<Mat4> {
             lift((t * 1.7).sin() * 0.12 + l * 0.35),
             [0., (t * 0.5).sin() * 0.6, (t * 1.1).sin() * 0.05],
         ),
+        // The stations, see `room/stations.ts`.
+        Motion::Cat => turned(lift((t * 1.6).sin() * 0.006), [0.; 3]),
+        Motion::CatHead => turned(at, [(t * 0.8).sin() * 0.06, 0., (t * 1.3).sin() * 0.09]),
+        Motion::CatTail => turned(at, [0.3, 0., (t * 2.1).sin() * 0.5]),
+        Motion::Broken => {
+            let twitch = (t * 0.9).sin().max(0.).powi(8);
+            let nod = (t * 0.6).sin() * 0.2 + twitch * (t * 22.).sin() * 0.12;
+            turned(at, [0., nod, 0.22 - twitch * 0.3])
+        }
         // The small parts of `room/details.ts`. The file has them where they are at 0 seconds.
         Motion::Card => {
             let step = t % 14.;

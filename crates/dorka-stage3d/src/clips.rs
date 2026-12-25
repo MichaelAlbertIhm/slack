@@ -52,7 +52,7 @@ pub(crate) fn seated(name: &str, share: f32) -> f32 {
     let mut words = name.split('_');
     if !matches!(
         words.next(),
-        Some("desk" | "chat" | "listen" | "rest" | "gossip" | "nap")
+        Some("desk" | "chat" | "listen" | "rest" | "gossip" | "nap" | "phone" | "snack")
     ) {
         return 0.;
     }
@@ -174,7 +174,9 @@ impl ClipSet {
     /// A clip named `<state>_<character>` is that character's own version of the state.
     pub(crate) fn resolve(&self, name: &str, character: &str) -> (&str, &str) {
         let fallback = match name {
-            "deliver" | "chat" => "talk",
+            "deliver" | "chat" | "present" => "talk",
+            "read" | "observe" => "inspect",
+            "phone" | "snack" => "rest",
             "listen" => "chat",
             "nap" => "offline",
             "desk" => "work",

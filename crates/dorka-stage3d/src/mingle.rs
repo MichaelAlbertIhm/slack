@@ -20,8 +20,18 @@ const REST: f32 = 25.;
 const CLAP_REACH: f32 = 6.;
 const CLAP: f32 = 2.4;
 
-/// Seconds from one cup of coffee to the next, and for one.
-const COFFEE: (f32, f32) = (47., 12.);
+/// Seconds from one break to the next.
+const BREAK: f32 = 47.;
+/// What an idle worker does now and then, one after the other, and the seconds for whole rounds
+/// of the clip.
+type Break = (&'static str, f32);
+const STANDING: [Break; 4] = [
+    ("drink", 12.),
+    ("stretch", 6.),
+    ("dance", 16.),
+    ("yawn", 5.),
+];
+const ON_SOFA: [Break; 2] = [("phone", 20.), ("snack", 16.)];
 
 /// A wave or applause.
 struct Sign {
@@ -58,13 +68,13 @@ impl Default for Mingle {
 }
 impl Mingle {
     /// Gives the cast its clips and points to look at for this moment.
-    /// `cheering` tells who celebrates, and `mug` whose model has a mug.
+    /// `cheering` tells who celebrates, and `can` which character has a clip and its props.
     pub fn update(
         &mut self,
         seconds: f32,
         cast: &mut [Placement],
         cheering: impl Fn(&str) -> bool,
-        mug: impl Fn(&str) -> bool,
+        can: impl Fn(&str, &str) -> bool,
     ) {
         self.clock += seconds;
         let now = self.clock;
@@ -72,15 +82,21 @@ impl Mingle {
 
         let mut tables: HashMap<String, Vec<usize>> = HashMap::new();
         for (i, p) in cast.iter().enumerate() {
-            if p.clip == "chat" && p.speed == 0. {
+            if matches!(p.clip, "chat" | "present") && p.speed == 0. {
                 tables.entry(p.room.clone()).or_default().push(i);
             }
         }
         self.speakers.retain(|room, _| tables.contains_key(room));
         for (room, table) in tables {
+            // At the board nobody else has a turn.
+            if let Some(&i) = table.iter().find(|&&i| cast[i].clip == "present") {
+                self.speakers
+                    .insert(room.clone(), (cast[i].id.clone(), now));
+            }
             let present = self.speakers.get(&room);
             let seat = present.and_then(|(id, _)| table.iter().position(|&i| cast[i].id == *id));
-            if seat.is_none() || present.is_some_and(|(_, until)| now > *until) {
+            let stands = seat.is_some_and(|s| cast[table[s]].clip == "present");
+            if seat.is_none() || !stands && present.is_some_and(|(_, until)| now > *until) {
                 let next = table[seat.map_or(0, |s| (s + 1) % table.len())];
                 let until = now + TURN.0 + self.random.next() * (TURN.1 - TURN.0);
                 self.speakers
@@ -98,6 +114,12 @@ impl Mingle {
         }
 
         self.tell_stories(cast);
+        for p in cast
+            .iter_mut()
+            .filter(|p| p.clip == "rest" && p.speed == 0.)
+        {
+            p.clip = self.pastime(p, &ON_SOFA, &can).unwrap_or(p.clip);
+        }
 
         let place = |p: &Placement| (p.id.clone(), p.x, p.z);
         let walkers: Vec<_> = cast.iter().filter(|p| p.speed > 0.).map(place).collect();
@@ -131,14 +153,27 @@ impl Mingle {
                 p.look = seen
                     .find(|(id, ..)| *id == sign.to)
                     .map(|(_, x, z)| (*x, *z));
-            } else if p.clip != "inspect" && mug(&p.character) {
-                // Everyone at a different time.
-                let phase = Seeded::new(&p.id).next() * COFFEE.0;
-                if (now + phase) % COFFEE.0 < COFFEE.1 {
-                    p.clip = "drink";
-                }
+            } else if p.clip != "inspect" {
+                p.clip = self.pastime(p, &STANDING, &can).unwrap_or(p.clip);
             }
         }
+    }
+
+    /// Now and then an idle worker does something small, everyone at a different time.
+    fn pastime(
+        &self,
+        p: &Placement,
+        choice: &[Break],
+        can: impl Fn(&str, &str) -> bool,
+    ) -> Option<&'static str> {
+        let phase = Seeded::new(&p.id).next() * BREAK * choice.len() as f32;
+        let time = self.clock + phase;
+        let known: Vec<_> = choice
+            .iter()
+            .filter(|(c, _)| can(&p.character, c))
+            .collect();
+        let (clip, seconds) = known.get((time / BREAK) as usize % known.len().max(1))?;
+        (time % BREAK < *seconds).then_some(*clip)
     }
 
     /// Now and then those who rest on the sofa talk to each other.

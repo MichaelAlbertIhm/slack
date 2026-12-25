@@ -28,6 +28,7 @@ mod launch;
 mod local_api;
 mod mission_hud;
 mod navigation;
+mod pastimes;
 mod shell;
 mod task_browser;
 mod theme;
@@ -329,6 +330,7 @@ struct Desktop {
     selected_session: String,
     characters: Characters,
     selected_character: String,
+    pastimes: pastimes::Pastimes,
     preview_clip: String,
     editing_agent: Value,
     scene_page: usize,
@@ -517,6 +519,7 @@ impl Desktop {
             characters,
             selected_character: "sora".into(),
             preview_clip: "idle".into(),
+            pastimes: Default::default(),
             editing_agent: Value::Null,
             scene_page: 0,
             team,
@@ -1113,7 +1116,10 @@ impl Desktop {
             self.online = false;
             cx.notify();
         }
-        let (requests, finished): (Vec<_>, Vec<_>) = self
+        let talkers = self.talkers();
+        let can = self.world3d.clips();
+        self.pastimes.appoint(&talkers, &can);
+        let mut asked: Vec<_> = self
             .room
             .as_ref()
             .map(|r| array(r, "members"))
@@ -1125,13 +1131,17 @@ impl Desktop {
                 let id = text(a, "id");
                 let s = worker_status::status(&self.tasks(), &id, &text(a, "role"), self.online);
                 let request = navigation::Request {
-                    id,
                     zone: s.zone.into(),
-                    seat: s.sits(),
+                    seat: s.sits() && !self.pastimes.presents(&id),
+                    uses: self.pastimes.uses(&id, s.motion, &can),
+                    id,
                 };
                 (request, s.motion == "success")
             })
-            .unzip();
+            .collect();
+        // Whoever goes to the board comes last, so that the one before can leave it.
+        asked.sort_by_key(|(r, _)| r.uses == ["present"]);
+        let (requests, finished): (Vec<_>, Vec<_>) = asked.into_iter().unzip();
         self.navigation.sync(&self.room_id(), &requests);
         // Without a connection nobody knows, and coming back is no reason to celebrate again.
         if self.online {

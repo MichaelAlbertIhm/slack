@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {createWorkroom,officeMap} from '../../src/world3d/room/index.ts';
 import {DESK_EDGE,DESK_TOP} from '../../src/world3d/room/furniture.ts';
 import {details} from '../../src/world3d/room/details.ts';
-import {CELL,cellToWorld,gridToWorld,roomRects,seats,type RoomId} from '../../src/world3d/room/map.ts';
+import {CELL,cellToWorld,gridToWorld,roomRects,seats,worldToCell,type RoomId} from '../../src/world3d/room/map.ts';
 import {roomTheme} from '../../src/world3d/room/palette.ts';
 
 const query=new URLSearchParams(location.search),number=(key:string)=>Number(query.get(key));
@@ -178,11 +178,12 @@ const DETAILS=['card','sheet','hand','strand','earth','fireflies-0','fireflies-1
 /** Machines, the robot, the shuttles, lights and screens, as JSON. */
 function moving(){
   const parts:object[]=[],numbers=new Map<THREE.Object3D,number>();
-  const add=(node:THREE.Object3D,room:string)=>{
+  const add=(node:THREE.Object3D,room:string,frame?:THREE.Object3D)=>{
     const parent=numbers.get(node.parent!);
     numbers.set(node,parts.length);
     const shapes=node.children.filter(child=>child instanceof THREE.Mesh&&['matte','metal','glow','ink'].includes(surface(child)));
-    parts.push({name:node.name.replace(/-\d+-/,'-'),room,parent,at:node.position.toArray().map(v=>round(v)),shapes:shapes.map(mesh=>shape(mesh as THREE.Mesh))});
+    parts.push({name:node.name.replace(/-\d+-/,'-'),room,parent,at:(frame?node.position.clone().applyAxisAngle(new THREE.Vector3(0,1,0),frame.rotation.y).add(frame.position):node.position).toArray().map(v=>round(v)),
+      turn:frame&&round(frame.rotation.y),shapes:shapes.map(mesh=>shape(mesh as THREE.Mesh))});
     for(const child of node.children)if(child instanceof THREE.Group)add(child,room);
   };
   const small=details();
@@ -190,7 +191,8 @@ function moving(){
   let found=0;
   for(const node of machines.children){
     if(node.name.startsWith('detail-')){const {room}=small[found];node.name=DETAILS[found++];add(node,room??'');}
-    else add(node,roomAt(officeMap.furniture[Number(node.name.match(/-(\d+)-/)![1])].cell));
+    // The parts of a machine or station stand in a frame that has its place and heading.
+    else for(const part of node.children){const cell=worldToCell(node.position)!;add(part,roomAt([cell%officeMap.columns,Math.floor(cell/officeMap.columns)]),node);}
   }
   for(const node of life.children)if(node instanceof THREE.Group)add(node,'');
   const at=(v:THREE.Vector3)=>v.toArray().map(p=>round(p));

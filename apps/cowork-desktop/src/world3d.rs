@@ -174,6 +174,8 @@ struct Loaded {
     library: Library,
     /// Characters that have a 3D model.
     modelled: HashSet<String>,
+    /// The clips that anybody has.
+    clips: Arc<HashSet<String>>,
     /// Head and shoulders of each of them.
     busts: HashMap<String, Arc<RenderImage>>,
     /// Each sign as it is and mirrored.
@@ -226,6 +228,7 @@ fn load(assets: &Path, mut guides: Vec<(f32, f32)>) -> anyhow::Result<Loaded> {
         rooms: (right - left, bottom - top),
         corner: (world.left, world.top),
         modelled,
+        clips: Arc::new(library.clip_names()),
         busts,
         signs: Sign::ALL
             .into_iter()
@@ -576,7 +579,38 @@ impl Desktop {
         self.last_navigation = Instant::now();
         if self.online && self.auth["authenticated"] == true {
             self.navigation.tick(elapsed);
+            self.pastimes.advance(elapsed.min(1.));
+            if self.view == "scene" && !self.reduced_motion {
+                self.wander();
+            }
         }
+    }
+    /// Now and then somebody without a task finds something else to do.
+    fn wander(&mut self) {
+        let nav = &self.navigation;
+        let free = |a: &&navigation::Actor| {
+            nav.rests(a) && nav.has_stations(&a.id) && !self.pastimes.presents(&a.id)
+        };
+        let resting = nav.actors.iter().filter(free);
+        let resting: Vec<String> = resting.map(|a| a.id.clone()).collect();
+        if let Some(id) = self.pastimes.restless(&resting) {
+            self.navigation.wander(&id);
+        }
+    }
+    /// Those who talk at the meeting table.
+    pub(super) fn talkers(&self) -> Vec<String> {
+        let tasks = self.tasks();
+        let members = self.room.as_ref().map(|r| array(r, "members"));
+        let agents = members
+            .into_iter()
+            .flatten()
+            .filter(|m| m["kind"] == "agent");
+        let talks = |profile: &Value| {
+            let (id, role) = (text(profile, "id"), text(profile, "role"));
+            let s = worker_status::status(&tasks, &id, &role, self.online);
+            (s.motion == "talk" && s.zone == "meeting").then_some(id)
+        };
+        agents.filter_map(|m| talks(&m["profile"])).collect()
     }
 
     fn next_frame(&mut self, _: &mut Context<Self>) -> Option<Job> {
@@ -672,14 +706,24 @@ impl Desktop {
             let arrived = actor.cell == actor.goal && !actor.walking();
             let room = actor.zone.clone();
             let chair = actor.chair;
+            let character = text(profile, "character_id");
+            let purpose = self.navigation.purpose(actor);
+            let loaded = self.world3d.loaded.as_ref();
+            let can_show = |clip: &str| {
+                clip == "play" || loaded.is_some_and(|l| l.library.can_show(&character, clip))
+            };
+            let suits = |clip: &str, motion: &str| {
+                let play = clip == "play" && motion == "wait";
+                play || self.pastimes.uses(&id, motion, |_| true).contains(&clip)
+            };
             let motion = match state.motion {
-                "idle" | "wait" if self.navigation.plays(actor) => "play",
-                motion if self.navigation.plays(actor) => motion,
+                motion if purpose.is_some() => purpose
+                    .filter(|p| suits(p, motion) && can_show(p))
+                    .unwrap_or(motion),
                 motion => chair.map_or(motion, |_| worker_status::seated(motion)),
             };
             let walk = self.navigation.motion(actor).filter(|_| self.online);
             let (heading, speed) = walk.unzip();
-            let character = text(profile, "character_id");
             // Furniture would cut the ring of someone on a chair. Their label shows it instead.
             let ring = if chair.is_some() && arrived {
                 None
@@ -1277,6 +1321,11 @@ impl Workroom3d {
             self.slow_at = Some(now);
             self.tried = Some(now);
         }
+    }
+    /// Tells which clips there are.
+    pub fn clips(&self) -> impl Fn(&str) -> bool + use<> {
+        let names = self.loaded.as_ref().map(|l| l.clips.clone());
+        move |clip| names.as_ref().is_some_and(|names| names.contains(clip))
     }
     pub fn ready(&self) -> bool {
         self.loaded.is_some()

@@ -274,7 +274,7 @@ fn people_take_turns_to_talk_and_wave_once_to_a_passer_by() {
     let (mut spoke, mut waved) = (HashSet::new(), 0);
     for _ in 0..200 {
         let mut cast = table.to_vec();
-        mingle.update(0.1, &mut cast, |_| false, |_| false);
+        mingle.update(0.1, &mut cast, |_| false, |_, _| false);
         let mut clips = [cast[0].clip, cast[1].clip];
         let speaker = clips.iter().position(|c| *c == "chat").unwrap();
         assert_eq!(cast[1 - speaker].look, Some((speaker as f32, 0.)));
@@ -290,7 +290,7 @@ fn people_take_turns_to_talk_and_wave_once_to_a_passer_by() {
     let mut claps = 0;
     for _ in 0..60 {
         let mut cast = table.to_vec();
-        mingle.update(0.1, &mut cast, |id| id == "a", |_| false);
+        mingle.update(0.1, &mut cast, |id| id == "a", |_, _| false);
         claps += (cast[2].clip == "clap") as usize;
     }
     assert!((22..=26).contains(&claps), "{claps}");
@@ -298,11 +298,35 @@ fn people_take_turns_to_talk_and_wave_once_to_a_passer_by() {
     let mut cups = 0;
     for _ in 0..470 {
         let mut cast = vec![person("c", "idle", 2., 0.), person("e", "blocked", 1., 0.)];
-        mingle.update(0.1, &mut cast, |_| false, |_| true);
+        mingle.update(0.1, &mut cast, |_| false, |_, c| c == "drink");
         cups += (cast[0].clip == "drink") as usize;
         assert_eq!(cast[1].clip, "blocked");
     }
     assert!((115..=125).contains(&cups), "{cups}");
+    // With everything at hand, the breaks take turns.
+    let (mut breaks, mut sofa) = (HashSet::new(), HashSet::new());
+    for _ in 0..2000 {
+        let mut cast = vec![person("c", "idle", 2., 0.), person("s", "rest", 1., 0.)];
+        cast[1].room = "lounge".into();
+        mingle.update(0.1, &mut cast, |_| false, |_, _| true);
+        breaks.insert(cast[0].clip);
+        sofa.insert(cast[1].clip);
+    }
+    for clip in ["drink", "stretch", "dance", "yawn"] {
+        assert!(breaks.contains(clip), "{breaks:?}");
+    }
+    assert!(sofa.contains("phone") && sofa.contains("snack"), "{sofa:?}");
+    // Whoever is at the board speaks, and the table listens.
+    for _ in 0..100 {
+        let mut cast = table.to_vec();
+        cast[2].clip = "present";
+        mingle.update(0.1, &mut cast, |_| false, |_, _| false);
+        assert_eq!(
+            [cast[0].clip, cast[1].clip, cast[2].clip],
+            ["listen", "listen", "present"]
+        );
+        assert_eq!(cast[0].look, Some((2., 0.)));
+    }
 }
 
 #[test]
@@ -320,7 +344,7 @@ fn people_on_the_sofa_tell_stories_in_turn_and_then_rest() {
     let (mut tellers, mut quiet) = (vec![], 0);
     for _ in 0..1000 {
         let mut cast = sofa.clone();
-        mingle.update(0.1, &mut cast, |_| false, |_| false);
+        mingle.update(0.1, &mut cast, |_| false, |_, _| false);
         let telling: Vec<_> = (0..3).filter(|&i| cast[i].clip == "gossip").collect();
         let Some(&teller) = telling.first() else {
             quiet += 1;
@@ -339,7 +363,7 @@ fn people_on_the_sofa_tell_stories_in_turn_and_then_rest() {
     // Nobody talks to an empty sofa.
     for _ in 0..600 {
         let mut cast = sofa[..1].to_vec();
-        mingle.update(0.1, &mut cast, |_| false, |_| false);
+        mingle.update(0.1, &mut cast, |_| false, |_, _| false);
         assert_eq!(cast[0].clip, "rest");
     }
 }
