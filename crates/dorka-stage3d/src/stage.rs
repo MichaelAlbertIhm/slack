@@ -42,7 +42,8 @@ const SPOT: f32 = 0.92;
 pub struct Library {
     pub clips: Arc<ClipSet>,
     pub(crate) models: HashMap<String, Arc<Model>>,
-    /// The clips of characters that bring some made for their own joints, from `clips/<id>.glb`.
+    /// The clips of characters that bring some made for their own joints, from `clips/<id>.glb` and
+    /// `pastimes/<id>.glb`.
     own: HashMap<String, Arc<ClipSet>>,
 }
 impl Library {
@@ -59,7 +60,7 @@ impl Library {
             );
             ClipSet::from_glb(&glb, &json)
         };
-        let shared = clips("clips")?;
+        let shared = Arc::new(clips("clips")?.complete()?);
         ensure!(
             shared.names().any(|n| n == "idle"),
             "the clip library needs an idle clip"
@@ -80,12 +81,16 @@ impl Library {
                 .and_then(|b| Model::from_glb(&b))
             {
                 Ok(model) => {
-                    if folder.join(format!("clips/{id}.glb")).exists() {
-                        match clips(&format!("clips/{id}")) {
-                            Ok(set) => {
-                                own.insert(id.clone(), Arc::new(shared.with_own(set, &id)));
-                            }
-                            Err(error) => problems.push(format!("{id}: {error}")),
+                    // The breaks and the clips for stations come in a file of their own.
+                    for part in ["clips", "pastimes"] {
+                        let name = format!("{part}/{id}");
+                        if !folder.join(format!("{name}.glb")).exists() {
+                            continue;
+                        }
+                        let base = own.get(&id).unwrap_or(&shared);
+                        match clips(&name).and_then(|set| base.with_own(set, &id)) {
+                            Ok(all) => _ = own.insert(id.clone(), Arc::new(all)),
+                            Err(error) => problems.push(format!("{name}: {error}")),
                         }
                     }
                     models.insert(id, Arc::new(model));
@@ -94,7 +99,7 @@ impl Library {
             }
         }
         let library = Self {
-            clips: Arc::new(shared),
+            clips: shared,
             models,
             own,
         };

@@ -125,14 +125,6 @@ impl ClipSet {
             ensure!(clip.duration > 0., "clip {name} is empty");
             clips.insert(name, clip);
         }
-        for clip in clips.values() {
-            for name in [&clip.enter, &clip.exit].into_iter().flatten() {
-                ensure!(
-                    clips.get(name).is_some_and(|c: &Clip| !c.looped),
-                    "{name} must be a clip that does not loop"
-                );
-            }
-        }
         Ok(Self {
             clips: clips.into_iter().map(|(n, c)| (n, Arc::new(c))).collect(),
             hips: skeleton.nodes[skeleton.bones["hips"]].rest.t,
@@ -140,8 +132,21 @@ impl ClipSet {
         })
     }
 
+    /// Clips may name others that lead in and out, which must be there.
+    pub(crate) fn complete(self) -> Result<Self> {
+        for clip in self.clips.values() {
+            for name in [&clip.enter, &clip.exit].into_iter().flatten() {
+                ensure!(
+                    self.clips.get(name).is_some_and(|c| !c.looped),
+                    "{name} must be a clip that does not loop"
+                );
+            }
+        }
+        Ok(self)
+    }
+
     /// These clips with those made for one character in place of the shared ones.
-    pub(crate) fn with_own(&self, own: Self, character: &str) -> Self {
+    pub(crate) fn with_own(&self, own: Self, character: &str) -> Result<Self> {
         let mut clips = self.clips.clone();
         for (name, clip) in own.clips {
             // The state's version for this character gives way as well.
@@ -150,7 +155,7 @@ impl ClipSet {
             clip.own = true;
             clips.insert(name, Arc::new(clip));
         }
-        Self { clips, ..*self }
+        Self { clips, ..*self }.complete()
     }
 
     #[cfg(test)]

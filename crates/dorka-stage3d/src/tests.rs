@@ -445,7 +445,7 @@ fn clips_of_one_character_replace_the_shared_ones_of_the_same_name() {
     assert!(own.get("desk").own && !shared.get("desk").own);
     assert!(shared.names().all(|name| own.names().any(|n| n == name)));
     // They are not fitted to the body, because they already are.
-    let own = shared.with_own(shared.only("walk"), "sora");
+    let own = shared.with_own(shared.only("walk"), "sora").unwrap();
     let model = &library.models["sora"];
     let hips = |set: &ClipSet| set.pose(model, &[("walk", 0.2, 1.)])[model.bones["hips"]].t[1];
     assert!(hips(&own) > hips(shared) + 0.02);
