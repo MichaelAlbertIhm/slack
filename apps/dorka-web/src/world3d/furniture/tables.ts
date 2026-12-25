@@ -48,7 +48,7 @@ const lowBases:Record<string,readonly [string,Base]>={
   block:['상자 받침',(p,w,d,h)=>p.bar(w*.5,h-.12,d*.6,0,0,0,p.second).bar(w*.5+.02,.03,d*.6+.02,0,h*.35,0,p.wood)],
   shelf:['선반 달린',(p,w,d,h)=>{p.legs(w*.8,d*.8,h-.05,c.steelDark,'square',.05).bar(w*.78,.04,d*.78,0,.12,0,p.wood);p.chip(.3,.06,.22,-w*.15,.16,0,p.spine(3)).chip(.27,.05,.2,-w*.15,.22,0,p.spine(4)).knick(1,w*.2,.16,0,.16);}]
 };
-const low=pairs(lowTops,lowBases,(top,base,name):Design=>[name,{m:[1.2,.75,.7],...name.includes('나무')||name.includes('상자')?{l:[1.7,.75,.9]}:{}},(p,w,_h,d)=>{base(p,w*(top.reach??1),d,.5-(top.under??0));top.draw(p,w,d,.5);setting(p,.5-(top.under??0)*.6,p.seed*3+1,d*.4);}]);
+const low=pairs(lowTops,lowBases,(top,base,name):Design=>[name,{m:[1.2,.79,.7],...name.includes('나무')||name.includes('상자')?{l:[1.7,.79,.9]}:{}},(p,w,_h,d)=>{base(p,w*(top.reach??1),d,.5-(top.under??0));top.draw(p,w,d,.5);setting(p,.5-(top.under??0)*.6,p.seed*3+1,d*.4);}]);
 
 const drawersUnder=(p:Pen,x:number,w:number,h:number,d:number,n:number,hex:number)=>{p.bar(w,h,d,x,0,0,hex);for(let i=0;i<n;i++)p.chip(w-.06,h/n-.05,.02,x,.03+i*h/n,d/2,c.cream).chip(.14,.025,.02,x,.03+(i+.55)*h/n,d/2+.008,c.steelDark);};
 const lampOn=(p:Pen,x:number,y:number,z:number,hex:number)=>p.tube(.09,.1,.03,x,y,z,c.dark,10).stick([x,y+.02,z],[x-.04,y+.28,z-.05],.025,c.steel).stick([x-.04,y+.28,z-.05],[x+.08,y+.42,z+.03],.025,c.steel).tube(.03,.09,.1,x+.1,y+.36,z+.05,hex,8).ball(.04,x+.1,y+.36,z+.05,c.warm,1,0,'glow');

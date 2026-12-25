@@ -129,6 +129,14 @@ export class Pen{
     }
     return this;
   }
+  /** Lays thin parts on a panel that leans back by `lean`: its middle is at (y,z), its face `out` in front; `up` runs along the panel. */
+  leaning(y:number,z:number,lean:number,out:number){
+    const at=(up:number,more:number):[number,number]=>[y+up*Math.cos(lean)+(out+more)*Math.sin(lean),z-up*Math.sin(lean)+(out+more)*Math.cos(lean)];
+    return {
+      chip:(w:number,h:number,x:number,up:number,hex:number)=>{const [cy,cz]=at(up,.008);this.chip(w,h,.012,x,cy-h/2,cz,hex,[-lean,0,0]);},
+      screen:(w:number,h:number,x:number,up:number,kind:ScreenKind)=>{const [cy,cz]=at(up,.01);this.screen(w,h,x,cy,cz,kind,[-lean,0,0]);}
+    };
+  }
   /** Leaves around a stem point. */
   leaves(count:number,length:number,width:number,x:number,y:number,z:number,lift:number,spread=.5,tones:readonly number[]=[c.leaf,c.leafLight,c.leafDark]){
     for(let i=0;i<count;i++)this.k.leaf(length*(1-(i%3)*.12),width,[x,y,z],i*2.4+this.seed,lift-(i/count)*spread,tones[i%tones.length]);
