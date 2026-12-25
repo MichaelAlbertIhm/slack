@@ -15,7 +15,7 @@ SKINTONE, BROWN, BROWN_DEEP, WHITE, BLACK, RED = '#e3935c', '#7a3d14', '#5a2b0c'
 
 def build():
     c = Character('ari', [('spring_ear_left', 'head', (.110, 1.040, -.02)), ('spring_ear_right', 'head', (-.110, 1.040, -.02))])
-    c.build = rig.Build(head=1.06, width=1.20, torso=.86, sleeve=1.12, arm=.88, hand=1.12, leg=.64, thigh=1.10, foot=1.10)
+    c.build = rig.Build(head=1.06, width=1.26, torso=.86, sleeve=1.31, arm=.88, hand=1.25, leg=.64, thigh=1.10, foot=1.10)
     canvas = faces.human_head(c, SKINTONE, blush='#cf6a45')
     faces.human_eyes(canvas, ('#1f1730', '#3a2c5a', '#6a56a0'), '#2a1a22', half=(.049, .057), lid_drop=.13, lash_weight=1.25, flick=.3, center=(.096, .706), white=('#c9bcf5', '#9a86d6'))
     # Straight heavy brows and a flat, unimpressed mouth.

@@ -8,26 +8,30 @@ import wardrobe as w
 from forms import ball, blend, both, join, tube, wrap
 from hair import curl
 from model import FUR_BODY, Character
+from paint import color
 
-NAVY, NAVY_LIGHT, WHITE, ORANGE, YELLOW, YELLOW_DEEP, RED = '#474a6b', '#5a5e84', '#fff0dc', '#f79a2e', '#f3ad3c', '#d28a26', '#e2574c'
+NAVY, NAVY_LIGHT, WHITE, ORANGE, YELLOW, YELLOW_DEEP, RED = '#4a4c68', '#53566f', '#fcebd6', '#ee982f', '#e9a138', '#bd7a22', '#d75749'
 
 
 def build():
     c = Character('pip', [('spring_tuft', 'head', (0, 1.005, -.02))])
-    c.build = rig.Build(head=1.10, width=1.22, depth=1.20, torso=.92, sleeve=1.12, arm=.86, hand=1.05, leg=.56, thigh=1.12, foot=1.12)
-    canvas = animals.head(c, NAVY, (.248, .224, .218), (.222, .116, .182), cheek=((.165, .685, .065), (.092, .076, .090), .06))
+    c.build = rig.Build(head=1.10, width=1.28, depth=1.20, torso=.92, sleeve=1.31, arm=.86, hand=1.18, leg=.56, thigh=1.12, foot=1.12)
+    def plumage(form):
+        # The chin is white to its edge, further round than the face below can reach.
+        x, y, z = form.v.T
+        return np.where((((x / .205) ** 2 + ((y - .650) / .085) ** 2 < 1) & (z > .03))[:, None], color(WHITE), color(NAVY))
+    canvas = animals.head(c, plumage, (.248, .224, .218), (.222, .116, .182), cheek=((.165, .685, .065), (.092, .076, .090), .06))
     # One white face made of two brow lobes and a wide chin.
     a = np.linspace(0, 2 * np.pi, 61)[:-1]
     for side in (1, -1):
-        animals.patch(c, canvas, faces.oval((side * .098, .762), (.094, .112), 34), WHITE, .0040)
-    animals.patch(c, canvas, faces.oval((0, .670), (.206, .090), 44, 2.3), WHITE, .0036)
-    faces.dot_eyes(canvas, (.092, .756), (.026, .043))
-    faces.cheeks(canvas, '#ffb9a2', (.158, .690), (.024, .014))
+        animals.patch(c, canvas, faces.oval((side * .106, .770), (.108, .128), 36), WHITE, .0040)
+    animals.patch(c, canvas, faces.oval((0, .690), (.226, .088), 48, 2.4), WHITE, .0036)
+    faces.dot_eyes(canvas, (.105, .776), (.028, .048))
     z = float(canvas.depth(np.array([[0., .712]]))[0])
-    beak = blend(ball((0, .714, z + .004), (.052, .025, .042)), (ball((0, .708, z + .026), (.024, .018, .034)), .014))
+    beak = blend(ball((0, .714, z + .004), (.050, .034, .046)), (ball((0, .712, z + .028), (.026, .022, .036)), .014))
     c.add(wrap(beak, (0, .713, z + .006), 22, 14, .1), ORANGE, 'head', FUR_BODY)
-    faces.animal_mouth(canvas, .698, .036, stem=0, line='#c56a22', always_open=.95)
-    tufts = [curl([(x, 1.000, -.02), (x * 1.3 + .006, 1.050, -.018), (tx, ty, -.012)], [.026, .024, 0], [.016, .014, 0], (0, .95, 0), 9)
+    faces.animal_mouth(canvas, .692, .038, stem=0, line='#3a2018', always_open=1.0, height=1.35, tongue='#ee7f6e')
+    tufts = [curl([(x, 1.000, -.02), (x * 1.3 + .006, 1.050, -.018), (tx, ty, -.012)], [.046, .040, 0], [.026, .022, 0], (0, .95, 0), 9)
              for x, tx, ty in ((0, .034, 1.108), (.026, .092, 1.070), (-.022, -.048, 1.075))]
     c.add(join(*tufts), NAVY, 'spring_tuft', FUR_BODY)
 
@@ -54,6 +58,6 @@ def build():
     toes = [wrap(blend(ball((.078 + dx, .001, .050), (.026, .022, .046)), (ball((.078, .006, .010), (.036, .026, .036)), .02)),
                  (.078 + dx * .5, .002, .030), 18, 12, .15) for dx in (-.032, 0, .032)]
     c.add(both(join(*toes)), ORANGE, rig.foot, FUR_BODY)
-    w.satchel(c, RED, RED, body=vest, grow=.020, clasp='#ffd7c0', size=1.16)
+    w.satchel(c, RED, RED, body=vest, grow=.020, clasp='#ffd7c0', size=1.34)
     c.lower_head(.045)
     return c

@@ -14,9 +14,10 @@ def oval(center, half, count=24, power=2.0):
 
 
 def human_eyes(face, iris, lash, center=(.095, .708), half=(.047, .057), sides=(1, -1), lid_drop=0.0, lash_weight=1.0, flick=1.0,
-               white=('#fffaf5', '#d9c3cf')):
+               white=('#fffaf5', '#d9c3cf'), iris_half=(.035, .051), look=-.003, pupil='#2a0c12', shine=1.0):
     """iris holds three colours from top to bottom. The drawing is made for the
-    default size and scales with half; lid_drop lowers the upper lid for a cool look."""
+    default size and scales with half; lid_drop lowers the upper lid for a cool look.
+    look moves the iris away from the nose, and white=None leaves only the iris."""
     cx, cy = center
     top, middle, bottom = map(color, iris)
     kx, ky = half[0] / .047, half[1] / .057
@@ -54,16 +55,19 @@ def human_eyes(face, iris, lash, center=(.095, .708), half=(.047, .057), sides=(
 
         eye = dict(blink=shut, smile=squint)
         ball_ = oval(center, (.047, .057), 26, 2.3)
-        face.blob(flip(ball_), lambda q: mix(color(white[0]), color(white[1]),
-                                             np.clip((q[:, 1] - cy - .012) / .03, 0, 1)), .0012, **eye)
-        face.blob(flip(oval((cx - .003, cy - .001), (.035, .051), 24)), gradient, .0024, **eye)
-        face.blob(flip(oval((cx - .003, cy + .002), (.014, .023), 12)), '#2a0c12', .0034, 2, **eye)
+        if white:
+            face.blob(flip(ball_), lambda q: mix(color(white[0]), color(white[1]),
+                                                 np.clip((q[:, 1] - cy - .012) / .03, 0, 1)), .0012, **eye)
+        face.blob(flip(oval((cx + look, cy - .001), iris_half, 24)), gradient, .0024, **eye)
+        if pupil:
+            face.blob(flip(oval((cx + look, cy + .002), (iris_half[0] * .4, iris_half[1] * .45), 12)), pupil, .0034, 2, **eye)
         # Lights stay on the same side of both eyes.
-        face.blob(oval((side * (cx - .003) - .013 * kx, min(cy + .024 * ky, ceiling - .012)), (.0125 * kx, .0145 * ky), 14), '#ffffff', .0044, 1, **eye)
-        face.blob(oval((side * (cx - .003) + .014 * kx, cy - .023 * ky), (.0065 * kx, .0075 * ky), 10), '#fff1d8', .0044, 1, **eye)
+        face.blob(oval((side * (cx + look) - .37 * iris_half[0] * kx, min(cy + .024 * ky, ceiling - .012)), (.36 * iris_half[0] * kx * shine, .28 * iris_half[1] * ky * shine), 14), '#ffffff', .0044, 1, **eye)
+        face.blob(oval((side * (cx + look) + .4 * iris_half[0] * kx, cy - .45 * iris_half[1] * ky), (.18 * iris_half[0] * kx * shine, .15 * iris_half[1] * ky * shine), 10), '#fff1d8', .0044, 1, **eye)
         face.stroke(lash_line * [side, 1], np.array([.004, .012, .015, .015, .012, .002]) * kx * lash_weight, lash, .0052, blink=lash_shut)
-        face.stroke(flip(spline([(cx + .014, cy - .058), (cx + .035, cy - .049), (cx + .047, cy - .032)], 6)),
-                    np.array([.001, .0035, .002]) * lash_weight, lash, .0036, blink=shut, smile=squint)
+        if white:
+            face.stroke(flip(spline([(cx + .014, cy - .058), (cx + .035, cy - .049), (cx + .047, cy - .032)], 6)),
+                        np.array([.001, .0035, .002]) * lash_weight, lash, .0036, blink=shut, smile=squint)
 
 
 def brows(face, rgb, center=(.094, .802), width=.030, thickness=.008):
@@ -106,17 +110,21 @@ def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631
     face.stroke(lip, [.0015, .0045, .0045, .0015], line, .0030, mouthOpen=opened, smile=smile, frown=frown)
 
 
-def human_head(c, skin, blush='#ff9d8c', ears=False):
-    """A round anime head with soft cheeks and a small chin."""
+def human_head(c, skin, blush='#ff9d8c', ears=False, width=1.0):
+    """A round anime head with soft cheeks and a small chin. width narrows the face."""
     lump = blend(ball((0, .800, 0), (.228, .236, .218)), (ball((0, .690, .026), (.186, .112, .170)), .06),
                  (ball((0, .628, .080), (.080, .052, .082)), .07), (ball((.100, .672, .100), (.074, .062, .070)), .05),
                  (ball((-.100, .672, .100), (.074, .062, .070)), .05))
+    round_lump = lump
+
+    def lump(p):
+        return round_lump(p / [width, 1, 1])
 
     def paint(form):
         rgb = np.tile(color(skin), (len(form.v), 1))
         if blush:
             x, y, z = form.v.T
-            d = ((np.abs(x) - .140) / .036) ** 2 + ((y - .655) / .022) ** 2
+            d = ((np.abs(x) / width - .140) / .036) ** 2 + ((y - .655) / .022) ** 2
             rgb = mix(rgb, blush, .5 * np.exp(-d) * (z > 0))
         # A touch of occlusion under the chin.
         return rgb * (1 - .16 * np.clip((.610 - form.v[:, 1]) / .05, 0, 1))[:, None]
@@ -127,14 +135,14 @@ def human_head(c, skin, blush='#ff9d8c', ears=False):
     skull.keep(~np.all(hidden[skull.f], axis=1))
     c.add(skull, paint, 'head', FACE)
     if ears:
-        ear = ball((.222, .705, -.012), (.020, .042, .030))
-        c.add(both(wrap(ear, (.222, .705, -.012), 16, 12, .1)), paint, 'head', FACE)
-        c.add(both(wrap(ball((.234, .705, -.004), (.012, .026, .017)), (.234, .705, -.004), 12, 8, .1)),
+        x = .222 * width + .004
+        c.add(both(wrap(ball((x, .700, .012), (.026, .048, .038)), (x, .700, .012), 16, 12, .1)), paint, 'head', FACE)
+        c.add(both(wrap(ball((x + .014, .700, .022), (.015, .030, .022)), (x + .014, .700, .022), 12, 8, .1)),
               color(skin) * [.86, .68, .62], 'head', FACE)
     return FaceCanvas(c, lump)
 
 
-def dot_eyes(face, center=(.095, .715), half=(.022, .034), rgb='#2b1a1c', shine='#ffffff', iris=None):
+def dot_eyes(face, center=(.095, .715), half=(.022, .034), rgb='#2b1a1c', shine='#ffffff', iris=None, pupil=True):
     """Simple glossy eyes for animals; iris adds a coloured ring around the pupil."""
     cx, cy = center
     for side in (1, -1):
@@ -155,13 +163,14 @@ def dot_eyes(face, center=(.095, .715), half=(.022, .034), rgb='#2b1a1c', shine=
         middle = (side * cx, cy)
         face.blob(oval(middle, half, 24), rgb, .0030, 3, **eye)
         if iris:
-            face.blob(oval((side * cx, cy), (half[0] * .74, half[1] * .80), 22), iris, .0038, 3, **eye)
-            face.blob(oval((side * cx, cy + .002), (half[0] * .34, half[1] * .56), 14), rgb, .0046, 2, **eye)
+            face.blob(oval((side * cx, cy), (half[0] * .74, half[1] * .84), 22), iris, .0038, 3, **eye)
+            if pupil:
+                face.blob(oval((side * cx, cy + .002), (half[0] * .34, half[1] * .56), 14), rgb, .0046, 2, **eye)
         face.blob(oval((side * cx - half[0] * .30, cy + half[1] * .42), (half[0] * .36, half[1] * .28), 12), shine, .0054, 1, **eye)
         face.blob(oval((side * cx + half[0] * .34, cy - half[1] * .46), (half[0] * .17, half[1] * .13), 8), shine, .0054, 1, **eye)
 
 
-def animal_mouth(face, y=.655, width=.026, line='#5a3230', inside='#8c2a33', tongue='#f08a80', always_open=0.0, stem=.016):
+def animal_mouth(face, y=.655, width=.026, line='#5a3230', inside='#8c2a33', tongue='#f08a80', always_open=0.0, stem=.016, height=1.0):
     """The soft double curve under a nose. It opens into a small laugh.
     Drawn large, because the whole figure is often less than a hundred pixels tall."""
     width *= 1.4
@@ -178,7 +187,7 @@ def animal_mouth(face, y=.655, width=.026, line='#5a3230', inside='#8c2a33', ton
         u = np.clip(np.abs(q[:, 0]) / width, 0, 1)
         return .005 - .024 * u * u + .014 * np.sin(np.pi * u) - .007 * u
     a = np.linspace(np.pi, 2 * np.pi, 13)
-    drop = .040
+    drop = .040 * height
     hole = np.vstack([np.c_[width * .74 * np.cos(a), y - .002 + drop * np.sin(a)],
                       np.c_[np.linspace(width * .74, -width * .74, 7)[1:-1], np.full(5, y - .003)]])
 
@@ -191,7 +200,7 @@ def animal_mouth(face, y=.655, width=.026, line='#5a3230', inside='#8c2a33', ton
 
     def shut(q):
         return np.c_[q[:, 0] * .8, y - .004 + (q[:, 1] - y + .004) * .02 + arch(q * [.8, 1]) - .010 * np.sin(np.pi * np.clip(np.abs(q[:, 0]) * .8 / width, 0, 1))]
-    for points, rgb, lift in ((hole, inside, .0014), (oval((0, y - .028), (width * .44, .0115), 14), tongue, .0024)):
+    for points, rgb, lift in ((hole, inside, .0014), (oval((0, y - .028 * height), (width * .50, .0135 * height), 14), tongue, .0024)):
         face.blob(points, rgb, lift, 2, rest=closed, mouthOpen=wide, smile=lambda q: grin(closed(q)), frown=shut)
     for side in (1, -1):
         face.stroke(curve(side), [.0065, .0075, .0045], line, .0036, smile=grin,
@@ -234,6 +243,5 @@ def glasses(c, surface, paint, center=(.094, .706), half=(.054, .050), wire=.005
     inner = cx - half[0]
     z = float(surface(np.array([[inner, cy]]))[0]) + gap
     parts.append(tube([(-inner, cy + .008, z), (0, cy + .016, z + .010), (inner, cy + .008, z)], [wire] * 3, 7, 6))
-    c.add(join(*parts), paint, 'head')
-    # Thin arms would drown in their own outline.
-    c.add(join(*arms), paint, 'head', 'cloth_noline')
+    # Thin wire would drown in its own outline.
+    c.add(join(*parts, *arms), paint, 'head', 'cloth_noline')

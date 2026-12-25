@@ -8,12 +8,12 @@ import wardrobe as w
 from forms import ball, both, circle, join, loop, tube, wrap
 from model import Character
 
-YELLOW, YELLOW_DEEP, BROWN, STEEL, GLASS, CREAM, RED = '#f5b03a', '#d28a22', '#54423f', '#a49a98', '#3fb0ac', '#ffeccc', '#e4574c'
+YELLOW, YELLOW_DEEP, BROWN, STEEL, GLASS, CREAM, RED = '#e8a038', '#b87224', '#4f3f3b', '#9a8d86', '#439a95', '#f8e0c2', '#df5f50'
 
 
 def build():
     c = Character('bolt')
-    c.build = rig.Build(head=1.04, width=1.22, depth=1.16, torso=.94, sleeve=1.20, arm=.96, hand=1.24, leg=.80, thigh=1.22, foot=1.14)
+    c.build = rig.Build(head=1.04, width=1.22, depth=1.16, torso=.94, sleeve=1.24, arm=.96, hand=1.3, leg=.80, thigh=1.22, foot=1.14)
     canvas = robots.helmet(c, YELLOW, (.236, .218, .226), (0, .780, 0), 2.1)
     eye = np.array([0, .775, .205])
     # The porthole: brass collar, steel ring and a glass dome.
@@ -32,8 +32,8 @@ def build():
     def speak(q):
         # There is no mouth, so the pupil widens with every syllable.
         return [0, .770] + (q - [0, .770]) * 1.28
-    lens.blob(faces.oval((0, .770), (.050, .057), 28), '#1d6f74', .002, 3, blink=shut, mouthOpen=speak)
-    lens.blob(faces.oval((-.027, .806), (.022, .024), 18), '#ffffff', .004, 2, blink=shut, mouthOpen=speak)
+    lens.blob(faces.oval((0, .770), (.050, .057), 28), '#35857f', .002, 3, blink=shut, mouthOpen=speak)
+    lens.blob(faces.oval((-.030, .808), (.032, .032), 20), '#ffffff', .004, 2, blink=shut, mouthOpen=speak)
     lens.blob(faces.oval((.022, .748), (.009, .010), 12), '#c9fbf2', .004, 1, blink=shut, mouthOpen=speak)
     # Two metal lids slide over the glass. At rest they are folded away behind the ring.
     disc = faces.oval((0, .775), (.0845, .0845), 36)
@@ -63,10 +63,10 @@ def build():
         at = np.array([x, y, float(canvas.depth(np.array([[x, y]]))[0])])
         c.add(both(wrap(ball(at, (.0105, .0105, .0105)), at, 8, 6, .05)), YELLOW_DEEP, 'head')
     c.add(loop(circle(middle + [0, -.165, 0], .176, .170, 36, axis=1), .013, 8, up=(0, 1, 0)), YELLOW_DEEP, 'head')
-    c.add(both(tube([(.205, .775, -.01), (.246, .775, -.01)], [.078, .071], 24, 4, dome=.10)), YELLOW_DEEP, 'head')
-    c.add(both(tube([(.246, .775, -.01), (.268, .775, -.01)], [.050, .045], 18, 4, dome=.25)), STEEL, 'head')
+    c.add(both(tube([(.205, .775, -.01), (.252, .775, -.01)], [.078, .071], 24, 4, dome=.10)), YELLOW_DEEP, 'head')
+    c.add(both(tube([(.252, .775, -.01), (.284, .775, -.01)], [.060, .054], 18, 4, dome=.25)), STEEL, 'head')
     c.add(tube([(0, .985, 0), (0, 1.012, 0)], [.076, .068], 26, 4, dome=.08), YELLOW_DEEP, 'head')
-    c.add(tube([(0, 1.012, 0), (0, 1.060, 0)], [.037, .036], 20, 5, dome=.75), RED, 'head')
+    c.add(tube([(0, 1.012, 0), (0, 1.060, 0)], [.046, .045], 20, 5, dome=.75), RED, 'head')
 
     w.neck(c, STEEL, 'cloth')
     w.top(c, CREAM, grow=.004)
@@ -93,6 +93,6 @@ def build():
     w.forearm(c, BROWN, start=.19, radii=(.044, .046, .046), material='cloth')
     w.mitts(c, BROWN, 1.10, 'cloth')
     w.trousers(c, YELLOW, low=.055, waist=.30, radii=(.068, .066, .066, .066), grow=.010, cuff=YELLOW_DEEP)
-    w.shoes(c, '#847c80', '#5b5458', shaft=.012, shaft_radius=.056, width=.062, welt=False)
+    w.shoes(c, '#746d68', '#4b4542', shaft=.012, shaft_radius=.056, width=.062, welt=False)
     c.lower_head(.050)
     return c

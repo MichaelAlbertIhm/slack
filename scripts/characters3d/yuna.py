@@ -4,67 +4,65 @@ import numpy as np
 import faces
 import rig
 import wardrobe as w
-from forms import plate, strand
-from hair import Scalp, add_hair
-from model import Character, SKIN
-from paint import mix
+from forms import plate, unit
+from hair import Scalp
+from model import Character
+from trace import Trace, add_locks, shingles
 
-SKINTONE, HAIR, TIP = '#ffd4b4', '#f2e9ea', '#bfaebf'
-LAVENDER, LAVENDER_DEEP, CREAM, CHAR, TIGHTS, NAVY = '#b79ad0', '#9878b6', '#fff0dc', '#4c4350', '#7a5648', '#2f3358'
+SKINTONE, HAIR, SHADE, LINE = '#fccda4', '#f3e6dc', '#cbb3ae', '#b9a09c'
+INK = '#36231c'
+LAVENDER, LAVENDER_DEEP, CREAM, CHAR, TIGHTS, NAVY = '#a98bbd', '#7f6596', '#fff0dc', '#4a423f', '#6b4a3c', '#33334d'
 
 
 def hair(c):
-    s = Scalp(center=(0, .815, -.012), radii=(.248, .250, .244), whorl=(150, 74))
-    locks = [s.cap(front=34, side=-45, grow=.010)]
-    # The long under-layer ends at the shoulders and turns outwards at the tips.
-    for i, a in enumerate((82, 112, 146, 180, 214, 248, 278)):
-        turn, low = np.radians(a), .520 + .030 * (i % 2)
-        ring = lambda r, y, more=0.0: (r * np.sin(turn + more), y, r * .97 * np.cos(turn + more) - .012)
-        locks.append(strand([ring(.195, .900), ring(.276, .775, .035 * (-1) ** i), ring(.272, .690, -.045 * (-1) ** i), ring(.296, .618, .030 * (-1) ** i), ring(.330, low + .035, .010 * (-1) ** i), ring(.338, low - .010, -.010 * (-1) ** i)], [.030, .100, .114, .092, .056, 0],
-                            [.010, .040, .042, .034, .022, 0], (0, .74, -.01), 12, soften=((0, .78, 0), .35)))
-    for a, k in ((89, .02), (112, .03), (134, .05), (157, .05), (180, .0), (203, -.05), (226, -.05), (248, -.03), (271, -.02)):
-        raised = round((a - 89) / 22.7) % 2
-        locks.append(s.lock(a, -36 - 7 * raised, .058, .034 + .012 * raised, lift=.008 + .016 * raised, puff=.020, flick=.090, swirl=k, count=11))
-    for a, e in ((-84, -46), (-54, -30)):
-        locks.append(s.lock(a, e, .074, .028, lift=.004, puff=.008, flick=.010, count=11))
-    # Loose waves in front of the shoulders, with tips that kick out.
-    for side, low in ((1, .560), (-1, .535)):
-        locks.append(strand([(side * .205, .880, .035), (side * .262, .780, .040), (side * .256, .695, .046), (side * .270, .622, .050), (side * .296, low + .040, .053), (side * .306, low - .015, .056)],
-                            [.050, .072, .072, .058, .036, 0], [.026, .038, .036, .028, .018, 0], (0, .74, .02), 12, soften=((0, .78, 0), .35)))
-        # Slimmer strands on top part the wave into three.
-        for z, out, tip in ((.082, .024, .030), (.008, .032, -.030)):
-            locks.append(strand([(side * .225, .840, z), (side * (.276 + out), .765, z + .008), (side * (.272 + out), .695, z), (side * (.284 + out), .635, z + .4 * tip), (side * (.300 + out), low + .055 - .4 * z, z + .8 * tip), (side * (.306 + out), low + .005 - .4 * z, z + tip)],
-                                [.012, .036, .040, .033, .021, 0], [.012, .026, .028, .022, .015, 0], (0, .74, .02), 12, soften=((0, .78, 0), .25)))
-    # A deep side parting: one long sweep to her right, a short tuck to her left.
-    part = (28, 58)
-    for a, e, width, kick in ((-12, 6, .052, .010), (-29, -12, .058, .040), (-45, -18, .056, .050), (-72, -40, .054, .065), (-98, -54, .062, .080)):
-        locks.append(s.lock(a, e, width, .034, lift=.014 + .10 * kick, puff=.024, flick=kick, start=part, swirl=-.08, begin=-.10))
-    for a, e, width in ((46, -2, .050), (62, -34, .058), (80, -58, .062)):
-        locks.append(s.lock(a, e, width, .030, lift=.014, puff=.018, flick=.018, start=part, swirl=.05, begin=-.12))
-    add_hair(c, locks, lambda f: mix(HAIR, TIP, np.clip(np.maximum((f.s - .50) / .50, (.18 - f.a) / .40), 0, 1) * .80))
+    s = Scalp(center=(0, .830, -.012), radii=(.202, .246, .205), whorl=(150, 74))
+    d = Trace(s, middle=20, chin=39.5)
+    long = dict(root=.6, belly=.45, point=2.6)
+    under = [s.cap(front=36, side=-30, back=-45)] + shingles(s, [(30, -40, 8, .004), (0, -62, 8, .004)], width=.085, flick=.07, puff=.020, seed=3)
+    under += [
+        d.lock([(9, 20), (7, 31), (7.5, 41)], 6, back=.05, **long), d.lock([(33, 20), (34, 31), (34.5, 41)], 7, back=.14, **long),
+        d.lock([(31, 30), (31, 36), (29, 41.5)], 6, back=.12, **long)]
+    over = shingles(s, [(78, 0, 7, .012), (40, -30, 8, .016)], width=.090, flick=.06, puff=.026, seed=5)
+    over += [
+        # To the viewer's left the hair falls in waves that kick out.
+        d.lock([(9, 17), (5, 27), (5.5, 33), (1.5, 39)], 7.5, back=.02, **long), d.lock([(10, 16), (6, 22), (5, 26), (-.5, 29.5)], 7, back=.01, **long),
+        d.lock([(22, 5), (13, 8), (7, 14), (0, 15.5)], 7, **long),
+        d.lock([(22.5, 5), (13, 10), (8.5, 19), (-2, 24.5)], 9.5, lift=(.0, .034, .034), **long),
+        # Behind the ear on the other side.
+        d.lock([(34, 16), (35, 27), (35.5, 32), (40.5, 36)], 7, back=.12, **long), d.lock([(33, 14), (36, 21), (36, 26), (42, 29)], 7, back=.10, **long),
+        d.lock([(24, 5), (31, 7), (35.5, 14), (37, 23)], 8, lift=(.0, .024, .030), **long),
+        # The fringe parts over her left eye.
+        d.lock([(22.5, 6), (17, 10), (14.5, 17), (12.5, 26)], 6.5, lift=(.0, .040, .022), **long),
+        d.lock([(24, 6), (28.5, 11), (30, 20), (28.5, 29.5)], 7, lift=(.0, .040, .022), **long)]
+    strands = [d.lock(line, 1.6, thick=1, lift=(.036, .050, .044), root=.6) for line in (
+        [(20, 6.5), (14.5, 9.5), (11.5, 15), (10, 21)], [(21, 7.5), (17, 11.5), (13.5, 19), (12.2, 23.5)], [(25.5, 7), (30, 9), (33.5, 14)], [(30.5, 20), (31.2, 24), (30.5, 28)])]
+    add_locks(c, [(SHADE, under), (HAIR, over)], [(LINE, strands)])
+    # The big star clip above her left eye, laid flat on the hair.
+    at = d.points([(30.3, 14.8)], [.046])[0]
+    out = unit(at - s.center + .12 * d.near)
+    side = unit(np.cross([0, 1, 0], out))
+    turn = np.c_[side, np.cross(out, side), out]
+    for size, height, paint in ((.082, 0, NAVY), (.044, .014, CREAM)):
+        c.add(plate(w.star(0, 0, size, inner=.60), lambda q: np.zeros(len(q)), .020, 2, lift=height).turned(turn).moved(at), paint, 'head')
 
 
 def build():
     c = Character('yuna')
-    c.build = rig.Build(head=1.06, width=.98, torso=.88, sleeve=1.0, arm=.92, hand=1.05, leg=.78, foot=.96)
-    canvas = faces.human_head(c, SKINTONE, ears=True)
-    faces.human_eyes(canvas, ('#3a2350', '#6d4c96', '#c3a0e6'), '#3a2834')
-    faces.brows(canvas, '#a78fa4')
-    faces.human_mouth(canvas, width=.023, always_open=.65)
+    c.build = rig.Build(head=1.06, width=1.03, torso=.88, sleeve=1.17, arm=.92, hand=1.18, leg=.78, foot=.96)
+    canvas = faces.human_head(c, SKINTONE, ears=True, width=.89)
+    faces.human_eyes(canvas, ('#38222f', '#4a3050', '#8a5f9a'), INK, center=(.074, .744), half=(.040, .054), iris_half=(.034, .053), look=-.010,
+                     pupil='#2e1b2b', lash_weight=1.5, flick=.6, white=('#fff6ea', '#ead6cc'))
+    faces.brows(canvas, '#a58a78', center=(.076, .856), width=.028, thickness=.013)
+    faces.human_mouth(canvas, line=INK, tongue='#f08a78', y=.630, width=.034, always_open=1.0)
     hair(c)
-    # The clip sits on the hair above her left eye.
-    turn = w.rotation((0, 1, 0), 34) @ w.rotation((1, 0, 0), -14)
-    for size, height, paint in ((.052, 0, NAVY), (.027, .009, CREAM)):
-        clip = plate(w.star(0, 0, size, inner=.58), lambda q: np.zeros(len(q)), .014, 2, lift=height)
-        c.add(clip.turned(turn).moved(np.array([.163, .900, .222])), paint, 'head')
     w.neck(c, SKINTONE)
     w.top(c, CREAM)
     w.trousers(c, CHAR, low=.165, waist=.345, radii=(.066, .065, .064, .064), grow=.008, cuff='#5d5262')
     w.bare_legs(c, TIGHTS, radii=(.054, .050, .043, .040))
     w.ring(c, w.TRUNK, .330, '#2f2a38', .010, .014)
     w.badge(c, w.rectangle(0, .330, .013, .010, .3), '#d9b25a', w.front_of(w.TRUNK, .014), .006)
-    w.shoes(c, LAVENDER, '#fff0f4', shaft=.004, shaft_radius=.050, trim=LAVENDER_DEEP)
-    w.hands(c, SKINTONE)
+    w.shoes(c, LAVENDER, '#8a6c9e', shaft=.0, shaft_radius=.050, trim=LAVENDER_DEEP)
+    w.mitts(c, SKINTONE, 1.06)
     jacket = w.Body([(.300, .134, .108, 0), (.40, .128, .102, 0), (.465, .111, .091, 0), (.505, .079, .072, 0), (.522, .060, .060, 0)])
     c.add(jacket.coat(.335, .508, .040, .014), LAVENDER, rig.garment)
     c.add(jacket.coat(.326, .346, .042, .018, count=4, grow=.003), LAVENDER_DEEP, rig.garment)

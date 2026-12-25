@@ -87,9 +87,13 @@ def bare_legs(c, paint, low=.03, radii=(.050, .046, .040, .038), material=SKIN, 
     c.add(both(tube(spline(path, at=at), spline(radii, at=at), 16, 12, caps=(high < .262, True), dome=.2 if high < .262 else .55)), paint, rig.leg, material)
 
 
-def shoes(c, paint, sole='#3a2a30', length=.092, width=.058, height=.052, toe=1.0, shaft=0.0, shaft_radius=.055,
-          trim=None, toe_cap=None, welt=True):
-    """Chunky shoes; shaft raises them into boots, trim adds a rolled top."""
+def shoes(c, paint, sole='#3a2a30', length=.080, width=.055, height=.040, toe=1.0, shaft=0.0, shaft_radius=.055,
+          trim=None, toe_cap=None, welt=True, splay=16):
+    """Chunky shoes; shaft raises them into boots, trim adds a rolled top.
+    splay turns the toes out by that many degrees."""
+    def splayed(shape):
+        return shape.turned(rotation((0, 1, 0), splay), (.078, 0, 0))
+
     x, y = .078, .010
     form = blend(ball((x + .003, y, .040), (width, height, length * .93), 2.25),
                  (ball((x + .003, y - .004, .072), (width * 1.02 * toe, height * .84 * toe, length * .55), 2.2), .03),
@@ -104,7 +108,7 @@ def shoes(c, paint, sole='#3a2a30', length=.092, width=.058, height=.052, toe=1.
         if toe_cap:
             rgb[(f.v[:, 2] > .086) & (f.v[:, 1] < .040)] = color(toe_cap)
         return rgb
-    c.add(both(shoe), paint_shoe, rig.foot)
+    c.add(both(splayed(shoe)), paint_shoe, rig.foot)
     # The sole is its own rim, so its edge stays crisp. 
     angle = np.linspace(0, 2 * np.pi, 26, endpoint=False)
     w, d = width + .005, length + .005
@@ -118,7 +122,7 @@ def shoes(c, paint, sole='#3a2a30', length=.092, width=.058, height=.052, toe=1.
     out = np.c_[outline - middle, np.zeros(26)][:, [0, 2, 1]]
     rim.n[:26] = rim.n[26:52] = out / np.linalg.norm(out, axis=1, keepdims=True)
     under = grid(np.array([np.c_[(middle + (outline - middle) * k)[:, 0], np.full(26, -.0280), (middle + (outline - middle) * k)[:, 1]] for k in (0, .985)]))
-    c.add(both(join(rim, under)), sole, rig.foot)
+    c.add(both(splayed(join(rim, under))), sole, rig.foot)
     if trim:
         h = .050 + shaft
         c.add(both(tube([(x, h - .012, -.002), (x, h + .012, -.002)], [shaft_radius + .010] * 2, 22, 4)), trim, rig.leg)
