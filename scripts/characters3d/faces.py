@@ -138,9 +138,9 @@ def human_head(c, skin, blush='#ff9d8c', ears=False, width=1.0, crown=.965):
     if ears:
         pair = both if ears is True else (lambda form: form)
         # Big ears that stand out and open to the front, as in the drawings.
-        at = np.array([.214 * width + .012, .690, .046])
+        at = np.array([.214 * width + (.012 if ears is True else .030), .690, .046 if ears is True else .070])
         turn = rotation((0, 1, 0), 48)
-        for ahead, radii, tint in ((0, (.050, .062, .024), 1), (.016, (.031, .040, .013), np.array([.86, .68, .62]))):
+        for ahead, radii, tint in ((0, (.050, .062, .024), 1), (.017, (.025, .036, .012), np.array([.84, .62, .54]))):
             c.add(pair(wrap(ball((0, 0, ahead), radii), (0, 0, ahead), 18, 12, .1, axis=2).turned(turn).moved(at)), color(skin) * tint, 'head', FACE)
     return FaceCanvas(c, lump)
 

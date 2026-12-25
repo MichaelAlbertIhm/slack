@@ -10,14 +10,17 @@ from model import CLOTH
 INK, LOOK = '#060606', dict(shade='#b0969a', white='#ae96f6', gloss=.9)
 
 
-def hood(c, paint, lining, inside=None, center=(0, .790, -.014), radii=(.272, .276, .290), opening=47, flare=(), tail=None):
-    """A cloth hood around the head with a rolled edge. opening is in degrees from the front."""
+def hood(c, paint, lining, inside=None, center=(0, .790, -.014), radii=(.272, .276, .290), opening=47, flare=(), tail=None, drawn=None):
+    """A cloth hood around the head with a rolled edge. opening is in degrees from the front;
+    drawn=(top, side, bottom, power) gives those of a pointed opening instead, where a power near 1 makes straight edges."""
     center = np.asarray(center, float)
     lump = ball(center, radii, 2.1)
     if flare or tail:
         lump = blend(lump, *[(ball((side * x, y, z), size), .09) for side in (1, -1) for (x, y, z), size in flare], *([tail] if tail else []))
     # flare pushes the cloth out beside the jaw; tail is a blended (shape, softness) point.
-    form = wrap(lump, center, 44, 24, low=-90, high=90 - opening, axis=2)
+    form = wrap(lump, center, 44, 24, low=-90, high=90 - (min(drawn[:3]) if drawn else opening), axis=2)
+    if drawn:
+        form = _reach(form, center, *drawn)
     c.add(form, paint, 'head', CLOTH)
     edge = form.v.reshape(24, 44, 3)[-1]
     c.add(loop(edge, .017, 10), paint, 'head', CLOTH)
@@ -33,6 +36,23 @@ def hood(c, paint, lining, inside=None, center=(0, .790, -.014), radii=(.272, .2
     inner = edge * [1, 1, 1] - [0, 0, .11]
     c.add(grid(np.stack([edge, (edge + inner) / 2, inner])), inside or lining, 'head', CLOTH)
     return edge
+
+
+def _reach(form, center, top, side, bottom, power):
+    """End every column of the hood where the drawn opening begins."""
+    v, n = form.v.reshape(24, 44, 3), form.n.reshape(24, 44, 3)
+    rows = np.arange(24)
+    for j in range(44):
+        ray = v[:, j] - center
+        polar = np.degrees(np.arctan2(np.hypot(ray[:, 0], ray[:, 1]), ray[:, 2]))
+        x, y = ray[-1, :2] / np.hypot(*ray[-1, :2])
+        end = ((abs(x) / side) ** power + (abs(y) / (top if y > 0 else bottom)) ** power) ** (-1 / power)
+        last = np.interp(-end, -polar, rows)
+        at = rows * last / 23
+        for grid_ in (v, n):
+            grid_[:, j] = np.stack([np.interp(at, rows, grid_[:, j, k]) for k in range(3)], 1)
+    form.v, form.n = v.reshape(-1, 3), n.reshape(-1, 3)
+    return form
 
 
 def swoop(center, radii, degrees, power=2.4, ring=40, count=26, lean=0.0):

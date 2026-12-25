@@ -7,6 +7,7 @@ from model import CLOTH, SKIN
 from paint import bands, color
 
 SHOULDER, WRIST = .49, .305
+FOLD = 'cloth_noline'
 
 # Half width and depth of the trunk, from the hips to the base of the neck.
 TRUNK = Body([(.215, .100, .078, 0), (.27, .116, .090, 0), (.34, .112, .088, 0), (.41, .106, .084, 0),
@@ -88,11 +89,11 @@ def bare_legs(c, paint, low=.03, radii=(.050, .046, .040, .038), material=SKIN, 
 
 
 def shoes(c, paint, sole='#3a2a30', length=.080, width=.055, height=.040, toe=1.0, shaft=0.0, shaft_radius=.055,
-          trim=None, toe_cap=None, welt=True, splay=16):
+          trim=None, toe_cap=None, welt=True, splay=16, apart=0.0):
     """Chunky shoes; shaft raises them into boots, trim adds a rolled top.
-    splay turns the toes out by that many degrees."""
+    splay turns the toes out by that many degrees, apart sets the feet further apart."""
     def splayed(shape):
-        return shape.turned(rotation((0, 1, 0), splay), (.078, 0, 0))
+        return shape.turned(rotation((0, 1, 0), splay), (.078, 0, 0)).moved((apart, 0, 0))
 
     x, y = .078, .010
     form = blend(ball((x + .003, y, .040), (width, height, length * .93), 2.25),
@@ -132,7 +133,7 @@ def shoes(c, paint, sole='#3a2a30', length=.080, width=.055, height=.040, toe=1.
               mixdown(paint, .72), rig.leg)
 
 
-def pumps(c, paint, skin, sole='#3a2a30'):
+def pumps(c, paint, skin, sole='#3a2a30', splay=0):
     """Low-cut shoes with a pointed toe and a small heel; the instep stays bare."""
     x = .078
     bare = blend(capsule((x, .075, -.006), (x, .022, -.004), .037, .036), (capsule((x, .020, .000), (x + .002, -.002, .066), .036, .026), .030))
@@ -143,9 +144,11 @@ def pumps(c, paint, skin, sole='#3a2a30'):
         top = .030 - .30 * np.clip(p[..., 2] + .010, 0, .075)
         under = -.024 + .20 * np.clip(.030 - p[..., 2], 0, .08)
         return np.maximum(np.maximum(shape(p), p[..., 1] - top), under - p[..., 1])
-    c.add(both(wrap(bare, (x, .020, .010), 18, 14, .15)), skin, rig.foot, SKIN)
-    c.add(both(wrap(low, (x, -.004, .022), 28, 18, .12)), paint, rig.foot)
-    c.add(both(tube([(x, .006, -.036), (x, -.012, -.040), (x, -.0225, -.040)], [.020, .014, .012], 14, 5)), sole, rig.foot)
+    def splayed(form):
+        return form.turned(rotation((0, 1, 0), splay), (x, 0, 0))
+    c.add(both(splayed(wrap(bare, (x, .020, .010), 18, 14, .15))), skin, rig.foot, SKIN)
+    c.add(both(splayed(wrap(low, (x, -.004, .022), 28, 18, .12))), paint, rig.foot)
+    c.add(both(splayed(tube([(x, .006, -.036), (x, -.012, -.040), (x, -.0225, -.040)], [.020, .014, .012], 14, 5))), sole, rig.foot)
 
 
 def ring(c, body, y, paint, height=.012, grow=.010, weights=rig.garment, tube_=False):
@@ -199,8 +202,59 @@ def badge(c, outline, paint, surface, thick=.007, weights=rig.garment, seam=.005
     return c.add(form, paint, rig.stuck_to(point, weights))
 
 
-def satchel(c, strap, bag, clasp='#ffc93c', body=TRUNK, grow=.016, side=-1, shoulder=1, height=.272, size=1.0):
-    """A strap across the chest and a bag on the opposite hip."""
+def _crease(path, out, width):
+    """A flat ribbon that thins out at both ends and lies on cloth whose normals are out."""
+    along = np.gradient(path, axis=0)
+    side = unit(np.cross(out, along)) * (width * np.sin(np.linspace(.2, np.pi - .1, len(path))))[:, None]
+    form = grid(np.stack([path - side, path + out * .0008, path + side], 1), around=False)
+    if np.sum(form.n * np.repeat(out, 3, axis=0)) < 0:
+        form.n, form.f = -form.n, form.f[:, ::-1]
+    return form
+
+
+def folds(c, paint, surface, lines, width=.0042):
+    """Creases and seams on the front of a garment: each line is a few (x, y) points."""
+    for line in lines:
+        q = spline(np.asarray(line, float), 8)
+        step = .004
+        slope = np.c_[surface(q - [step, 0]) - surface(q + [step, 0]), surface(q - [0, step]) - surface(q + [0, step]), np.full(len(q), 2 * step)]
+        out = unit(slope)
+        c.add(_crease(np.c_[q, surface(q)] + out * .0025, out, width), paint, rig.garment, FOLD)
+
+
+def limb_folds(c, paint, radii, spots, start=.060, end=.285, width=.0042, leg=False):
+    """Creases round a sleeve, or round a trouser leg. radii are those of the cloth; a spot is
+    (place along it, first angle, last angle, slant), with 0 degrees at the front and 90 on top (outside on a leg)."""
+    for at, first, last, slant in spots:
+        t = np.linspace(0, 1, 7)
+        a, x = np.radians(first + (last - first) * t), at + slant * t
+        r = np.interp(x, np.linspace(*sorted((start, end)), len(radii)), radii if start < end else radii[::-1]) + .0025
+        if leg:
+            middle = np.c_[np.interp(x, [.03, .12, .20, .268], [.075, .073, .068, .055]), x, np.zeros(7)]
+            out = np.c_[np.sin(a), np.zeros(7), np.cos(a)]
+        else:
+            middle = np.c_[x, np.full(7, SHOULDER), np.zeros(7)]
+            out = np.c_[np.zeros(7), np.sin(a), np.cos(a)]
+        c.add(both(_crease(middle + out * r[:, None], out, width)), paint, rig.leg if leg else rig.arm, FOLD)
+
+
+def worn_sleeve(c, paint, radii, end=.285):
+    """The usual creases of a loose sleeve: at the shoulder, in the elbow and above the cuff."""
+    span = end - .060
+    limb_folds(c, paint, radii, [(.060 + span * at, first, last, slant * span) for at, first, last, slant in
+                                 ((.16, 10, 80, .09), (.34, -20, 75, .11), (.54, -65, 15, -.09), (.72, 15, 85, .07))], end=end)
+
+
+def worn_legs(c, paint, radii, low):
+    """Creases below the hip and round the knee of long trousers."""
+    span = .268 - low
+    limb_folds(c, paint, radii, [(.268 - span * at, first, last, slant) for at, first, last, slant in
+                                 ((.26, -60, 20, .014), (.60, -20, 60, .012), (.72, -65, 0, -.010), (.86, 10, 75, .010))], start=.268, end=low, leg=True)
+
+
+def satchel(c, strap, bag, clasp='#ffc93c', body=TRUNK, grow=.016, side=-1, shoulder=1, height=.272, size=1.0,
+            shape=(.046, .038, .024), power=4.0, flap=True, out=.098):
+    """A strap across the chest and a bag on the opposite hip. shape and power give the bag its form: 4 is boxy, 2 is a ball."""
     angles = np.linspace(0, 2 * np.pi, 41)[:-1]
     # A tilted loop: highest over one shoulder, lowest at the bag.
     rows = []
@@ -216,13 +270,15 @@ def satchel(c, strap, bag, clasp='#ffc93c', body=TRUNK, grow=.016, side=-1, shou
     section = [(-wide, -.003), (-wide, .003), (0, .0045), (wide, .003), (wide, -.003)]
     points = np.stack([path + across * a + outward * b for a, b in section], 1)
     c.add(grid(points, around=True, along=True), strap, rig.torso)
-    x = side * .098
+    x = side * out
     center = np.array([x, height, float(body.front(np.array([[x, height]]))[0]) + .022])
-    box = ball(center, np.array([.046, .038, .024]) * size, 4.0)
+    box = ball(center, np.array(shape) * size, power)
     form = wrap(box, center, 28, 16, .12)
     c.add(form, bag, rig.stuck_to((x, .30, 0), rig.torso))
-    flap = ball(center + np.array([0, .014, .004]) * size, np.array([.049, .026, .024]) * size, 4.0)
-    c.add(wrap(flap, center + np.array([0, .014, .004]) * size, 28, 14, .12), mixdown(bag, .82), rig.stuck_to((x, .30, 0), rig.torso))
+    if flap:
+        lid = np.array(shape) * [1.065, .684, 1.0]
+        fold = ball(center + np.array([0, shape[1] * .37, .004]) * size, lid * size, power)
+        c.add(wrap(fold, center + np.array([0, shape[1] * .37, .004]) * size, 28, 14, .12), mixdown(bag, .82), rig.stuck_to((x, .30, 0), rig.torso))
     if clasp:
         c.add(wrap(ball(center + [0, -.006, .029 * size], (.010, .010, .006)), center + [0, -.006, .029 * size], 12, 8, .05),
               clasp, rig.stuck_to((x, .30, 0), rig.torso))

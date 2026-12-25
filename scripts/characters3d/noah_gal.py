@@ -9,7 +9,7 @@ from forms import capsule, loop, tube
 from hair import add_hair
 from model import CLOTH, Character
 
-MASK, RED, RED_DEEP, TEAL, TEAL_DEEP, BLACK, GOLD, PURPLE = '#fbf9ff', '#ea2229', '#b9141f', '#1fcda6', '#0f8f86', '#231f2a', '#fbd92c', '#6a3fc0'
+MASK, RED, RED_DEEP, TEAL, TEAL_DEEP, BLACK, GOLD, PURPLE = '#fbf9ff', '#f5101a', '#ac0608', '#06cd98', '#088a80', '#1c1819', '#fbd92c', '#6a3fc0'
 
 
 # The drawing: head axis at column 97, chin at row 167.
@@ -19,7 +19,7 @@ D = gals.Drawing(97, 167, .0042)
 def build():
     c = Character('noah', [('spring_hair_side', 'head', (-.215, .700, .060))])
     c.ink, c.look = gals.INK, gals.LOOK
-    c.build = rig.Build(head=1.0, width=1.2, torso=.88, sleeve=1.35, arm=.92, hand=1.46, leg=.70, thigh=1.12, foot=1.10)
+    c.build = rig.Build(head=1.0, width=1.07, torso=.90, sleeve=1.20, arm=.94, hand=1.46, leg=.72, thigh=1.22, foot=1.10)
     canvas = faces.human_head(c, MASK, blush=None)
     # The mask: tall hollow eyes and a small round mouth.
     for side in (1, -1):
@@ -30,7 +30,7 @@ def build():
                     frown=lambda q: np.c_[q[:, 0], np.minimum(q[:, 1], .850 - .30 * (np.abs(q[:, 0]) - .060))])
     canvas.blob(faces.oval((.004, .652), (.028, .031), 22), BLACK, .003, 2, mouthOpen=lambda q: np.c_[q[:, 0] * 1.25, .630 + (q[:, 1] - .630) * 1.5],
                 smile=lambda q: np.c_[q[:, 0] * 1.35, .632 + (q[:, 1] - .632) * .8], frown=lambda q: np.c_[q[:, 0] * .8, q[:, 1] - .004])
-    gals.hood(c, RED, RED_DEEP, '#3b2630', opening=52, flare=(((.225, .720, -.050), (.085, .140, .120)),), tail=(capsule((0, .76, -.200), (0, .640, -.330), .110, .034), .10))
+    gals.hood(c, RED, RED_DEEP, '#3b2630', radii=(.272, .262, .290), opening=52, flare=(((.225, .720, -.050), (.085, .140, .120)),), tail=(capsule((0, .76, -.200), (0, .640, -.330), .110, .034), .10))
     # One smooth sweep of teal hair with a straight edge across the mask, and a jagged lock on the other side.
     dome = D.mound((66, 116), (72, 62), .100, .215, 2.3)
     sweep = [(114, 70), (90, 65), (66, 70), (42, 84), (25, 104), (20, 122), (24, 142), (38, 156), (64, 164), (60, 152), (62, 143), (76, 138), (92, 118), (105, 98)]
@@ -57,9 +57,9 @@ def build():
     a = np.linspace(0, 2 * np.pi, 36, endpoint=False)
     for y, rx, rz, r, tip, paint_ in ((.480, .108, .096, .036, -.012, RED_DEEP), (.540, .124, .122, .052, .024, RED)):
         c.add(loop(np.c_[rx * np.sin(a), y + tip * np.sin(a + .5), rz * np.cos(a) + .014], r, 14, up=(0, 1, 0)), paint_, 'chest')
-    w.sleeve(c, RED, radii=(.050, .060, .064, .064, .058), end=.296, cuff=RED_DEEP, cuff_radius=.058, cuff_length=.020)
+    w.sleeve(c, RED, radii=(.042, .050, .058, .068, .066), end=.296)
     w.mitts(c, RED, 1.05, CLOTH)
-    w.trousers(c, MASK, low=.030, waist=.29, radii=(.056, .052, .046, .045), grow=.0)
-    w.shoes(c, PURPLE, '#3b2178', shaft=.010, shaft_radius=.054, trim='#7d55d0', width=.068, length=.092, height=.052)
+    w.trousers(c, MASK, low=.030, waist=.29, radii=(.050, .046, .041, .040), grow=.0)
+    w.shoes(c, PURPLE, '#3b2178', shaft=.010, shaft_radius=.054, trim='#7d55d0', width=.068, length=.092, height=.052, splay=26, apart=.014)
     c.lower_head(.006)
     return c

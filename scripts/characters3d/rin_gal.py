@@ -10,7 +10,7 @@ from hair import Scalp, add_hair
 from model import CLOTH, SKIN, Character
 from paint import mix
 
-SKINTONE, RED, WHITE, GREEN, GREEN_DEEP, LENS = '#ffcfae', '#ea2229', '#fbf9ff', '#1f8a1c', '#125a0e', '#fff2c4'
+SKINTONE, RED, WHITE, GREEN, GREEN_DEEP, LENS = '#ffcfae', '#f5101a', '#fbf9ff', '#1b7406', '#104600', '#fff2c4'
 
 
 # The drawing: head axis at column 118, chin at row 160.
@@ -20,7 +20,7 @@ D = gals.Drawing(118, 160)
 def build():
     c = Character('rin', [('spring_hair_left', 'head', (.200, .790, -.04)), ('spring_hair_right', 'head', (-.200, .790, -.04))])
     c.ink, c.look = gals.INK, gals.LOOK
-    c.build = rig.Build(head=1.0, width=1.09, torso=.96, sleeve=1.17, arm=.94, hand=1.18, leg=.74, thigh=1.04, foot=.88)
+    c.build = rig.Build(head=1.0, width=1.01, torso=.98, sleeve=.98, arm=.96, hand=1.08, leg=.78, thigh=1.10, foot=1.16)
     canvas = faces.human_head(c, SKINTONE)
     # Two great cream teeth hang from the cap where her eyes would be, and do the work of eyes.
     for corners in ([(76, 104), (112, 82), (113, 128), (80, 142)], [(117, 80), (149, 62), (151, 112), (118, 127)]):
@@ -74,17 +74,19 @@ def build():
             curls.append(curl(side * azimuth, long * [.84, reach] + [0, .790 * (1 - reach)], width, .066, side * sway, 18))
     curls.append(curl(180, long * [.82, .5] + [0, .790 * .5], .120, .062, 5, 18))
     # Bold S-curls with hooked ends, as drawn on either side of the face.
-    front = [gals.Drawing(118, 160, .0038, yaw=0).lock(line, width, (.0, -.07, -.11), .046, root=.8, count=26) for line, width in (
-        ([(150, 90), (180, 118), (212, 122), (230, 104), (221, 84)], 36), ([(156, 112), (176, 150), (204, 176), (228, 184), (226, 164), (210, 160)], 38),
-        ([(150, 130), (168, 176), (188, 214), (214, 232), (222, 214), (208, 208)], 38), ([(146, 150), (156, 200), (166, 238), (190, 250), (200, 236)], 32),
-        ([(74, 84), (46, 64), (20, 70), (12, 92), (26, 106)], 34), ([(70, 104), (50, 128), (26, 138), (6, 128), (2, 114)], 32),
-        ([(84, 130), (62, 164), (38, 190), (16, 194), (14, 174), (30, 168)], 38), ([(88, 150), (70, 198), (50, 232), (28, 238), (24, 220), (38, 216)], 36),
-        ([(94, 160), (86, 210), (74, 246), (54, 252), (50, 240)], 30))]
+    front = [gals.Drawing(118, 153, .0036, yaw=0).lock(line, width, (.0, -.07, -.11), .042, root=.8, count=26) for line, width in (
+        ([(150, 90), (180, 118), (212, 122), (230, 104), (221, 84)], 31), ([(156, 112), (176, 150), (204, 176), (228, 184), (226, 164), (210, 160)], 33),
+        ([(150, 130), (168, 176), (188, 214), (214, 232), (222, 214), (208, 208)], 33), ([(146, 150), (156, 200), (166, 238), (190, 250), (200, 236)], 27),
+        ([(74, 84), (46, 64), (20, 70), (12, 92), (26, 106)], 29), ([(70, 104), (50, 128), (26, 138), (6, 128), (2, 114)], 27),
+        ([(84, 130), (62, 164), (38, 190), (16, 194), (14, 174), (30, 168)], 33), ([(88, 150), (70, 198), (50, 232), (28, 238), (24, 220), (38, 216)], 31),
+        ([(94, 160), (86, 210), (74, 246), (54, 252), (50, 240)], 25))]
 
     def swing(p):
         free = rig.ramp(-p[:, 1], -.76, -.62) * np.clip(np.abs(p[:, 0]) / .12, 0, 1)
         left = p[:, 0] > 0
         return {'head': 1 - free, 'spring_hair_left': free * left, 'spring_hair_right': free * ~left}
+    # A curl in front of the cheek covers the edge of her face.
+    front.append(gals.Drawing(118, 160, .0038).lock([(172, 62), (162, 92), (160, 122), (174, 142), (192, 134), (190, 116)], 34, (.08, .150, .150, .120, .110), .044, root=.8, count=24))
     add_hair(c, front, paint, swing)
     add_hair(c, [cap, *curls], GREEN_DEEP, swing)
 
@@ -118,11 +120,11 @@ def build():
 
     w.neck(c, SKINTONE)
     w.top(c, SKINTONE, .40, .512, .0, material=SKIN)
-    dress = w.Body([(.195, .160, .130, 0), (.25, .144, .116, 0), (.33, .108, .090, 0), (.40, .117, .098, 0), (.462, .104, .086, 0)])
+    dress = w.Body([(.195, .160, .130, 0), (.25, .144, .116, 0), (.33, .092, .080, 0), (.40, .112, .098, 0), (.462, .104, .086, 0)])
     w.top(c, RED, .204, .456, 0, body=dress)
     w.ring(c, dress, .206, WHITE, .009, .004)
-    w.ring(c, dress, .335, '#b9141f', .009, .004)
-    front = w.front_of(dress, 0)
+    w.ring(c, dress, .335, '#b30a10', .009, .004)
+    front = w.front_of(dress, .004)
     for x, y, r in ((-.082, .262, .040), (.086, .250, .042), (.0, .300, .016)):
         w.badge(c, faces.oval((x, y), (r, r * .92), 16), WHITE, front, .003)
         w.badge(c, faces.oval((-x, y + .004), (r, r * .92), 16), WHITE, lambda q: dress.front(q, -1), .003, side=-1)
@@ -133,8 +135,8 @@ def build():
         c.add(tube([(side * .058, .450, .078), (side * .066, .500, .044), (side * .060, .510, -.012), (side * .054, .450, -.074)], [.0125, .0125], 9, 10, squash=.6), RED, 'chest')
     w.sleeve(c, SKINTONE, radii=(.038, .040, .037, .034, .030), end=.312, material=SKIN)
     w.mitts(c, SKINTONE, .9)
-    w.trousers(c, '#b9141f', low=.228, waist=.27, radii=(.053, .053, .053, .053), grow=-.010)
-    w.bare_legs(c, SKINTONE)
-    w.pumps(c, RED, SKINTONE, '#8f0f18')
+    w.trousers(c, '#b30a10', low=.228, waist=.27, radii=(.053, .053, .053, .053), grow=-.010)
+    w.bare_legs(c, SKINTONE, radii=(.047, .042, .035, .032))
+    w.pumps(c, RED, SKINTONE, '#8f0f18', splay=34)
     c.lower_head(.010)
     return c
