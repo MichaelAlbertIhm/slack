@@ -308,6 +308,22 @@ test('idle people visit the stations, one at a time, and come back',()=>{
  run(nav,200,check);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.deepEqual([...used].sort(),[...uses].sort());
  assert.ok(!places.some(s=>seats.some(c=>c.cell===s.cell)));
 });
+test('a place for two takes both or nobody',()=>{
+ const withTable=(west,east)=>({...officeMap,stations:[...officeMap.stations,{room:'review',cell:west,facing:'E',use:'pingpong',partner:east},{room:'review',cell:east,facing:'W',use:'pingpong',partner:west}]});
+ // A table that shuts nobody in.
+ const plain=new Navigation(),free=plain.standing.get('review'),reach=nav=>[...nav.open,...seats.map(s=>s.cell),...places.map(p=>p.cell)].filter(c=>nav.path(officeMap.spawn[0],c,new Set())).length;
+ const west=free.find(c=>free.includes(c+3)&&reach(new Navigation(withTable(c,c+3)))===reach(plain)-2),east=west+3,map=withTable(west,east);assert.ok(west);
+ const nav=new Navigation(map),cast=['a','b','c','d'].map(id=>({id,zone:'lounge',seat:true,uses:['pingpong','drink']})),at=id=>nav.actors.find(a=>a.id===id);
+ nav.sync('room',cast);run(nav,120);
+ for(let i=0;i<20;i++){nav.wander(cast[i%4].id);run(nav,20);assert.ok(nav.actors.every(a=>a.cell!==west&&a.cell!==east));}
+ assert.equal(nav.pair('a','a'),false);assert.ok(nav.pair('a','b'));assert.equal(nav.pair('c','d'),false);run(nav,60);
+ assert.deepEqual([at('a').cell,at('b').cell].sort(),[west,east]);assert.equal(nav.opposite('a').id,'b');assert.equal(nav.opposite('b').id,'a');assert.equal(nav.opposite('c'),undefined);
+ assert.equal(Math.abs(at('a').heading-at('b').heading),Math.PI);
+ // One is called to work, and the other does not stay alone.
+ nav.sync('room',cast.map(r=>r.id==='a'?{id:'a',zone:'development',seat:true}:r));run(nav,120);
+ assert.ok(nav.actors.every(a=>a.goal!==west&&a.goal!==east&&a.cell===a.goal));
+ nav.sync('room',cast);run(nav,60);assert.ok(nav.pair('b','a'));run(nav,60);nav.part('a');nav.part('b');run(nav,60);assert.ok(nav.actors.every(a=>a.cell!==west&&a.cell!==east));
+});
 test('nobody sits in front of whoever stands at the board',()=>{
  const nav=new Navigation(),ids=['a','b','c','d'],{cell,clear}=places.find(p=>p.use==='present');
  const ask=who=>nav.sync('room',ids.map(id=>({id,zone:'meeting',seat:id!==who,uses:id===who?['present']:[]})).sort((a,b)=>a.uses.length-b.uses.length));

@@ -2,7 +2,7 @@ import type {Placement} from './engine/index.ts';
 import type {ClipName} from './engine/contract.ts';
 
 /** What the others can notice about a worker. `clip` is the state asked for and `shown` the clip on screen. */
-export type Person={id:string;zone:string;x:number;z:number;clip:string;shown:string;seated:boolean;use?:string;walking:boolean;resting:boolean};
+export type Person={id:string;zone:string;x:number;z:number;clip:string;shown:string;seated:boolean;use?:string;/** Who is at the other side of a place for two. */with?:string;walking:boolean;resting:boolean};
 type Aside=Placement['aside'];
 
 /** Seconds one person speaks at a table. */
@@ -17,6 +17,8 @@ const USES:Readonly<Record<string,readonly ClipName[]>>={idle:['play','water','m
 const AUDIENCE=2,PRESENT=[50,80];
 /** Seconds between two people who change their place, and how long everybody stays at least. */
 const WANDER=[9,16],STAY=30;
+/** A game for two: seconds from one to the next, how long it lasts, and how long the players may take to get there. */
+const GAME={rest:[25,50],seconds:[30,45],arrive:30};
 /** How near, how long and how often, in metres and seconds. */
 const WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4};
 /** People look at a neighbour up to this many metres away. */
@@ -37,6 +39,8 @@ export class Social {
   private story={id:'',until:20,turns:0};
   private presenter={id:'',until:0};
   private nextWalk=WANDER[1];
+  private game={ids:[] as string[],until:0,on:false};
+  private nextGame=GAME.rest[0];
   /** When somebody was sent to the present place. */
   private readonly moved=new Map<string,number>();
   private clock=0;
@@ -60,12 +64,36 @@ export class Social {
   restless():string|undefined{
     if(this.clock<this.nextWalk)return;
     this.nextWalk=this.clock+WANDER[0]+this.random()*(WANDER[1]-WANDER[0]);
-    const ready=[...this.people.values()].filter(p=>p.resting&&p.clip in USES&&this.uses(p.id,p.clip).length&&this.clock-(this.moved.get(p.id)??0)>STAY);
+    const ready=[...this.people.values()].filter(p=>p.resting&&!this.game.ids.includes(p.id)&&p.clip in USES&&this.uses(p.id,p.clip).length&&this.clock-(this.moved.get(p.id)??0)>STAY);
     // Of two picked by chance, the one who has been there longer.
     const pick=()=>ready[Math.floor(this.random()*ready.length)]?.id,since=(who?:string)=>this.moved.get(who??'')??0;
     const [id]=[pick(),pick()].sort((a,b)=>since(a)-since(b));
     if(id!==undefined)this.moved.set(id,this.clock);
     return id;
+  }
+
+  /** Seconds on the clock that everybody shares, for clips that two people play together. */
+  get beat(){return this.clock;}
+  /** Now and then two idle people who go and play a game. `able` tells who can. */
+  challenge(able:(id:string)=>boolean):[string,string]|undefined{
+    if(this.game.ids.length||this.clock<this.nextGame)return;
+    const ready=[...this.people.values()].filter(p=>p.resting&&p.clip==='idle'&&this.clock-(this.moved.get(p.id)??-STAY)>=STAY&&able(p.id)).map(p=>p.id);
+    if(ready.length<2){this.nextGame=this.clock+GAME.rest[0]/5;return;}
+    const [first]=ready.splice(Math.floor(this.random()*ready.length),1),second=ready[Math.floor(this.random()*ready.length)];
+    this.game={ids:[first,second],until:this.clock+GAME.arrive,on:false};
+    return [first,second];
+  }
+  /** The players of a game that has just ended, or that never began. */
+  finished():readonly string[]{
+    const {game,clock}=this,{ids}=game;
+    if(!ids.length)return ids;
+    const on=ids.every((id,i)=>this.people.get(id)?.with===ids[1-i]);
+    if(on&&!game.on){game.on=true;game.until=clock+GAME.seconds[0]+this.random()*(GAME.seconds[1]-GAME.seconds[0]);}
+    if(clock<game.until&&(on||!game.on))return [];
+    this.game={ids:[],until:0,on:false};
+    this.nextGame=clock+GAME.rest[0]+this.random()*(GAME.rest[1]-GAME.rest[0]);
+    for(const id of ids)this.moved.set(id,clock);
+    return ids;
   }
 
   update(seconds:number,people:readonly Person[]){
@@ -82,6 +110,7 @@ export class Social {
     if(!person)return;
     if(person.seated){
       const use=person.use as ClipName|undefined;
+      if(person.with)return use;
       if(use)return use==='play'&&person.clip==='wait'||this.uses(id,person.clip).includes(use)?use:undefined;
       if(person.clip==='talk')return (this.speakers.get(person.zone)?.id??id)===id?undefined:'listen';
       return this.story.id===id?'gossip':relaxed(person)?this.pastime(person,ON_SOFA):undefined;
@@ -92,6 +121,7 @@ export class Social {
   partner(id:string):string|undefined{
     const person=this.people.get(id);
     if(!person)return;
+    if(person.with)return person.with;
     const speaker=!person.seated?'':person.clip==='talk'?this.speakers.get(person.zone)?.id:relaxed(person)?this.story.id:'';
     const other=this.sign(id)?.to??(speaker!==id?speaker:'');
     if(other)return other;

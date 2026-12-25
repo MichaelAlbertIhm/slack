@@ -1,7 +1,7 @@
 // TypeScript port of apps/cowork-desktop/src/navigation.rs. Keep the two in step:
 // one shared movement clock, exclusive destinations and whole-cell reservations.
 // This is presentation state only: movement never submits or completes an LLM task.
-import {cellToWorld,officeMap,seats,places,type OfficeMap} from './map.ts';
+import {cellToWorld,officeMap,seats,placesOf,type OfficeMap} from './map.ts';
 
 export const STEP_SECONDS=.48;
 const ROOM_CAPACITY=6,USE_EVERY=3;
@@ -22,8 +22,9 @@ export class Navigation{
   actors:NavActor[]=[];
   phase=0;rounds=0;moves=0;waits=0;
   private readonly walkable:Set<number>;
+  private readonly places:ReturnType<typeof placesOf>;
   /** Chairs and stations: only entered by whoever goes there. */
-  private readonly chairs=new Map([...seats,...places].map(s=>[s.cell,s]));
+  private readonly chairs:Map<number,typeof seats[number]|ReturnType<typeof placesOf>[number]>;
   private readonly fronts=new Map(seats.flatMap(s=>s.front===undefined?[]:[[s.cell,s.front] as const]));
   /** Every cell to stand on: no chairs, and nothing that can only be reached across a chair. */
   private readonly open:number[];
@@ -36,7 +37,7 @@ export class Navigation{
   /** Workers who stepped aside for someone, and the zone they still want. */
   private aside=new Map<string,string>();
 
-  constructor(map:OfficeMap=officeMap){this.map=map;this.walkable=new Set(map.walkable);
+  constructor(map:OfficeMap=officeMap){this.map=map;this.places=placesOf(map);this.chairs=new Map([...seats,...this.places].map(s=>[s.cell,s]));this.walkable=new Set(map.walkable);
     this.open=map.walkable.filter(c=>!this.chairs.has(c)&&this.path(map.spawn[0],c,new Set()));
     for(const {id,cells} of map.rooms)this.standing.set(id,cells.filter(c=>this.open.includes(c)&&!map.hidden.includes(c)));
   }
@@ -79,6 +80,30 @@ export class Navigation{
     return actor.goal!==goal;
   }
 
+  /** Sends two people to a place that takes both, such as a table for a game. False if there is no free one. */
+  pair(first:string,second:string){
+    const two=[first,second].map(id=>this.actors.find(a=>a.id===id)),goals=new Set(this.actors.map(a=>a.goal));
+    const side=this.places.find(p=>p.partner!==undefined&&!goals.has(p.cell)&&!goals.has(p.partner));
+    if(!side||first===second||!two[0]||!two[1])return false;
+    // The nearer side for the first one, and no walk around the other.
+    const far=(a:NavActor,cell:number)=>this.path(a.next,cell,new Set())?.length??Infinity,[a,b]=two as NavActor[];
+    const ahead=far(a,side.cell)+far(b,side.partner!),across=far(a,side.partner!)+far(b,side.cell),straight=ahead<=across;
+    if(Math.min(ahead,across)===Infinity)return false;
+    for(const [actor,cell] of [[a,straight?side.cell:side.partner!],[b,straight?side.partner!:side.cell]] as const){this.aside.delete(actor.id);this.send(actor,cell);}
+    return true;
+  }
+  /** Sends somebody away from a place for two. */
+  part(id:string){
+    const actor=this.actors.find(a=>a.id===id);
+    if(actor&&this.partnerOf(actor)!==undefined)this.setGoal(id,actor.zone);
+  }
+  /** Who stands at the other side of a place for two, once both are there. */
+  opposite(id:string){
+    const actor=this.actors.find(a=>a.id===id),cell=actor?.seated?this.partnerOf(actor):undefined;
+    return cell===undefined?undefined:this.actors.find(a=>a.cell===cell&&a.seated);
+  }
+  private partnerOf(actor:NavActor){return this.places.find(p=>p.cell===actor.goal)?.partner;}
+
   private distance(a:number,b:number){
     const width=this.map.columns;
     return Math.abs(a%width-b%width)+Math.abs(Math.floor(a/width)-Math.floor(b/width));
@@ -97,16 +122,16 @@ export class Navigation{
     if(!actor||!this.map.rooms.some(r=>r.id===zone))return;
     this.aside.delete(id);
     const used=new Set(this.actors.filter(a=>a.id!==id).map(a=>a.goal));
-    const kept=places.filter(p=>used.has(p.cell)).map(p=>p.clear);
+    const kept=this.places.filter(p=>used.has(p.cell)).map(p=>p.clear);
     const sits=this.sitters.has(id),free=sits?seats.filter(s=>s.room===zone&&!used.has(s.cell)&&!kept.includes(s.cell)):[],uses=this.uses.get(id)??[];
-    const open=places.filter(s=>uses.includes(s.use)&&!used.has(s.cell)),here=open.filter(s=>s.room===zone),turn=this.hash(id)+BigInt(this.rounds>>6);
+    const open=this.places.filter(s=>s.partner===undefined&&uses.includes(s.use)&&!used.has(s.cell)),here=open.filter(s=>s.room===zone),turn=this.hash(id)+BigInt(this.rounds>>6);
     const chairs=free.filter(s=>!s.use),others=[...free.filter(s=>s.use),...here],some=<T>(list:T[])=>list[Number(turn/BigInt(USE_EVERY)%BigInt(list.length||1))];
     // Chairs come first. Now and then someone prefers something else to do. Stations in other rooms are for when this one is full, or for a change.
     const place=change==='use'?some([...others,...open.filter(s=>s.room!==zone)]):change==='leave'?chairs[0]
       :(sits&&turn%BigInt(USE_EVERY)!==0n?chairs[0]:undefined)??some(others)??chairs[0]??open[0];
     if(place){
       this.send(actor,place.cell);actor.zone=zone;
-      const clear=places.find(p=>p===place)?.clear,hiding=this.actors.find(a=>a.goal===clear);
+      const clear=this.places.find(p=>p===place)?.clear,hiding=this.actors.find(a=>a.goal===clear);
       if(hiding)this.setGoal(hiding.id,hiding.zone);
       return;
     }
@@ -173,6 +198,8 @@ export class Navigation{
     if(this.phase<1)return;
     this.phase=0;this.rounds++;
     for(const a of this.actors){a.last=a.cell;a.cell=a.next;}
+    // Whoever is left alone at a place for two goes as well.
+    for(const a of this.actors){const other=this.partnerOf(a);if(other!==undefined&&!this.actors.some(b=>b.goal===other))this.setGoal(a.id,a.zone);}
     const occupied=new Set(this.actors.map(a=>a.cell)),reserved=new Set<number>();
     const count=this.actors.length;
     for(let offset=0;offset<count;offset++){

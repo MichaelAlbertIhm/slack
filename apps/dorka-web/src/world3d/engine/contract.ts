@@ -24,6 +24,8 @@ export const requiredClips=['idle','walk','work','talk','inspect','blocked','suc
 export const clipFallback={wait:'idle',deliver:'talk',offline:'idle',desk:'work',chat:'talk',rest:'idle',nap:'offline',listen:'chat',greet:'idle',clap:'idle',play:'idle',drink:'idle',carry:'walk',gossip:'rest',
   // At a station.
   read:'inspect',observe:'inspect',present:'talk',water:'idle',music:'idle',repair:'idle',workout:'idle',pet:'idle',
+  // For two people, facing each other.
+  pingpong:'idle',
   // For a change, while idle.
   stretch:'idle',yawn:'idle',dance:'idle',phone:'rest',snack:'rest'} as const;
 export type ClipName=typeof requiredClips[number]|keyof typeof clipFallback;
@@ -32,7 +34,7 @@ export const SEATED:Readonly<Record<string,ClipName>>={work:'desk',talk:'chat',i
 /** Clips on a chair or sofa, whose `enter` and `exit` sit down and stand up. */
 export const CHAIR_CLIPS:readonly string[]=['desk','chat','listen','rest','gossip','nap','phone','snack'];
 /** Clips whose hands must meet furniture, so the body does not lean. */
-export const UPRIGHT_CLIPS:readonly string[]=['play','water','music','repair','workout','pet','observe'];
+export const UPRIGHT_CLIPS:readonly string[]=['play','water','music','repair','workout','pet','observe','pingpong'];
 /** `enter` and `exit` name one-shot clips around a loop, such as sitting down and standing up. */
 export type ClipInfo={loop:boolean;speed?:number;props?:string[];enter?:string;exit?:string};
 export type ClipManifest={version:number;clips:Record<string,ClipInfo>};
