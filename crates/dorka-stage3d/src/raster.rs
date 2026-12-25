@@ -662,7 +662,7 @@ impl Body<'_> {
             Paint::Flat => base,
             // Lines keep a trace of the colour they enclose.
             Paint::Ink => {
-                let (ink, trace) = self.lines.map_or((light.ink, 0.5), |l| (l.style.ink, 0.35));
+                let (ink, trace) = self.lines.map_or((light.ink, 0.5), |l| (l.style.ink, 0.12));
                 std::array::from_fn(|n| ink[n] * (1. - trace) + base[n] * base[n] * 0.35 * trace)
             }
             Paint::Toon => {

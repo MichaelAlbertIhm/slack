@@ -641,11 +641,11 @@ pub(crate) fn widen(bounds: &mut [f32; 4], lines: Option<Lines>) {
 }
 
 impl Body {
-    /// Never thinner than nearly two pixels.
+    /// One dot of the pixel art is 4 cm on a figure. The lines keep that weight at any zoom.
     fn lines(&self, pixels_per_metre: f32) -> Lines {
         Lines {
             style: self.model.style,
-            edge: (1.9 / pixels_per_metre).clamp(0.046, 0.09),
+            edge: (2.6 / pixels_per_metre).clamp(0.062, 0.11),
         }
     }
     /// Moves the body on and returns its surfaces with their points in room metres.
@@ -716,8 +716,7 @@ impl Body {
         self.top = model.height * ACTOR_SCALE + world[head].0[3][1]
             - forward
             - model.head_height * ACTOR_SCALE;
-        // Never thinner than about one pixel.
-        let ink = (1. / pixels_per_metre).clamp(0.02, 0.05) / ACTOR_SCALE;
+        let ink = (1.4 / pixels_per_metre).clamp(0.034, 0.06) / ACTOR_SCALE;
         let small = pixels_per_metre * NOMINAL_HEIGHT * ACTOR_SCALE < SMALL;
         let props = &self.animator.clip(clips).props;
         let mut out = vec![];

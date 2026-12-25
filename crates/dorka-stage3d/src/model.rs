@@ -110,8 +110,10 @@ fn style(document: &gltf::Document) -> Style {
         let hex = extras[key].as_str()?.strip_prefix('#')?;
         u32::from_str_radix(hex, 16).ok().map(linear)
     };
+    // Models made before the lines were darkened name the older, lighter brown.
+    let ink = color("ink").filter(|c| *c != linear(0x3a2018));
     Style {
-        ink: color("ink").unwrap_or(linear(0x3a2018)),
+        ink: ink.unwrap_or(linear(0x2c1714)),
         shade: color("shade"),
         white: color("white"),
         gloss: extras["gloss"].as_f64().unwrap_or(0.) as f32,
