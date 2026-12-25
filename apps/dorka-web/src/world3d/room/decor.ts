@@ -81,7 +81,11 @@ export function decorate(k:Kit,id:RoomId,[left,top,right,bottom]:[number,number,
     if(wall==='north')k.at(a.x+at,0,a.z+face,0,place);
     if(wall==='west')k.at(a.x+face,0,a.z+at,Math.PI/2,place);
   }
-  for(const {piece,x,y,z,turn} of placed)k.at(x,y,z,turn,()=>piece.build(k,{accent,glow}));
+  for(const {piece,x,y,z,turn} of placed){
+    k.fade=piece.mount==='rug'?.6:1;
+    k.at(x,y,z,turn,()=>piece.build(k,{accent,glow}));
+  }
+  k.fade=1;
   floorPattern(k,id,a,b);
 }
 
