@@ -30,7 +30,7 @@ def hair(c):
         pair([(28, 11), (32.8, 19), (33.2, 26), (32.2, 32)], 5.6, lift=(.0, .034, .024), **long),
         # The fringe: one point in the middle and two on either side.
         pair([(24, 9), (27.5, 14), (28.6, 19), (29, 25)], 5.4, lift=(.0, .038, .022), **long), pair([(22.5, 9), (25, 14), (25.6, 21.5)], 5, lift=(.0, .036, .020)),
-        d.lock([(21.5, 8), (21.3, 15.5), (22, 26)], 7, lift=(.0, .044, .024), **long)]
+        d.lock([(21.5, 8), (21.4, 15.5), (22, 25.4)], 5.2, lift=(.0, .044, .024), **long)]
     light = [pair([(26, 13), (28, 15), (28.6, 18.5)], 2.6, thick=1, lift=(.040, .052, .044)), d.lock([(20.5, 14), (20.6, 16.5), (20.8, 20)], 2.6, thick=1, lift=(.044, .056, .048)),
              pair([(30.5, 10), (33, 12.5), (34.5, 16)], 2.2, thick=1, lift=(.030, .034, .030))]
     add_mantle(c, Mantle([(74, 33), (98, 36), (122, 38), (150, 38.5), (180, 38.5), (210, 38.5), (238, 38), (262, 36), (286, 33)],
@@ -51,17 +51,16 @@ def hair(c):
         t = rig.ramp(-p[:, 0], -.03, .06) * base
         return {'head': 1 - base, 'spring_hair_top': base - t, 'spring_hair_top_tip': t}
     # The long bow on top.
-    c.add(d.lock([(25.5, 9.5), (26.5, 4), (21, -1.2), (13.5, .4), (10.5, 8.5)], 4.6, thick=2.4, lift=(0, 0, 0), root=.8, belly=.5, count=18), HAIR, sway, HAIR_MATERIAL)
+    c.add(d.lock([(25.5, 9.5), (26.5, 4), (21, -1.2), (13.5, .4), (10.5, 7)], 3.4, thick=2.0, lift=(0, 0, 0), root=.8, belly=.5, count=18), HAIR, sway, HAIR_MATERIAL)
 
 
 def build():
     c = Character('sora-px', [('spring_hair_left', 'head', tuple(TIE)), ('spring_hair_right', 'head', tuple(TIE * [-1, 1, 1])),
                            ('spring_hair_top', 'head', (.060, 1.030, -.01)), ('spring_hair_top_tip', 'spring_hair_top', (-.010, 1.090, .0))])
-    c.build = rig.Build(head=1.05, width=.98, depth=.90, torso=.92, sleeve=1.10, arm=1.02, hand=1.16, leg=.86, thigh=1.08, foot=.94)
+    c.build = rig.Build(head=1.05, width=.98, depth=.90, torso=.92, sleeve=1.10, arm=1.02, hand=1.16, leg=.86, thigh=1.08, foot=0.8)
     canvas = faces.human_head(c, SKINTONE, width=.92, crown=.905)
-    faces.human_eyes(canvas, ('#421a17', '#7a3418', '#e09a36'), INK, center=(.076, .708), half=(.045, .052), iris_half=(.034, .055), look=-.012,
-                     pupil='#35140f', lash_weight=1.35, flick=.3, white=('#ffffff', '#eadbe0'))
-    faces.brows(canvas, INK, center=(.066, .790), width=.030, thickness=.013)
+    faces.human_eyes(canvas, ('#421a17', '#7a3418', '#e09a36'), INK, center=(.080, .702), half=(.047, .056), iris_half=(.034, .055), look=-.012,
+                     pupil='#35140f', lash_weight=1.25, flick=.1, white=('#ffffff', '#eadbe0'))
     faces.human_mouth(canvas, line='#a5584c', y=.622, width=.016)
     hair(c)
     w.neck(c, SKINTONE)

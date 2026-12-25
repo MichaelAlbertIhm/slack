@@ -19,7 +19,7 @@ def slim_arm(radii):
     return np.asarray(radii, float) * np.linspace(.74, .90, len(radii))
 
 
-LEG = .85       # the sheets draw slender legs with a gap between them
+LEG = .79       # the sheets draw slender legs with a gap between them
 
 
 def neck(c, skin, material=SKIN):

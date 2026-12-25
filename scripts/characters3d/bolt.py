@@ -13,7 +13,7 @@ YELLOW, YELLOW_DEEP, BROWN, STEEL, GLASS, CREAM, RED, LID = '#e8a038', '#b87224'
 
 def build():
     c = Character('bolt')
-    c.build = rig.Build(head=1.05, width=.98, depth=.92, torso=.94, sleeve=1.08, arm=1.04, hand=1.25, leg=.80, thigh=1.14, foot=1.0)
+    c.build = rig.Build(head=1.05, width=.98, depth=.92, torso=.94, sleeve=1.08, arm=1.04, hand=1.25, leg=.80, thigh=1.14, foot=0.85)
     canvas = robots.helmet(c, YELLOW, (.236, .218, .226), (0, .780, 0), 2.1)
     eye = np.array([0, .775, .222])
     # The porthole: brass collar, steel ring and a glass dome.

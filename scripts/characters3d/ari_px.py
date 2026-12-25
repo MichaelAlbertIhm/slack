@@ -16,7 +16,7 @@ TAIL = [(0, .290, -.075), (.050, .228, -.130), (.100, .188, -.185), (.142, .185,
 
 def build():
     c = Character('ari-px', animals.ear_joints(.150, .930) + animals.tail_joints(TAIL))
-    c.build = rig.Build(head=1.08, width=.98, depth=.90, torso=.90, sleeve=1.08, arm=1.02, hand=1.26, leg=.68, thigh=1.10, foot=.92)
+    c.build = rig.Build(head=1.08, width=.98, depth=.90, torso=.90, sleeve=1.08, arm=1.02, hand=1.26, leg=.68, thigh=1.10, foot=0.78)
 
     def coat(form):
         # The chin is cream all the way round; the drawn patch gives it a clean upper edge in front.
@@ -28,14 +28,14 @@ def build():
     animals.patch(c, canvas, faces.oval((0, .652), (.196, .064), 48, 2.6), CREAM, .0034)
     animals.patch(c, canvas, faces.oval((0, .706), (.060, .036), 30, 2.2), CREAM, .0036)
     faces.human_eyes(canvas, ('#3f1a12', '#6b3019', '#a85a2c'), INK, center=(.104, .756), half=(.050, .050), iris_half=(.034, .054), look=-.014,
-                     pupil='#2f120c', lash_weight=1.5, flick=.1, white=('#ffffff', '#f0e2da'))
+                     pupil='#2f120c', lash_weight=1.25, flick=0, white=('#ffffff', '#f0e2da'))
     animals.nose(c, canvas, .706, (.020, .013, .011), INK)
     faces.human_mouth(canvas, line=INK, y=.668, width=.030)
     # A stitched line of pale fur from the crown to the nose.
     for i in range(7):
         y = .985 - i * .034
         canvas.stroke(spline([(.012 - .002 * i, y), (.010 - .002 * i, y - .018)], 4), [.010, .010], '#ffd9a4', .002)
-    animals.add_ears(c, *animals.pointed_ear((.142, .896, -.005), (.196, 1.125, -.012), .176, point=1.6, inner=.62, turn=48), FUR_DEEP, CREAM)
+    animals.add_ears(c, *animals.pointed_ear((.122, .905, -.005), (.196, 1.125, -.012), .165, point=1.6, inner=.62, turn=48), FUR_DEEP, CREAM)
     # The seam runs on over the crown.
     for a in range(92, 142, 10):
         animals.back_stroke(c, canvas, (a, a + 5.5), [.008, .008], '#ffd9a4')
