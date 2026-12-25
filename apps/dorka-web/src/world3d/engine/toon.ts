@@ -1,8 +1,8 @@
-import {BackSide,BufferAttribute,Color,DoubleSide,Mesh,MeshBasicMaterial,MeshDepthMaterial,MeshStandardMaterial,MeshToonMaterial,SkinnedMesh} from 'three';
+import {AlwaysStencilFunc,BackSide,BufferAttribute,Color,DoubleSide,Mesh,MeshBasicMaterial,MeshDepthMaterial,MeshStandardMaterial,MeshToonMaterial,NotEqualStencilFunc,ReplaceStencilOp,SkinnedMesh} from 'three';
 import {addCoarse,castCoarse,gridKey} from './lod.ts';
 import type {BufferGeometry,Material,Object3D} from 'three';
 
-const FLAT='flat_',NO_LINE='_noline',INK_NODE='ink';
+const FLAT='flat_',NO_LINE='_noline',INK_NODE='ink',EDGE_NODE='ink-edge';
 
 /**
  * Cel shading in two tones. The lit tone is the artist's colour, whatever the room lights do;
@@ -12,11 +12,11 @@ const FLAT='flat_',NO_LINE='_noline',INK_NODE='ink';
 type Surface={shade:string;saturate:number;edge:[number,number];cast:number;shine:number;rim:number};
 const SURFACES:[prefix:string,surface:Surface][]=[
   // Faces ignore cast shadows: a fringe would leave the whole face dark.
-  ['face_',{shade:'#f3b8ad',saturate:1.1,edge:[0.16,0.34],cast:0,shine:0,rim:0.1}],
-  ['skin_',{shade:'#e8a59c',saturate:1.1,edge:[0.4,0.5],cast:0.8,shine:0,rim:0.12}],
-  ['hair_',{shade:'#a585b8',saturate:1.15,edge:[0.44,0.5],cast:0.75,shine:0.5,rim:0.2}],
-  ['fur_',{shade:'#d9b8a8',saturate:1.05,edge:[0.3,0.5],cast:0,shine:0,rim:0.15}],
-  ['',{shade:'#a08cbc',saturate:1.12,edge:[0.44,0.5],cast:0.9,shine:0,rim:0.2}]
+  ['face_',{shade:'#f3b8ad',saturate:1.15,edge:[0.16,0.24],cast:0,shine:0,rim:0}],
+  ['skin_',{shade:'#d18a78',saturate:1.2,edge:[0.38,0.43],cast:0.5,shine:0,rim:0}],
+  ['hair_',{shade:'#94708f',saturate:1.25,edge:[0.42,0.46],cast:0.6,shine:0.35,rim:0.08}],
+  ['fur_',{shade:'#c99c84',saturate:1.15,edge:[0.36,0.43],cast:0,shine:0,rim:0}],
+  ['',{shade:'#997a88',saturate:1.25,edge:[0.4,0.44],cast:0.4,shine:0,rim:0.06}]
 ];
 const cel=/* glsl */`
   vec3 celLight=directionalLights[0].direction;
@@ -48,24 +48,38 @@ function shade(material:MeshToonMaterial,surface:Surface){
   };
 }
 
-/** Outline thickness in model units, shared by all actors. The stage keeps it visible at every zoom. */
-export const inkWidth={value:0.012};
-const INK=new Color('#1d1424');
-/** Lines take a dark version of the colour they enclose, as in the painted cast. */
-function inkFor(source:Material&{color?:Color}){
-  const ink=new MeshBasicMaterial({color:source.color??INK,vertexColors:source.vertexColors,side:BackSide,toneMapped:false});
+/**
+ * Thickness of the lines in model units, shared by all actors. The stage keeps them visible at every zoom.
+ * `inner` separates the parts of a figure; `edge` is the heavy line around the whole of it.
+ */
+export const inkWidth={inner:{value:0.012},edge:{value:0.022}};
+/** Line colour of a model without `extras.ink` in its asset block. */
+const INK='#3a2018';
+/** Inner lines keep a trace of the colour they enclose. The edge is plain ink, as in the painted cast. */
+function inkFor(source:Material&{color?:Color},tone:Color,edge:boolean){
+  const ink=new MeshBasicMaterial({color:source.color??tone,vertexColors:source.vertexColors,side:BackSide,toneMapped:false});
   ink.onBeforeCompile=shader=>{
-    shader.uniforms.inkWidth=inkWidth;
-    shader.uniforms.inkColor={value:INK};
+    shader.uniforms.inkWidth=edge?inkWidth.edge:inkWidth.inner;
+    shader.uniforms.inkColor={value:tone};
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nattribute vec3 inkNormal;\nuniform float inkWidth;')
       // Before skinning, so the shell follows the pose.
-      .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed += inkNormal * inkWidth;');
+      .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed += inkNormal * inkWidth;')
+      // Metres towards the camera: the line under a shoe would otherwise be inside the floor.
+      .replace('#include <project_vertex>','#include <project_vertex>\ngl_Position = projectionMatrix * (mvPosition + vec4(0.0,0.0,INK_LIFT,0.0));');
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>','#include <common>\nuniform vec3 inkColor;')
-      .replace('#include <opaque_fragment>','outgoingLight=mix(inkColor,outgoingLight*outgoingLight*0.35,0.5);\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>',`outgoingLight=mix(inkColor,outgoingLight*outgoingLight*0.35,INK_TRACE);\n#include <opaque_fragment>`);
   };
+  ink.defines={INK_TRACE:edge?'0.0':'0.35',INK_LIFT:edge?'0.12':'0.0'};
   return ink;
+}
+/** Marks the pixels of a character, so that its edge is drawn around the figure and never across it. */
+function stamp(material:Material,mark:number,around=false){
+  material.stencilWrite=true;
+  material.stencilRef=mark;
+  material.stencilFunc=around?NotEqualStencilFunc:AlwaysStencilFunc;
+  if(around)material.stencilWriteMask=0;else material.stencilZPass=ReplaceStencilOp;
 }
 
 /** Averages normals over vertices in one place. Without this the shell splits open at hard edges. */
@@ -98,7 +112,8 @@ function convert(material:Material):Material{
   shade(toon,SURFACES.find(([prefix])=>material.name.startsWith(prefix))![1]);
   return toon;
 }
-const inks=new WeakMap<Material,Material>();
+const inks=new WeakMap<Material,{inner:Material;edge:Material}>();
+let marks=0;
 /**
  * What makes three.js pick another shader for the same material. It compares only with the last
  * mesh drawn, so a material shared by unlike meshes would search for its shader again on every draw.
@@ -111,14 +126,20 @@ function depthFor(kind:string){
   return depth;
 }
 /** Once per loaded character: swaps PBR materials for the toon look and prepares outline normals. */
-export function stylize(root:Object3D){
+export function stylize(root:Object3D,ink=INK){
+  const tone=new Color(ink),mark=marks++%255+1;
   const converted=new Map<string,Material>(),sources=new Set<Material>();
   const swap=(material:Material,kind:string)=>{
     const key=material.uuid+kind;
     let next=converted.get(key);
     if(!next){
       next=convert(material);
-      if(!material.name.startsWith(FLAT)&&!material.name.endsWith(NO_LINE))inks.set(next,inkFor(next as MeshToonMaterial));
+      stamp(next,mark);
+      if(!material.name.startsWith(FLAT)&&!material.name.endsWith(NO_LINE)){
+        const lines={inner:inkFor(next as MeshToonMaterial,tone,false),edge:inkFor(next as MeshToonMaterial,tone,true)};
+        stamp(lines.edge,mark,true);
+        inks.set(next,lines);
+      }
       converted.set(key,next);
       sources.add(material);
     }
@@ -136,23 +157,29 @@ export function stylize(root:Object3D){
     addCoarse(node.geometry);
   });
   sources.forEach(material=>material.dispose());
-  return [...converted.values()].flatMap(material=>[material,inks.get(material)??[]].flat());
+  return [...converted.values()].flatMap(material=>[material,...Object.values(inks.get(material)??{})]);
 }
-/** Once per actor: adds an inverted shell that shares geometry, skeleton and morph weights with its mesh. */
+/** At a small size the edge alone reads better, and saves drawing the figure a third time. */
+export const isInner=(node:Object3D)=>node.name===INK_NODE;
+/** Once per actor: adds inverted shells that share geometry, skeleton and morph weights with their mesh. */
 export function outline(root:Object3D){
   const meshes:Mesh[]=[];
   root.traverse(node=>{if(node instanceof Mesh)meshes.push(node);});
   for(const mesh of meshes){
     castCoarse(mesh);
-    const ink=inks.get([mesh.material].flat()[0]);
-    if(!ink)continue;
-    const shell=mesh instanceof SkinnedMesh?new SkinnedMesh(mesh.geometry,ink):new Mesh(mesh.geometry,ink);
-    if(shell instanceof SkinnedMesh)shell.bind((mesh as SkinnedMesh).skeleton,(mesh as SkinnedMesh).bindMatrix);
-    shell.morphTargetInfluences=mesh.morphTargetInfluences;
-    shell.morphTargetDictionary=mesh.morphTargetDictionary;
-    shell.name=INK_NODE;
-    shell.frustumCulled=false;
-    // A child of its mesh, so hiding a prop hides its outline too.
-    mesh.add(shell);
+    const lines=inks.get([mesh.material].flat()[0]);
+    if(!lines)continue;
+    for(const [ink,name] of [[lines.inner,INK_NODE],[lines.edge,EDGE_NODE]] as const){
+      const shell=mesh instanceof SkinnedMesh?new SkinnedMesh(mesh.geometry,ink):new Mesh(mesh.geometry,ink);
+      if(shell instanceof SkinnedMesh)shell.bind((mesh as SkinnedMesh).skeleton,(mesh as SkinnedMesh).bindMatrix);
+      shell.morphTargetInfluences=mesh.morphTargetInfluences;
+      shell.morphTargetDictionary=mesh.morphTargetDictionary;
+      shell.name=name;
+      // After every figure has left its mark.
+      if(name===EDGE_NODE)shell.renderOrder=1;
+      shell.frustumCulled=false;
+      // A child of its mesh, so hiding a prop hides its outline too.
+      mesh.add(shell);
+    }
   }
 }

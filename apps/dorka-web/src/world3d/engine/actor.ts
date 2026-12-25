@@ -1,6 +1,6 @@
 import {Group,Mesh,Object3D,PlaneGeometry,ShaderMaterial,SRGBColorSpace,Sprite,SpriteMaterial,TextureLoader,Vector3} from 'three';
 import {Animator} from './animator.ts';
-import {ACTOR_SCALE,SEATED,NOMINAL_HEIGHT,PROP_PREFIX,SPRING_PREFIX} from './contract.ts';
+import {ACTOR_SCALE,FACE_CAMERA,SEATED,NOMINAL_HEIGHT,PROP_PREFIX,SPRING_PREFIX} from './contract.ts';
 import {Emote} from './emote.ts';
 import {Face} from './face.ts';
 import type {CharacterModel} from './library.ts';
@@ -8,7 +8,7 @@ import {Gaze} from './gaze.ts';
 import type {Ground} from './gaze.ts';
 import {showFar} from './lod.ts';
 import {Springs} from './springs.ts';
-import {outline} from './toon.ts';
+import {isInner,outline} from './toon.ts';
 
 /** Where an actor is. `heading` is a rotation about Y; 0 faces +Z. `speed` is in m/s, 0 when standing. */
 export type Placement={x:number;z:number;heading:number;speed:number;
@@ -23,6 +23,15 @@ const at=new Vector3();
 /** Seconds in which a character pops up once its model is there. */
 const GROW=0.35;
 const TURN_RATE=11,TELEPORT=1.5;
+/**
+ * The camera looks down at 35 degrees, which shows the crown of a head and shortens the body. The painted
+ * cast is drawn from the front, so whoever stands leans back from the camera by LEAN radians. The camera
+ * has no perspective, so the step of FORWARD metres towards it cannot be seen: it only keeps the head out
+ * of the wall behind.
+ */
+const LEAN=0.3,FORWARD=0.35;
+const RIGHT=new Vector3(Math.cos(FACE_CAMERA),0,-Math.sin(FACE_CAMERA)),VIEW=new Vector3(1,1,1).normalize();
+const axis=new Vector3(),UP=new Vector3(0,1,0);
 
 // A soft dark spot that ties the feet to the floor, whichever way the key light falls.
 const spotShape=new PlaneGeometry(1.15,0.95).rotateX(-Math.PI/2);
@@ -67,6 +76,8 @@ export class Actor {
   private time=0;
   /** 0 to 1 while a model that has just been loaded pops up. */
   private grown=0;
+  /** How much of the lean is on. */
+  private leaning=1;
 
   constructor(id:string,character:string){
     this.id=id;this.character=character;
@@ -152,6 +163,7 @@ export class Actor {
       if(this.shown==='success')this.cheered=true;
       this.showProps();
     }
+    this.lean(seconds);
     if(!visible){body.springs.reset();return;}
     body.face.update(seconds,body.animator.current,this.still);
     // Reduced motion keeps the raised head, but nothing that moves.
@@ -175,13 +187,21 @@ export class Actor {
   shrink(small:boolean){
     if(!this.body||small===this.small)return;
     this.small=small;
-    this.group.traverse(node=>{if(node instanceof Mesh)showFar(node,small);});
+    this.group.traverse(node=>{if(node instanceof Mesh)showFar(node,small);if(isInner(node))node.visible=!small;});
   }
   private wanted(){
     if(this.speed>0)return this.clip==='deliver'?'carry':'walk';
     if(this.at==='waiting'||this.cheered&&this.clip==='success')return 'idle';
     if(this.aside&&(this.aside!=='drink'||this.body?.props.has('mug')))return this.aside;
     return this.at==='seated'?SEATED[this.clip]??this.clip:this.clip;
+  }
+  /** On a chair and at the arcade the hands must stay where the furniture is. */
+  private lean(seconds:number){
+    const wanted=this.playing==='play'?0:1-this.body!.animator.seated;
+    this.leaning+=(wanted-this.leaning)*(this.still?1:1-Math.exp(-8*seconds));
+    const {y}=this.group.rotation;
+    this.model!.quaternion.setFromAxisAngle(axis.copy(RIGHT).applyAxisAngle(UP,-y),-LEAN*this.leaning);
+    this.model!.position.copy(VIEW).applyAxisAngle(UP,-y).multiplyScalar(FORWARD/ACTOR_SCALE*this.leaning);
   }
   private grow(seconds:number){
     this.grown=this.still?1:Math.min(1,this.grown+seconds/GROW);
