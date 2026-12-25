@@ -2,7 +2,7 @@
 import bodies from '../../../cowork-desktop/assets/gal-world.png';
 import {characterImage} from '../characters';
 import {featured} from '../placement';
-import {AssetLibrary,Stage} from './engine/index.ts';
+import {AssetLibrary,Flash,Stage} from './engine/index.ts';
 import type {ActorSpec,Placement,Portrait} from './engine/index.ts';
 import {FACE_CAMERA} from './engine/contract.ts';
 import type {ClipManifest,ClipName} from './engine/contract.ts';
@@ -24,6 +24,8 @@ const ANSWER=1/16;
 const DUEL=1.75;
 /** Radians that both turn from each other to the viewer. */
 const OPEN=0.6;
+/** How much people move up to each other for a photo, as a share of the way to the middle. */
+const CLOSE=0.22;
 const STEP_DUST=0.24,SPARKLE=0.45;
 
 const sofas=seats.filter(s=>s.front!==undefined);
@@ -82,12 +84,19 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   const manifest=Object.values(manifests)[0];
   /** Those whose first frame of standing up has been shown. */
   const rose=new Set<string>();
+  const flash=new Flash();
+  workroom.group.add(flash.mesh);
   const cheered=new Set<string>(),social=new Social(Math.random,clip=>!!manifest?.clips[clip]);
   /** What there is to play for two. */
   const games=[...new Set(places.filter(p=>p.partner!==undefined).map(p=>p.use as ClipName))];
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   /** At the goal, with the last step done. */
   const rests=(a:NavActor)=>a.cell===a.goal&&!navigation.strayed(a.id)&&navigation.pose(a).state!=='walking';
+  /** The point between several people. */
+  const middle=(ids:readonly string[])=>{
+    const at=ids.flatMap(id=>{const a=actor(id);return a?[navigation.pose(a)]:[];});
+    return {x:at.reduce((sum,p)=>sum+p.x,0)/at.length,z:at.reduce((sum,p)=>sum+p.z,0)/at.length};
+  };
   const place=(a:NavActor):Placement=>{
     let {x,z}=navigation.pose(a),seat:Placement['seat'];
     const {heading,state,speed}=navigation.pose(a),walking=!still&&state==='walking';
@@ -109,6 +118,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       return {x,z,heading,speed:0,aside,beat,...a.use?{}:{at:'seated',seat}};
     }
     // Workers turn to the viewer when they stop.
+    const photo=social.photo(),group=photo?.ids.includes(a.id)?middle(photo.ids):undefined;
+    if(photo&&group&&!still){x+=(group.x-x)*CLOSE*photo.near;z+=(group.z-z)*CLOSE*photo.near;}
     const since=social.together(a.id),foe=social.opponent(a.id),other=actor(foe?.id??'');
     // One of two who play a round throws half a loop later, so that each wins once.
     const beat=since===undefined?undefined:{seconds:since,share:foe&&!foe.first?-0.5:0};
@@ -175,6 +186,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       else effects.clearRing(a.id);
     }
     workroom.setUsed(new Set(navigation.actors.filter(a=>a.use&&shown[a.id]===a.use).map(a=>a.cell)));
+    const photo=still?undefined:social.photo();
+    if(photo){const {x,z}=middle(photo.ids);flash.show(x,1,z,photo.flash);}else flash.hide();
     // The ball flies once both have started, and keeps the time of the player on the lower cell.
     const server=navigation.actors.find(a=>{const other=navigation.opposite(a.id);return other&&a.cell<other.cell&&[a,other].every(p=>shown[p.id]===p.use);});
     workroom.setRally(server?stage.progress(server.id):null);
@@ -260,7 +273,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       if(still)settle();
       workroom.setReducedMotion(value);stage.setReducedMotion(value);
     },
-    dispose(){input.abort();stage.dispose();library.dispose();}
+    dispose(){input.abort();flash.dispose();stage.dispose();library.dispose();}
   };
 }
 export type OpenStage=ReturnType<typeof openStage>;

@@ -20,10 +20,12 @@ const WANDER=[9,16],STAY=30;
 /** A game for two: seconds from one to the next, how long it lasts, and how long the players may take to get there. */
 const GAME={rest:[25,50],seconds:[30,45],arrive:30};
 /** What several people do together, all in time: how many, seconds from one to the next, and how long it lasts in whole rounds of the clip. */
-const TOGETHER={exercise:{people:[3,4],rest:[150,240],seconds:32},dance:{people:[2,3],rest:[70,130],seconds:16},rps:{people:[2,2],rest:[50,90],seconds:19.2}} as const;
+const TOGETHER={exercise:{people:[3,4],rest:[150,240],seconds:32},dance:{people:[2,3],rest:[70,130],seconds:16},rps:{people:[2,2],rest:[50,90],seconds:19.2},photo:{people:[3,4],rest:[180,300],seconds:8}} as const;
 export type Together=keyof typeof TOGETHER;
 /** Seconds for the step towards an opponent. */
 const STEP_UP=0.5;
+/** A photo soon after somebody's success, and when the camera goes off. */
+const PHOTO_AFTER=6,SHOTS=[2.4,6];
 /** Every second game of rock, paper, scissors ends with a high five of so many seconds. */
 const FIVE=2;
 /** How near, how long and how often, in metres and seconds. */
@@ -50,7 +52,7 @@ export class Social {
   private nextGame=GAME.rest[0];
   private group={clip:'' as Together|'',ids:[] as string[],keep:'',from:0,until:0,on:false};
   private fives=false;
-  private readonly nextGroup:Record<Together,number>={exercise:TOGETHER.exercise.rest[0]/2,dance:TOGETHER.dance.rest[0]/2,rps:TOGETHER.rps.rest[0]/2};
+  private readonly nextGroup:Record<Together,number>={exercise:TOGETHER.exercise.rest[0]/2,dance:TOGETHER.dance.rest[0]/2,rps:TOGETHER.rps.rest[0]/2,photo:TOGETHER.photo.rest[0]/2};
   /** When somebody was sent to the present place. */
   private readonly moved=new Map<string,number>();
   private clock=0;
@@ -134,6 +136,13 @@ export class Social {
   gathered(ids:string[]){this.group.ids=ids;}
   /** Seconds since everybody was there and began, for somebody in a group. */
   together(id:string){const {group}=this;return group.on&&group.ids.includes(id)?this.clock-group.from:undefined;}
+  /** Those in one photo, and how close they have moved up to each other, from 0 to 1. */
+  photo():{ids:readonly string[];near:number;/** Seconds since the camera went off. */flash:number}|undefined{
+    const {clip,ids,on,from,until}=this.group;
+    if(!on||clip!=='photo')return;
+    const time=this.clock-from,shot=SHOTS.filter(s=>s<=time).at(-1);
+    return {ids,near:Math.max(0,Math.min(1,time/STEP_UP,(until-this.clock)/STEP_UP)),flash:shot===undefined?Infinity:time-shot};
+  }
   /** The other one, for two people who play rock, paper, scissors, whether this one is first, how far they have stepped up to each other, from 0 to 1, and whether it has come to the high five. */
   opponent(id:string):{id:string;first:boolean;near:number;five:boolean}|undefined{
     const {clip,ids,on,from,until}=this.group,at=ids.indexOf(id);
@@ -218,6 +227,7 @@ export class Social {
   }
   private noticeOthers(people:readonly Person[]){
     const walkers=people.filter(p=>p.walking),heroes=people.filter(p=>p.shown==='success');
+    if(heroes.length)this.nextGroup.photo=Math.min(this.nextGroup.photo,this.clock+PHOTO_AFTER);
     if(!walkers.length&&!heroes.length)return;
     for(const person of people){
       const idle=IDLE.includes(person.clip),last=this.signs.get(person.id);
