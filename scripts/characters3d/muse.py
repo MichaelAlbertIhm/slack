@@ -42,7 +42,7 @@ def build():
     faces.dot_eyes(canvas, (.092, .742), (.022, .046), rgb='#241615', iris=AMBER, pupil=False)
     animals.nose(c, canvas, .706, (.022, .015, .013), '#2f2427')
     faces.animal_mouth(canvas, .676, .034, always_open=.95, stem=.016, height=1.25, line='#3a2018')
-    animals.add_ears(c, *animals.pointed_ear((.142, .885, -.005), (.196, 1.085, -.012), .108, inner=.66, point=1.7), FUR_DEEP, CREAM)
+    animals.add_ears(c, *animals.pointed_ear((.142, .885, -.005), (.196, 1.100, -.012), .108, inner=.66, point=1.7), FUR_DEEP, CREAM)
     tufts = [animals.tuft([(x, .990, .02), (x * 1.2, 1.040, .025), (x * 1.6 + .010, 1.070 + dy, .030)], .024, .014, (0, .9, 0)) for x, dy in ((0, .02), (.028, 0), (-.028, 0))]
     c.add(join(*tufts), FUR_DEEP, 'head', FUR_BODY)
 
