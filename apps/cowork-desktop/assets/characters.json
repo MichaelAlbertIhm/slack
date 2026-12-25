@@ -760,7 +760,10 @@
       "kind": "동물",
       "clips": {
         "idle": [
-          "characters/mori/idle-0.png"
+          "characters/mori/idle-0.png",
+          "characters/mori/idle-1.png",
+          "characters/mori/idle-2.png",
+          "characters/mori/idle-3.png"
         ],
         "walk": [
           "characters/mori/walk-0.png",
@@ -811,7 +814,10 @@
       "kind": "동물",
       "clips": {
         "idle": [
-          "characters/coral/idle-0.png"
+          "characters/coral/idle-0.png",
+          "characters/coral/idle-1.png",
+          "characters/coral/idle-2.png",
+          "characters/coral/idle-3.png"
         ],
         "walk": [
           "characters/coral/walk-0.png",
@@ -862,7 +868,10 @@
       "kind": "동물",
       "clips": {
         "idle": [
-          "characters/momo/idle-0.png"
+          "characters/momo/idle-0.png",
+          "characters/momo/idle-1.png",
+          "characters/momo/idle-2.png",
+          "characters/momo/idle-3.png"
         ],
         "walk": [
           "characters/momo/walk-0.png",
@@ -913,7 +922,10 @@
       "kind": "사람",
       "clips": {
         "idle": [
-          "characters/haru/idle-0.png"
+          "characters/haru/idle-0.png",
+          "characters/haru/idle-1.png",
+          "characters/haru/idle-2.png",
+          "characters/haru/idle-3.png"
         ],
         "walk": [
           "characters/haru/walk-0.png",
@@ -964,7 +976,10 @@
       "kind": "로봇",
       "clips": {
         "idle": [
-          "characters/dot/idle-0.png"
+          "characters/dot/idle-0.png",
+          "characters/dot/idle-1.png",
+          "characters/dot/idle-2.png",
+          "characters/dot/idle-3.png"
         ],
         "walk": [
           "characters/dot/walk-0.png",
