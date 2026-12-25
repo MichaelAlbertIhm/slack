@@ -255,7 +255,7 @@ def noah_clap(p, t, k):
     nudge(p, "head", (3 * k, 0, 7 * k))
 
 
-@claps("rin", period=0.30, wide=1.05, high=0.12, tilt=9.0)
+@claps("rin", period=0.30, wide=1.12, high=0.08, tilt=9.0)
 def rin_clap(p, t, k):
     """Claps over the beat with a hop on every second one."""
     up = sum(hop(t, a, a + 0.28, 1.0) for a in (0.6, 1.2, 1.8))
@@ -933,10 +933,7 @@ def muse_wait(p, t):
 @queues("bolt", side=0.2)
 def bolt_wait(p, t):
     """Stands like a lighthouse; one hand over the lens, the helmet sweeps once around."""
-    for side, _ in SIDES:
-        p[f"hand.{side}"] = (0.16, -0.66, 0.24)
-        p[f"elbow.{side}"] = (1, 0, -0.35)
-        p[f"palm.{side}"] = 30.0
+    arms(p, 1.0, (0.62, -0.70, 0.06), (1, 0, -0.35))  # clear of the pouch
     sweep = curve(t, [(0.6, 0), (2.0, 32), (2.6, 32), (5.2, -32), (5.8, -32), (7.4, 0)], QUEUE)
     nudge(p, "chest", (-5, 0.3 * sweep, 0))
     nudge(p, "head", (0, sweep, 0))

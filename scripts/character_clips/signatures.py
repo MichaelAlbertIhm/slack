@@ -316,7 +316,7 @@ def muse(p, t):
 
 # ------------------------------------------------ bolt: strong and heavy
 
-walks("bolt", roll=9, yaw=9, counter=13, bounce=0.09, width=0.08, toe=0, head=-9, nod=5, front=(0.50, -0.56, 0.56), back=(0.66, -0.66, -0.22), elbow=(0.9, 0, -0.7), palm=20.0)
+walks("bolt", roll=9, yaw=9, counter=13, bounce=0.09, width=0.08, toe=0, head=-9, nod=5, front=(0.64, -0.54, 0.50), back=(0.66, -0.66, -0.22), elbow=(0.9, 0, -0.7), palm=20.0)
 
 
 @idles("bolt")
