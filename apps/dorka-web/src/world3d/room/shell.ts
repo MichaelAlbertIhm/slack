@@ -3,6 +3,7 @@ import {Kit} from './kit.ts';
 import {color as c,roomTheme} from './palette.ts';
 import {greenery} from './furniture.ts';
 import {decorate} from './decor.ts';
+import type {Placed,Spot} from './arrange.ts';
 
 const {columns,rows}=officeMap;
 const LOW=.93,TALL=3.3,THICK=.2;
@@ -11,7 +12,7 @@ const corridor=(x:number,y:number)=>y>=1&&y<rows-1&&x>=1&&x<columns-1&&((y>=9&&y
 const width=(deckEdge.right-deckEdge.left)*CELL,depth=(deckEdge.bottom-deckEdge.top)*CELL,middle=gridToWorld((deckEdge.left+deckEdge.right)/2,(deckEdge.top+deckEdge.bottom)/2);
 
 /** Deck plate, floor tiles, outer hull and cargo: everything that belongs to no single room. */
-export function deck(){
+export function deck(placed:readonly Placed[]=[]){
   const k=new Kit();
   k.box([width+.9,.5,depth+.9],[middle.x,-.58,middle.z],c.hull,{round:.12}).box([width,.04,depth],[middle.x,-.082,middle.z],c.groove,{round:0});
   for(let y=0;y<rows;y++)for(let x=0;x<columns;x++){
@@ -124,17 +125,19 @@ export function deck(){
   k.at(middle.x,0,middle.z+depth/2+.2,0,()=>{rim(width);k.box([5.2,1.25,.1],[-17,-1.88,.14],c.hullDark,{round:.03}).sign('DORKA',[-17,-1.7,.2],.18,c.cyan);}).at(middle.x+width/2+.2,0,middle.z,Math.PI/2,()=>rim(depth));
 
   k.inked=true;
-  cargo(k);
+  cargo(k,placed);
   return k;
 }
 
-/** Cargo, plants and equipment stand only on cells outside the rooms and corridors. */
-function cargo(k:Kit){
+/** Free places on the open edge of the deck, seen from the front. The cleaning robot passes outside them. */
+export const deckSpots:readonly Spot[]=[
+  ...[[2.3,1.4],[4.3,1.4],[6.6,1.4],[13.4,1.4],[15.4,1.4]].map(([y,width])=>({x:29.95,y,width,depth:1.4,turn:Math.PI/2})),
+  ...[[6.4,3],[8.5,1.4],[14,1.4],[22.8,1.4],[24.8,3],[26.7,1.4]].map(([x,width])=>({x,y:19.97,width,depth:1.4,turn:0})),
+  {x:12.9,y:.98,width:1.4,depth:1.1,turn:0},{x:23,y:.98,width:1.4,depth:1.1,turn:0}
+];
+/** Plants, furniture and equipment stand only on cells outside the rooms and corridors. */
+function cargo(k:Kit,placed:readonly Placed[]){
   const put=(x:number,y:number,turn:number,build:()=>void)=>{const at=gridToWorld(x,y);k.at(at.x,0,at.z,turn,build);};
-  const crate=(x:number,y:number,hex:number,size=1)=>put(x,y,0,()=>{
-    k.pool('shadow',size*1.9,size*1.9,0,0).box([size,size*.8,size],[0,0,0],hex,{round:.07})
-      .box([size*1.03,.09,size*1.03],[0,size*.52,0],c.dark,{round:.02}).box([size*.3,size*.16,.03],[0,size*.22,size*.5],c.cream,{round:0});
-  });
   const planter=(x:number,y:number)=>put(x,y,0,()=>{
     k.pool('shadow',1.8,1.8,0,0).tube(.46,.36,.55,[0,0,0],c.cream).tube(.4,.4,.03,[0,.53,0],c.soil);greenery(k,0,.52,0,1.05,Math.round(x*3+y));
   });
@@ -147,37 +150,11 @@ function cargo(k:Kit){
     k.pool('shadow',3,1.5,0,0).box([2.2,.46,.7],[0,0,0],c.white,{round:.06}).box([2.02,.04,.54],[0,.45,0],c.soil,{round:0});
     for(let i=0;i<9;i++){const at=-.88+i*.22,z=i%2?.13:-.12;k.ball(.17,[at,.52,z],i%3?c.leaf:c.leafDark,{detail:1}).ball(.085,[at+.03,.7+i%3*.04,z+.05],[c.coral,c.warm,c.lilac,c.white][i%4],{detail:1,outline:false});}
   });
-  const barrel=(x:number,y:number,hex:number)=>put(x,y,0,()=>{
-    k.pool('shadow',1.3,1.3,0,0).tube(.36,.36,1,[0,0,0],hex,{surface:'metal'}).ring(.365,.03,[0,.34,0],c.steelDark).ring(.365,.03,[0,.68,0],c.steelDark).tube(.28,.28,.02,[0,1,0],c.dark);
-  });
-  const trolley=(x:number,y:number)=>put(x,y,0,()=>{
-    k.pool('shadow',2.4,1.6,0,0).box([1.5,.72,.74],[0,.16,0],c.coral,{round:.05}).box([1.56,.06,.8],[0,.88,0],c.steelDark,{round:.02}).box([.06,.5,.7],[-.78,.8,0],c.steel,{round:.02});
-    for(let i=0;i<3;i++)k.box([1.36,.18,.03],[0,.2+i*.22,.375],c.coralDark,{round:.01}).box([.5,.04,.04],[0,.3+i*.22,.4],c.cream,{round:0});
-    for(const dx of [-.55,.55])k.tube(.09,.09,.6,[dx,.08,-.3],c.dark,{rotate:[Math.PI/2,0,0],sides:12});
-    k.box([.4,.2,.3],[.35,.94,0],c.teal,{round:.03}).tube(.09,.09,.3,[-.3,.94,.1],c.amber,{sides:12});
-  });
-  const bins=(x:number,y:number)=>put(x,y,0,()=>{
-    k.pool('shadow',2.7,1.5,0,0);
-    [c.teal,c.amber,c.violet].forEach((hex,i)=>k.box([.62,.86,.6],[-.7+i*.7,.03,0],c.steelDark,{round:.05}).box([.66,.13,.64],[-.7+i*.7,.89,0],hex,{round:.04}).box([.3,.05,.04],[-.7+i*.7,.74,.3],c.cream,{round:0}));
-  });
-  /** A cable drum on its side. */
-  const drum=(x:number,y:number)=>put(x,y,.35,()=>{
-    k.pool('shadow',1.9,1.7,0,0);
-    for(const z of [-.4,.3])k.tube(.58,.58,.1,[0,.58,z],c.wood,{rotate:[Math.PI/2,0,0],sides:28});
-    k.tube(.42,.42,.6,[0,.58,-.3],c.orange,{rotate:[Math.PI/2,0,0],sides:28}).tube(.12,.12,.03,[0,.58,.4],c.dark,{rotate:[Math.PI/2,0,0],sides:14});
-  });
-  const pallet=(x:number,y:number)=>put(x,y,0,()=>{
-    k.pool('shadow',2.1,2.6,0,0);
-    for(let i=0;i<4;i++)k.box([1.2,.07,.34],[0,.12,-.63+i*.42],c.wood,{round:.01});
-    for(const dx of [-.5,.5])k.box([.12,.12,1.6],[dx,0,0],c.woodDark,{round:.01});
-    k.box([.95,.62,.7],[0,.19,-.38],0xd9a873,{round:.02}).box([.97,.05,.12],[0,.79,-.38],c.cream,{round:0}).box([.8,.5,.62],[-.05,.19,.4],c.steel,{round:.04}).box([.6,.42,.5],[.02,.82,-.36],0xd9a873,{round:.02,rotate:[0,.3,0]});
-  });
   // Behind the far walls only what stands tall or beside a passage shows.
   for(const [x,y] of [[8.8,.98],[18.7,.98],[.98,7.4],[.98,18.4]])planter(x,y);
-  crate(12.9,.98,c.violet,.9);crate(23,.98,c.orange,.9);
-  // The two open sides, seen from the front.
-  planter(30.05,2.3);pallet(30.05,4.3);topiary(30.05,6.6);planter(30.05,13.4);barrel(29.95,15,c.teal);barrel(30.2,15.6,c.amber);flowers(30.05,17.9,Math.PI/2);
-  topiary(2,20);flowers(4,20.02);trolley(6.2,20);planter(8.5,20);planter(14,20);topiary(18.4,20);planter(22.9,20);bins(24.9,20);drum(26.7,20);flowers(28.6,20.02);
+  flowers(30.05,17.9,Math.PI/2);flowers(28.6,20.02);flowers(4,20.02);topiary(2,20);topiary(18.4,20);
+  const look={accent:c.teal,glow:c.cyan};
+  for(const {piece,x,z,turn} of placed)k.at(x,0,z,turn,()=>piece.build(k,look));
   // A place to sit and a round table with a chart of the world below, on the open edge below the lounge.
   const bench=gridToWorld(16.2,20),table=gridToWorld(12.3,20);
   k.pool('shadow',3.2,1.7,bench.x,bench.z);
@@ -200,7 +177,7 @@ const icons:Record<RoomId,string[]>={
 type Side={cells:[number,number][];turn:number;far:boolean;tall:boolean};
 
 /** Floor and partitions of one room. Far walls carry glass; near walls stay low so workers show. */
-export function roomShell(id:RoomId,[left,top,right,bottom]:[number,number,number,number]){
+export function roomShell(id:RoomId,[left,top,right,bottom]:[number,number,number,number],placed:readonly Placed[]=[]){
   const theme=roomTheme[id],k=new Kit(roomIndex(id));
   for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
     const at=gridToWorld(x,y);
@@ -245,7 +222,7 @@ export function roomShell(id:RoomId,[left,top,right,bottom]:[number,number,numbe
       run=[];
     }
   }
-  decorate(k,id,[left,top,right,bottom]);
+  decorate(k,id,[left,top,right,bottom],placed);
   return k;
 }
 

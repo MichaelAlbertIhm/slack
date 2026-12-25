@@ -116,6 +116,9 @@ All geometry and shaders are procedural, so no model or texture files are fetche
   projection as `scripts/build_office_world.py`. The flat `office-world.png` predates the present map.
 - `furniture.ts` holds the pieces the map places. `decor.ts` holds each room's own props, wall pieces
   and floor markings. The test checks that neither reaches into a walkable cell.
+- `arrange.ts` fills the far walls and the deck's edge from the pieces in `src/world3d/furniture/`. The seed
+  changes with the viewer's calendar day; pass `createWorkroom({furnishing: 1})` for one fixed arrangement.
+  Pieces keep off doorways, signs, chairs and walkable cells. `taken` in `decor.ts` lists what a room already holds there.
 - `life.ts` holds things that move on their own. Doors light up when `effects.footstep` is called nearby,
   and desks when `effects.work` is called at their seat.
 - `Kit.inked` adds dark shells around solid parts, which match the character outlines.
