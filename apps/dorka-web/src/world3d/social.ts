@@ -61,7 +61,9 @@ export class Social {
     if(this.clock<this.nextWalk)return;
     this.nextWalk=this.clock+WANDER[0]+this.random()*(WANDER[1]-WANDER[0]);
     const ready=[...this.people.values()].filter(p=>p.resting&&p.clip in USES&&this.uses(p.id,p.clip).length&&this.clock-(this.moved.get(p.id)??0)>STAY);
-    const {id}=ready[Math.floor(this.random()*ready.length)]??{};
+    // Of two picked by chance, the one who has been there longer.
+    const pick=()=>ready[Math.floor(this.random()*ready.length)]?.id,since=(who?:string)=>this.moved.get(who??'')??0;
+    const [id]=[pick(),pick()].sort((a,b)=>since(a)-since(b));
     if(id!==undefined)this.moved.set(id,this.clock);
     return id;
   }

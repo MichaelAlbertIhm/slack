@@ -61,6 +61,10 @@ HIDDEN = [
 GARDENS = [(5.5, 10), (25.5, 10)]
 
 
+# A chair that would hide whoever uses the station stays empty meanwhile.
+CLEAR = {'present': (7, 14)}
+
+
 def world(x, y, z=0):
     return ((x - 15.5) * CELL, ((ROWS - 1) / 2 - y) * CELL, z)
 
@@ -195,6 +199,8 @@ def main():
         if use: s['use'] = use
         elif s['room'] == 'lounge': s['front'] = s['cell'] + COLS
     stations=[{'room':rid,'cell':y*COLS+x,'facing':facing,'use':use} for rid,places in STATIONS.items() for x,y,facing,use in places]
+    for s in stations:
+        if s['use'] in CLEAR: s['clear'] = CLEAR[s['use']][1]*COLS+CLEAR[s['use']][0]
     assert all((s['cell']%COLS,s['cell']//COLS) in walk for s in seats+stations)
     data={'columns':COLS,'rows':ROWS,'image_size':[1920,1280], 'cell_world_size':CELL,
           'walkable':[y*COLS+x for x,y in sorted(walk)],

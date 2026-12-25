@@ -293,6 +293,13 @@ test('idle people visit the stations, one at a time, and come back',()=>{
  run(nav,200,check);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.deepEqual([...used].sort(),[...uses].sort());
  assert.ok(!places.some(s=>seats.some(c=>c.cell===s.cell)));
 });
+test('nobody sits in front of whoever stands at the board',()=>{
+ const nav=new Navigation(),ids=['a','b','c','d'],{cell,clear}=places.find(p=>p.use==='present');
+ const ask=who=>nav.sync('room',ids.map(id=>({id,zone:'meeting',seat:id!==who,uses:id===who?['present']:[]})).sort((a,b)=>a.uses.length-b.uses.length));
+ ask();run(nav,120);assert.ok(nav.actors.some(a=>a.cell===clear));
+ for(const who of ids){ask(who);run(nav,120);assert.equal(nav.actors.find(a=>a.cell===cell)?.id,who);assert.ok(nav.actors.every(a=>a.cell!==clear&&a.cell===a.goal));assert.equal(nav.actors.filter(a=>a.seated).length,4);}
+ ask();run(nav,120);assert.equal(nav.actors.filter(a=>a.seated).length,4);
+});
 test('someone at a chair or a station stays when there is nowhere else to go',()=>{
  const nav=new Navigation();nav.sync('room',[{id:'a',zone:'development',seat:true}]);run(nav,120);assert.equal(nav.wander('a'),false);assert.ok(nav.actors[0].seated);
  // Desks are never given up for a station that was not asked for.

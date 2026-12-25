@@ -93,7 +93,7 @@ Idle workers also take breaks, 47 s apart: standing `drink` (12 s), `stretch` (6
 
 When a state begins on screen its loop starts at the first frame, so put the readable part first. Only `idle`, and whatever plays when the view opens, start at a random phase.
 
-Clips that must meet furniture or a prop exactly go in `clips/<character id>.glb` with their entries in `clips/<character id>.json`, solved on that character's own joints and under plain names such as `desk`. They replace the shared clips of the same name and are played unscaled. Aim for 200 KB each.
+Clips that must meet furniture or a prop exactly go in `clips/<character id>.glb` with their entries in `clips/<character id>.json`, solved on that character's own joints and under plain names such as `desk`. They replace the shared clips of the same name and are played unscaled. A character appears once this file is there, so keep it under 500 KB. Clips for stations and breaks go in `pastimes/<character id>.glb` and `.json` in the same way: they load one after the other when everybody has appeared, and the shared versions play until then.
 
 ## Materials and faces
 
