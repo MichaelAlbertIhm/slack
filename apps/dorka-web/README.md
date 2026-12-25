@@ -141,3 +141,19 @@ npm run dev   # then open /tests/world3d/room-preview.html
 ```
 
 The preview page uses plain capsules in place of characters and is not part of any build.
+
+## 3D furniture
+
+`src/world3d/furniture/` lists the pieces that furnish the workroom: 1,429 of them in 98 kinds and 1,008 designs. A
+design in several sizes gives several pieces; a repainted copy does not count. `pieces` is the whole list and `piece(id)`
+finds one. `build(kit, look)` draws it with its front to +Z. `piece.ts` says where each `mount` (stand, hang, top, floor,
+rug) has its origin and how large it may be.
+
+To add a design, put an entry in a `family()` call: a name, one size per size key, and a function that draws with the
+`Pen`, whose origin is the middle of the footprint. Ids are built from kind, design and size, so do not rename them.
+The test checks that ids, names and shapes are unique, that pieces keep to their size, and what they cost to draw.
+
+```sh
+node --experimental-strip-types --test tests/world3d/furniture.test.mjs
+npm run dev   # then open /tests/world3d/furniture-preview.html?kind=sofa,lab
+```

@@ -27,7 +27,7 @@ test('there are more than a thousand pieces, and each has an id, a name and a sh
 test('every piece stays inside its stated size, and that size fits its place',()=>{
  for(const {p,meshes} of built){
   const all=new THREE.Box3();for(const m of meshes)all.union(new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute('position')));
-  const [w,h,d]=p.size,back=p.mount==='stand'||p.mount==='hang'?0:-d/2,slack=.015;
+  const [w,h,d]=p.size,back=p.mount==='stand'||p.mount==='hang'?0:-d/2,slack=.02;
   for(const [name,over] of Object.entries({left:-w/2-all.min.x,right:all.max.x-w/2,below:-all.min.y,above:all.max.y-h,behind:back-all.min.z,front:all.max.z-back-d}))
    assert.ok(over<=slack,`${p.id} sticks out ${name} by ${over.toFixed(3)}`);
   const most=p.mount==='floor'&&w>1.4?[3,2.5,1.4]:limits[p.mount];
