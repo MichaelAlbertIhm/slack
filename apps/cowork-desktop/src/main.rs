@@ -21,6 +21,7 @@ mod editor;
 mod editor_buffer;
 #[allow(dead_code)]
 mod field;
+mod furniture;
 mod history;
 mod keyboard;
 mod launch;
@@ -348,6 +349,8 @@ struct Desktop {
     last_success: Instant,
     started: Instant,
     assets: PathBuf,
+    /// Nothing when the app came without it.
+    furniture: Option<furniture::Catalogue>,
     images: HashMap<String, Arc<RenderImage>>,
     portraits: HashMap<&'static str, Arc<RenderImage>>,
     /// The workroom alone, on the full screen.
@@ -381,6 +384,7 @@ impl Desktop {
             .new(|cx| editor::TextArea::new(String::new(), "메시지나 작업 요청을 입력하세요…", cx));
         let fields: HashMap<&'static str, Entity<TextInput>> = [
             "task_search",
+            "furniture_search",
             "history_search",
             "connection_name",
             "connection_path",
@@ -414,6 +418,7 @@ impl Desktop {
         .collect();
         for name in [
             "history_search",
+            "furniture_search",
             "chat_search",
             "api_name",
             "api_url",
@@ -557,6 +562,7 @@ impl Desktop {
             pending: false,
             last_success: Instant::now(),
             started: Instant::now(),
+            furniture: furniture::Catalogue::load(&assets),
             assets,
             images,
             portraits,
@@ -1669,6 +1675,8 @@ impl Render for Desktop {
             self.conversation_view(cx)
         } else if self.view == "board" {
             self.board_view(cx)
+        } else if self.view == "furniture" {
+            self.furniture_view(cx)
         } else {
             self.feed.clone().into_any_element()
         };
@@ -1681,7 +1689,10 @@ impl Render for Desktop {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .when(self.view != "chat", |d| d.p_3().child(toolbar))
+                .when(self.view != "chat", |d| d.p_3())
+                .when(!matches!(self.view.as_str(), "chat" | "furniture"), |d| {
+                    d.child(toolbar)
+                })
                 .child(div().flex_1().min_h_0().flex().flex_col().child(main))
         };
         if self.view == "tasks" {

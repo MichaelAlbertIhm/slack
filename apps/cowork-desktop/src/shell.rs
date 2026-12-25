@@ -118,7 +118,15 @@ impl Desktop {
                                 this.disclosure = Disclosure::None;
                                 cx.notify();
                             },
-                        ))),
+                        )))
+                        .when_some(self.furniture.as_ref(), |d, list| {
+                            d.child(
+                                button("show-furniture", format!("가구 도감 {}종", list.count()))
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.open_furniture(cx)),
+                                    ),
+                            )
+                        }),
                 )
             })
             .child(

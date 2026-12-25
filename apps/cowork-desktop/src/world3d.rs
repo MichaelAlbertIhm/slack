@@ -93,7 +93,7 @@ fn drawn(picture: Drawn) -> Option<Arc<RenderImage>> {
     let (width, height) = (picture.width as u32, picture.height as u32);
     image::RgbaImage::from_raw(width, height, picture.pixels).map(render_image)
 }
-fn render_image(image: image::RgbaImage) -> Arc<RenderImage> {
+pub(super) fn render_image(image: image::RgbaImage) -> Arc<RenderImage> {
     Arc::new(RenderImage::new(vec![image::Frame::new(image)]))
 }
 

@@ -563,6 +563,12 @@ impl Desktop {
                         button("world-add", "+ 팀원 추가")
                             .on_click(cx.listener(|this, _, _, cx| this.open("members", cx))),
                     )
+                    .when_some(self.furniture.as_ref(), |d, list| {
+                        d.child(
+                            button("world-furniture", format!("가구 도감 {}종", list.count()))
+                                .on_click(cx.listener(|this, _, _, cx| this.open_furniture(cx))),
+                        )
+                    })
                     .child(
                         button(
                             "motion",
