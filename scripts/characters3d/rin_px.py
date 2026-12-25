@@ -42,7 +42,7 @@ def hair(c):
         [(17.2, 7), (21.5, 7.8), (24, 11)], [(13.8, 10), (11.6, 13.5), (11.2, 17)], [(25, 11), (28.4, 9.3), (30, 11.8)], [(7.5, 14), (6, 16), (5.2, 18.5)])]
     add_mantle(c, Mantle([(70, 23), (91, 28), (112, 31), (135, 34), (158, 32.5), (180, 35), (202, 32.5), (225, 34), (248, 31), (269, 28), (290, 23)],
                          top=1.6, wide=(18, 17.6, 13.5, 17.5), low=(36, .80), notch=5, groove=.07, flick=.034), HAIR, SHADE)
-    add_locks(c, [(SHADE, under), (Tones(d, 'rin', HAIR, '#b4cfa4', '#64876f'), over)], [(LIGHT, light), ('#4f7060', creases)])
+    add_locks(c, [(SHADE, under), (Tones(d, 'rin', HAIR, '#b4cfa4', '#6f9379', whole=True), over)], [(LIGHT, light), ('#4f7060', creases)])
     # The coral clip over her left temple.
     at = d.points([(29.8, 17)], [.044])[0]
     out = unit(at - s.center + .3 * d.near)
