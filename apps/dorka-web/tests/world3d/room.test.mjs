@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CELL,CameraRig,seats,places} from '../../src/world3d/room/index.ts';
+import {floors,createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CELL,CameraRig,seats,places} from '../../src/world3d/room/index.ts';
 import {furniture,DESK_EDGE,DESK_TOP,SEAT_TOP} from '../../src/world3d/room/furniture.ts';
 import {deck,deckSpots,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
@@ -318,6 +318,19 @@ test('idle people visit the stations, one at a time, and come back',()=>{
  for(let i=0;i<120;i++){nav.wander(cast[i%9].id);run(nav,12,check);}
  run(nav,200,check);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.deepEqual([...used].sort(),[...uses].sort());
  assert.ok(!places.some(s=>seats.some(c=>c.cell===s.cell)));
+});
+test('a group finds its floor, and the corridor stays open',()=>{
+ const nav=new Navigation(),cast=Array.from({length:8},(_,i)=>({id:`g-${i}`,zone:'lounge',seat:true}));
+ nav.sync('room',cast);run(nav,200);
+ for(const [clip,ways] of Object.entries(floors))for(const floor of ways){
+  assert.ok(floor.every(c=>nav.open.includes(c)&&!officeMap.hidden.includes(c)),clip);
+  const others=cast.slice(5).map(({id})=>nav.actors.find(a=>a.id===id).goal),free=floor.filter(c=>!others.includes(c)),came=nav.gather(cast.slice(0,5).map(r=>r.id),floor,1);run(nav,120);
+  assert.ok(came.length&&came.length<=free.length);
+  assert.ok(came.every(id=>{const a=nav.actors.find(a=>a.id===id);return a.cell===a.goal&&(floor.includes(a.cell)||clip==='dance');}));
+  for(const c of chairs)assert.ok(nav.path(officeMap.spawn[0],c,new Set(floor))||clip==='dance',`${c}`);
+  for(const id of came)nav.dismiss(id);run(nav,120);assert.ok(nav.actors.every(a=>a.cell===a.goal));
+ }
+ const before=nav.actors.map(a=>a.goal);assert.deepEqual(nav.gather(['g-0','g-1'],floors.dance[0].slice(0,1),2),[]);assert.deepEqual(nav.actors.map(a=>a.goal),before);
 });
 test('when every place is taken two people change over, and nobody gets stuck',()=>{
  const uses=['play','water','music','drink','workout','pet','observe'],nav=new Navigation(),cast=Array.from({length:18},(_,i)=>({id:`t-${i}`,zone:'lounge',seat:true,uses})),used=new Map(cast.map(({id})=>[id,new Set()]));

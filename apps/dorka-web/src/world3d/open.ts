@@ -6,7 +6,7 @@ import {AssetLibrary,Stage} from './engine/index.ts';
 import type {ActorSpec,Placement,Portrait} from './engine/index.ts';
 import {FACE_CAMERA} from './engine/contract.ts';
 import type {ClipManifest,ClipName} from './engine/contract.ts';
-import {cellToWorld,createWorkroom,Navigation,officeMap,places,seats,STEP_SECONDS} from './room/index.ts';
+import {cellToWorld,createWorkroom,Navigation,floors,officeMap,places,seats,STEP_SECONDS} from './room/index.ts';
 import type {NavActor,NavRequest} from './room/index.ts';
 import {Social} from './social.ts';
 import type {Zone} from './engine/status.ts';
@@ -105,7 +105,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       return {x,z,heading,speed:0,aside,beat,...a.use?{}:{at:'seated',seat}};
     }
     // Workers turn to the viewer when they stop.
-    return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?Math.max(0.2,speed):0,aside,at:rests(a)?undefined:'waiting'};
+    const since=social.together(a.id),beat=since===undefined?undefined:{seconds:since,share:0};
+    return {beat,x,z,heading:walking?heading:FACE_CAMERA,speed:walking?Math.max(0.2,speed):0,aside,at:rests(a)?undefined:'waiting'};
   };
   const mingle=(seconds:number)=>{
     const shown=stage.playing();
@@ -183,6 +184,14 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
           for(const player of social.finished())rising(()=>navigation.part(player));
           const two=games.length?social.challenge(id=>!engaged(id)&&games.every(clip=>stage.can(id,clip))):undefined;
           if(two)rising(()=>navigation.pair(...two));
+          for(const id of social.parted())rising(()=>navigation.dismiss(id));
+          const group=social.invite((id,clip)=>!engaged(id)&&stage.can(id,clip));
+          if(group)rising(()=>{
+            const ways=floors[group.clip];
+            let came:string[]=[];
+            for(const floor of ways)if(!came.length)came=navigation.gather(group.ids,floor,group.least);
+            social.gathered(came);
+          });
         }
         decorate(seconds);
       },

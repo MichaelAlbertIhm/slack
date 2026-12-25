@@ -26,6 +26,8 @@ export const clipFallback={wait:'idle',deliver:'talk',offline:'idle',desk:'work'
   read:'inspect',observe:'inspect',present:'talk',water:'idle',music:'idle',repair:'idle',workout:'idle',pet:'idle',
   // For two people, facing each other.
   pingpong:'idle',
+  // For a group, all in time.
+  exercise:'idle',
   // For a change, while idle.
   stretch:'idle',yawn:'idle',dance:'idle',phone:'rest',snack:'rest'} as const;
 export type ClipName=typeof requiredClips[number]|keyof typeof clipFallback;

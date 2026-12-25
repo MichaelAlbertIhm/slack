@@ -96,6 +96,24 @@ export class Navigation{
     this.send(a,b.cell);this.send(b,cell);
     return true;
   }
+  /** Sends people to stand on `floor`, each to the nearest cell. Returns those who found one: all of them, or nobody if there is no room for `least`. */
+  gather(ids:readonly string[],floor:readonly number[],least:number):string[]{
+    const goals=new Set(this.actors.map(a=>a.goal)),free=new Set(floor.filter(c=>!goals.has(c)&&!this.chairs.has(c)&&this.walkable.has(c)));
+    const plan:[NavActor,number][]=[];
+    for(const id of ids){
+      const actor=this.actors.find(a=>a.id===id);
+      const [best]=actor?[...free].flatMap(cell=>{const path=this.path(actor.next,cell,new Set());return path?[{cell,far:path.length}]:[];}).sort((a,b)=>a.far-b.far):[];
+      if(best){free.delete(best.cell);plan.push([actor!,best.cell]);}
+    }
+    if(plan.length<least)return [];
+    for(const [actor,cell] of plan){this.aside.delete(actor.id);this.send(actor,cell);}
+    return plan.map(([actor])=>actor.id);
+  }
+  /** Sends somebody who stands anywhere back to a place of their own. */
+  dismiss(id:string){
+    const actor=this.actors.find(a=>a.id===id);
+    if(actor)this.setGoal(id,actor.zone);
+  }
   /** Sends two people to a place that takes both, such as a table for a game. False if there is no free one. */
   pair(first:string,second:string){
     const two=[first,second].map(id=>this.actors.find(a=>a.id===id)),goals=new Set(this.actors.map(a=>a.goal));
