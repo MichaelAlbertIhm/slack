@@ -1,5 +1,5 @@
 import {CELL,gridToWorld,officeMap,roomRects,seats,type RoomId} from './map.ts';
-import type {Placed,Taken} from './arrange.ts';
+import type {Placed,Taken,RugSpot} from './arrange.ts';
 import type {Kit,ScreenKind} from './kit.ts';
 import {color as c,roomTheme} from './palette.ts';
 import {greenery,shade} from './furniture.ts';
@@ -68,6 +68,12 @@ export const taken=Object.fromEntries(roomRects.map(({id,rect:[left,top]})=>[id,
     return [...(y===1?[{wall:'north' as const,at:x*CELL,width:1.3,stands:true,hangs:false}]:[]),...(x===1?[{wall:'west' as const,at:y*CELL,width:1.3,stands:true,hangs:false}]:[])];
   })]])) as Record<RoomId,Taken[]>;
 
+/** Rugs that change with the furnishing: below the lounge table, in two open corners and on the deck. */
+export const rugSpots:readonly RugSpot[]=[
+  {room:'lounge',x:16,y:17.7,width:4.4,depth:3.5,least:2.4},{room:'meeting',x:3.3,y:17.6,width:2.8,depth:2.4,least:1.4},
+  {room:'review',x:28.1,y:7.1,width:2.6,depth:2.4,least:1.4},
+  {room:null,x:6.4,y:19.97,width:4.4,depth:1.5,least:2.8},{room:null,x:24.8,y:19.97,width:4.4,depth:1.5,least:2.8}
+];
 export function decorate(k:Kit,id:RoomId,[left,top,right,bottom]:[number,number,number,number],placed:readonly Placed[]=[]){
   const a=gridToWorld(left,top),b=gridToWorld(right,bottom),{accent,glow}=roomTheme[id],face=.12;
   for(const {wall,at,prop} of fixed[id]){

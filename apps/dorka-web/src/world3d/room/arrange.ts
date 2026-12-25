@@ -47,6 +47,8 @@ function wallsOf(rect:readonly [number,number,number,number]){
 
 /** Places on the open deck: centre in cells, room for the piece in metres, and heading. */
 export type Spot={x:number;y:number;width:number;depth:number;turn:number};
+/** Free floor for a rug: centre in cells, largest size and least width in metres. */
+export type RugSpot={room:RoomId|null;x:number;y:number;width:number;depth:number;least:number};
 
 /** Kinds that would look out of place in some rooms, with the rooms they suit. The deck takes any kind. */
 const suits:Readonly<Record<string,readonly RoomId[]>>={
@@ -58,10 +60,10 @@ const suits:Readonly<Record<string,readonly RoomId[]>>={
 const fitsRoom=(piece:Piece,room:RoomId)=>(piece.rooms??suits[piece.kind]??[room]).includes(room);
 
 /** Chooses and places pieces for a seed. The same piece never appears twice. */
-export function arrange(pieces:readonly Piece[],taken:Partial<Record<RoomId,readonly Taken[]>>,spots:readonly Spot[],seed:number):Placed[]{
+export function arrange(pieces:readonly Piece[],taken:Partial<Record<RoomId,readonly Taken[]>>,spots:readonly Spot[],seed:number,rugs:readonly RugSpot[]=[]):Placed[]{
   const random=dice(seed),used=new Set<string>(),kinds=new Map<string,number>(),placed:Placed[]=[];
-  const pick=(mount:Mount,width:number,depth:number,height:number,room:RoomId|null)=>{
-    const fits=pieces.filter(p=>p.mount===mount&&p.size[0]<=width&&p.size[1]<=height&&p.size[2]<=depth&&!used.has(p.id)&&(room===null||fitsRoom(p,room)));
+  const pick=(mount:Mount,width:number,depth:number,height:number,room:RoomId|null,narrowest=0)=>{
+    const fits=pieces.filter(p=>p.mount===mount&&p.size[0]>=narrowest&&p.size[0]<=width&&p.size[1]<=height&&p.size[2]<=depth&&!used.has(p.id)&&(room===null||fitsRoom(p,room)));
     if(!fits.length)return null;
     // First a kind that is not here yet, then one of its pieces: large families do not crowd out small ones.
     const names=[...new Set(fits.map(p=>p.kind))],least=Math.min(...names.map(n=>kinds.get(`${room} ${n}`)??0)),fresh=names.filter(n=>(kinds.get(`${room} ${n}`)??0)===least);
@@ -120,6 +122,10 @@ export function arrange(pieces:readonly Piece[],taken:Partial<Record<RoomId,read
     const middle=gridToWorld(x,y);
     for(const {piece,at} of row('floor',[-width/2-.06,width/2+.06],depth,3,null,.12))
       placed.push({piece,room:null,x:middle.x+at*Math.cos(turn),y:0,z:middle.z-at*Math.sin(turn),turn});
+  }
+  for(const {room,x,y,width,depth,least} of rugs){
+    const piece=pick('rug',width,depth,1,room,least);
+    if(piece)placed.push({piece,room,y:0,...gridToWorld(x,y),turn:0});
   }
   return placed;
 }
