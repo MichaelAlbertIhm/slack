@@ -3,7 +3,7 @@ import {gridToWorld,officeMap,roomIndex,roomRects,seats,places,cellToWorld,type 
 import {Kit,type Materials} from './kit.ts';
 import {backdropMaterial,glossMaterial,glowMaterial,noiseTexture,poolMaterial,roomUniforms,screenMaterial,solidMaterials} from './materials.ts';
 import {furniture,workplace,type Moving} from './furniture.ts';
-import {stations} from './stations.ts';
+import {stations,type Station} from './stations.ts';
 import {details} from './details.ts';
 import {deck,deckSpots,roomShell} from './shell.ts';
 import {arrange,seedOfDay} from './arrange.ts';
@@ -23,11 +23,15 @@ export type Workroom={
   group:THREE.Group;rig:CameraRig;camera:THREE.OrthographicCamera;effects:Effects;
   /** 0 is a quiet room, 1 is a room with people working in it. */
   setRoomActivity(roomId:string,level:number):void;
+  /** The cells of all stations where somebody is busy right now. What stands there responds until the next call. */
+  setUsed(cells:ReadonlySet<number>):void;
   setReducedMotion(reduced:boolean):void;
   update(dt:number):void;dispose():void;
 };
 
 /** Seconds that a room celebrates a finished task. */
+/** A station and how much it is in use. */
+type Busy={cell:number;level:number;due:number;station:Station;at:{x:number;z:number};heading:number};
 const CHEER=1.8;
 const roomAt=(column:number,row:number)=>roomRects.find(({rect:[l,t,r,b]})=>column>=l&&column<=r&&row>=t&&row<=b)?.id;
 
@@ -50,9 +54,9 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
   const machines=new THREE.Group();
   machines.name='machines';
   group.add(machines);
-  const moving:{node:THREE.Group;part:Moving;room:number}[]=[];
+  const moving:{node:THREE.Group;part:Moving;room:number;busy?:Busy}[]=[],busies:Busy[]=[];
   /** Moving parts of one piece, each in a pivot of its own; poses are given in the frame of the piece. */
-  const add=(parts:Moving[],room:number,name:string,at:{x:number;z:number},heading=0)=>{
+  const add=(parts:Moving[],room:number,name:string,at:{x:number;z:number},heading=0,busy?:Busy)=>{
     const frame=new THREE.Group(),nodes:THREE.Group[]=[];
     frame.position.set(at.x,0,at.z);frame.rotation.y=heading;machines.add(frame);
     for(const part of parts){
@@ -62,7 +66,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
       const node=kit.build(materials,`${name}-${nodes.length}`);
       node.position.set(...part.at);
       (part.parent===undefined?frame:nodes[part.parent]).add(node);
-      nodes.push(node);moving.push({node,part,room});
+      nodes.push(node);moving.push({node,part,room,busy});
     }
   };
   const shells=new Map(roomRects.map(({id,rect})=>[id,roomShell(id,rect,placed.filter(p=>p.room===id))] as const));
@@ -90,7 +94,10 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
     const shell=shells.get(room as RoomId)!,at=cellToWorld(cell),{accent,glow}=roomTheme[room as RoomId];
     shell.inked=true;
     shell.at(at.x,0,at.z,heading,()=>station?station.build(shell,accent,glow):workplace(shell,accent,glow));
-    if(station?.moving)add(station.moving(glow),roomIndex(room),use!,at,heading);
+    if(!station)continue;
+    const busy:Busy={cell,level:0,due:0,station,at,heading};
+    busies.push(busy);
+    if(station.moving)add(station.moving(glow),roomIndex(room),use!,at,heading,busy);
   }
   const still=Kit.assemble([['deck',plate],...shells],materials);
   still.name='still';
@@ -119,7 +126,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
   group.add(effects.group,life.group);
   const wanted=new Array<number>(rooms).fill(0),level=uniforms.uActivity.value,calmLevel=new Array<number>(rooms).fill(0),cheer=new Array<number>(rooms).fill(0);
   const alarm=uniforms.uAlarm.value,stuck=new Array<number>(rooms).fill(0);
-  let calm=reducedMotion,steam=0;
+  let calm=reducedMotion,steam=0,used:ReadonlySet<number>=new Set();
   const galley=gridToWorld(15.5,13.5);
   const clock=()=>{
     const now=new Date(),h=hour??now.getHours()+now.getMinutes()/60,{smoothstep}=THREE.MathUtils;
@@ -132,7 +139,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
   clock();
   let minute=0;
   const pose=()=>{
-    for(const {node,part,room} of moving)part.pose(node,uniforms.uTime.value,calm?0:level[room]??0);
+    for(const {node,part,room,busy} of moving)part.pose(node,uniforms.uTime.value,calm?0:busy?busy.level:level[room]??0);
   };
   pose();
 
@@ -142,6 +149,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
       const index=roomIndex(roomId as RoomId);
       if(index>=0)wanted[index]=THREE.MathUtils.clamp(value,0,1);
     },
+    setUsed(cells:ReadonlySet<number>){used=cells;},
     setReducedMotion(reduced:boolean){calm=effects.reducedMotion=rig.reducedMotion=reduced;},
     update(dt:number){
       const step=Math.min(Math.max(dt,0),.1);
@@ -157,6 +165,13 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
       });
       if(!calm){
         uniforms.uTime.value+=step;
+        for(const busy of busies){
+          const {station:{gives},at,heading}=busy,on=used.has(busy.cell);
+          busy.level+=(Number(on)-busy.level)*(1-Math.exp(-step*5));
+          if(!on||!gives||(busy.due-=step)>0)continue;
+          const [x,y,z]=gives.at,sin=Math.sin(heading),cos=Math.cos(heading);
+          busy.due=gives.every;effects.play({x:at.x+x*cos+z*sin,y,z:at.z-x*sin+z*cos},gives.kind);
+        }
         if((steam+=step)>.35){steam=0;effects.steam({x:galley.x+.18,y:1.5,z:galley.z-.4});}
       }
       life.update(step,uniforms.uTime.value);effects.update(step);rig.update(step);pose();

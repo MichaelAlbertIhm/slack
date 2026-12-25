@@ -80,6 +80,21 @@ test('what stands at a place to use leaves the cells around it free',()=>{
   obstacles(kit.build(plain(),use),at,use);
  }
 });
+test('things at a station respond only while somebody uses them',()=>{
+ for(const reducedMotion of [false,true]){
+  const room=createWorkroom({reducedMotion}),belt=room.group.getObjectByName('workout-0'),given=[];
+  room.effects.play=(at,kind)=>given.push([kind,Math.round(at.x*2),Math.round(at.z*2)].join());
+  const run=()=>{const seen=new Set();for(let i=0;i<30;i++){room.update(.1);seen.add(belt.position.z.toFixed(3));}return seen.size;};
+  assert.equal(run(),1);assert.equal(given.length,0);
+  room.setUsed(new Set(places.map(p=>p.cell)));
+  const moved=run();
+  if(reducedMotion){assert.equal(moved,1);assert.equal(given.length,0);}
+  else{assert.ok(moved>10);assert.deepEqual(new Set(given.map(g=>g.split(',')[0])),new Set(['notes','drops','hearts','sparks']));}
+  room.setUsed(new Set());given.length=0;run();
+  if(!reducedMotion)assert.equal(run(),1);
+  assert.equal(given.length,0);room.dispose();
+ }
+});
 test('the camera sees the upper body of a worker on every standing place',()=>{
  const nav=new Navigation(),ray=new THREE.Raycaster(),view=new THREE.Vector3(1,1,1).normalize(),flat=new THREE.MeshBasicMaterial();
  const mats=Object.fromEntries(Object.keys(plain()).map(k=>[k,flat])),matte=group=>group.children.filter(m=>/:(matte)$/.test(m.name));
