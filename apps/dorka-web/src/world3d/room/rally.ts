@@ -5,10 +5,11 @@ import {color as c} from './palette.ts';
 
 /** The table for two. Sizes follow the `pingpong` clip, times the actor scale of 1.75. */
 export const TABLE={length:3,width:1.5,top:.735,net:.14};
-/** Where the bat meets the ball, from the feet of a player: height, metres ahead, metres to their right. */
-const HIT={up:1.015,ahead:.735,right:.385};
-/** The ball bounces on the other half after this part of its way. */
-const BOUNCE=.66,RADIUS=.1,FLIGHT=.55;
+const SCALE=1.75;
+/** Where the bat meets the ball at each hit of the clip, evenly spread over its loop: metres to the player's right, and height. */
+const HITS=[[.38,.53],[-.11,.53],[.43,.55],[.43,.52],[-.2,.54],[-.2,.56],[.33,.63],[-.11,.53]] as const,AHEAD=.35;
+/** The ball bounces on the other half after this part of its way, and flies this high above the straight line. */
+const BOUNCE=.68,RADIUS=.09,FLIGHT=.24;
 
 export function pingpong(k:Kit){
   const {length,width,top,net}=TABLE;
@@ -27,23 +28,24 @@ export function createRally(materials:Parameters<Kit['build']>[0]){
   const group=new THREE.Group(),kit=new Kit(-1),shade=new Kit(-1);
   group.name='rally';
   kit.inked=true;
-  kit.ball(RADIUS,[0,0,0],c.warm,{detail:1});
+  kit.ball(RADIUS,[0,0,0],c.white,{detail:1});
   shade.pool('shadow',.34,.34,0,0);
   const ball=kit.build(materials,'ball'),under=shade.build(materials,'ball-shadow');
   group.add(ball,under);
   const two=places.filter(p=>p.use==='pingpong').sort((a,b)=>a.cell-b.cell);
-  const hits=two.map(({cell,heading})=>{
+  // Both play the same clip, the second one half a beat later, so the hits take turns.
+  const hits=HITS.flatMap(([right,up])=>two.map(({cell,heading})=>{
     const at=cellToWorld(cell),sin=Math.sin(heading),cos=Math.cos(heading);
-    return new THREE.Vector3(at.x+sin*HIT.ahead-cos*HIT.right,HIT.up,at.z+cos*HIT.ahead+sin*HIT.right);
-  });
+    return new THREE.Vector3(at.x+(sin*AHEAD-cos*right)*SCALE,up*SCALE,at.z+(cos*AHEAD+sin*right)*SCALE);
+  }));
   const middle=two.length?cellToWorld(two[0].cell).x+(cellToWorld(two[1].cell).x-cellToWorld(two[0].cell).x)/2:0;
   const floor=TABLE.top+RADIUS;
-  /** Share of one loop: at 0 the player on the lower cell hits, at .5 the other one. Null lets the ball rest. */
+  /** Share of the clip's loop for the player on the lower cell, who hits at 0. Null lets the ball rest. */
   const set=(share:number|null)=>{
     if(!two.length){group.visible=false;return;}
-    if(share===null)ball.position.set(middle+.3,floor,hits[0].z-.75);
+    if(share===null)ball.position.set(middle+.3,floor,cellToWorld(two[0].cell).z-.1);
     else{
-      const turn=((share%1)+1)%1*2,from=hits[Math.floor(turn)],to=hits[1-Math.floor(turn)],go=turn%1;
+      const turn=((share%1)+1)%1*hits.length,from=hits[Math.floor(turn)],to=hits[(Math.floor(turn)+1)%hits.length],go=turn%1;
       ball.position.lerpVectors(from,to,go);
       // Over the net and down, then up again to the other bat.
       const first=go<BOUNCE,part=first?go/BOUNCE:(go-BOUNCE)/(1-BOUNCE),rise=first?FLIGHT:.06;
