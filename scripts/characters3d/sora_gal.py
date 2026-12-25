@@ -33,7 +33,7 @@ def hair(c):
         return D.place(form.turned(lean).moved((x, y, .085)))
     locks = cap + [egg(wrap(ball((0, 0, 0), radii, 2.25), (0, 0, 0), 44, 26, .54, axis=0))]
     # The short side hooks in under her left eye.
-    locks.append(D.lock([(143, 52), (157, 88), (160, 120), (149, 147), (120, 143)], 20, (.05, .150, .190, .215, .245), .045, root=.5))
+    locks.append(D.lock([(143, 52), (157, 88), (160, 120), (150, 146), (122, 146)], 27, (.05, .150, .190, .215, .245), .045, root=.5))
     add_hair(c, locks, BLOND)
     gloss = faces.oval((-.020, .092), (.094, .046), 30)
     c.add(egg(plate(gloss, lambda q: radii[2] * np.maximum(1 - np.sum(np.abs(q / radii[:2]) ** 2.25, 1), 0) ** (1 / 2.25), .003, 3)), '#ffffff', 'head', 'cloth_noline')
@@ -55,11 +55,11 @@ def build():
     gals.smirk(canvas)
     hair(c)
     # The crest: a white shell rim with green scales inside.
-    turn = rotation((0, 0, 1), -20) @ rotation((1, 0, 0), -8)
-    at = np.array([.138, 1.000, -.090])
+    turn = rotation((0, 0, 1), -28) @ rotation((1, 0, 0), -8)
+    at = np.array([.118, 1.002, -.090])
     c.add(wrap(ball((0, 0, 0), (.176, .186, .060), 2.1), (0, 0, 0), 34, 18, .3).turned(turn).moved(at), WHITE, 'head', CLOTH)
-    c.add(wrap(ball((-.022, .004, .020), (.116, .146, .052), 2.0), (-.022, .004, .020), 30, 16, .3).turned(turn).moved(at), GREEN, 'head', CLOTH)
-    for line in ([(-.070, -.070, .050), (-.030, .020, .070), (.040, .110, .040)], [(-.030, .020, .070), (.030, .030, .066)]):
+    c.add(wrap(ball((-.026, -.010, .030), (.124, .152, .054), 2.0), (-.026, -.010, .030), 36, 18, .3).turned(turn).moved(at), GREEN, 'head', CLOTH)
+    for line in ([(-.080, -.070, .074), (-.030, .020, .088), (.040, .110, .058)],):
         c.add(strand(line, [.006, .007, .004], [.004, .005, .003], (0, 0, -.2), 7).turned(turn).moved(at), GREEN_DEEP, 'head', CLOTH)
 
     w.neck(c, SKINTONE)
