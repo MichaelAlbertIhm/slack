@@ -65,6 +65,9 @@
    "props": [
     "bat"
    ]
+  },
+  "exercise": {
+   "loop": true
   }
  }
 }
