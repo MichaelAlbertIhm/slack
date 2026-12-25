@@ -1,8 +1,9 @@
 """Adds a character that has a 3D model to the desktop catalog, with 2D frames drawn from the model.
 
-    python3 scripts/add_character.py ID NAME KIND
+    python3 scripts/add_character.py ID NAME KIND [DRAWING]
 
 `assets/characters3d/ID.glb` and its clips come first. Running it again draws the frames anew.
+DRAWING is a transparent picture of the front in the size of the painted cast; it stands for the idle frames.
 """
 import json
 import re
@@ -10,13 +11,23 @@ import subprocess
 import sys
 from pathlib import Path
 
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'apps/cowork-desktop/assets'
 HOST = ROOT / 'apps/cowork-desktop/host/app.py'
 CLIPS = ('idle', 'walk', 'work', 'talk', 'inspect', 'success', 'blocked')
 
 
-def add(name, label, kind):
+def stand(drawing, path):
+    figure = Image.open(drawing).convert('RGBA')
+    figure = figure.crop(figure.getchannel('A').getbbox())
+    canvas = Image.new('RGBA', (96, 112))
+    canvas.paste(figure, ((96 - figure.width) // 2, 104 - figure.height))
+    canvas.save(path)
+
+
+def add(name, label, kind, drawing=None):
     if not re.fullmatch('[a-z][a-z0-9-]{1,23}', name) or kind not in ('사람', '동물', '로봇'):
         raise SystemExit(__doc__)
     folder = ASSETS / 'characters' / name
@@ -29,6 +40,10 @@ def add(name, label, kind):
         old.unlink()
     subprocess.run(['cargo', 'run', '--release', '--locked', '-q', '-p', 'dorka-stage3d', '--example', 'sprites',
                     '--', name, str(folder)], cwd=ROOT, check=True)
+    if drawing:
+        for old in folder.glob('idle-*.png'):
+            old.unlink()
+        stand(drawing, folder / 'idle-0.png')
     clips = {}
     for clip in CLIPS:
         count = len(list(folder.glob(f'{clip}-*.png')))
@@ -48,6 +63,6 @@ def add(name, label, kind):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         raise SystemExit(__doc__)
     add(*sys.argv[1:])

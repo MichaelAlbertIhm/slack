@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 /// The canvas of the painted cast. Its feet end 8 pixels above the lower edge.
 const CANVAS: (u32, u32) = (96, 112);
 /// Pixels from the crown to the feet, as in the painted cast.
-const TALL: f32 = 72.;
+const TALL: f32 = 67.;
 /// Name, frames and seconds between them.
 const CLIPS: [(&str, usize, f32); 7] = [
     ("idle", 4, 0.5),
