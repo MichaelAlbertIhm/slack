@@ -565,7 +565,7 @@ impl Desktop {
                     )
                     .when_some(self.furniture.as_ref(), |d, list| {
                         d.child(
-                            button("world-furniture", format!("가구 도감 {}종", list.count()))
+                            button("world-furniture", list.title())
                                 .on_click(cx.listener(|this, _, _, cx| this.open_furniture(cx))),
                         )
                     })

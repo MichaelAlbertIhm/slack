@@ -20,11 +20,15 @@ struct Piece {
 struct Kind {
     id: String,
     name: String,
+    /// Heading above it in the list.
+    group: String,
     count: usize,
 }
 pub(super) struct Catalogue {
     kinds: Vec<Kind>,
     pieces: Vec<Piece>,
+    /// Different shapes. Many come in several sizes.
+    designs: usize,
     /// Pixels across one picture, and pictures in a row of a sheet.
     cell: u32,
     columns: u32,
@@ -46,10 +50,12 @@ impl Catalogue {
             .map(|k| Kind {
                 id: text(k, "id"),
                 name: text(k, "name"),
+                group: text(k, "group"),
                 count: 0,
             })
             .collect();
         let mut pieces = vec![];
+        let mut designs = BTreeSet::new();
         for piece in array(file, "pieces") {
             let id = text(&piece, "kind");
             let kind = kinds.iter().position(|k| k.id == id)?;
@@ -61,6 +67,7 @@ impl Catalogue {
                 size: [side(0)?, side(1)?, side(2)?],
             });
             kinds[kind].count += 1;
+            designs.insert((kind, text(&piece, "design")));
         }
         let number = |key: &str| u32::try_from(file[key].as_u64()?).ok().filter(|&n| n > 0);
         Some(Self {
@@ -68,13 +75,14 @@ impl Catalogue {
             columns: number("columns")?,
             kinds,
             pieces,
+            designs: designs.len(),
             kind: 0,
             sheets: HashMap::new(),
         })
         .filter(|c| !c.pieces.is_empty())
     }
-    pub(super) fn count(&self) -> usize {
-        self.pieces.len()
+    pub(super) fn title(&self) -> String {
+        format!("가구 도감 {}종", self.designs)
     }
     /// Those whose name or kind has every word, or those of the kind on show without a word.
     fn shown(&self, query: &str) -> Vec<&Piece> {
@@ -169,10 +177,10 @@ impl Desktop {
         }
         let wanted: BTreeSet<usize> = found.iter().map(|p| p.kind).collect();
         let heading = match (query.trim().is_empty(), total) {
-            (true, n) => format!("{} {n}종", catalogue.kinds[catalogue.kind].name),
+            (true, n) => format!("{} {n}개", catalogue.kinds[catalogue.kind].name),
             (false, 0) => "찾는 가구가 없습니다. 다른 낱말로 찾아 보세요.".into(),
-            (false, n) if n > FOUND => format!("찾은 가구 {n}종 중 {FOUND}종"),
-            (false, n) => format!("찾은 가구 {n}종"),
+            (false, n) if n > FOUND => format!("찾은 가구 {n}개 중 {FOUND}개"),
+            (false, n) => format!("찾은 가구 {n}개"),
         };
         let cards = found.iter().map(|piece| {
             let picture = catalogue
@@ -217,7 +225,8 @@ impl Desktop {
             .child(div().flex().flex_wrap().gap_2().pb_3().children(cards));
         let kinds = catalogue.kinds.iter().enumerate().map(|(i, kind)| {
             let on = query.trim().is_empty() && i == catalogue.kind;
-            div()
+            let first = i == 0 || catalogue.kinds[i - 1].group != kind.group;
+            let row = div()
                 .id(SharedString::from(format!("kind-{}", kind.id)))
                 .flex_shrink_0()
                 .flex()
@@ -238,7 +247,19 @@ impl Desktop {
                     }
                     this.set_field("furniture_search", String::new(), cx);
                     cx.notify();
-                }))
+                }));
+            div()
+                .flex_shrink_0()
+                .when(first && !kind.group.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .px_3()
+                            .pt_3()
+                            .pb_1()
+                            .child(caption(kind.group.clone())),
+                    )
+                })
+                .child(row)
         });
         let kinds = div()
             .id("furniture-kinds")
@@ -248,7 +269,11 @@ impl Desktop {
             .flex()
             .flex_col()
             .children(kinds);
-        let search = format!("가구 {}종에서 찾기", catalogue.count());
+        let search = format!(
+            "{}종, 크기별 {}개에서 찾기",
+            catalogue.designs,
+            catalogue.pieces.len()
+        );
         let view = div()
             .flex_1()
             .min_h_0()
