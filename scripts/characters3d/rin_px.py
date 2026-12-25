@@ -55,6 +55,7 @@ def hair(c):
 
 def build():
     c = Character('rin-px')
+    c.spare = 1.1
     c.build = rig.Build(head=1.09, width=.98, depth=.90, torso=.92, sleeve=1.16, arm=1.02, hand=1.14, leg=.82, thigh=1.04, foot=0.78, stance=0.025)
     canvas = faces.human_head(c, SKINTONE, ears=True, width=.91)
     faces.human_eyes(canvas, ('#28211f', '#33403c', '#6d9084'), INK, center=(.084, .738), half=(.045, .054), iris_half=(.035, .055), look=-.012,

@@ -83,13 +83,13 @@ def brows(face, rgb, center=(.094, .802), width=.030, thickness=.008):
         face.stroke(line, [thickness * .7, thickness, .002], rgb, .0030, frown=worry, smile=lift)
 
 
-def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631, width=.020, always_open=0.0, drop=.030):
-    """always_open shows part of the laugh at rest; drop is how deep the open mouth hangs."""
+def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631, width=.020, always_open=0.0, drop=.030, curve=.007, thick=.0045):
+    """curve is how far the closed lips turn up, thick how heavy their line is. always_open shows part of the laugh at rest; drop is how deep the open mouth hangs."""
     def bend(amount, grow=1.0):
         return lambda q: np.c_[q[:, 0] * grow, q[:, 1] + amount * ((q[:, 0] / width) ** 2 - .35)]
 
-    smile, frown = bend(.009, 1.35), bend(-.014, 1.25)
-    lip = np.c_[np.linspace(-width, width, 11), y - .002 + .007 * np.linspace(-1, 1, 11) ** 2]
+    smile, frown = bend(.009, 1.35), bend(-.014 - 1.5 * (curve - .007), 1.25)
+    lip = np.c_[np.linspace(-width, width, 11), y - .002 + curve * np.linspace(-1, 1, 11) ** 2]
 
     def opened(q):
         return np.c_[q[:, 0] * 1.15, q[:, 1] + .008]
@@ -104,10 +104,10 @@ def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631
     hole = np.vstack([np.c_[width * 1.12 * np.cos(a), y + .008 - drop * np.sin(a) ** .8],
                       np.c_[np.linspace(-width, width, 7)[1:-1], np.full(5, y + .009)]])
     lick = oval((width * .10, y + .008 - drop * .70), (width * .62, drop * .28), 14)
-    for points, rgb, height in ((hole, inside, .0014), (lick, tongue, .0022)):
+    for points, rgb, height in ((hole, inside, .0014), (lick, tongue, .0022 + .025 * max(width - .05, 0))):
         face.blob(points, rgb, height, 2, rest=resting, mouthOpen=lambda q: np.c_[q[:, 0], y + .008 + (q[:, 1] - y - .008) * (1 + .30 * always_open)],
                   smile=lambda q: smile(resting(q)), frown=lambda q: frown(closed(q)))
-    face.stroke(lip, [.0015, .0045, .0045, .0015], line, .0030, mouthOpen=opened, smile=smile, frown=frown)
+    face.stroke(lip, [thick / 3, thick, thick, thick / 3], line, .0030, mouthOpen=opened, smile=smile, frown=frown)
 
 
 def human_head(c, skin, blush='#ff9d8c', ears=False, width=1.0, crown=.965):

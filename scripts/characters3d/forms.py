@@ -114,6 +114,8 @@ def tube(path, radii, ring=14, count=14, borders=(), caps=(True, True), squash=1
     if up is None:
         reach = np.abs(np.ptp(np.asarray(path, float), axis=0))
         up = (0, 0, 1) if reach[1] >= reach[0] or reach[0] >= reach[2] else (0, 1, 0)
+        if reach[2] > 2 * reach[:2].max():
+            up = (0, 1, 0)      # a tube cannot be flattened along its own length
     s = _rings(count, borders)
     centers, r = spline(path, at=s), spline(radii, at=s)
     ends = []
@@ -306,10 +308,14 @@ def blend(first, *others):
     return distance
 
 
-def wrap(distance, center, ring=36, count=20, reach=.6, low=-90, high=90, axis=1):
-    """Wrap a latitude-longitude grid around a lump that is star-shaped from center."""
+def wrap(distance, center, ring=36, count=20, reach=.6, low=-90, high=90, axis=1, borders=()):
+    """Wrap a latitude-longitude grid around a lump that is star-shaped from center.
+    borders are latitudes where a colour changes; 0 is level with center."""
     center = np.asarray(center, float)
-    lat = np.radians(np.linspace(low, high, count))
+    lat = np.linspace(low, high, count)
+    for b in borders:
+        lat = np.sort(np.append(lat[np.abs(lat - b) > 2], [b - .02, b + .02]))
+    lat = np.radians(lat)
     lon = np.linspace(0, 2 * np.pi, ring, endpoint=False)
     lat, lon = np.meshgrid(lat, lon, indexing='ij')
     d = np.stack([np.sin(lon) * np.cos(lat), np.sin(lat), np.cos(lon) * np.cos(lat)], -1)
