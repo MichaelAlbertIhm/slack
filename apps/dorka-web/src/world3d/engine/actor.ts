@@ -17,7 +17,7 @@ export type Placement={x:number;z:number;heading:number;speed:number;
   at?:'waiting'|'seated';
   /** A clip to show instead of the one for the state: something small on the side, or the use of a station. It is skipped where the model lacks a prop for it. */
   aside?:ClipName;
-  /** Where `aside` is on the clock that two people share: `seconds`, and the `share` of the loop that this one is ahead. */
+  /** Where `aside` is on the clock that two people share: `seconds`, and the `share` of the loop that this one is ahead, or behind if negative. */
   beat?:{seconds:number;share:number};
   /** The seat, where it is a step away from the place to stand. Sitting down moves the body there. */
   seat?:{x:number;z:number}};

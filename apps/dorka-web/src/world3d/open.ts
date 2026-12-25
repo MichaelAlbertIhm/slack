@@ -18,6 +18,8 @@ const SOFA_STEP=0.75;
 const ACTIVITY:Record<string,number>={work:1,talk:0.6,deliver:0.6,inspect:0.6};
 /** Seconds that the view stays where the last person of a room was. */
 const LINGER=3;
+/** The share of the loop between the hit of one player and the answer of the other. */
+const ANSWER=1/16;
 const STEP_DUST=0.24,SPARKLE=0.45;
 
 const sofas=seats.filter(s=>s.front!==undefined);
@@ -98,8 +100,8 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     if(a.hold)return {x,z,heading,speed:0,at:'waiting',seat};
     // Stations are used standing.
     if(a.seated){
-      // Two people at one game share a clock, half a loop apart.
-      const other=navigation.opposite(a.id),beat=other&&{seconds:social.beat,share:a.cell<other.cell?0:0.5};
+      // Two people at one game share a clock. The one on the higher cell answers a little later.
+      const other=navigation.opposite(a.id),beat=other&&{seconds:social.beat,share:a.cell<other.cell?0:-ANSWER};
       return {x,z,heading,speed:0,aside,beat,...a.use?{}:{at:'seated',seat}};
     }
     // Workers turn to the viewer when they stop.
