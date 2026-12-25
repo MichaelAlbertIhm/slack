@@ -20,6 +20,7 @@ SOCKETS = {
     # The book is held like the tablet and the snack like the mug, further out so that it shows.
     'book': ('leftHand', (0.083, -0.057, -0.027), (-0.4172, -0.5522, -0.7148, 0.1003)),
     'phone': ('rightHand', (-0.080, -0.055, 0.0), (0.5, -0.5, 0.5, 0.5)),
+    'bat': ('rightHand', (-0.075, -0.050, 0.0), (0.5, -0.5, 0.5, 0.5)),
     'snack': ('rightHand', (-0.105, -0.085, 0.015), (-0.3162, 0.6325, 0.6325, -0.3162)),
 }
 
@@ -145,9 +146,27 @@ def snack():
     return [painted(rice, '#fff8ea'), slab((0, -.031, 0), (.0185, .0225, .0250), '#2f4238', .004)]
 
 
+def bat():
+    """A table tennis bat: red on the palm's side (+Z), black behind."""
+    a = np.linspace(0, 2 * np.pi, 12, endpoint=False)
+    edge = np.c_[.068 * np.sin(a), .095 + .068 * np.cos(a), np.zeros(12)]
+    out = [slab((0, 0, 0), (.013, .042, .011), '#d9a066', .004)]
+    for side, rgb in ((1, '#d8433f'), (-1, '#2b2a33')):
+        v = np.vstack([edge + [0, 0, .009 * side], edge, edge + [0, 0, .009 * side], [[0, .095, .009 * side]]])
+        rim = np.c_[np.sin(a), np.cos(a), np.zeros(12)]
+        n = np.vstack([rim, rim, np.tile([0, 0, side], (13, 1))]).astype(float)
+        i, j = np.arange(12), (np.arange(12) + 1) % 12
+        f = np.vstack([np.c_[i, i + 12, j + 12], np.c_[i, j + 12, j], np.c_[np.full(12, 36), i + 24, j + 24]])
+        cross = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+        inward = np.einsum('ij,ij->i', cross, n[f].mean(1)) < 0
+        f[inward] = f[inward][:, ::-1]
+        out.append((v, n, f, np.tile(color(rgb), (len(v), 1))))
+    return out
+
+
 def all_props(material, hand=1.0):
     out = []
-    for build in (laptop, tablet, parcel, mug, can, wrench, book, phone, snack):
+    for build in (laptop, tablet, parcel, mug, can, wrench, book, phone, snack, bat):
         v, n, f, rgb = zip(*build())
         starts = np.cumsum([0] + [len(p) for p in v])
         bone, translation, rotation = SOCKETS[build.__name__]
