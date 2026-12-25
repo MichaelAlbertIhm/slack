@@ -13,9 +13,16 @@ const FRAME: Duration = Duration::from_millis(33);
 const BACKGROUND_FRAME: Duration = Duration::from_millis(66);
 /// The rooms and corridors with their walls, in metres. Zoom 1 fits this in the window.
 const ROOMS: ([f32; 2], f32) = ([22.4, 14.4], 3.3);
-/// Share of the full resolution to draw workers at, and the frames for each new picture of
-/// those who stand or sit, from best to fastest.
-const QUALITY: [(f32, usize); 5] = [(1., 1), (1., 2), (0.8, 2), (0.65, 2), (0.5, 2)];
+/// Share of the full resolution to draw workers at, the frames for each new picture of those who
+/// stand or sit, and whether edges are hard, from best to fastest. Hard edges suit the pixel art
+/// better than a picture drawn small and blown up, so that comes last.
+const QUALITY: [(f32, usize, bool); 5] = [
+    (1., 1, false),
+    (1., 2, false),
+    (1., 2, true),
+    (1., 3, true),
+    (0.7, 3, true),
+];
 /// How long the view stays in a room when it goes round by itself.
 const STAY: Duration = Duration::from_secs(9);
 /// Milliseconds per frame above and below which the quality changes.
@@ -630,7 +637,7 @@ impl Desktop {
         let cast = self.placements();
         let world = &mut self.world3d;
         let still = self.reduced_motion || !self.online;
-        let (share, rest) = QUALITY[if still { 0 } else { world.quality }];
+        let (share, rest, coarse) = QUALITY[if still { 0 } else { world.quality }];
         let density = world.density * share;
         let view = world.view;
         if still
@@ -654,6 +661,7 @@ impl Desktop {
             view: Some(view),
             still,
             rest,
+            coarse,
         };
         Some((stage, seconds, cast, shot))
     }

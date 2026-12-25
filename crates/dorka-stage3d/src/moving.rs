@@ -3,7 +3,9 @@
 //! room; the motion follows `room/furniture.ts`, `room/life.ts` and `room/materials.ts`.
 use crate::{
     effects::Events,
-    raster::{Canvas, Paint, Surface, cast, encode_linear, linear, look, smoothstep, to_view},
+    raster::{
+        Canvas, FINE, Paint, Surface, cast, encode_linear, linear, look, smoothstep, to_view,
+    },
     stage::Tile,
     world::{World, project},
 };
@@ -461,7 +463,7 @@ impl Moving {
             if !seen(bounds) {
                 continue;
             }
-            let Some(mut canvas) = Canvas::new(world, bounds, pixels_per_metre) else {
+            let Some(mut canvas) = Canvas::new(world, bounds, pixels_per_metre, FINE) else {
                 continue;
             };
             let at = base.point([0.; 3]);

@@ -10,7 +10,7 @@ use crate::{
     mingle::Mingle,
     model::{Model, globals},
     moving::Moving,
-    raster::{Canvas, Lines, Paint, Sprite, Surface, cast, to_view},
+    raster::{COARSE, Canvas, FINE, Lines, Paint, Sprite, Surface, cast, to_view},
     springs::Springs,
     world::{World, project},
 };
@@ -186,6 +186,8 @@ pub struct Shot {
     pub still: bool,
     /// Draw workers who stand or sit only once in this many frames.
     pub rest: usize,
+    /// Hard edges for the workers, for less work.
+    pub coarse: bool,
 }
 /// Everything that lies over the room picture, from the bottom up.
 pub struct Scene {
@@ -248,6 +250,7 @@ pub struct Stage {
     mingle: Mingle,
     rest: usize,
     turn: usize,
+    samples: usize,
 }
 impl Stage {
     pub fn new(world: World, library: Library) -> Self {
@@ -260,6 +263,7 @@ impl Stage {
             mingle: Mingle::default(),
             rest: 1,
             turn: 0,
+            samples: FINE,
         }
     }
     /// Adds the machines, vehicles, screens and door lights of the room.
@@ -274,8 +278,10 @@ impl Stage {
             view,
             still,
             rest,
+            coarse,
         } = shot;
         self.rest = rest;
+        self.samples = if coarse { COARSE } else { FINE };
         self.turn += 1;
         let mut cast = placements.to_vec();
         if still {
@@ -382,7 +388,7 @@ impl Stage {
             .map_or(1, |n| n.get())
             .clamp(1, 8);
         let library = &self.library;
-        let (turn, rest) = (self.turn, self.rest.max(1));
+        let (turn, rest, samples) = (self.turn, self.rest.max(1), self.samples);
         let due = |number: usize| still || (number + turn) % rest == 0;
         // Everyone takes the next worker when done, because 3D ones cost more than pictures.
         let queue = Mutex::new(jobs.iter_mut().enumerate());
@@ -393,9 +399,25 @@ impl Stage {
                     while let Some((number, (placement, actor, tile))) = next() {
                         let clips = library.clips_of(&placement.character);
                         *tile = if due(number) {
-                            actor.draw(world, clips, placement, seconds, pixels_per_metre, still)
+                            actor.draw(
+                                world,
+                                clips,
+                                placement,
+                                seconds,
+                                pixels_per_metre,
+                                samples,
+                                still,
+                            )
                         } else {
-                            actor.rest(world, clips, placement, seconds, pixels_per_metre, still)
+                            actor.rest(
+                                world,
+                                clips,
+                                placement,
+                                seconds,
+                                pixels_per_metre,
+                                samples,
+                                still,
+                            )
                         };
                     }
                 });
@@ -522,6 +544,7 @@ impl Actor {
     }
 
     /// The last drawing once more, if the worker still does the same in the same place.
+    #[allow(clippy::too_many_arguments)]
     fn rest(
         &mut self,
         world: &World,
@@ -529,6 +552,7 @@ impl Actor {
         to: &Placement,
         seconds: f32,
         pixels_per_metre: f32,
+        samples: usize,
         still: bool,
     ) -> Option<Tile> {
         let same = |(at, scale, _): &&(Placement, f32, Tile)| {
@@ -538,8 +562,9 @@ impl Actor {
             self.waited += seconds;
             return Some(tile.clone());
         }
-        self.draw(world, clips, to, seconds, pixels_per_metre, still)
+        self.draw(world, clips, to, seconds, pixels_per_metre, samples, still)
     }
+    #[allow(clippy::too_many_arguments)]
     fn draw(
         &mut self,
         world: &World,
@@ -547,6 +572,7 @@ impl Actor {
         to: &Placement,
         seconds: f32,
         pixels_per_metre: f32,
+        samples: usize,
         still: bool,
     ) -> Option<Tile> {
         let seconds = seconds + std::mem::take(&mut self.waited);
@@ -610,7 +636,7 @@ impl Actor {
                     ];
                 }
                 widen(&mut bounds, lines);
-                let mut canvas = Canvas::new(world, bounds, pixels_per_metre)?;
+                let mut canvas = Canvas::new(world, bounds, pixels_per_metre, samples)?;
                 for surface in surfaces.iter().filter(|s| s.paint != Paint::Ink) {
                     canvas.shadow(surface);
                 }
@@ -633,7 +659,7 @@ impl Actor {
                     bounds[2].max(x + (sprite.width as f32 - sx) * size),
                     bounds[3].max(y + (sprite.height as f32 - sy) * size),
                 ];
-                let mut canvas = Canvas::new(world, bounds, pixels_per_metre)?;
+                let mut canvas = Canvas::new(world, bounds, pixels_per_metre, samples)?;
                 mark(&mut canvas);
                 canvas.floor(foot, 0.6, |d| {
                     [10., 14., 30., 0.5 * (1. - d / 0.6).min(0.8)]

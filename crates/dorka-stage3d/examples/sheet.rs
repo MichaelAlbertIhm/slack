@@ -54,6 +54,7 @@ fn main() -> anyhow::Result<()> {
                 view: None,
                 still: false,
                 rest: 1,
+                coarse: false,
             };
             tiles = stage.scene(1. / 30., &cast, shot).tiles;
         }

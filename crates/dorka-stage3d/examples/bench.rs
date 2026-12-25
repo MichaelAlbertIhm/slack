@@ -27,18 +27,22 @@ fn main() -> anyhow::Result<()> {
             room: String::new(),
         })
         .collect();
-    for (density, workers, rest) in [
-        (30., 20, 1),
-        (60., 0, 1),
-        (60., 20, 1),
-        (60., 20, 2),
-        (120., 20, 2),
+    for (density, workers, rest, coarse) in [
+        (30., 20, 1, false),
+        (60., 0, 1, false),
+        (60., 20, 1, false),
+        (60., 20, 2, false),
+        (60., 20, 2, true),
+        (120., 20, 2, false),
+        (120., 20, 2, true),
+        (120., 20, 4, true),
     ] {
         let shot = Shot {
             pixels_per_metre: density,
             view: None,
             still: false,
-            rest: rest,
+            rest,
+            coarse,
         };
         let mut times: Vec<f32> = (0..60)
             .map(|_| {
@@ -49,8 +53,10 @@ fn main() -> anyhow::Result<()> {
             .collect();
         times.sort_by(f32::total_cmp);
         println!(
-            "{workers} workers at {density} pixels per metre, 1 in {rest}: median {:.1} ms, 95% {:.1} ms",
-            times[30], times[57]
+            "{workers} workers at {density} pixels per metre, 1 in {rest}{}: median {:.1} ms, 95% {:.1} ms",
+            if coarse { " coarse" } else { "" },
+            times[30],
+            times[57]
         );
     }
     Ok(())

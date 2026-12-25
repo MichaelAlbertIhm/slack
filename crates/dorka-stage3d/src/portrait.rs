@@ -1,7 +1,7 @@
 //! Pictures of one character on its own, for lists and the character picker.
 use crate::{
     ACTOR_SCALE, Library,
-    raster::{Canvas, Paint},
+    raster::{Canvas, FINE, Paint},
     stage::{Actor, Placement, in_view, widen},
     world::World,
 };
@@ -104,7 +104,7 @@ impl Library {
                 ];
             }
             widen(&mut bounds, lines);
-            if let Some(mut canvas) = Canvas::new(&world, bounds, density) {
+            if let Some(mut canvas) = Canvas::new(&world, bounds, density, FINE) {
                 for surface in surfaces.iter().filter(|s| s.paint != Paint::Ink) {
                     canvas.shadow(surface);
                 }

@@ -214,6 +214,7 @@ fn the_room_moves_and_reacts_to_people_at_work() {
         view: None,
         still,
         rest: 1,
+        coarse: false,
     };
     let mut scene = |clip, still| stage.scene(0.1, &[worker(clip, 0., 0.)], shot(still));
     let pixels =
@@ -426,6 +427,7 @@ fn a_sign_follows_the_head_down_to_a_chair() {
         view: None,
         still: true,
         rest: 1,
+        coarse: false,
     };
     let mut sign = |clip| stage.scene(0., &[worker(clip, 0., 0.)], shot).motes;
     assert!(sign("idle").is_empty());

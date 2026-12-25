@@ -2,9 +2,15 @@
 //! a coloured outline, a shadow on the floor and on the body, and 2x2 supersampling.
 use crate::world::{World, project};
 use avatar3d::{Vec3, add, dot, normalize, scale};
-use std::sync::{Arc, LazyLock};
+use std::{
+    array::from_fn,
+    sync::{Arc, LazyLock},
+};
 
-const SS: usize = 2;
+/// Samples across and down each output pixel, for smooth edges. With one they are hard, as in
+/// the pixel art, for about half the work.
+pub(crate) const FINE: usize = 2;
+pub(crate) const COARSE: usize = 1;
 /// Largest side of one character image, in output pixels.
 const MAX_SIDE: f32 = 1600.;
 const INK: u32 = 0x1d1424;
@@ -227,7 +233,9 @@ pub(crate) struct Canvas<'a> {
     top: i32,
     width: usize,
     height: usize,
-    /// Supersampled pixels per metre.
+    /// Samples across and down each output pixel: `FINE` or `COARSE`.
+    samples: usize,
+    /// Samples per metre.
     density: f32,
     /// Floor marks and pictures under the body, straight-alpha RGBA.
     color: Vec<[u8; 4]>,
@@ -243,7 +251,12 @@ pub(crate) struct Canvas<'a> {
 }
 impl<'a> Canvas<'a> {
     /// `bounds` is min x, min y, max x, max y in view metres.
-    pub fn new(world: &'a World, bounds: [f32; 4], pixels_per_metre: f32) -> Option<Self> {
+    pub fn new(
+        world: &'a World,
+        bounds: [f32; 4],
+        pixels_per_metre: f32,
+        samples: usize,
+    ) -> Option<Self> {
         let edge = |v: f32, grow: f32| (v * pixels_per_metre + grow) as i32;
         let (left, top) = (edge(bounds[0], -2.), edge(bounds[1], -2.));
         let width = (edge(bounds[2], 3.) - left) as f32;
@@ -251,16 +264,17 @@ impl<'a> Canvas<'a> {
         if !(1. ..=MAX_SIDE).contains(&width) || !(1. ..=MAX_SIDE).contains(&height) {
             return None;
         }
-        let (width, height) = (width as usize * SS, height as usize * SS);
-        let density = pixels_per_metre * SS as f32;
+        let (width, height) = (width as usize * samples, height as usize * samples);
+        let density = pixels_per_metre * samples as f32;
         let metres =
-            |v: usize, corner: i32| (v as f32 + 0.5 + (corner * SS as i32) as f32) / density;
+            |v: usize, corner: i32| (v as f32 + 0.5 + (corner * samples as i32) as f32) / density;
         Some(Self {
             world,
             left,
             top,
             width,
             height,
+            samples,
             density,
             color: vec![[0; 4]; width * height],
             depth: vec![0.; width * height],
@@ -272,8 +286,8 @@ impl<'a> Canvas<'a> {
     }
     fn pixel(&self, p: Vec3) -> Vec3 {
         [
-            p[0] * self.density - (self.left * SS as i32) as f32,
-            p[1] * self.density - (self.top * SS as i32) as f32,
+            p[0] * self.density - (self.left * self.samples as i32) as f32,
+            p[1] * self.density - (self.top * self.samples as i32) as f32,
             p[2],
         ]
     }
@@ -344,12 +358,14 @@ impl<'a> Canvas<'a> {
                 }
             }
             let row = y as usize * self.width + x0 as usize;
+            let (mut s, mut t) = (u + ux * from as f32, v + vx * from as f32);
             for x in from..to {
-                let (u, v) = (u + ux * x as f32, v + vx * x as f32);
-                let w = 1. - u - v;
-                if u >= 0. && v >= 0. && w >= 0. {
-                    paint(row + x as usize, a[2] * u + b[2] * v + c[2] * w);
+                let w = 1. - s - t;
+                if s >= 0. && t >= 0. && w >= 0. {
+                    paint(row + x as usize, a[2] * s + b[2] * t + c[2] * w);
                 }
+                s += ux;
+                t += vx;
             }
             u += uy;
             v += vy;
@@ -418,38 +434,39 @@ impl<'a> Canvas<'a> {
     /// Draws the line around the figure, wherever the figure itself is not.
     fn edge(&mut self, covered: &[u8], depth: &[f32], front: &mut [u32], lines: Lines) {
         let radius = lines.edge * self.density;
-        let reach = radius as i32 + 1;
-        let disc: Vec<(i32, i32)> = (-reach..=reach)
-            .flat_map(|y| (-reach..=reach).map(move |x| (x, y)))
-            .filter(|&(x, y)| ((x * x + y * y) as f32) <= radius * radius)
+        let reach = radius as usize;
+        // Half the width of the round pen in each of its rows, from the middle one outward.
+        let pen: Vec<usize> = (0..=reach)
+            .map(|y| (radius * radius - (y * y) as f32).sqrt() as usize)
             .collect();
         let [r, g, b] = encode(&LIGHT, lines.style.ink);
-        let (width, height) = (self.width as i32, self.height as i32);
+        let (width, height) = (self.width, self.height);
         // Distance of the line toward the viewer, where there is one.
         let mut line: Vec<f32> = vec![0.; covered.len()];
         for y in 1..height - 1 {
             for x in 1..width - 1 {
-                let at = (y * width + x) as usize;
-                let row = self.width;
+                let at = y * width + x;
                 if covered[at] != 2
-                    || [at - 1, at + 1, at - row, at + row]
+                    || [at - 1, at + 1, at - width, at + width]
                         .iter()
                         .all(|&n| covered[n] > 0)
                 {
                     continue;
                 }
-                for (dx, dy) in &disc {
-                    let (x, y) = (x + dx, y + dy);
-                    if x >= 0 && y >= 0 && x < width && y < height {
-                        let to = (y * width + x) as usize;
-                        if covered[to] == 0 && line[to] < depth[at] {
-                            line[to] = depth[at];
-                        }
+                let toward = depth[at];
+                for row in y.saturating_sub(reach)..(y + reach + 1).min(height) {
+                    let half = pen[row.abs_diff(y)];
+                    let from = row * width + x.saturating_sub(half);
+                    let to = row * width + (x + half + 1).min(width);
+                    for v in &mut line[from..to] {
+                        *v = if *v < toward { toward } else { *v };
                     }
                 }
             }
         }
-        for (at, toward) in line.into_iter().enumerate().filter(|l| l.1 > 0.) {
+        let line = line.into_iter().zip(covered);
+        let line = line.map(|(toward, &body)| if body == 0 { toward } else { 0. });
+        for (at, toward) in line.enumerate().filter(|l| l.1 > 0.) {
             front[at] = 0;
             let toward = toward - NEAR_BIAS + EDGE_LIFT;
             if !self.hidden(at % self.width, at / self.width, toward) {
@@ -575,20 +592,25 @@ impl<'a> Canvas<'a> {
     /// Paints the body and averages the samples. Returns left, top, width, height and
     /// straight-alpha BGRA pixels.
     pub fn finish(self, body: Option<Body>) -> (i32, i32, usize, usize, Vec<u8>) {
+        match self.samples {
+            FINE => self.average::<FINE, { FINE * FINE }>(body),
+            _ => self.average::<COARSE, { COARSE * COARSE }>(body),
+        }
+    }
+    /// `N` is `SS` squared.
+    fn average<const SS: usize, const N: usize>(
+        self,
+        body: Option<Body>,
+    ) -> (i32, i32, usize, usize, Vec<u8>) {
         let (width, height) = (self.width / SS, self.height / SS);
         let mut out = vec![0; width * height * 4];
         for (at, pixel) in out.chunks_exact_mut(4).enumerate() {
             let (x, y) = (at % width * SS, at / width * SS);
             let corner = y * self.width + x;
-            let samples: [usize; SS * SS] = [
-                corner,
-                corner + 1,
-                corner + self.width,
-                corner + self.width + 1,
-            ];
+            let samples: [usize; N] = from_fn(|k| corner + k / SS * self.width + k % SS);
             let ids = samples.map(|s| self.front[s]);
             let under = samples.map(|s| self.color[s]);
-            if ids == [0; SS * SS] && under.iter().all(|c| c[3] == 0) {
+            if ids == [0; N] && under.iter().all(|c| c[3] == 0) {
                 continue;
             }
             // Samples of one triangle share one colour, taken at their middle.
@@ -624,7 +646,7 @@ impl<'a> Canvas<'a> {
             for k in 0..3 {
                 pixel[k] = ((sum[k] + sum[3] / 2) / sum[3]) as u8;
             }
-            pixel[3] = (sum[3] / (SS * SS) as u32) as u8;
+            pixel[3] = (sum[3] / N as u32) as u8;
         }
         (self.left, self.top, width, height, out)
     }
