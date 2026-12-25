@@ -142,6 +142,11 @@ def human_head(c, skin, blush='#ff9d8c', ears=False, width=1.0, crown=.965):
         turn = rotation((0, 1, 0), 48)
         for ahead, radii, tint in ((0, (.050, .062, .024), 1), (.017, (.025, .036, .012), np.array([.84, .62, .54]))):
             c.add(pair(wrap(ball((0, 0, ahead), radii), (0, 0, ahead), 18, 12, .1, axis=2).turned(turn).moved(at)), color(skin) * tint, 'head', FACE)
+        # The front rim lies against the cheek, where no outline can form, so its line is drawn.
+        from wardrobe import _crease
+        a = np.radians(np.linspace(78, 262, 13))
+        rim = np.c_[.046 * np.cos(a), .057 * np.sin(a), np.full(13, .0125)]
+        c.add(pair(_crease(rim, np.tile([0, 0, 1.0], (13, 1)), .0055).turned(turn).moved(at)), color(skin) * np.array([.42, .24, .20]), 'head', 'cloth_noline')
     return FaceCanvas(c, lump)
 
 

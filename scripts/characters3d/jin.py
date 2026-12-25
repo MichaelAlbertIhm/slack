@@ -34,14 +34,14 @@ def hair(c):
     lines = [d.lock(line, 1.5, thick=1, lift=(.036, .052, .040), root=.7) for line in (
         [(18.4, 13), (18, 8), (15.5, 5)], [(23.4, 12.5), (23.5, 8), (24.5, 4)], [(26, 13), (29, 9.5), (33.5, 9.3)], [(28, 15.5), (32, 14.2), (37, 16)], [(28, 19), (33, 19), (38, 21)], [(29, 23), (33, 23), (37, 25.5)])]
     over += [s.lock(a, e, .078, .024, lift=.022, puff=.014, flick=.02, start=(a + 20, 60), count=11) for a, e in ((246, -18), (270, 0), (290, 12))]
-    add_mantle(c, Mantle([(80, 25), (104, 31), (128, 35), (153, 36.5), (180, 37), (207, 36.5), (232, 35), (256, 31), (280, 25)],
-                         top=2.6, wide=(18, 16, 13.5, 17), low=(37, .80), side=20, notch=2.2, groove=.045), SILVER, SHADE)
+    add_mantle(c, Mantle([(80, 24), (104, 29), (128, 32.5), (153, 34), (180, 34.5), (207, 34), (232, 32.5), (256, 29), (280, 24)],
+                         top=2.6, wide=(18, 16, 13.5, 17), low=(35, .74), side=20, notch=2.2, groove=.045), SILVER, SHADE)
     add_locks(c, [(SHADE, under), (SILVER, over)], [(LINE, lines)])
 
 
 def build():
     c = Character('jin')
-    c.build = rig.Build(head=1.03, width=1.02, depth=.94, torso=.96, sleeve=1.15, arm=1.04, hand=1.2, leg=.82, thigh=1.02, foot=0.92)
+    c.build = rig.Build(head=1.07, width=.98, depth=.94, torso=.96, sleeve=1.10, arm=1.04, hand=1.2, leg=.82, thigh=1.02, foot=0.92)
     canvas = faces.human_head(c, SKINTONE, ears=True, width=.88, crown=.940)
     faces.human_eyes(canvas, ('#2c1e1a', '#33231e', '#4a332a'), INK, center=(.074, .742), half=(.026, .042), iris_half=(.045, .056), look=0,
                      pupil=None, white=None, lash_weight=.5, flick=0, shine=.55)
