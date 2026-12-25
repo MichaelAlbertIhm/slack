@@ -61,9 +61,9 @@ function shade(material:MeshToonMaterial,surface:Surface,look:Look){
  * Thickness of the lines in model units, shared by all actors. The stage keeps them visible at every zoom.
  * `inner` separates the parts of a figure; `edge` is the heavy line around the whole of it.
  */
-export const inkWidth={inner:{value:0.012},edge:{value:0.022}};
+export const inkWidth={inner:{value:0.02},edge:{value:0.035}};
 /** Line colour of a model without `extras.ink` in its asset block. */
-const INK='#3a2018';
+const INK='#2c1714';
 /** Inner lines keep a trace of the colour they enclose. The edge is plain ink, as in the painted cast. */
 function inkFor(source:Material&{color?:Color},tone:Color,edge:boolean){
   const ink=new MeshBasicMaterial({color:source.color??tone,vertexColors:source.vertexColors,side:BackSide,toneMapped:false});
@@ -80,7 +80,7 @@ function inkFor(source:Material&{color?:Color},tone:Color,edge:boolean){
       .replace('#include <common>','#include <common>\nuniform vec3 inkColor;')
       .replace('#include <opaque_fragment>',`outgoingLight=mix(inkColor,outgoingLight*outgoingLight*0.35,INK_TRACE);\n#include <opaque_fragment>`);
   };
-  ink.defines={INK_TRACE:edge?'0.0':'0.35',INK_LIFT:edge?'0.12':'0.0'};
+  ink.defines={INK_TRACE:edge?'0.0':'0.12',INK_LIFT:edge?'0.12':'0.0'};
   return ink;
 }
 /** Marks the pixels of a character, so that its edge is drawn around the figure and never across it. */

@@ -158,9 +158,9 @@ export class Stage {
     }
     this.turnSigns();
     const pixelsPerMetre=this.pixelsPerMetre();
-    // Never thinner than about one CSS pixel inside a figure and nearly two around it.
-    inkWidth.inner.value=Math.min(0.05,Math.max(0.02,1/pixelsPerMetre))/ACTOR_SCALE;
-    inkWidth.edge.value=Math.min(0.09,Math.max(0.046,1.9/pixelsPerMetre))/ACTOR_SCALE;
+    // One dot of the pixel art is 4 cm on a figure. Lines keep that weight, and stay visible at any zoom.
+    inkWidth.inner.value=Math.min(0.06,Math.max(0.034,1.4/pixelsPerMetre))/ACTOR_SCALE;
+    inkWidth.edge.value=Math.min(0.11,Math.max(0.062,2.6/pixelsPerMetre))/ACTOR_SCALE;
     const small=pixelsPerMetre*NOMINAL_HEIGHT*ACTOR_SCALE*this.renderer.getPixelRatio()<SMALL;
     for(const actor of this.actors.values())actor.shrink(small);
     this.placeLabels();

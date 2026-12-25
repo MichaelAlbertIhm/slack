@@ -90,7 +90,7 @@ Clips that must meet furniture or a prop exactly go in `clips/<character id>.glb
 ## Materials and faces
 
 - Base colour comes from the material `baseColorFactor`, optionally multiplied by vertex colours (`COLOR_0`). **No textures.** **[checked]**
-- The engine replaces materials with cel shading and adds the lines: a heavy one around the whole figure, about 1.6 percent of its height, and a thin one between its parts. Their colour is `asset.extras.ink` of the model (such as `"#0c0810"`), or `#3a2018` without it. Three more optional entries in `asset.extras` choose a bolder style: `shade` (a tint for the shade of all coloured surfaces), `white` (the shade of white ones) and `gloss` (0 to 1, a white patch as the hair highlight). Do not model an outline, and do not paint shadows or highlights into vertex colours: use the plain lit colour.
+- The engine replaces materials with cel shading and adds the lines: a heavy one around the whole figure, 2.2 percent of its height or more, and one of about 1.2 percent between its parts. Their colour is `asset.extras.ink` of the model (such as `"#0c0810"`), or `#2c1714` without it, measured on the pixel art. Three more optional entries in `asset.extras` choose a bolder style: `shade` (a tint for the shade of all coloured surfaces), `white` (the shade of white ones) and `gloss` (0 to 1, a white patch as the hair highlight). Do not model an outline, and do not paint shadows or highlights into vertex colours: use the plain lit colour.
 - The start of the material name picks the shading:
 
   | Prefix | For | Shading |
