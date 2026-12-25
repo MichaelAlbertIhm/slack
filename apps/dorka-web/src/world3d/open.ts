@@ -70,7 +70,10 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   let cast=new Map<string,CastMember>(),dust=0,sparkle=0,room='',time=0,seen=-LINGER;
   /** Where each worker was last sent, and those who must stand up first. */
   const sent=new Map<string,NavRequest>(),held=new Set<string>();
-  const cheered=new Set<string>(),social=new Social();
+  const manifest=Object.values(manifests)[0];
+  /** Those whose first frame of standing up has been shown. */
+  const rose=new Set<string>();
+  const cheered=new Set<string>(),social=new Social(Math.random,clip=>!!manifest?.clips[clip]||Object.values(own).some(o=>clip in o.manifest.clips));
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   /** At the goal, with the last step done. */
   const rests=(a:NavActor)=>a.cell===a.goal&&navigation.pose(a).state!=='walking';
@@ -86,8 +89,10 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       seat=middle;
     }
     const aside=still?undefined:social.aside(a.id);
-    // The arcade machine is played standing.
-    if(a.seated)return {x,z,heading,speed:0,aside,...a.use==='play'?{}:{at:'seated',seat}};
+    // Gets up from the chair before the walk.
+    if(a.hold)return {x,z,heading,speed:0,at:'waiting',seat};
+    // Stations are used standing.
+    if(a.seated)return {x,z,heading,speed:0,aside,...a.use?{}:{at:'seated',seat}};
     // Workers turn to the viewer when they stop.
     return {x,z,heading:walking?heading:FACE_CAMERA,speed:walking?Math.max(0.2,speed):0,aside,at:rests(a)?undefined:'waiting'};
   };
@@ -102,15 +107,25 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   const sits=(clip:string,zone:string)=>clip==='work'||clip==='talk'&&zone==='meeting'||['idle','wait','offline'].includes(clip)&&zone==='lounge';
   /** Standing up, or celebrating next to the desk: the walk waits. */
   const engaged=(id:string)=>stage.leaving(id)||stage.playing()[id]==='success';
-  const route=()=>{
+  /** Whoever is sent away from a chair stands up before the walk. */
+  const rising=(send:()=>void)=>{
+    const sat=navigation.actors.filter(a=>a.seated&&!a.use);
+    send();
+    if(!still)for(const a of sat)if(!a.seated)a.hold=true;
+  };
+  const route=()=>rising(()=>{
     held.clear();
-    navigation.sync(room,[...cast.values()].map(({id,zone,clip})=>{
-      const before=sent.get(id),wanted={id,zone,seat:sits(clip,zone)};
+    const members=[...cast.values()],talkers=members.filter(m=>m.clip==='talk'&&m.zone==='meeting').map(m=>m.id);
+    social.appoint(talkers);
+    // Whoever goes to the board comes last, so that the one before can leave it.
+    const uses=new Map(members.map(({id,clip})=>[id,social.uses(id,clip)])),presents=(m:CastMember)=>Number(uses.get(m.id)![0]==='present');
+    navigation.sync(room,members.sort((a,b)=>presents(a)-presents(b)).map(member=>{
+      const {id,zone,clip}=member,before=sent.get(id),wanted={id,zone,seat:sits(clip,zone)&&!presents(member),uses:uses.get(id)};
       if(before&&(before.zone!==zone||before.seat!==wanted.seat)&&engaged(id)){held.add(id);return before;}
       sent.set(id,wanted);
       return wanted;
     }));
-  };
+  });
   /** Reduced motion shows workers at their destination without the walk. */
   const settle=()=>{for(let i=0;i<400&&navigation.actors.some(a=>!rests(a));i++)navigation.tick(STEP_SECONDS/2);};
   const decorate=(seconds:number)=>{
@@ -136,8 +151,16 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     stage=new Stage({canvas,library,portrait,...options,room:workroom,rig,
       tick:seconds=>{
         time+=seconds;
-        if([...held].some(id=>!engaged(id)))route();
-        if(!still){navigation.tick(seconds);mingle(seconds);}
+        const talkers=still?[]:[...cast.values()].filter(m=>m.clip==='talk'&&m.zone==='meeting').map(m=>m.id);
+        if([...held].some(id=>!engaged(id))||!still&&social.appoint(talkers))route();
+        if(!still){
+          for(const a of navigation.actors)if(a.hold&&rose.has(a.id)&&!stage.leaving(a.id))a.hold=false;
+          rose.clear();
+          for(const a of navigation.actors)if(a.hold)rose.add(a.id);
+          navigation.tick(seconds);mingle(seconds);
+          const id=social.restless();
+          if(id!==undefined&&!engaged(id))rising(()=>navigation.wander(id));
+        }
         decorate(seconds);
       },
       gaze:id=>{const other=actor(social.partner(id)??'');return other?place(other):null;},
@@ -183,6 +206,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     lower:stage.lower.bind(stage),
     setReducedMotion(value:boolean){
       still=value;
+      for(const a of navigation.actors)a.hold=false;
       if(still)settle();
       workroom.setReducedMotion(value);stage.setReducedMotion(value);
     },
