@@ -25,7 +25,7 @@ export const clipFallback={wait:'idle',deliver:'talk',offline:'idle',desk:'work'
   // At a station.
   read:'inspect',observe:'inspect',present:'talk',water:'idle',music:'idle',repair:'idle',workout:'idle',pet:'idle',
   // For two people, facing each other.
-  pingpong:'idle',
+  pingpong:'idle',rps:'idle',high_five:'idle',
   // For a group, all in time.
   exercise:'idle',
   // For a change, while idle.
@@ -38,7 +38,8 @@ export const CHAIR_CLIPS:readonly string[]=['desk','chat','listen','rest','gossi
 /** Clips whose hands must meet furniture, so the body does not lean. */
 export const UPRIGHT_CLIPS:readonly string[]=['play','water','music','repair','workout','pet','observe','pingpong'];
 /** `enter` and `exit` name one-shot clips around a loop, such as sitting down and standing up. */
-export type ClipInfo={loop:boolean;speed?:number;props?:string[];enter?:string;exit?:string};
+/** `palm` is where the hand meets another one: metres to the person's left, up and ahead. */
+export type ClipInfo={loop:boolean;palm?:number[];speed?:number;props?:string[];enter?:string;exit?:string};
 export type ClipManifest={version:number;clips:Record<string,ClipInfo>};
 
 /** The clip to play for a request: itself, its fallback, then idle. */

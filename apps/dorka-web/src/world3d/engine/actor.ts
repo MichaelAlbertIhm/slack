@@ -206,6 +206,11 @@ export class Actor {
   }
   /** Whether the model is there, with the clip itself and what is held in it. */
   can(clip:ClipName){return !!this.body?.animator.has(clip)&&this.holds(clip);}
+  /** Where the hand meets another one in a clip, in metres of the world: to the person's left and ahead. */
+  palm(clip:ClipName):Ground|undefined{
+    const at=this.body?.animator.palmOf(clip);
+    return at&&{x:at[0]*ACTOR_SCALE,z:at[2]*ACTOR_SCALE};
+  }
   private holds(clip:ClipName){return !!this.body?.animator.propsOf(clip).every(prop=>this.body!.props.has(prop));}
   private wanted(){
     if(this.speed>0)return this.clip==='deliver'?'carry':'walk';

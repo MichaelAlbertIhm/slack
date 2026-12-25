@@ -34,8 +34,8 @@ export class Navigation{
   private room='';
   private desired=new Map<string,string>();
   private overrides=new Map<string,string>();
-  /** Workers who stepped aside for someone, and the zone they still want. */
-  private aside=new Map<string,string>();
+  /** Workers who stepped aside for someone, and the cell they still want. */
+  private aside=new Map<string,number>();
 
   constructor(map:OfficeMap=officeMap){this.map=map;this.places=placesOf(map);this.chairs=new Map([...seats,...this.places].map(s=>[s.cell,s]));this.walkable=new Set(map.walkable);
     this.open=map.walkable.filter(c=>!this.chairs.has(c)&&this.path(map.spawn[0],c,new Set()));
@@ -98,9 +98,11 @@ export class Navigation{
   }
   /** Sends people to stand on `floor`, each to the nearest cell. Returns those who found one: all of them, or nobody if there is no room for `least`. */
   gather(ids:readonly string[],floor:readonly number[],least:number):string[]{
-    const goals=new Set(this.actors.map(a=>a.goal)),free=new Set(floor.filter(c=>!goals.has(c)&&!this.chairs.has(c)&&this.walkable.has(c)));
+    const goals=new Set(this.actors.filter(a=>!ids.includes(a.id)).map(a=>a.goal)),free=new Set(floor.filter(c=>!goals.has(c)&&!this.chairs.has(c)&&this.walkable.has(c)));
     const plan:[NavActor,number][]=[];
-    for(const id of ids){
+    // Whoever already stands there stays.
+    const there=(id:string)=>Number(free.has(this.actors.find(a=>a.id===id)?.goal??-1));
+    for(const id of [...ids].sort((a,b)=>there(b)-there(a))){
       const actor=this.actors.find(a=>a.id===id);
       const [best]=actor?[...free].flatMap(cell=>{const path=this.path(actor.next,cell,new Set());return path?[{cell,far:path.length}]:[];}).sort((a,b)=>a.far-b.far):[];
       if(best){free.delete(best.cell);plan.push([actor!,best.cell]);}
@@ -195,6 +197,9 @@ export class Navigation{
     actor.use=actor.seated?this.chairs.get(goal)!.use:undefined;
   }
 
+  /** Whether somebody has only stepped aside and is still on the way. */
+  strayed(id:string){return this.aside.has(id);}
+
   neighbors(cell:number){
     const width=this.map.columns,near:number[]=[];
     if(cell%width>0)near.push(cell-1);
@@ -256,7 +261,13 @@ export class Navigation{
       if(chair)a.heading=chair.heading;
     }
     if(this.rounds%8===0){
-      for(const [id,zone] of [...this.aside])if(this.actors.some(a=>a.id===id&&a.cell===a.goal&&a.next===a.goal))this.setGoal(id,zone);
+      for(const [id,cell] of [...this.aside]){
+        const actor=this.actors.find(a=>a.id===id&&a.cell===a.goal&&a.next===a.goal);
+        if(!actor)continue;
+        // Back to the same place, unless somebody has taken it.
+        if(this.actors.some(a=>a!==actor&&a.goal===cell))this.setGoal(id,actor.zone);
+        else{this.aside.delete(id);this.send(actor,cell);}
+      }
       this.clearParkedBlocker();
     }
   }
@@ -311,7 +322,7 @@ export class Navigation{
     // Two waiting workers can stand in each other's way. One steps aside and sets out again afterwards.
     for(const {waiter,path} of routes){
       const blocker=waiters.find(a=>a!==waiter&&path.includes(a.cell)),goal=blocker&&nearest(blocker,this.open);
-      if(goal!==undefined){this.aside.set(blocker!.id,blocker!.zone);this.send(blocker!,goal);return;}
+      if(goal!==undefined){if(!this.aside.has(blocker!.id))this.aside.set(blocker!.id,blocker!.goal);this.send(blocker!,goal);return;}
     }
   }
 
