@@ -157,8 +157,7 @@ export const furniture:Record<string,Piece>={
   }},
   hydroponics:{build(k,glow){
     k.pool('shadow',5.2,2.6,0,0);
-    // Its left end comes close to the place where someone waters it.
-    k.box([4.24,.72,1.15],[-.07,.04,0],c.leafDark,{round:.08}).box([4.34,.1,1.25],[-.07,.72,0],c.leaf).box([4.04,.06,.95],[-.07,.79,0],c.soil);
+    k.box([4.1,.72,1.15],[0,.04,0],c.leafDark,{round:.08}).box([4.2,.1,1.25],[0,.72,0],c.leaf).box([3.9,.06,.95],[0,.79,0],c.soil);
     for(let i=0;i<7;i++)plant(k,-1.68+i*.56,.8,(i%2?.16:-.16),.5+(i*3%4)*.07);
     for(const x of [-1.98,1.98])k.box([.09,1.75,.09],[x,.76,0],c.cream);
     k.box([4.06,.12,.34],[0,2.46,0],c.cream).box([3.8,.05,.2],[0,2.41,0],0xe9b8ff,{surface:'glow',round:0});
