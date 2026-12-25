@@ -59,6 +59,13 @@ HIDDEN = [
 ]
 # Planters in the main corridor. Only the 3D room draws them.
 GARDENS = [(5.5, 10), (25.5, 10)]
+# A table for two between them, with a player at either end. Also only in the 3D room.
+TABLE = (15.5, 10)
+PLAYERS = [(14, 10, 'E'), (17, 10, 'W')]
+
+
+# A chair that would hide whoever uses the station stays empty meanwhile.
+CLEAR = {'present': (7, 14)}
 
 
 def world(x, y, z=0):
@@ -156,10 +163,10 @@ def main():
                  ('lounge',15.5,16.5),('galley',15.5,13.5),('hydroponics',18,15),
                  ('fabricator',25.5,14.5),('power_cell',27,17.5),('drone_dock',24,17.5)]:
         place(*args)
-    for x,y in GARDENS:
+    for asset,(x,y) in [('garden',at) for at in GARDENS]+[('pingpong',TABLE)]:
         cells = {(int(x-.5),y),(int(x+.5),y)}
         walk.difference_update(cells)
-        furniture.append({'asset':'garden','cell':[x,y],'blocked':[list(c) for c in sorted(cells)]})
+        furniture.append({'asset':asset,'cell':[x,y],'blocked':[list(c) for c in sorted(cells)]})
     scene.camera.data.ortho_scale = 76
     target = Vector((0,0,0))
     scene.camera.location = target + Vector((40,-40,40))
@@ -195,6 +202,10 @@ def main():
         if use: s['use'] = use
         elif s['room'] == 'lounge': s['front'] = s['cell'] + COLS
     stations=[{'room':rid,'cell':y*COLS+x,'facing':facing,'use':use} for rid,places in STATIONS.items() for x,y,facing,use in places]
+    ends=[y*COLS+x for x,y,_ in PLAYERS]
+    stations+=[{'room':'lounge','cell':cell,'facing':facing,'use':'pingpong','partner':other} for (_,_,facing),cell,other in zip(PLAYERS,ends,ends[::-1])]
+    for s in stations:
+        if s['use'] in CLEAR: s['clear'] = CLEAR[s['use']][1]*COLS+CLEAR[s['use']][0]
     assert all((s['cell']%COLS,s['cell']//COLS) in walk for s in seats+stations)
     data={'columns':COLS,'rows':ROWS,'image_size':[1920,1280], 'cell_world_size':CELL,
           'walkable':[y*COLS+x for x,y in sorted(walk)],
@@ -202,7 +213,7 @@ def main():
           'doors':[y*COLS+x for x,y in sorted(doors)],'rooms':room_data,'furniture':furniture,'seats':seats,'stations':stations,
           'hidden':[y*COLS+x for x,y in HIDDEN if (x,y) in walk],
           'inaccessible':[y*COLS+x for x,y in inaccessible],
-          'spawn':[y*COLS+x for y in (9,10,11) for x in range(2,30) if (x,y) in walk]}
+          'spawn':[y*COLS+x for y in (9,10,11) for x in range(2,30) if (x,y) in walk and y*COLS+x not in ends]}
     (OUT/'office-world.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
     wall_kit.export(ROOT / 'art/workroom-walls')
     (EVIDENCE/'wall-audit.json').write_text(json.dumps(wall_audit,indent=2),encoding='utf-8')

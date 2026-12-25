@@ -308,6 +308,42 @@ test('idle people visit the stations, one at a time, and come back',()=>{
  run(nav,200,check);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.deepEqual([...used].sort(),[...uses].sort());
  assert.ok(!places.some(s=>seats.some(c=>c.cell===s.cell)));
 });
+test('a place for two takes both or nobody',()=>{
+ const [{cell:west},{cell:east}]=places.filter(p=>p.use==='pingpong');
+ const nav=new Navigation(),cast=['a','b','c','d'].map(id=>({id,zone:'lounge',seat:true,uses:['pingpong','drink']})),at=id=>nav.actors.find(a=>a.id===id);
+ nav.sync('room',cast);run(nav,120);
+ for(let i=0;i<20;i++){nav.wander(cast[i%4].id);run(nav,20);assert.ok(nav.actors.every(a=>a.cell!==west&&a.cell!==east));}
+ assert.equal(nav.pair('a','a'),false);assert.ok(nav.pair('a','b'));assert.equal(nav.pair('c','d'),false);run(nav,60);
+ assert.deepEqual([at('a').cell,at('b').cell].sort(),[west,east]);assert.equal(nav.opposite('a').id,'b');assert.equal(nav.opposite('b').id,'a');assert.equal(nav.opposite('c'),undefined);
+ assert.equal(Math.abs(at('a').heading-at('b').heading),Math.PI);
+ // One is called to work, and the other does not stay alone.
+ nav.sync('room',cast.map(r=>r.id==='a'?{id:'a',zone:'development',seat:true}:r));run(nav,120);
+ assert.ok(nav.actors.every(a=>a.goal!==west&&a.goal!==east&&a.cell===a.goal));
+ nav.sync('room',cast);run(nav,60);assert.ok(nav.pair('b','a'));run(nav,60);nav.part('a');nav.part('b');run(nav,60);assert.ok(nav.actors.every(a=>a.cell!==west&&a.cell!==east));
+});
+test('every chair and station can be reached without crossing another one',()=>{
+ const nav=new Navigation();
+ for(const c of chairs)assert.ok(nav.path(officeMap.spawn[0],c,new Set()),`${c}`);
+ assert.ok(officeMap.spawn.every(c=>!chairs.has(c)));
+});
+test('the ball flies over the net, bounces on the other half and returns',()=>{
+ const room=createWorkroom(),ball=room.group.getObjectByName('ball'),[a,b]=places.filter(p=>p.use==='pingpong').map(p=>cellToWorld(p.cell)),net=(a.x+b.x)/2,rest=ball.position.clone();
+ const at=share=>{room.setRally(share);return ball.position.clone();};
+ assert.ok(at(0).x-a.x<1&&b.x-at(.5).x<1);assert.ok(at(.999).distanceTo(at(0))<.1);
+ for(const start of [0,.5]){
+  let low=9,where=0;
+  for(let i=0;i<=200;i++){const p=at(start+i/400);if(Math.abs(p.x-net)<.05)assert.ok(p.y>.95,`net ${p.y}`);if(p.y<low){low=p.y;where=p.x;}}
+  assert.ok(low>.75&&low<.85);assert.ok(start?where<net:where>net);
+ }
+ assert.ok(at(null).equals(rest));room.setReducedMotion(true);assert.ok(at(.3).equals(rest));room.dispose();
+});
+test('nobody sits in front of whoever stands at the board',()=>{
+ const nav=new Navigation(),ids=['a','b','c','d'],{cell,clear}=places.find(p=>p.use==='present');
+ const ask=who=>nav.sync('room',ids.map(id=>({id,zone:'meeting',seat:id!==who,uses:id===who?['present']:[]})).sort((a,b)=>a.uses.length-b.uses.length));
+ ask();run(nav,120);assert.ok(nav.actors.some(a=>a.cell===clear));
+ for(const who of ids){ask(who);run(nav,120);assert.equal(nav.actors.find(a=>a.cell===cell)?.id,who);assert.ok(nav.actors.every(a=>a.cell!==clear&&a.cell===a.goal));assert.equal(nav.actors.filter(a=>a.seated).length,4);}
+ ask();run(nav,120);assert.equal(nav.actors.filter(a=>a.seated).length,4);
+});
 test('someone at a chair or a station stays when there is nowhere else to go',()=>{
  const nav=new Navigation();nav.sync('room',[{id:'a',zone:'development',seat:true}]);run(nav,120);assert.equal(nav.wander('a'),false);assert.ok(nav.actors[0].seated);
  // Desks are never given up for a station that was not asked for.

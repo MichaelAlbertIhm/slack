@@ -3,6 +3,7 @@ import {gridToWorld,officeMap,roomIndex,roomRects,seats,places,cellToWorld,type 
 import {Kit,type Materials} from './kit.ts';
 import {backdropMaterial,glossMaterial,glowMaterial,noiseTexture,poolMaterial,roomUniforms,screenMaterial,solidMaterials} from './materials.ts';
 import {furniture,workplace,type Moving} from './furniture.ts';
+import {createRally} from './rally.ts';
 import {stations,type Station} from './stations.ts';
 import {details} from './details.ts';
 import {deck,deckSpots,roomShell} from './shell.ts';
@@ -25,6 +26,8 @@ export type Workroom={
   setRoomActivity(roomId:string,level:number):void;
   /** The cells of all stations where somebody is busy right now. What stands there responds until the next call. */
   setUsed(cells:ReadonlySet<number>):void;
+  /** Where the ball of the table tennis is, as a share of one loop: at 0 the player on the lower cell hits, at .5 the other. Null while nobody plays. */
+  setRally(share:number|null):void;
   setReducedMotion(reduced:boolean):void;
   update(dt:number):void;dispose():void;
 };
@@ -123,7 +126,8 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
     const index=roomUnder(at);
     if(index>=0)cheer[index]=1;
   };
-  group.add(effects.group,life.group);
+  const rally=createRally(materials);
+  group.add(effects.group,life.group,rally.group);
   const wanted=new Array<number>(rooms).fill(0),level=uniforms.uActivity.value,calmLevel=new Array<number>(rooms).fill(0),cheer=new Array<number>(rooms).fill(0);
   const alarm=uniforms.uAlarm.value,stuck=new Array<number>(rooms).fill(0);
   let calm=reducedMotion,steam=0,used:ReadonlySet<number>=new Set();
@@ -150,6 +154,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
       if(index>=0)wanted[index]=THREE.MathUtils.clamp(value,0,1);
     },
     setUsed(cells:ReadonlySet<number>){used=cells;},
+    setRally(share:number|null){rally.set(calm?null:share);},
     setReducedMotion(reduced:boolean){calm=effects.reducedMotion=rig.reducedMotion=reduced;},
     update(dt:number){
       const step=Math.min(Math.max(dt,0),.1);
