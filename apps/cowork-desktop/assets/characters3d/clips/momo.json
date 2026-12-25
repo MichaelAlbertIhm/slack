@@ -1,9 +1,6 @@
 {
  "version": 1,
  "clips": {
-  "idle": {
-   "loop": true
-  },
   "walk": {
    "loop": true,
    "speed": 1.481
@@ -14,6 +11,9 @@
    "props": [
     "parcel"
    ]
+  },
+  "idle": {
+   "loop": true
   },
   "success": {
    "loop": false
@@ -100,9 +100,6 @@
   "play": {
    "loop": true
   },
-  "cheer": {
-   "loop": false
-  },
   "listen": {
    "loop": true,
    "enter": "chat_in",
@@ -135,6 +132,9 @@
    "props": [
     "tablet"
    ]
+  },
+  "cheer": {
+   "loop": false
   },
   "high_five": {
    "loop": false,

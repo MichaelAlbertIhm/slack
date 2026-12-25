@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from . import newcomers  # noqa: F401  their successes have to be there first
 from .actions import CLIPS, between, clip
 from .motion import BODIES, SEAT, SIDES, curve, hop, nudge
 
