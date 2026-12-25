@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .actions import CLIPS, clip, get_up, inspect, nap, offline, seated, sit_down, ways_in_and_out
 from .motion import SIDES, breathe, curve, hop, layer, nudge, wave
-from .signatures import ELBOW_IN, IDLE, MUFF, arms, beats, kicks, raised, span
+from .signatures import ELBOW_IN, IDLE, LAP, arms, beats, kicks, raised, span
 
 NAP = 8.0
 
@@ -289,8 +289,8 @@ def sora_nap(p, t):
 
 @naps("ari")
 def ari_nap(p, t):
-    """Sunk into the hoodie, hands in the pocket."""
-    arms(p, 1.0, **MUFF)
+    """Curled up in the scarf, both paws in the lap."""
+    arms(p, 1.0, **LAP)
     upright(p, t, 7, -9)
     nudge(p, "hips", (-5, 0, 0))
     for side, _ in SIDES:

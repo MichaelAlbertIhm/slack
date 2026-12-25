@@ -247,7 +247,7 @@ def fist(p, side, k, down=0.0):
 def sora_win(p, t, k):
     """Hand on the hip, two fingers up, the hair flies."""
     raised(p, "right", (0.16, -0.66, 0.24), k, palm=30.0, elbow=(1, 0, -0.35))
-    raised(p, "left", (0.94, 0.20, 0.52), k, palm=-60.0, elbow=(1, -0.6, -0.3))
+    raised(p, "left", (0.92, 0.14, 0.62), k, palm=-60.0, elbow=(1, -0.8, -0.3), lift=0.05)
     nudge(p, "hips", (0, 0, -4 * k))
     nudge(p, "head", (-6 * k, 0, -14 * pulse(t, 6.4, rise=0.2, fall=0.3) + 12 * pulse(t, 6.75, rise=0.25, fall=0.5)))
 

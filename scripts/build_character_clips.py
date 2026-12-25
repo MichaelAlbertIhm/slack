@@ -51,6 +51,42 @@ def moving(spec, t):
     return pose
 
 
+# The fastest a joint may turn, in degrees per frame, on the reference body.
+TURN = 36
+FAST = {"walk": 42, "carry": 42, "success": 42, "cheer": 42, "work_in": 55, "offline_in": 55, "clap": 45, "high_five": 55}
+
+
+def turn_limit(rig, name):
+    """Shorter limbs turn faster for the same move."""
+    return FAST.get(name, TURN) * max(1, 0.9 * REFERENCE.leg / rig.leg)
+
+
+def calm(track, limit, loop):
+    """Spread a turn that is too fast for one frame over its neighbours.
+
+    An arm that passes close to its own shoulder flips there. The hand is hardly
+    elsewhere a frame earlier or later, so the flip may take longer.
+    """
+    count = len(track) - 1 if loop else len(track)
+    near = math.cos(math.radians(limit) / 2)
+    for _ in range(60):
+        fast = [i for i in range(1, len(track)) if abs(dot(track[i - 1], track[i])) < near]
+        if not fast:
+            break
+        for k in sorted({i + d for i in fast for d in range(-3, 3)}):
+            if loop:
+                k %= count
+            elif not 0 < k < count - 1:
+                continue
+            before, here, after = track[k - 1 if k else count - 1], track[k], track[k + 1]
+            before, after = (mul(q, -1) if dot(q, here) < 0 else q for q in (before, after))
+            mean = add(mul(here, 2), add(before, after))
+            track[k] = mul(mean, 1 / length(mean))
+            if loop and k == 0:
+                track[-1] = track[0]
+    return track
+
+
 @functools.cache
 def bake(rig, name):
     """Sample a clip. Loops repeat their first frame at the end."""
@@ -65,6 +101,9 @@ def bake(rig, name):
     turns = {}
     for bone in frames[0][1]:
         track = [frame[1][bone] for frame in frames]
+        if "Arm" in bone:
+            plain = name.rpartition("_")[0] if name.rpartition("_")[2] in BODIES else name
+            track = calm(track, 0.94 * turn_limit(rig, plain), spec["loop"])
         for i in range(1, len(track)):  # stay in one hemisphere for lerp
             if dot(track[i - 1], track[i]) < 0:
                 track[i] = mul(track[i], -1)

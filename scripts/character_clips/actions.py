@@ -33,7 +33,9 @@ def linger(t):
     lean(p, curve(t, [(0, 0), (0.8, 0.9), (3.2, 1), (4.2, -0.9), (7.0, -1), (7.8, 0), (11.4, 0)], 12.0))
     look = curve(t, [(0.3, 0), (1.3, 0), (1.65, 24), (2.8, 22), (3.2, 0), (4.9, 0), (5.25, -26), (6.4, -23), (6.8, 0)], 12.0)
     tip = curve(t, [(1.3, 0), (1.48, 5), (1.8, 0), (4.9, 0), (5.08, 5), (5.4, 0)], 12.0)
-    nudge(p, "head", (tip - 9, look, look * 0.18))  # chin up, for a camera that looks down
+    nudge(p, "head", (tip - 9, look, look * 0.36))  # chin up, for a camera that looks down
+    spring = curve(t, [(1.2, 0), (1.42, 1), (1.72, -0.35), (2.0, 0), (4.8, 0), (5.02, 1), (5.32, -0.35), (5.6, 0)], 12.0)
+    nudge(p, "move", (0, -0.075 * spring, 0))  # the knees give a little before every look
     # The chest follows the look a little later.
     turned = curve(t, [(0.3, 0), (1.45, 0), (2.0, 7), (2.9, 6), (3.5, 0), (5.05, 0), (5.6, -7), (6.5, -6), (7.1, 0)], 12.0)
     nudge(p, "chest", (-4, turned, 0))
