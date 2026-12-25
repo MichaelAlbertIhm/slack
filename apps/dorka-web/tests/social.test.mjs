@@ -163,3 +163,13 @@ test('every second round of rock, paper, scissors ends with a high five',()=>{
   }
   assert.deepEqual(ends,[2,0,2]);
 });
+test('a success is followed by a photo, with two flashes',()=>{
+  const social=new Social(()=>0.5),people=Array.from({length:7},(_,i)=>person(`p${i}`)),able=(id,clip)=>clip==='photo';
+  run(social,people,20,()=>assert.equal(social.invite(able),undefined));
+  people[0].shown='success';social.update(0.1,people);people[0].shown='idle';
+  let group,flashes=0,before=Infinity;
+  run(social,people,8,()=>{group??=social.invite(able);});
+  assert.equal(group.clip,'photo');assert.equal(group.ids.length,4);
+  run(social,people,9,()=>{social.parted();const at=social.photo();if(at){if(at.flash<before)flashes++;before=at.flash;}});
+  assert.equal(flashes,2);assert.equal(social.photo(),undefined);
+});
