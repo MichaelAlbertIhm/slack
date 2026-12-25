@@ -46,7 +46,7 @@ def build():
                      pupil=None, white=None, lash_weight=.5, flick=0, shine=.55)
     faces.brows(canvas, BROW, thickness=.036, center=(.080, .846), width=.046)
     faces.human_mouth(canvas, line=INK, y=.612, width=.024)
-    faces.glasses(c, canvas.depth, INK, center=(.074, .738), half=(.060, .064), wire=.0070)
+    faces.glasses(c, canvas.depth, INK, center=(.078, .736), half=(.065, .070), wire=.0070)
     # A full moustache curling up at the ends.
     z = float(canvas.depth(np.array([[0., .652]]))[0])
     c.add(both(strand([(-.006, .660, z), (.034, .658, z + .010), (.072, .640, z - .004), (.112, .660, z - .036)], [.014, .028, .022, 0],

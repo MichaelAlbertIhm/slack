@@ -65,7 +65,7 @@ def build():
                      pupil=None, white=None, lash_weight=.45, flick=0, shine=.55)
     faces.brows(canvas, '#4a2f28', thickness=.034, center=(.080, .842), width=.046)
     faces.human_mouth(canvas, line=INK, inside='#5d241f', tongue='#e0766c', y=.654, width=.036, always_open=1.0, drop=.052)
-    faces.glasses(c, canvas.depth, '#4a8a90', center=(.078, .728), half=(.060, .058), power=4.0, wire=.0085)
+    faces.glasses(c, canvas.depth, '#4a8a90', center=(.082, .728), half=(.066, .062), power=4.0, wire=.0085)
     hair(c)
     w.neck(c, SKINTONE)
     w.top(c, CREAM)

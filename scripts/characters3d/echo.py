@@ -15,7 +15,7 @@ OLIVE, OLIVE_DEEP, OLIVE_LIGHT = '#7a8975', '#54624f', '#98a58c'
 def build():
     c = Character('echo', [('spring_antenna', 'head', (.030, 1.000, -.01))])
     c.build = rig.Build(head=1.11, width=1.05, torso=.96, sleeve=1.1, arm=.92, hand=1.12, leg=.80, thigh=.90, foot=.85)
-    canvas = robots.helmet(c, SHELL, (.234, .200, .214), (0, .785, 0))
+    canvas = robots.helmet(c, SHELL, (.234, .192, .214), (0, .785, 0))
     outline = faces.oval((0, .758), (.172, .128), 40, 2.8)
     robots.rim(c, canvas, faces.oval((0, .758), (.184, .140), 44, 2.8), SEAM)
     faces.screen(canvas, outline, GLASS, '#5fa39a', rim=.010)
@@ -24,7 +24,7 @@ def build():
     robots.seam(canvas, [(0, .986), (0, .950), (0, .915)], SEAM)
     robots.back_seam(c, (0, .785, 0), (.226, .200, .214), SEAM, 100)
     robots.ear_cups(c, .762, .108, GREY, ORANGE, x=.222, bulge=.034)
-    robots.antenna(c, (.030, .985, -.01), 1.040, GREY, ORANGE, .056)
+    robots.antenna(c, (.030, .977, -.01), 1.050, GREY, ORANGE, .049)
     w.neck(c, GREY, CLOTH)
     tunic = w.Body([(.215, .158, .124, 0), (.28, .146, .114, 0), (.37, .126, .100, 0), (.450, .110, .088, 0), (.500, .080, .070, 0),
                     (.520, .054, .054, 0)])
