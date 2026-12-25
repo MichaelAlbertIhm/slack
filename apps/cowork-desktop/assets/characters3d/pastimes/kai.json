@@ -1,0 +1,82 @@
+{
+ "version": 1,
+ "clips": {
+  "music": {
+   "loop": true
+  },
+  "water": {
+   "loop": true,
+   "props": [
+    "can"
+   ]
+  },
+  "workout": {
+   "loop": true,
+   "speed": 1.785
+  },
+  "pet": {
+   "loop": true
+  },
+  "repair": {
+   "loop": true,
+   "props": [
+    "wrench"
+   ]
+  },
+  "observe": {
+   "loop": true
+  },
+  "read": {
+   "loop": true,
+   "props": [
+    "book"
+   ]
+  },
+  "present": {
+   "loop": true
+  },
+  "stretch": {
+   "loop": true
+  },
+  "dance": {
+   "loop": true
+  },
+  "yawn": {
+   "loop": true
+  },
+  "phone": {
+   "loop": true,
+   "props": [
+    "phone"
+   ],
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "snack": {
+   "loop": true,
+   "props": [
+    "snack"
+   ],
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "pingpong": {
+   "loop": true,
+   "props": [
+    "bat"
+   ]
+  },
+  "exercise": {
+   "loop": true
+  },
+  "rps": {
+   "loop": true
+  },
+  "photo": {
+   "loop": true
+  },
+  "huddle": {
+   "loop": true
+  }
+ }
+}

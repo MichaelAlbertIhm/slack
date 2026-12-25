@@ -1,0 +1,226 @@
+{
+ "version": 1,
+ "clips": {
+  "idle": {
+   "loop": true
+  },
+  "walk": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "carry": {
+   "loop": true,
+   "speed": 1.899,
+   "props": [
+    "parcel"
+   ]
+  },
+  "work": {
+   "loop": true,
+   "props": [
+    "laptop"
+   ],
+   "enter": "work_in",
+   "exit": "work_out"
+  },
+  "work_in": {
+   "loop": false
+  },
+  "work_out": {
+   "loop": false
+  },
+  "desk": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "rest": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "nap": {
+   "loop": true,
+   "enter": "nap_in",
+   "exit": "nap_out"
+  },
+  "talk": {
+   "loop": true
+  },
+  "listen": {
+   "loop": true,
+   "enter": "chat_in",
+   "exit": "chat_out"
+  },
+  "greet": {
+   "loop": false
+  },
+  "chat": {
+   "loop": true,
+   "enter": "chat_in",
+   "exit": "chat_out"
+  },
+  "gossip": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "inspect": {
+   "loop": true,
+   "props": [
+    "tablet"
+   ]
+  },
+  "success": {
+   "loop": false
+  },
+  "blocked": {
+   "loop": true
+  },
+  "wait": {
+   "loop": true
+  },
+  "deliver": {
+   "loop": true,
+   "props": [
+    "parcel"
+   ]
+  },
+  "offline": {
+   "loop": true,
+   "enter": "offline_in",
+   "exit": "offline_out"
+  },
+  "offline_in": {
+   "loop": false
+  },
+  "offline_out": {
+   "loop": false
+  },
+  "desk_in": {
+   "loop": false
+  },
+  "desk_out": {
+   "loop": false
+  },
+  "chat_in": {
+   "loop": false
+  },
+  "chat_out": {
+   "loop": false
+  },
+  "rest_in": {
+   "loop": false
+  },
+  "rest_out": {
+   "loop": false
+  },
+  "nap_in": {
+   "loop": false
+  },
+  "nap_out": {
+   "loop": false
+  },
+  "clap": {
+   "loop": false
+  },
+  "high_five": {
+   "loop": false,
+   "contact": 0.76,
+   "palm": [
+    -0.355,
+    0.894,
+    0.272
+   ]
+  },
+  "play": {
+   "loop": true
+  },
+  "drink": {
+   "loop": true,
+   "props": [
+    "mug"
+   ]
+  },
+  "cheer": {
+   "loop": false
+  },
+  "music": {
+   "loop": true
+  },
+  "water": {
+   "loop": true,
+   "props": [
+    "can"
+   ]
+  },
+  "workout": {
+   "loop": true,
+   "speed": 1.899
+  },
+  "pet": {
+   "loop": true
+  },
+  "repair": {
+   "loop": true,
+   "props": [
+    "wrench"
+   ]
+  },
+  "observe": {
+   "loop": true
+  },
+  "read": {
+   "loop": true,
+   "props": [
+    "book"
+   ]
+  },
+  "present": {
+   "loop": true
+  },
+  "stretch": {
+   "loop": true
+  },
+  "dance": {
+   "loop": true
+  },
+  "yawn": {
+   "loop": true
+  },
+  "phone": {
+   "loop": true,
+   "props": [
+    "phone"
+   ],
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "snack": {
+   "loop": true,
+   "props": [
+    "snack"
+   ],
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "pingpong": {
+   "loop": true,
+   "props": [
+    "bat"
+   ]
+  },
+  "exercise": {
+   "loop": true
+  },
+  "rps": {
+   "loop": true
+  },
+  "photo": {
+   "loop": true
+  },
+  "huddle": {
+   "loop": true
+  }
+ }
+}

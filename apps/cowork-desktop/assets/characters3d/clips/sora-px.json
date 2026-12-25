@@ -1,0 +1,149 @@
+{
+ "version": 1,
+ "clips": {
+  "walk": {
+   "loop": true,
+   "speed": 1.633
+  },
+  "carry": {
+   "loop": true,
+   "speed": 1.633,
+   "props": [
+    "parcel"
+   ]
+  },
+  "idle": {
+   "loop": true
+  },
+  "success": {
+   "loop": false
+  },
+  "desk": {
+   "loop": true,
+   "enter": "desk_in",
+   "exit": "desk_out"
+  },
+  "desk_in": {
+   "loop": false
+  },
+  "desk_out": {
+   "loop": false
+  },
+  "work": {
+   "loop": true,
+   "props": [
+    "laptop"
+   ],
+   "enter": "work_in",
+   "exit": "work_out"
+  },
+  "work_in": {
+   "loop": false
+  },
+  "work_out": {
+   "loop": false
+  },
+  "chat": {
+   "loop": true,
+   "enter": "chat_in",
+   "exit": "chat_out"
+  },
+  "chat_in": {
+   "loop": false
+  },
+  "chat_out": {
+   "loop": false
+  },
+  "talk": {
+   "loop": true
+  },
+  "gossip": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "rest_in": {
+   "loop": false
+  },
+  "rest_out": {
+   "loop": false
+  },
+  "rest": {
+   "loop": true,
+   "enter": "rest_in",
+   "exit": "rest_out"
+  },
+  "greet": {
+   "loop": false
+  },
+  "clap": {
+   "loop": false
+  },
+  "blocked": {
+   "loop": true
+  },
+  "deliver": {
+   "loop": true,
+   "props": [
+    "parcel"
+   ]
+  },
+  "wait": {
+   "loop": true
+  },
+  "drink": {
+   "loop": true,
+   "props": [
+    "mug"
+   ]
+  },
+  "play": {
+   "loop": true
+  },
+  "listen": {
+   "loop": true,
+   "enter": "chat_in",
+   "exit": "chat_out"
+  },
+  "nap": {
+   "loop": true,
+   "enter": "nap_in",
+   "exit": "nap_out"
+  },
+  "nap_in": {
+   "loop": false
+  },
+  "nap_out": {
+   "loop": false
+  },
+  "offline": {
+   "loop": true,
+   "enter": "offline_in",
+   "exit": "offline_out"
+  },
+  "offline_in": {
+   "loop": false
+  },
+  "offline_out": {
+   "loop": false
+  },
+  "inspect": {
+   "loop": true,
+   "props": [
+    "tablet"
+   ]
+  },
+  "cheer": {
+   "loop": false
+  },
+  "high_five": {
+   "loop": false,
+   "contact": 0.76,
+   "palm": [
+    -0.334,
+    0.899,
+    0.258
+   ]
+  }
+ }
+}
