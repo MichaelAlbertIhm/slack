@@ -173,3 +173,21 @@ test('a success is followed by a photo, with two flashes',()=>{
   run(social,people,9,()=>{social.parted();const at=social.photo();if(at){if(at.flash<before)flashes++;before=at.flash;}});
   assert.equal(flashes,2);assert.equal(social.photo(),undefined);
 });
+test('a team cheer comes after a meeting: into the ring, one round, and out again',()=>{
+  const social=new Social(()=>0.5),people=Array.from({length:7},(_,i)=>person(`p${i}`)),able=(id,clip)=>clip==='huddle';
+  for(const p of people.slice(0,3))Object.assign(p,{zone:'meeting',seated:true,clip:'talk'});
+  run(social,people,10,()=>assert.equal(social.invite(able),undefined));
+  for(const p of people)Object.assign(p,{zone:'lounge',seated:false,clip:'idle'});
+  let group;
+  run(social,people,10,()=>{group??=social.invite(able);});
+  assert.equal(group.clip,'huddle');
+  const ways=[],shown=[];
+  run(social,people,7,()=>{social.parted();const ring=social.ring();if(!ring)return;ways.push(ring.way);if(social.aside(ring.ids[0])==='huddle')shown.push(social.together(ring.ids[0]));else assert.notEqual(ring.way,0);});
+  assert.deepEqual([...new Set(ways)],[1,0,-1]);assert.ok(shown[0]<0.15&&Math.abs(shown.at(-1)-4.8)<0.15,`${shown[0]} ${shown.at(-1)}`);assert.equal(social.ring(),undefined);
+});
+test('a group does not wait for ever for the last one',()=>{
+  const social=new Social(()=>0.5),people=Array.from({length:7},(_,i)=>person(`p${i}`));
+  let group;const gone=[];
+  run(social,people,200,()=>{group??=social.invite((id,clip)=>clip==='photo');if(group)people.find(p=>p.id===group.ids[3]).resting=false;gone.push(...(group?social.parted():[]));if(social.photo()&&gone.length===1)assert.deepEqual(social.photo().ids,group.ids.slice(0,3));});
+  assert.equal(gone[0],group.ids[3]);assert.deepEqual(gone.slice(1,4),group.ids.slice(0,3));
+});

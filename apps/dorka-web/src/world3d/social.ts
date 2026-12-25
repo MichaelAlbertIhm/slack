@@ -20,10 +20,12 @@ const WANDER=[9,16],STAY=30;
 /** A game for two: seconds from one to the next, how long it lasts, and how long the players may take to get there. */
 const GAME={rest:[25,50],seconds:[30,45],arrive:30};
 /** What several people do together, all in time: how many, seconds from one to the next, and how long it lasts in whole rounds of the clip. */
-const TOGETHER={exercise:{people:[3,4],rest:[150,240],seconds:32},dance:{people:[2,3],rest:[70,130],seconds:16},rps:{people:[2,2],rest:[50,90],seconds:19.2},photo:{people:[3,4],rest:[180,300],seconds:8}} as const;
+const TOGETHER={exercise:{people:[3,4],rest:[150,240],seconds:32},dance:{people:[2,3],rest:[70,130],seconds:16},rps:{people:[2,2],rest:[50,90],seconds:19.2},photo:{people:[3,4],rest:[180,300],seconds:8},huddle:{people:[3,3],rest:[200,320],seconds:4.8}} as const;
 export type Together=keyof typeof TOGETHER;
 /** Seconds for the step towards an opponent. */
 const STEP_UP=0.5;
+/** A team cheer soon after a meeting of so many people, and the seconds for the steps into the ring and out of it. */
+const CHEER={after:8,people:3,step:0.3};
 /** A photo soon after somebody's success, and when the camera goes off. */
 const PHOTO_AFTER=6,SHOTS=[2.4,6];
 /** Every second game of rock, paper, scissors ends with a high five of so many seconds. */
@@ -52,7 +54,9 @@ export class Social {
   private nextGame=GAME.rest[0];
   private group={clip:'' as Together|'',ids:[] as string[],keep:'',from:0,until:0,on:false};
   private fives=false;
-  private readonly nextGroup:Record<Together,number>={exercise:TOGETHER.exercise.rest[0]/2,dance:TOGETHER.dance.rest[0]/2,rps:TOGETHER.rps.rest[0]/2,photo:TOGETHER.photo.rest[0]/2};
+  /** A meeting that is still going on. */
+  private meeting=false;
+  private readonly nextGroup:Record<Together,number>={exercise:TOGETHER.exercise.rest[0]/2,dance:TOGETHER.dance.rest[0]/2,rps:TOGETHER.rps.rest[0]/2,photo:TOGETHER.photo.rest[0]/2,huddle:TOGETHER.huddle.rest[0]/2};
   /** When somebody was sent to the present place. */
   private readonly moved=new Map<string,number>();
   private clock=0;
@@ -120,7 +124,8 @@ export class Social {
   /** Now and then several idle people for something to do together. Tell `gathered` who can come. `able` tells who can do it. */
   invite(able:(id:string,clip:Together)=>boolean):{clip:Together;ids:string[];least:number}|undefined{
     if(this.group.clip)return;
-    for(const clip of Object.keys(TOGETHER) as Together[]){
+    // What has been due the longest comes first.
+    for(const clip of (Object.keys(TOGETHER) as Together[]).sort((a,b)=>this.nextGroup[a]-this.nextGroup[b])){
       if(this.clock<this.nextGroup[clip])continue;
       const [least,most]=TOGETHER[clip].people,player=[...this.people.values()].find(p=>p.shown==='music'&&!this.busy(p.id));
       const ready=[...this.people.values()].filter(p=>p!==player&&p.resting&&!this.busy(p.id)&&p.clip==='idle'&&able(p.id,clip)).map(p=>p.id);
@@ -135,7 +140,14 @@ export class Social {
   /** Those of the invited who are on their way. */
   gathered(ids:string[]){this.group.ids=ids;}
   /** Seconds since everybody was there and began, for somebody in a group. */
-  together(id:string){const {group}=this;return group.on&&group.ids.includes(id)?this.clock-group.from:undefined;}
+  together(id:string){const {group}=this;return group.on&&this.clock>=group.from&&group.ids.includes(id)?this.clock-group.from:undefined;}
+  /** Those in a ring, how far they are in it, from 0 to 1, and which way they walk: 1 in, -1 out, 0 not at all. */
+  ring():{ids:readonly string[];near:number;way:number}|undefined{
+    const {clip,ids,on,from,until}=this.group,{step}=CHEER;
+    if(!on||clip!=='huddle')return;
+    const into=(this.clock-from)/step+1,out=(until-this.clock)/step;
+    return {ids,near:Math.max(0,Math.min(1,into,out)),way:into<1?1:out<1?-1:0};
+  }
   /** Those in one photo, and how close they have moved up to each other, from 0 to 1. */
   photo():{ids:readonly string[];near:number;/** Seconds since the camera went off. */flash:number}|undefined{
     const {clip,ids,on,from,until}=this.group;
@@ -149,14 +161,16 @@ export class Social {
     if(!on||clip!=='rps'||at<0||ids.length!==2)return;
     return {id:ids[1-at],first:at===0,near:Math.max(0,Math.min(1,(this.clock-from)/STEP_UP,(until-this.clock)/STEP_UP)),five:this.clock-from>=TOGETHER.rps.seconds};
   }
-  /** The people of a group that is over. Whoever is called to work drops out before. */
+  /** The people who may go: those of a group that is over, and those who came too late. Whoever is called to work drops out before. */
   parted():readonly string[]{
     const {group,clock}=this;
     if(!group.clip)return [];
     const {people:[least],rest,seconds}=TOGETHER[group.clip];
     group.ids=group.ids.filter(id=>this.people.get(id)?.clip==='idle');
-    if(!group.on&&group.ids.length>=least&&group.ids.every(id=>this.people.get(id)!.resting)){group.on=true;group.from=clock;group.until=clock+seconds;if(group.clip==='rps'&&(this.fives=!this.fives)&&this.can('high_five'))group.until+=FIVE;}
-    if(clock<group.until&&group.ids.length>=least)return [];
+    const began=!group.on,there=group.ids.filter(id=>this.people.get(id)!.resting),late=group.ids.filter(id=>!there.includes(id));
+    // Whoever has not got through after a while is not waited for.
+    if(!group.on&&there.length>=least&&(!late.length||clock>=group.until)){group.on=true;group.ids=there;group.from=clock;group.until=clock+seconds;if(group.clip==='rps'&&(this.fives=!this.fives)&&this.can('high_five'))group.until+=FIVE;if(group.clip==='huddle'){group.from+=CHEER.step;group.until+=2*CHEER.step;}}
+    if(clock<group.until&&group.ids.length>=least)return began&&group.on?late:[];
     this.nextGroup[group.clip]=clock+rest[0]+this.random()*(rest[1]-rest[0]);
     this.group={clip:'',ids:[],keep:'',from:0,until:0,on:false};
     for(const id of group.ids)this.moved.set(id,clock);
@@ -168,6 +182,9 @@ export class Social {
     this.clock+=seconds;
     this.people=new Map(people.map(person=>[person.id,person]));
     for(const known of [this.signs,this.moved])for(const id of known.keys())if(!this.people.has(id))known.delete(id);
+    const talking=people.filter(p=>p.seated&&p.clip==='talk').length;
+    if(talking>=CHEER.people)this.meeting=true;
+    else if(!talking&&this.meeting){this.meeting=false;this.nextGroup.huddle=Math.min(this.nextGroup.huddle,this.clock+CHEER.after);}
     this.takeTurns(people);
     this.tellStories(people.filter(relaxed));
     this.noticeOthers(people);
@@ -183,7 +200,7 @@ export class Social {
       if(person.clip==='talk')return (this.speakers.get(person.zone)?.id??id)===id?undefined:'listen';
       return this.story.id===id?'gossip':relaxed(person)?this.pastime(person,ON_SOFA):undefined;
     }
-    if(this.group.on&&this.group.ids.includes(id))return this.opponent(id)?.five?'high_five':this.group.clip as Together;
+    if(this.group.on&&this.group.ids.includes(id)&&!this.ring()?.way)return this.opponent(id)?.five?'high_five':this.group.clip as Together;
     if(this.group.ids.includes(id))return;
     if(person.resting)return this.sign(id)?.act??this.pastime(person,STANDING);
   }
