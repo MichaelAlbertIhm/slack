@@ -423,6 +423,14 @@ UP = (0.92, 0.62, 0.42)
 BESIDE = (0.96, 0.28, 0.50)  # clear of the widest heads
 
 
+def tada(p, t, start, end):
+    """One open hand held out, chin up: how the original art shows a success."""
+    k = held(t, start, end)
+    raised(p, "right", (0.98, -0.12, 0.34), k, **OPEN)
+    nudge(p, "chest", (-5 * k, 8 * k, 0))
+    nudge(p, "head", (-7 * k, -5 * k, 7 * k))
+
+
 def hooray(p, t, start, end, wave_by=0.0, hand=UP):
     """Both arms thrown up and wide: the moment of a celebration that reads on a phone."""
     k = curve(t, [(start - 0.03, 0), (start + 0.21, 1.05), (start + 0.33, 1), (end, 1), (end + 0.35, 0)])
@@ -512,25 +520,19 @@ def yuna_cheer(p, t):
 
 @cheers("kai", 3.2)
 def kai_cheer(p, t):
-    """Punches the air in a leap, pumps both fists, then points at you."""
+    """Punches the air in a leap, pumps both fists, then presents it with an open hand."""
     leap(p, t, 0.32, 0.86, 0.72)
     hooray(p, t, 0.32, 1.50)
     pump = pulse(t, 1.14, 1.46)
     for side, _ in SIDES:
         nudge(p, f"hand.{side}", (-0.06 * pump, -0.36 * pump, 0.08 * pump))
     nudge(p, "move", (0, -0.08 * pump, 0))
-    k = held(t, 1.72, 2.45)
-    shot = pulse(t, 2.12, fall=0.30)
-    raised(p, "right", (0.42, 0.04, 0.78), k, palm=-30.0)
-    nudge(p, "hand.right", (0.10 * shot, 0.06 * shot, 0.20 * shot))
-    nudge(p, "wrist.right", (0, 0, 24 * shot))
-    nudge(p, "chest", (-6 * k, 7 * k, 0))
-    nudge(p, "head", (-6 * k, -6 * k, 10 * k))
+    tada(p, t, 1.76, 2.55)
 
 
-@cheers("echo", loose=0.0)
+@cheers("echo", 3.6, loose=0.0)
 def echo_cheer(p, t):
-    """The robot: arms swap up and down on the beat."""
+    """The robot: arms swap up and down on the beat, then an open hand."""
     k = held(t, 0.10, 2.05, 0.2)
     swap = curve(t, [(0.45, -1), (0.62, 1), (0.85, 1), (1.02, -1), (1.25, -1), (1.42, 1), (1.65, 1), (1.82, -1)])
     for side, s in SIDES:
@@ -541,6 +543,7 @@ def echo_cheer(p, t):
     jump(p, t, 0.98, 1.24, 0.24)  # the confetti waits for the highest point
     nudge(p, "head", (-5 * k, 0, 13 * swap * k))
     nudge(p, "chest", (0, 0, -9 * swap * k))
+    tada(p, t, 2.25, 2.95)
 
 
 @cheers("index")
@@ -636,7 +639,7 @@ def bolt_cheer(p, t):
     nudge(p, "head", (-4 * flex, 14 * flex * wave(t, 1.6, 0.8), 0))
 
 
-@cheers("patch")
+@cheers("patch", 3.2)
 def patch_cheer(p, t):
     """A crouch with a wiggle, then a pounce straight up."""
     crouch = curve(t, [(0, 0), (0.24, 1), (0.72, 1), (0.88, 0)])
@@ -646,8 +649,9 @@ def patch_cheer(p, t):
     nudge(p, "head", (-20 * crouch, 0, -5 * wiggle))
     for side, _ in SIDES:
         raised(p, side, (0.06, -0.46, 0.72), crouch, palm=10.0, lift=0.0)
-        raised(p, side, BESIDE, held(t, 0.82, 2.0))
+        raised(p, side, BESIDE, held(t, 0.82, 1.55))
     leap(p, t, 0.94, 1.46, 0.85)
+    tada(p, t, 1.80, 2.55)
 
 
 @cheers("pip", loose=0.3)
@@ -828,7 +832,7 @@ def echo_desk(p, t):
     steps = [(4.7, 0)] + [(5.0 + 0.6 * n + d, a) for n in range(4) for d, a in ((0.0, -14), (0.42, 14))] + [(7.4, 0)]
     nudge(p, "head", (0, curve(t, steps, IDLE), 0))
     nudge(p, "head", (9 * beats(t, 9.55), 0, 0))
-    signal = curve(t, [(7.2, 0), (7.55, 1), (8.85, 1), (9.4, 0)], IDLE)
+    signal = curve(t, [(7.15, 0), (7.6, 1), (8.85, 1), (9.4, 0)], IDLE)
     flip = curve(t, [(7.7, 1), (7.85, -1), (8.2, -1), (8.35, 1), (8.7, 1), (8.85, 0)], IDLE)
     for side, s in SIDES:
         raised(p, side, (0.94, 0.28 + 0.30 * s * flip, 0.48), signal, elbow=(1, 0, -0.2), lift=0.0)
