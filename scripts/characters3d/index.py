@@ -22,7 +22,7 @@ def build():
                   + animals.tail_joints([(0, .29, -.08), (0, .30, -.12), (0, .31, -.16)]))
     c.build = rig.Build(head=1.08, width=.98, depth=.90, torso=.92, sleeve=1.12, arm=1.03, hand=1.23, leg=.64, thigh=1.05, foot=.88)
     canvas = animals.head(c, FUR, (.192, .218, .206), (.168, .118, .168), cheek=((.108, .678, .080), (.066, .066, .085), .06))
-    faces.dot_eyes(canvas, (.088, .772), (.027, .050))
+    faces.dot_eyes(canvas, (.090, .772), (.030, .056))
     animals.nose(c, canvas, .730, (.018, .012, .011), '#e08a7c')
     faces.animal_mouth(canvas, .704, .034, always_open=.95, stem=.016, height=1.35, line='#3a2018')
 
@@ -34,7 +34,7 @@ def build():
     # The left ear hangs beside the face, the right one is folded over the crown.
     d = Trace(Scalp((0, .795, 0), (.200, .224, .206)), middle=19)
     # The left ear hangs down the side of the face, the right one is folded over the crown and hangs behind it.
-    full = dict(round_tip=.16, count=20)
+    full = dict(round_tip=.16, round_root=.14, count=20)
     ears = [
         ('left', [(23, 10), (27, 11.5), (30.4, 17), (32.8, 27), (33.8, 42.5)], (.004, .024, .034, .038, .034), [.040, .050, .060, .070, .073], .0),
         ('right', [(6.5, 13), (4.5, 20), (4.5, 30), (5.5, 42.5)], (.0, .010, .012, .012), [.050, .062, .066, .064], .04),
@@ -44,7 +44,7 @@ def build():
         c.add(strand(path, wide, [.026, .032, .034, .032, .028], lambda p: unit(p - d.scalp.center) + 1.1 * d.near, soften=(d.scalp.center, .2), **full), EAR, sway(side), FUR_BODY)
     # The lining shows on the part that hangs behind.
     path = d.points([(5.5, 20), (4.6, 30), (5.4, 40.5)], (.014, .016, .016), .010)
-    c.add(strand(path, [.012, .030, .032], [.010, .012, .010], lambda p: unit(p - d.scalp.center) + 1.1 * d.near, 14, round_tip=.2), PINK, sway('right'), 'fur_patch_noline')
+    c.add(strand(path, [.012, .030, .032], [.010, .012, .010], lambda p: unit(p - d.scalp.center) + 1.1 * d.near, 14, round_tip=.2, round_root=.2), PINK, sway('right'), 'fur_patch_noline')
 
     w.neck(c, FUR, FUR_BODY)
     vest = w.Body([(.270, .126, .100, 0), (.33, .124, .098, 0), (.40, .118, .094, 0), (.460, .104, .086, 0), (.500, .076, .068, 0), (.520, .052, .052, 0)])
@@ -64,7 +64,7 @@ def build():
     w.collar(c, CREAM, spread=.066, thick=.015, drop=.470)
     w.satchel(c, LEATHER, '#9a5632', body=vest, clasp=GOLD, size=1.30, shape=(.033, .046, .022), height=.225, out=.104)
     # A folded map sticks out of the bag.
-    w.badge(c, w.rectangle(-.080, .214, .017, .040, .2), CREAM, lambda q: np.full(len(q), .150), .008)
+    w.badge(c, w.rectangle(-.080, .214, .017, .040, .2), CREAM, lambda q: np.full(len(q), .134), .008)
     animals.tail(c, [(0, .29, -.080), (0, .30, -.115), (0, .31, -.140)], [.030, .046, .040], FUR, count=8)
     c.lower_head(.040)
     return c

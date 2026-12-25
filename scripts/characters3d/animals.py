@@ -48,7 +48,7 @@ def nose(c, canvas, y, radii, paint, sink=.004):
     c.add(wrap(ball((0, y, z), radii, 2.2), (0, y, z), 16, 10, .1), paint, 'head', FUR_BODY)
 
 
-def pointed_ear(base, tip, width, depth=.050, inner=.66, lean=0.0, point=1.25, turn=34):
+def pointed_ear(base, tip, width, depth=.056, inner=.66, lean=0.0, point=1.25, turn=48):
     """An upright ear on the character's left: (outer form, inner form).
 
     turn is how far, in degrees, the open side faces outwards: ears have a side view too.

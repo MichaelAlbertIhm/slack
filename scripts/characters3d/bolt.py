@@ -15,16 +15,16 @@ def build():
     c = Character('bolt')
     c.build = rig.Build(head=1.05, width=.98, depth=.92, torso=.94, sleeve=1.08, arm=1.04, hand=1.25, leg=.80, thigh=1.14, foot=1.0)
     canvas = robots.helmet(c, YELLOW, (.236, .218, .226), (0, .780, 0), 2.1)
-    eye = np.array([0, .775, .205])
+    eye = np.array([0, .775, .222])
     # The porthole: brass collar, steel ring and a glass dome.
-    c.add(tube([eye - [0, 0, .060], eye + [0, 0, .012]], [.170, .162], 40, 4, dome=.05), BROWN, 'head')
+    c.add(tube([eye - [0, 0, .080], eye + [0, 0, .012]], [.170, .162], 40, 4, dome=.05), BROWN, 'head')
     c.add(loop(circle(eye + [0, 0, .016], .132, count=40), .028, 10), BROWN, 'head')
     c.add(loop(circle(eye + [0, 0, .022], .080, count=36), .0160, 10), STEEL, 'head')
     glass = ball(eye + [0, 0, .006], (.080, .080, .038))
     c.add(wrap(glass, eye + [0, 0, .006], 32, 18, .15, axis=2), GLASS, 'head', 'flat_glass')
     # Reflections double as the eye's expression.
     lens = faces.FaceCanvas(c, glass)
-    lens.near = .205
+    lens.near = .222
 
     def shut(q):
         return np.c_[q[:, 0], .775 + (q[:, 1] - .775) * .12]
@@ -55,10 +55,15 @@ def build():
         c.add(wrap(ball(at, (.0095, .0095, .007)), at, 8, 6, .05), STEEL, 'head')
     # Helmet seams, side bolts and the lamp on top.
     middle = np.array([0, .780, 0])
-    for turn in (38, -38, 148, -148):
+    for turn in (38, -38, 92, -92):
         a = np.linspace(.32, np.pi - .32, 18)
         path = np.c_[np.sin(np.radians(turn)) * .236 * np.sin(a) * 1.0, .780 + .220 * np.cos(a), -np.cos(np.radians(turn)) * .228 * np.sin(a)]
         c.add(tube(path, [.0050, .0050], 6, 20), '#6f411d', 'head')
+    # Behind, the plates meet in a cross.
+    a = np.radians(np.linspace(-78, 78, 24))
+    c.add(tube(np.c_[.239 * np.sin(a), np.full(24, .775), -.229 * np.cos(a)], [.0062, .0062], 6, 24), '#6f411d', 'head')
+    a = np.radians(np.linspace(-58, 66, 20))
+    c.add(tube(np.c_[np.zeros(20), .780 + .221 * np.sin(a), -.229 * np.cos(a)], [.0062, .0062], 6, 20), '#6f411d', 'head')
     for x, y in ((.178, .872), (.186, .690), (.075, .945)):
         at = np.array([x, y, float(canvas.depth(np.array([[x, y]]))[0])])
         c.add(both(wrap(ball(at, (.0105, .0105, .0105)), at, 8, 6, .05)), YELLOW_DEEP, 'head')

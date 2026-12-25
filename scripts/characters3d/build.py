@@ -9,14 +9,14 @@ import pathlib
 import sys
 
 OUT = pathlib.Path(os.environ.get('DORKA_MODELS') or pathlib.Path(__file__).resolve().parents[2] / 'apps/cowork-desktop/assets/characters3d')
-# Four ids have two designs: the first pixel drawings (px) and the "gal" ones that the 2D app shows.
-SET = os.environ.get('DORKA_DESIGNS', 'gal')
-DESIGNS = {name: f'{name}_{SET}' for name in ('sora', 'ari', 'noah', 'rin')}
-CHARACTERS = ['sora', 'patch', 'ari', 'kai', 'echo', 'yuna', 'index', 'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip']
+# Sora, Ari, Noah and Rin come in two designs: the "gal" ones that the 2D app shows, and the first pixel drawings (-px).
+CHARACTERS = ['sora', 'patch', 'ari', 'kai', 'echo', 'yuna', 'index', 'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip',
+              'sora-px', 'ari-px', 'noah-px', 'rin-px']
+MODULES = {name: name + '_gal' for name in ('sora', 'ari', 'noah', 'rin')}
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     for name in sys.argv[1:] or CHARACTERS:
         path = OUT / f'{name}.glb'
-        triangles, coarse = importlib.import_module(DESIGNS.get(name, name)).build().write(path)
+        triangles, coarse = importlib.import_module(MODULES.get(name, name).replace('-', '_')).build().write(path)
         print(f'{path.name}: {triangles} triangles, {coarse} coarse, {path.stat().st_size // 1024} KB')
