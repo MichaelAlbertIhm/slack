@@ -80,7 +80,8 @@ class AgentSpec(Input):
     env_refs: list[EnvRef] = Field(default_factory=list, max_length=30)
 
 CharacterId = Literal['sora', 'patch', 'ari', 'kai', 'echo', 'yuna', 'index',
-                      'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip']
+                      'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip',
+                      'sora-px', 'ari-px', 'noah-px', 'rin-px']
 
 class CharacterChange(Input):
     character_id: CharacterId

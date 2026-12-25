@@ -77,7 +77,7 @@
   "characters": [
     {
       "id": "sora",
-      "name": "소라",
+      "name": "쿠파gal",
       "kind": "사람",
       "clips": {
         "idle": [
@@ -169,7 +169,7 @@
     },
     {
       "id": "ari",
-      "name": "아리",
+      "name": "굼바gal",
       "kind": "동물",
       "clips": {
         "idle": [
@@ -499,7 +499,7 @@
     },
     {
       "id": "noah",
-      "name": "노아",
+      "name": "샤이gal",
       "kind": "동물",
       "clips": {
         "idle": [
@@ -532,7 +532,7 @@
     },
     {
       "id": "rin",
-      "name": "린",
+      "name": "ppgal",
       "kind": "사람",
       "clips": {
         "idle": [
@@ -592,6 +592,164 @@
         ],
         "blocked": [
           "characters/pip/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "sora-px",
+      "name": "소라",
+      "kind": "사람",
+      "clips": {
+        "idle": [
+          "characters/sora/idle-0.png",
+          "characters/sora/idle-1.png",
+          "characters/sora/idle-2.png",
+          "characters/sora/idle-3.png",
+          "characters/sora/idle-4.png",
+          "characters/sora/idle-5.png",
+          "characters/sora/idle-6.png",
+          "characters/sora/idle-7.png",
+          "characters/sora/idle-8.png"
+        ],
+        "walk": [
+          "characters/sora/walk-0.png",
+          "characters/sora/walk-1.png",
+          "characters/sora/walk-2.png",
+          "characters/sora/walk-3.png",
+          "characters/sora/walk-4.png",
+          "characters/sora/walk-5.png",
+          "characters/sora/walk-6.png",
+          "characters/sora/walk-7.png"
+        ],
+        "work": [
+          "characters/sora/work-0.png",
+          "characters/sora/work-1.png",
+          "characters/sora/work-2.png",
+          "characters/sora/work-3.png"
+        ],
+        "talk": [
+          "characters/sora/talk-0.png",
+          "characters/sora/talk-1.png",
+          "characters/sora/talk-2.png",
+          "characters/sora/talk-3.png"
+        ],
+        "inspect": [
+          "characters/sora/inspect-0.png",
+          "characters/sora/inspect-1.png",
+          "characters/sora/inspect-2.png",
+          "characters/sora/inspect-3.png"
+        ],
+        "success": [
+          "characters/sora/success-0.png",
+          "characters/sora/success-1.png",
+          "characters/sora/success-2.png",
+          "characters/sora/success-3.png"
+        ],
+        "blocked": [
+          "characters/sora/blocked-0.png",
+          "characters/sora/blocked-1.png",
+          "characters/sora/blocked-2.png",
+          "characters/sora/blocked-3.png"
+        ]
+      },
+      "source": "v11-full-body"
+    },
+    {
+      "id": "ari-px",
+      "name": "아리",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/ari/idle-0.png",
+          "characters/ari/idle-1.png"
+        ],
+        "walk": [
+          "characters/ari/walk-0.png",
+          "characters/ari/walk-1.png"
+        ],
+        "work": [
+          "characters/ari/work-0.png",
+          "characters/ari/work-1.png"
+        ],
+        "talk": [
+          "characters/ari/talk-0.png",
+          "characters/ari/talk-1.png"
+        ],
+        "inspect": [
+          "characters/ari/inspect-0.png"
+        ],
+        "success": [
+          "characters/ari/success-0.png"
+        ],
+        "blocked": [
+          "characters/ari/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "noah-px",
+      "name": "노아",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/noah/idle-0.png",
+          "characters/noah/idle-1.png"
+        ],
+        "walk": [
+          "characters/noah/walk-0.png",
+          "characters/noah/walk-1.png"
+        ],
+        "work": [
+          "characters/noah/work-0.png",
+          "characters/noah/work-1.png"
+        ],
+        "talk": [
+          "characters/noah/talk-0.png",
+          "characters/noah/talk-1.png"
+        ],
+        "inspect": [
+          "characters/noah/inspect-0.png"
+        ],
+        "success": [
+          "characters/noah/success-0.png"
+        ],
+        "blocked": [
+          "characters/noah/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "rin-px",
+      "name": "린",
+      "kind": "사람",
+      "clips": {
+        "idle": [
+          "characters/rin/idle-0.png",
+          "characters/rin/idle-1.png"
+        ],
+        "walk": [
+          "characters/rin/walk-0.png",
+          "characters/rin/walk-1.png"
+        ],
+        "work": [
+          "characters/rin/work-0.png",
+          "characters/rin/work-1.png"
+        ],
+        "talk": [
+          "characters/rin/talk-0.png",
+          "characters/rin/talk-1.png"
+        ],
+        "inspect": [
+          "characters/rin/inspect-0.png"
+        ],
+        "success": [
+          "characters/rin/success-0.png"
+        ],
+        "blocked": [
+          "characters/rin/blocked-0.png"
         ]
       },
       "source": "v10-modular"

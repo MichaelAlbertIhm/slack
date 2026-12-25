@@ -102,6 +102,12 @@ def build():
                 files[action].append(path.relative_to(DEST).as_posix())
         catalog.append({'id': name.lower(), 'name': label, 'kind': kind,
                         'clips': files, 'source': 'v11-full-body' if name == 'Sora' else 'v10-modular'})
+    # Saved profiles show the gal pictures under these four ids, so the pixel originals have ids of their own.
+    gals = {'sora': '쿠파gal', 'ari': '굼바gal', 'noah': '샤이gal', 'rin': 'ppgal'}
+    originals = {c['id']: dict(c) for c in catalog}
+    for c in catalog:
+        c['name'] = gals.get(c['id'], c['name'])
+    catalog += [{**originals[i], 'id': f'{i}-px'} for i in gals]
     room = ROOT / 'blender-pixel-lab/v3/output/room-native.png'
     sources.add(room)
     shutil.copy2(room, DEST / 'room.png')
