@@ -3,6 +3,7 @@ import {gridToWorld,officeMap,roomIndex,roomRects,seats,cellToWorld,type RoomId}
 import {Kit,type Materials} from './kit.ts';
 import {backdropMaterial,glossMaterial,glowMaterial,noiseTexture,poolMaterial,roomUniforms,screenMaterial,solidMaterials} from './materials.ts';
 import {furniture,workplace,type Moving} from './furniture.ts';
+import {stations} from './stations.ts';
 import {details} from './details.ts';
 import {deck,deckSpots,roomShell} from './shell.ts';
 import {arrange,seedOfDay} from './arrange.ts';
@@ -50,6 +51,20 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
   machines.name='machines';
   group.add(machines);
   const moving:{node:THREE.Group;part:Moving;room:number}[]=[];
+  /** Moving parts of one piece, each in a pivot of its own; poses are given in the frame of the piece. */
+  const add=(parts:Moving[],room:number,name:string,at:{x:number;z:number},heading=0)=>{
+    const frame=new THREE.Group(),nodes:THREE.Group[]=[];
+    frame.position.set(at.x,0,at.z);frame.rotation.y=heading;machines.add(frame);
+    for(const part of parts){
+      const kit=new Kit(room);
+      kit.inked=true;
+      part.build(kit);
+      const node=kit.build(materials,`${name}-${nodes.length}`);
+      node.position.set(...part.at);
+      (part.parent===undefined?frame:nodes[part.parent]).add(node);
+      nodes.push(node);moving.push({node,part,room});
+    }
+  };
   const shells=new Map(roomRects.map(({id,rect})=>[id,roomShell(id,rect,placed.filter(p=>p.room===id))] as const));
   officeMap.furniture.forEach(({asset,cell:[column,row]},index)=>{
     const piece=furniture[asset],at=gridToWorld(column,row);
@@ -60,17 +75,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
     const shell=shells.get(id)!;
     shell.inked=true;
     shell.at(at.x,0,at.z,0,()=>piece.build(shell,glow));
-    const nodes:THREE.Group[]=[];
-    for(const part of piece.moving?.(glow)??[]){
-      const kit=new Kit(roomIndex(id));
-      kit.inked=true;
-      part.build(kit);
-      const node=kit.build(materials,`${asset}-${index}-${nodes.length}`);
-      node.position.set(...part.at);
-      if(part.parent===undefined){node.position.x+=at.x;node.position.z+=at.z;machines.add(node);}
-      else nodes[part.parent].add(node);
-      nodes.push(node);moving.push({node,part,room:roomIndex(id)});
-    }
+    if(piece.moving)add(piece.moving(glow),roomIndex(id),`${asset}-${index}`,at);
   });
   for(const {room,part} of details()){
     const index=room?roomIndex(room):-1,kit=new Kit(index);
@@ -79,11 +84,13 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
     node.position.set(...part.at);machines.add(node);
     moving.push({node,part,room:index});
   }
-  for(const {room,cell,heading} of seats){
-    if(room==='lounge')continue; // the sofa is a map piece
+  for(const {room,cell,heading,use} of seats){
+    const station=use===undefined?undefined:stations[use];
+    if(!station&&(use!==undefined||room==='lounge'))continue; // the sofa is a map piece
     const shell=shells.get(room as RoomId)!,at=cellToWorld(cell),{accent,glow}=roomTheme[room as RoomId];
     shell.inked=true;
-    shell.at(at.x,0,at.z,heading,()=>workplace(shell,accent,glow));
+    shell.at(at.x,0,at.z,heading,()=>station?station.build(shell,accent,glow):workplace(shell,accent,glow));
+    if(station?.moving)add(station.moving(glow),roomIndex(room),use!,at,heading);
   }
   const still=Kit.assemble([['deck',plate],...shells],materials);
   still.name='still';

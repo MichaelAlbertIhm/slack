@@ -119,6 +119,8 @@ All geometry and shaders are procedural, so no model or texture files are fetche
 - `arrange.ts` fills the far walls, the deck's edge and the rug places from the pieces in `src/world3d/furniture/`. The seed
   changes with the viewer's calendar day; pass `createWorkroom({furnishing: 1})` for one fixed arrangement.
   Pieces keep off doorways, signs, chairs and walkable cells. `taken` in `decor.ts` lists what a room already holds there.
+- `stations.ts` holds what stands at a map seat with a `use`: keyboard, treadmill, cat, telescope, robot to repair.
+  Sizes follow the clip of the same name.
 - `life.ts` holds things that move on their own. Doors light up when `effects.footstep` is called nearby,
   and desks when `effects.work` is called at their seat.
 - `Kit.inked` adds dark shells around solid parts, which match the character outlines.
