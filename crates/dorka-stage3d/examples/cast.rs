@@ -30,7 +30,7 @@ fn main() -> anyhow::Result<()> {
                 id: format!("{name}-{clip}"),
                 character: name.clone(),
                 clip,
-                x: 0.,
+                x: 9.6,
                 z: -0.8,
                 heading: std::f32::consts::FRAC_PI_4,
                 speed: if *clip == "walk" { 3.33 } else { 0. },
@@ -45,7 +45,7 @@ fn main() -> anyhow::Result<()> {
             for _ in 0..50 {
                 tiles = stage.frame(1. / 30., &at, 90., None, false);
             }
-            let foot = World::load(&assets.join("world3d"))?.place([0., 0., -0.8]);
+            let foot = World::load(&assets.join("world3d"))?.place([9.6, 0., -0.8]);
             let half = names.len().div_ceil(2);
             let corner = (
                 (i % half) as i64 * CELL.0 as i64 + 105,

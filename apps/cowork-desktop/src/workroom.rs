@@ -1,7 +1,7 @@
 use super::*;
 
 /// What a character can show in the picker. The first five have painted frames as well.
-pub(super) const POSES: [(&str, &str); 28] = [
+pub(super) const POSES: [(&str, &str); 29] = [
     ("idle", "대기"),
     ("walk", "걷기"),
     ("work", "작업"),

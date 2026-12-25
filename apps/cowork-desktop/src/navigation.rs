@@ -30,6 +30,9 @@ const USES: [&str; 11] = [
     "pingpong",
 ];
 
+/// Whoever has waited for this many rounds squeezes past the one in the way.
+const PATIENCE: usize = 48;
+
 /// Rounds after which even a crowd has arrived.
 const LONGEST_WALK: usize = 400;
 
@@ -56,6 +59,8 @@ pub struct Actor {
     pub goal: usize,
     pub zone: String,
     pub waiting: bool,
+    /// Rounds spent waiting on this walk.
+    waited: usize,
     /// Heading of the chair or station that it is at.
     pub chair: Option<f32>,
     /// The figure sits, on a chair or on the floor. It must stand up before it can leave, see `rising`.
@@ -267,6 +272,7 @@ impl Navigation {
                         goal: cell,
                         zone: String::new(),
                         waiting: false,
+                        waited: 0,
                         chair: None,
                         seated: false,
                         cheer: Cheer::Done,
@@ -578,9 +584,23 @@ impl Navigation {
         }
         let occupied: HashSet<usize> = self.actors.iter().map(|a| a.cell).collect();
         let mut reserved = HashSet::new();
+        let past = self.squeeze();
+        for (order, &(i, next)) in past.iter().enumerate() {
+            let a = &mut self.actors[i];
+            if order > 0 {
+                // Lets the other one get away first.
+                a.waited = 0;
+            }
+            (a.next, a.waiting, a.chair) = (next, false, None);
+            reserved.insert(next);
+            self.moves += 1;
+        }
         let n = self.actors.len();
         for offset in 0..n {
             let i = (offset + self.rounds) % n;
+            if past.iter().any(|&(other, _)| other == i) {
+                continue;
+            }
             let a = &self.actors[i];
             let mut blocked = occupied.clone();
             blocked.remove(&a.cell);
@@ -599,7 +619,10 @@ impl Navigation {
             let a = &mut self.actors[i];
             a.waiting = next == a.cell && a.cell != a.goal && !a.rising();
             if a.waiting {
-                self.waits += 1
+                self.waits += 1;
+                a.waited += 1;
+            } else if a.cell == a.goal {
+                a.waited = 0;
             }
             if next != a.cell {
                 self.moves += 1
@@ -623,6 +646,30 @@ impl Navigation {
             }
             self.clear_parked_blocker();
         }
+    }
+
+    /// Whoever has waited longest, if that is too long, takes the next step in any case, and
+    /// changes places with the one who stands there. So no crowd is stuck for good. Returns who
+    /// goes to which cell.
+    fn squeeze(&self) -> Vec<(usize, usize)> {
+        let late = |a: &&Actor| a.waited >= PATIENCE && a.cell != a.goal && !a.rising();
+        let Some(a) = self.actors.iter().filter(late).max_by_key(|a| a.waited) else {
+            return vec![];
+        };
+        let Some(step) = self.route(a.cell, a.goal, &HashSet::new()) else {
+            return vec![];
+        };
+        let at = |cell: usize| self.actors.iter().position(|a| a.cell == cell);
+        let other = at(step);
+        let busy = |b: &Actor| b.seated || b.cheer == Cheer::Now || b.chair.is_some();
+        if other.is_some_and(|i| busy(&self.actors[i])) {
+            return vec![];
+        }
+        let first = at(a.cell).map(|i| (i, step));
+        first
+            .into_iter()
+            .chain(other.map(|i| (i, a.cell)))
+            .collect()
     }
 
     /// The next cell for someone who is shut in or out by people further along: no reason to
@@ -722,13 +769,6 @@ impl Navigation {
                     .or_else(|| self.retreat(blocker, &self.standing.concat(), &needed));
                 if let Some(goal) = goal {
                     self.actors[blocker].goal = goal;
-                    return;
-                }
-                // Shut in by those who wait: any corner will do until they have passed.
-                if let Some(goal) = self.retreat(blocker, &self.open, &needed) {
-                    let a = &mut self.actors[blocker];
-                    a.goal = goal;
-                    self.aside.insert(a.id.clone(), a.zone.clone());
                     return;
                 }
             }
@@ -915,7 +955,8 @@ mod tests {
                 }
                 for b in &nav.actors {
                     if a.id != b.id {
-                        assert!(a.next != b.cell || a.next == a.cell);
+                        let squeezes = a.waited.max(b.waited) >= PATIENCE;
+                        assert!(a.next != b.cell || a.next == a.cell || squeezes);
                     }
                 }
             }
@@ -1287,22 +1328,28 @@ mod tests {
 
     #[test]
     fn crowds_that_sit_never_block_each_other_for_good() {
-        for size in [15, 24, 30] {
-            for turn in 0..6 {
-                let mut nav = Navigation::new();
-                for shift in 0..3 {
-                    let requests: Vec<_> = (0..size)
-                        .map(|i| {
-                            let zone = ZONES[(i * 5 + turn + shift) % 6];
-                            request(format!("c{i}"), zone, (i + shift) % 3 > 0)
-                        })
-                        .collect();
-                    nav.sync("room", &requests);
-                    for _ in 0..3000 {
-                        nav.tick(0.2);
-                    }
-                    let stuck = nav.actors.iter().filter(|a| a.cell != a.goal).count();
-                    assert_eq!(stuck, 0, "{size} workers, turn {turn}, shift {shift}");
+        for (size, spread, turn) in [24, 30, 32]
+            .into_iter()
+            .flat_map(|size| [1, 5].map(|spread| (size, spread)))
+            .flat_map(|(size, spread)| (0..6).map(move |turn| (size, spread, turn)))
+        {
+            let mut nav = Navigation::new();
+            for shift in 0..4 {
+                let requests: Vec<_> = (0..size)
+                    .map(|i| {
+                        let zone = ZONES[(i * spread + turn + shift) % 6];
+                        request(format!("c{i}"), zone, (i + shift) % 3 > 0)
+                    })
+                    .collect();
+                nav.sync("room", &requests);
+                let there = |nav: &Navigation| nav.actors.iter().all(|a| nav.rests(a));
+                let mut rounds = 0;
+                while !there(&nav) {
+                    nav.phase = 1.;
+                    nav.tick(0.);
+                    rounds += 1;
+                    let case = (size, spread, turn, shift);
+                    assert!(rounds < 1000, "size, spread, turn, shift: {case:?}");
                 }
             }
         }
