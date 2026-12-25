@@ -11,6 +11,12 @@ export const faces={
   orbit:'오빗',jin:'진',muse:'뮤즈',bolt:'볼트',pip:'핍'
 };
 export type Face=keyof typeof faces;
+/** How the picker sorts everybody but the gals. */
+export const kinds:readonly {name:string;faces:readonly Face[]}[]=[
+  {name:'사람',faces:['sora-px','rin-px','kai','yuna','min','jin']},
+  {name:'동물',faces:['ari-px','noah-px','patch','index','muse','pip']},
+  {name:'로봇',faces:['echo','orbit','bolt']}
+];
 export const instructions={
   evidence:['근거 표시','판단에 사용한 원문 위치와 근거를 함께 적습니다.'],
   open:['미결 사항','결정하지 않은 일과 확인이 필요한 조건을 분리합니다.'],
