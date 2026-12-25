@@ -144,8 +144,9 @@ class Rig:
     height when sitting on the floor. size scales parts of the body against the reference.
     """
 
-    def __init__(self, bones, ball=0.14, heel=0.07, seat=0.108, size=None):
+    def __init__(self, bones, ball=0.14, heel=0.07, seat=0.108, size=None, feet=(0.0, 0.0)):
         self.bones = bones
+        self.toe, self.apart = feet
         self.size = {part: 1.0 for part in ("head", "width", "depth", "hand", "foot", "thigh")} | (size or {})
         self.ball, self.heel = ball * self.size["foot"], heel * self.size["foot"]
         self.seat = seat * self.size["thigh"]
@@ -188,6 +189,13 @@ BODIES_FILE = Path(__file__).with_name("bodies.json")
 BODIES = json.loads(BODIES_FILE.read_text("utf-8"))
 
 
+# The drawings stand on feet that point at the viewer, but the shoes of these models are turned out:
+# degrees that the toes turn back in, and leg lengths that each foot stands further out to keep the outline as wide.
+FEET = {character: (-15.0, 0.075) for character in BODIES if character not in ("sora", "ari", "noah", "rin")}
+# Drawn with a wider stance.
+FEET |= {"kai": (-15.0, 0.15), "rin-px": (-15.0, 0.18), "noah-px": (-15.0, 0.16)}
+
+
 def character_rig(character):
     """The joints and part sizes of one character's model."""
     body = BODIES[character]
@@ -206,7 +214,7 @@ def character_rig(character):
             ("Foot", f"{side}LowerLeg", (0, body["foot"])),
         ):
             bones[side + bone] = (parent, add(bones[parent][1], (s * step[0], step[1], 0)))
-    return Rig(bones, size=body["size"])
+    return Rig(bones, size=body["size"], feet=FEET.get(character, (0.0, 0.0)))
 
 
 # --------------------------------------------------------------- posing
@@ -229,6 +237,7 @@ def stand():
     pose["face"] = 0.0  # degrees that the whole figure turns to the left, feet included
     pose["go"] = (0, 0, 0)  # leg lengths that the whole figure moves, feet included
     pose["raise"] = 0.0  # metres that the whole figure stands above the floor, on a chair
+    pose["stride"] = 0.0  # 1 walks: nobody keeps a wide stance then
     pose["grip"] = 0.0  # 1 keeps hands level, palms facing, to carry a box
     for side, _ in SIDES:
         pose |= {
@@ -240,7 +249,7 @@ def stand():
             f"fixed.{side}": 0.0,  # 1 puts the hand at the same place in the room for every body
             f"foot.{side}": (0.07, 0, 0),
             f"pitch.{side}": 0.0,
-            f"toe.{side}": 0.0,  # the feet of the models already point outwards
+            f"toe.{side}": 0.0,  # out, on top of the feet of the body
             f"knee.{side}": (1, 0, -0.12),  # hinge axis; bends forward about it
         }
     return pose
@@ -318,6 +327,10 @@ def solve(rig, pose):
 
     hips = rig.at("hips")
     drop = (rig.seat - hips[1]) * pose["sit"] + (SEAT["height"] + rig.seat - hips[1]) * pose["perch"]
+    apart = blend(rig.apart, min(rig.apart, 0.075), pose["stride"])
+    # Legs that stand further apart reach less far down.
+    wide = math.sqrt(1 - 0.07**2) - math.sqrt(1 - (0.07 + apart) ** 2)
+    drop -= wide * rig.leg * (1 - max(pose["sit"], pose["perch"]))
     drop = (0, drop, pose["forward"])
     place["hips"] = add(add(hips, drop), mul(pose["move"], rig.leg))
     spin["hips"] = euler(pose["hips"])
@@ -357,14 +370,15 @@ def solve(rig, pose):
         a, b, c = map(rig.at, (upper, lower, foot))
         hang(upper)
         pitch = pose[name("pitch")]
-        sole = qmul(turn((0, 1, 0), s * pose[name("toe")]), turn((1, 0, 0), pitch))
+        flat = turn((0, 1, 0), s * (pose[name("toe")] + rig.toe))
+        sole = qmul(flat, turn((1, 0, 0), pitch))
         # The foot rolls over the ball when the toe drops, the heel when it lifts.
         pivot = (0, -c[1], rig.ball if pitch > 0 else -rig.heel)
-        flat = turn((0, 1, 0), s * pose[name("toe")])
         ankle = add(c, mul(flip(pose[name("foot")]), rig.leg))
         if pose["perch"] and plain is not None:  # feet hang from the seat
             step = sub(add(REFERENCE.at(foot), mul(flip(pose[name("foot")]), REFERENCE.leg)), plain[side + "UpperLeg"])
             ankle = blend(ankle, add(place[side + "UpperLeg"], mul(step, rig.leg / REFERENCE.leg)), ramp(pose["perch"], 0, 0.35))
+        ankle = add(ankle, (s * apart * rig.leg, 0, 0))
         ankle = add(ankle, sub(rotate(flat, pivot), rotate(sole, pivot)))
         # Short legs that fold up while the hips drop push the foot out to the front.
         tight = 0.62 * rig.leg

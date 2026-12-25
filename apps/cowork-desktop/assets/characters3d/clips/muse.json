@@ -3,11 +3,11 @@
  "clips": {
   "walk": {
    "loop": true,
-   "speed": 1.348
+   "speed": 1.462
   },
   "carry": {
    "loop": true,
-   "speed": 1.348,
+   "speed": 1.462,
    "props": [
     "parcel"
    ]
@@ -140,9 +140,9 @@
    "loop": false,
    "contact": 0.76,
    "palm": [
-    -0.317,
-    0.754,
-    0.247
+    -0.332,
+    0.768,
+    0.26
    ]
   }
  }

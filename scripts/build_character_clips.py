@@ -20,7 +20,7 @@ from pathlib import Path
 from character_clips import breaks, chairs, interactions, moments, quiet, signatures, social  # noqa: F401  register their clips
 from character_clips.actions import CLIPS, STANCE, STEP, WALK, walk  # noqa: F401
 from character_clips.motion import (
-    BODIES, BODIES_FILE, REFERENCE, SIDES, add, blend, character_rig, dot, length, mul, nudge, qmul, rotate, solve, sub, unit,
+    BODIES, BODIES_FILE, REFERENCE, SIDES, add, blend, character_rig, dot, length, mul, nudge, qinv, qmul, rotate, solve, sub, unit,
 )
 
 OUTPUT = Path(__file__).parents[1] / "apps/cowork-desktop/assets/characters3d"
@@ -64,7 +64,7 @@ def turn_limit(rig, name):
 def calm(track, limit, loop):
     """Spread a turn that is too fast for one frame over its neighbours.
 
-    An arm that passes close to its own shoulder flips there. The hand is hardly
+    A limb that folds up close to its own root flips there. The hand or foot is hardly
     elsewhere a frame earlier or later, so the flip may take longer.
     """
     count = len(track) - 1 if loop else len(track)
@@ -101,13 +101,19 @@ def bake(rig, name):
     turns = {}
     for bone in frames[0][1]:
         track = [frame[1][bone] for frame in frames]
-        if "Arm" in bone:
+        if "Arm" in bone or "Leg" in bone:
             plain = name.rpartition("_")[0] if name.rpartition("_")[2] in BODIES else name
             track = calm(track, 0.94 * turn_limit(rig, plain), spec["loop"])
         for i in range(1, len(track)):  # stay in one hemisphere for lerp
             if dot(track[i - 1], track[i]) < 0:
                 track[i] = mul(track[i], -1)
         turns[bone] = track
+    for side, _ in SIDES:  # a calmed leg must not tilt the sole
+        upper, lower, foot = (side + bone for bone in ("UpperLeg", "LowerLeg", "Foot"))
+        for i, (_, was, _) in enumerate(frames):
+            sole = qmul(qmul(was[upper], was[lower]), was[foot])
+            q = qmul(qinv(qmul(turns[upper][i], turns[lower][i])), sole)
+            turns[foot][i] = mul(q, -1) if i and dot(q, turns[foot][i - 1]) < 0 else q
     return times, moves, turns, [frame[2] for frame in frames]
 
 
