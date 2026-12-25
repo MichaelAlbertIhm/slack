@@ -233,14 +233,14 @@ def stand():
     for side, _ in SIDES:
         pose |= {
             f"shoulder.{side}": (0, 0, 0),
-            f"hand.{side}": (0.50, -0.76, 0.14),  # a little away from the body, like in the original art
-            f"elbow.{side}": (1, 0, -0.55),
+            f"hand.{side}": (0.53, -0.76, 0.10),  # beside the hips and a little away from them, like in the original art
+            f"elbow.{side}": (1, 0, -0.50),
             f"wrist.{side}": (0, 0, 0),
             f"palm.{side}": 0.0,
             f"fixed.{side}": 0.0,  # 1 puts the hand at the same place in the room for every body
             f"foot.{side}": (0.07, 0, 0),
             f"pitch.{side}": 0.0,
-            f"toe.{side}": 11.0,
+            f"toe.{side}": 0.0,  # the feet of the models already point outwards
             f"knee.{side}": (1, 0, -0.12),  # hinge axis; bends forward about it
         }
     return pose

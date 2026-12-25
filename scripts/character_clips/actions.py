@@ -36,7 +36,7 @@ def linger(t):
     nudge(p, "head", (tip - 9, look, look * 0.18))  # chin up, for a camera that looks down
     # The chest follows the look a little later.
     turned = curve(t, [(0.3, 0), (1.45, 0), (2.0, 7), (2.9, 6), (3.5, 0), (5.05, 0), (5.6, -7), (6.5, -6), (7.1, 0)], 12.0)
-    nudge(p, "chest", (0, turned, 0))
+    nudge(p, "chest", (-4, turned, 0))
     return p
 
 
@@ -67,7 +67,7 @@ STEP = 0.478  # leg lengths ahead of and behind the hips
 def trot(
     t,
     gap=0.5,  # share of the cycle between the two footfalls
-    bounce=0.07, low=0.10, lift=0.26, width=-0.05, toe=4.0, sway=0.05,
+    bounce=0.07, low=0.10, lift=0.26, width=-0.05, toe=-6.0, sway=0.05,
     roll=4.0, yaw=13.0, counter=20.0, bend=6.0, hunch=2.0, head=-16.0, nod=3.5, steady=1.0,
     front=(0.10, -0.42, 0.74), back=(0.46, -0.66, -0.36), elbow=(0.75, -0.2, -1), palm=-20.0,
 ):
