@@ -8,12 +8,12 @@ import wardrobe as w
 from forms import ball, both, circle, join, loop, tube, wrap
 from model import Character
 
-YELLOW, YELLOW_DEEP, BROWN, STEEL, GLASS, CREAM, RED, LID = '#e8a038', '#b87224', '#4f3f3b', '#9a8d86', '#4fb0aa', '#f8e0c2', '#df5f50', '#27605d'
+YELLOW, YELLOW_DEEP, BROWN, STEEL, GLASS, CREAM, RED, LID = '#e8a038', '#b87224', '#4f3f3b', '#9a8d86', '#45a59f', '#f8e0c2', '#df5f50', '#27605d'
 
 
 def build():
     c = Character('bolt')
-    c.build = rig.Build(head=1.00, width=.98, depth=.92, torso=1.01, sleeve=1.08, arm=1.04, hand=1.25, leg=0.86, thigh=1.14, foot=0.85)
+    c.build = rig.Build(head=1.00, width=.98, depth=.92, torso=1.01, sleeve=1.08, arm=1.04, hand=1.25, leg=0.86, thigh=1.14, foot=0.85, stance=-.006)
     canvas = robots.helmet(c, YELLOW, (.236, .218, .226), (0, .780, 0), 2.1)
     eye = np.array([0, .775, .222])
     # The porthole: brass collar, steel ring and a glass dome.
@@ -32,8 +32,8 @@ def build():
     def speak(q):
         # There is no mouth, so the pupil widens with every syllable.
         return [0, .770] + (q - [0, .770]) * 1.28
-    lens.blob(faces.oval((0, .770), (.050, .056), 28), '#3a8f89', .002, 3, blink=shut, mouthOpen=speak)
-    lens.blob(faces.oval((-.028, .804), (.033, .033), 20), '#ffffff', .004, 2, blink=shut, mouthOpen=speak)
+    lens.blob(faces.oval((0, .770), (.050, .056), 28), '#62cbc3', .002, 3, blink=shut, mouthOpen=speak)
+    lens.blob(faces.oval((-.028, .804), (.036, .036), 20), '#ffffff', .004, 2, blink=shut, mouthOpen=speak)
     lens.blob(faces.oval((.020, .750), (.008, .009), 12), '#c9fbf2', .004, 1, blink=shut, mouthOpen=speak)
     # Two metal lids slide over the glass. At rest they are folded away behind the ring.
     disc = faces.oval((0, .775), (.080, .080), 36)

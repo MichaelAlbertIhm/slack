@@ -6,7 +6,7 @@ rotation come from the action clips, which place the hands around them.
 import numpy as np
 from scipy.spatial import ConvexHull
 
-from forms import tube
+from forms import grid, tube
 from paint import color
 
 # name: (bone, translation in metres, rotation quaternion)
@@ -15,6 +15,12 @@ SOCKETS = {
     'tablet': ('leftHand', (0.083, -0.057, -0.027), (-0.4172, -0.5522, -0.7148, 0.1003)),
     'parcel': ('leftHand', (0.08, -0.131, 0.0), (0.5, 0.5, 0.5, 0.5)),
     'mug': ('rightHand', (-0.062, -0.062, 0.018), (-0.3162, 0.6325, 0.6325, -0.3162)),
+    'can': ('rightHand', (-0.065, -0.050, 0.0), (0.0, 0.0, -0.7071, 0.7071)),
+    'wrench': ('rightHand', (-0.065, -0.050, 0.0), (0.7071, 0.0, 0.0, 0.7071)),
+    # The book is held like the tablet and the snack like the mug.
+    'book': ('leftHand', (0.083, -0.057, -0.027), (-0.4172, -0.5522, -0.7148, 0.1003)),
+    'phone': ('rightHand', (-0.080, -0.055, 0.0), (0.5, -0.5, 0.5, 0.5)),
+    'snack': ('rightHand', (-0.062, -0.062, 0.018), (-0.3162, 0.6325, 0.6325, -0.3162)),
 }
 
 
@@ -60,7 +66,7 @@ def parcel():
             slab((.080, .030, -.1000), (.034, .024, .002), '#ee6f5e', .001)]
 
 
-def turned(profile, rgb, count=20):
+def turned(profile, rgb, count=14):
     """A piece turned on a lathe: (radius, height) points from the bottom up the outside."""
     a = np.linspace(0, 2 * np.pi, count, endpoint=False)
     v, n, f = [], [], []
@@ -82,7 +88,7 @@ def turned(profile, rgb, count=20):
 def mug():
     around = np.array([-1, 0, 1]) / np.sqrt(2)
     handle = tube([around * out + [0, y, 0] for out, y in ((.046, .030), (.078, .030), (.086, .000), (.072, -.028), (.044, -.030))],
-                  [.0085] * 5, 8, 10)
+                  [.0085] * 5, 6, 7)
     return [turned([(0, -.056), (.042, -.056), (.046, -.050), (.0495, -.012)], '#fff0dc'),
             turned([(.0495, -.012), (.0518, .014)], '#ee6f5e'),
             turned([(.0518, .014), (.0555, .053), (.0535, .056), (.0500, .053), (.0490, .044)], '#fff0dc'),
@@ -90,9 +96,57 @@ def mug():
             (handle.v, handle.n, handle.f, np.tile(color('#fff0dc'), (len(handle.v), 1)))]
 
 
+def painted(form, rgb):
+    return form.v, form.n, form.f, np.tile(color(rgb), (len(form.v), 1))
+
+
+def can():
+    """A watering can, held by the handle on top; the spout points ahead."""
+    handle = tube([(0, -.062, .044), (0, -.012, .036), (0, 0, 0), (0, -.012, -.036), (0, -.062, -.052)], [.0095] * 5, 5, 6, up=(1, 0, 0))
+    spout = tube([(0, -.140, .052), (0, -.105, .120), (0, -.046, .190)], [.020, .014, .012], 6, 3, up=(1, 0, 0))
+    rose = tube([(0, -.050, .184), (0, -.036, .202)], [.016, .030], 8, 2, dome=.15, up=(1, 0, 0))
+    return [turned([(0, -.170), (.062, -.170), (.065, -.150), (.056, -.062)], '#5fa8a0', 12), turned([(.056, -.062), (.046, -.056), (.044, -.066), (0, -.066)], '#3f7f7a', 12),
+            painted(handle, '#f0b040'), painted(spout, '#5fa8a0'), painted(rose, '#f0b040')]
+
+
+def wrench():
+    jaw = [tube([(0, .100, 0), (side * .024, .112, 0), (side * .021, .146, 0)], [.013, .013, .009], 5, 3, up=(0, 0, 1)) for side in (1, -1)]
+    return [slab((0, .020, 0), (.0105, .085, .0065), '#a9b0bd', .003), slab((0, -.055, 0), (.0135, .030, .0095), '#dc5f52', .004)] + [painted(j, '#a9b0bd') for j in jaw]
+
+
+def book():
+    """An open book: the pages face the reader (-Z), the cover faces away."""
+    out = []
+    for side in (1, -1):
+        # Each half leans towards the reader at its outer edge.
+        for center, half, rgb, bevel in (((.060, 0, .004), (.060, .080, .004), '#c4504a', .002), ((.056, 0, -.006), (.053, .073, .007), '#fff3e0', .003),
+                                         ((.055, .010, -.0135), (.034, .030, .0008), '#cbb69a', .0004)):
+            v, n, f, paint = slab(center, half, rgb, bevel)
+            a = np.radians(14)
+            turn = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+            v, n = v @ turn.T, n @ turn.T
+            out.append((v * [side, 1, 1], n * [side, 1, 1], f if side > 0 else f[:, ::-1], paint))
+    return out
+
+
+def phone():
+    return [slab((0, 0, 0), (.0375, .070, .006), '#3a3f55', .004), slab((0, .002, .0062), (.032, .060, .0010), '#8fe0ee', .0005),
+            slab((-.018, .048, -.0068), (.011, .013, .0018), '#23263a', .001)]
+
+
+def snack():
+    """A rice ball with a strip of seaweed."""
+    a = np.linspace(0, 2 * np.pi, 18, endpoint=False)
+    r = .044 + .009 * np.cos(3 * a)
+    ring = np.c_[r * np.sin(a) * 1.02, r * np.cos(a) - .004, np.zeros(18)]
+    rows = [ring * [k, k, 1] + [0, 0, z] for k, z in ((.02, -.023), (.80, -.022), (1, -.012), (1, .012), (.80, .022), (.02, .023))]
+    rice = grid(np.array(rows))
+    return [painted(rice, '#fff8ea'), slab((0, -.031, 0), (.0185, .0225, .0250), '#2f4238', .004)]
+
+
 def all_props(material, hand=1.0):
     out = []
-    for build in (laptop, tablet, parcel, mug):
+    for build in (laptop, tablet, parcel, mug, can, wrench, book, phone, snack):
         v, n, f, rgb = zip(*build())
         starts = np.cumsum([0] + [len(p) for p in v])
         bone, translation, rotation = SOCKETS[build.__name__]

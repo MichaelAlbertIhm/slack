@@ -42,7 +42,7 @@ def hair(c):
         [(17.2, 7), (21.5, 7.8), (24, 11)], [(13.8, 10), (11.6, 13.5), (11.2, 17)], [(25, 11), (28.4, 9.3), (30, 11.8)], [(7.5, 14), (6, 16), (5.2, 18.5)])]
     add_mantle(c, Mantle([(70, 23), (91, 28), (112, 31), (135, 34), (158, 32.5), (180, 35), (202, 32.5), (225, 34), (248, 31), (269, 28), (290, 23)],
                          top=1.6, wide=(18, 17.6, 13.5, 17.5), low=(36, .80), notch=5, groove=.07, flick=.034), HAIR, SHADE)
-    add_locks(c, [(SHADE, under), (Tones(d, 'rin', HAIR, '#b4cfa4', '#64876f'), over)], [(LIGHT, light), ('#4f7060', creases)])
+    add_locks(c, [(SHADE, under), (Tones(d, 'rin', HAIR, '#b4cfa4', '#6f9379', whole=True), over)], [(LIGHT, light), ('#4f7060', creases)])
     # The coral clip over her left temple.
     at = d.points([(29.8, 17)], [.044])[0]
     out = unit(at - s.center + .3 * d.near)
@@ -55,7 +55,8 @@ def hair(c):
 
 def build():
     c = Character('rin-px')
-    c.build = rig.Build(head=1.09, width=.98, depth=.90, torso=.92, sleeve=1.16, arm=1.02, hand=1.14, leg=.82, thigh=1.04, foot=0.78)
+    c.spare = 1.1
+    c.build = rig.Build(head=1.09, width=.98, depth=.90, torso=.92, sleeve=1.16, arm=1.02, hand=1.14, leg=.82, thigh=1.04, foot=0.78, stance=0.025)
     canvas = faces.human_head(c, SKINTONE, ears=True, width=.91)
     faces.human_eyes(canvas, ('#28211f', '#33403c', '#6d9084'), INK, center=(.084, .738), half=(.045, .054), iris_half=(.035, .055), look=-.012,
                      pupil='#1f1a19', lash_weight=1.4, flick=.8, white=('#fff2e4', '#ecc9ab'))

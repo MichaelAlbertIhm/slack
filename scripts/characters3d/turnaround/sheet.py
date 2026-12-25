@@ -8,7 +8,8 @@ from PIL import Image, ImageDraw
 from pixel import HEIGHT, LEFT, TOP, WIDTH, original
 
 OUT = pathlib.Path(__file__).resolve().parent / 'sheets'
-CAST = {'animals': ['ari', 'patch', 'noah', 'muse', 'index', 'pip'], 'people': ['yuna', 'kai', 'min', 'jin', 'rin', 'sora'], 'robots': ['echo', 'orbit', 'bolt']}
+CAST = {'animals': ['ari', 'patch', 'noah', 'muse', 'index', 'pip'], 'people': ['yuna', 'kai', 'min', 'jin', 'rin', 'sora'], 'robots': ['echo', 'orbit', 'bolt'],
+        'newcomers': ['mori', 'coral', 'momo', 'haru', 'dot']}
 NAMES = {'min': 'min_'}
 # heads that differ from side to side cannot be mirrored: they are drawn turned to the other side
 TURNED = ('yuna', 'kai', 'min', 'jin', 'rin', 'orbit')
@@ -34,6 +35,14 @@ def body_of(name, head):
 
 def views(module, name):
     draw = getattr(module, NAMES.get(name, name))
+    if module.__name__ == 'newcomers':
+        sides = (('F',), ('Q',), ('L',), ('BL',), ('B',), ('BL', True), ('L', True), ('Q', True))
+        drawn = [draw(*v) for v in sides]
+        # pockets and scarves stay on their side: only the head is mirrored
+        neck, head = TOP + 39, drawn[7]
+        drawn[7] = drawn[0].copy()
+        drawn[7].paste(head.crop((0, 0, WIDTH, neck)), (0, 0))
+        return dict(zip(ORDER, drawn))
     if name == 'sora':
         # her resting sprite is the front; the talking one is turned to the viewer's right
         front, right = framed(original(name)), framed(original(name, 'talk-0'))

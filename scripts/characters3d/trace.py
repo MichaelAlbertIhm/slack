@@ -56,8 +56,10 @@ class Tones:
     Every point of a lock looks up its own pixel in the drawing. Only the class of that pixel
     counts (light, plain or dark), so the paint stays in the three colours given here."""
 
-    def __init__(self, trace, name, base, light, dark, view='front-left', step=.07):
+    def __init__(self, trace, name, base, light, dark, view='front-left', step=.07, whole=False):
         from paint import color
+        # whole gives each lock one tone, for hair whose patches run along its strands.
+        self.whole = whole
         self.trace, self.colors = trace, [color(c) for c in (base, light, dark)]
         image = Image.open(pathlib.Path(__file__).parent / 'turnaround' / 'sheets' / name / f'{view}.png').convert('RGBA')
         a = np.asarray(image.crop(image.getbbox())).astype(float) / 255
@@ -85,6 +87,8 @@ class Tones:
         level[inside] = self.level[i[inside], j[inside]]
         # Only what the drawing shows: the side that faces its viewer.
         level *= np.clip((p @ d.near) / .06, 0, 1)
+        if self.whole:
+            level = np.full(len(level), np.clip(level.mean() * 2.2, -.65, .65))
         up, down = np.clip(level * 2.6 - .7, 0, 1)[:, None], np.clip(-level * 2.6 - .7, 0, 1)[:, None]
         base, light, dark = self.colors
         return base + (light - base) * up + (dark - base) * down
@@ -108,7 +112,8 @@ def add_locks(c, groups, drawn=(), weights='head'):
     """Both are lists of (colour or paint, locks). drawn holds creases and lights, which get no outline."""
     from forms import join
     for paint, locks in groups:
-        c.add(join(*locks), paint, weights, HAIR)
+        for part in locks if getattr(paint, 'whole', False) else [join(*locks)]:
+            c.add(part, paint, weights, HAIR)
     for paint, locks in drawn:
         c.add(join(*locks), paint, weights, 'cloth_noline')
 
