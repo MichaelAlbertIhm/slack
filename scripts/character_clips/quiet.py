@@ -234,6 +234,16 @@ def propped(p, t, nod, tilt):
     p["head"] = (nod + 3 * wave(t, 4.0, 0.1), 0, tilt + 2 * wave(t, 8.0, 0.1))
 
 
+def deep(p, t):
+    """Slow breaths that can be seen from across the room."""
+    air, late = wave(t, 4.0), wave(t, 4.0, 0.12)
+    nudge(p, "chest", (-3.0 * air, 0, 0))
+    nudge(p, "head", (-2.5 * late, 0, 0))
+    for side, _ in SIDES:
+        nudge(p, f"shoulder.{side}", (0, 0, 4.0 * air))
+    return p
+
+
 @for_both_designs
 def naps(character, floor=None, **notes):
     """Register a way to sleep: change(pose, t), looping after 8 s.
@@ -246,7 +256,7 @@ def naps(character, floor=None, **notes):
         def pose_at(t):
             pose = nap(t)
             change(pose, t)
-            return pose
+            return deep(pose, t)
 
         clip(f"nap_{character}", NAP, loose=0.0, enter="nap_in", exit="nap_out", **notes)(pose_at)
         ways_in_and_out(f"nap_{{}}_{character}", pose_at)
@@ -259,7 +269,7 @@ def naps(character, floor=None, **notes):
             nudge(pose, "chest", (-8, 0, 0))
             (floor or change)(pose, t)
             nudge(pose, "head", (0.0 if floor else -5.0, 0, 0))
-            return pose | legs | {"hips": hips, "move": place}
+            return deep(pose | legs | {"hips": hips, "move": place}, t)
 
         awake = CLIPS[f"idle_{character}"]["at"]
         clip(f"offline_{character}", NAP, loose=0.0, enter="offline_in", exit="offline_out", **notes)(on_floor)

@@ -138,7 +138,7 @@ def pet(t, who):
     stroke = curve(t, [(0.2, 0), (1.2, 1), (1.55, 0), (2.55, 1), (2.9, 0), (3.9, 1), (4.4, 0), (7.9, 0)], period)
     lift = sum(hop(t, a, b, 1.0) for a, b in ((1.15, 1.6), (2.5, 2.95), (3.85, 4.45)))
     fond = wave(t, 2.0) * e
-    p["move"] = (0, p["move"][1] - 0.46, -0.06)
+    p["move"] = (0, p["move"][1] - 0.46 + 0.03 * scratch * abs(wave(t, 1.15)), -0.06)
     nudge(p, "hips", (20, 0, 0))
     nudge(p, "spine", (6, 0, 0))
     nudge(p, "chest", (10 + 3 * stroke, 4 * stroke, 2 * fond))
@@ -151,8 +151,16 @@ def pet(t, who):
     spot = (-0.03 + wiggle, 0.345 - 0.015 * stroke + 0.035 * lift, 0.245 + 0.07 * stroke)
     spot = add(spot, mul((-0.03, -0.075, -0.015), scratch))
     put(p, "right", spot, 1.0, (0.1, -0.35 + 0.5 * scratch, 1), (0, -1, -0.35) if scratch < 0.01 else (0.6 * scratch, -1 + 0.6 * scratch, -0.35))
+    # The left hand comes along for the chin, and the whole body sways with delight.
     p["hand.left"] = (0.10, -0.62, 0.62)
     p["elbow.left"] = (1, -0.2, -0.4)
+    put(p, "left", (0.07 - wiggle, 0.27, 0.23), scratch, (-0.1, 0.15, 1), (-0.6, -0.4, -0.35))
+    happy = scratch * wave(t, 1.15) * min(e, 1.0)
+    nudge(p, "spine", (0, 0, 5 * happy))
+    nudge(p, "chest", (-3 * scratch, 0, 4 * happy))
+    nudge(p, "head", (0, 0, 7 * happy))
+    for side, _ in SIDES:
+        nudge(p, f"shoulder.{side}", (0, 0, 9 * scratch))
     return p
 
 
@@ -576,6 +584,25 @@ def wings(t, who):
     return p
 
 
+def finale(p, t):
+    """The end of every dance, together: down, a spin on the spot, both arms up."""
+    down = pulse_at(t, 5.75, 0.3) + pulse_at(t, 7.02, 0.2)
+    spin = curve(t, [(5.7, 0), (6.9, 1)])
+    out = curve(t, [(5.5, 0), (5.9, 1), (6.75, 1), (7.05, 0)])
+    up = curve(t, [(6.85, 0), (7.15, 1), (7.6, 1), (7.98, 0)])
+    air = hop(t, 5.85, 6.75, 1.0)
+    for side, s in SIDES:
+        raised(p, side, (0.96, -0.06, 0.20), out, palm=-20.0, elbow=(1, -0.5, -0.4), lift=0)
+        raised(p, side, (0.72, 0.68, 0.40), up, palm=-50.0, elbow=(1, -0.5, -0.2), lift=0.1)
+        p[f"wrist.{side}"] = mul(p[f"wrist.{side}"], 1 - max(out, up))
+        nudge(p, f"foot.{side}", (-0.05 * out, 0.34 * air, 0))
+        p[f"pitch.{side}"] += 24 * air
+    nudge(p, "move", (0, 0.34 * air - 0.13 * down, 0))
+    nudge(p, "head", (-7 * up, 0, 0))
+    p["face"] = 360.0 * spin if spin < 1 else 0.0
+    return p
+
+
 DANCES = {
     "sora": disco, "ari": waves, "noah": waltz, "rin": disco, "yuna": waves, "kai": bouncy, "echo": robot, "index": bouncy,
     "min": clapping, "orbit": waves, "jin": waltz, "muse": twist, "bolt": robot, "patch": twist, "pip": wings,
@@ -594,13 +621,13 @@ NOTES = {
 }
 SHARED = {
     "music": music, "water": water, "workout": workout, "pet": pet, "repair": repair, "observe": observe, "read": read,
-    "present": present, "stretch": stretch, "dance": disco, "yawn": yawn, "phone": phone, "snack": snack, "pingpong": pingpong, "exercise": exercise,
+    "present": present, "stretch": stretch, "dance": lambda t, who: finale(disco(t, who), t), "yawn": yawn, "phone": phone, "snack": snack, "pingpong": pingpong, "exercise": exercise,
 }
 
 
 def pastimes(character, who, dance):
     """Register all pastimes of one character."""
-    for name, way in (SHARED | {"dance": dance}).items():
+    for name, way in (SHARED | {"dance": lambda t, who: finale(dance(t, who), t)}).items():
         clip(f"{name}_{character}", SECONDS[name], loose=0.0, **NOTES.get(name, {}))(lambda t, at=way: at(t, who))
 
 
