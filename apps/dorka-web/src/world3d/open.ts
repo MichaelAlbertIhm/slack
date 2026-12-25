@@ -154,6 +154,9 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       else effects.clearRing(a.id);
     }
     workroom.setUsed(new Set(navigation.actors.filter(a=>a.use&&shown[a.id]===a.use).map(a=>a.cell)));
+    // The ball flies once both have started, and keeps the time of the player on the lower cell.
+    const server=navigation.actors.find(a=>{const other=navigation.opposite(a.id);return other&&a.cell<other.cell&&[a,other].every(p=>shown[p.id]===p.use);});
+    workroom.setRally(server?stage.progress(server.id):null);
     for(const {id} of officeMap.rooms)workroom.setRoomActivity(id,life.get(id)??0);
   };
   let stage:Stage;

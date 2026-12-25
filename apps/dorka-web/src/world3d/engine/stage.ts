@@ -131,6 +131,8 @@ export class Stage {
   leaving(id:string){return !!this.actors.get(id)?.leaving;}
   /** Whether a worker's model is there and holds what the clip needs. */
   can(id:string,clip:ClipName){return !!this.actors.get(id)?.can(clip);}
+  /** How far the clip a worker shows is, from 0 to 1. */
+  progress(id:string){return this.actors.get(id)?.progress??0;}
   /** True from the top of the jump until a success is over. */
   leapt(id:string){return !!this.actors.get(id)?.leapt;}
   setReducedMotion(still:boolean){
