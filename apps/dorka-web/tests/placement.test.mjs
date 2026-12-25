@@ -15,7 +15,7 @@ function workspace(request){
 const receipt={id:agent.id,room_id:'r'};
 
 test('templates keep their instructions separate from access rights',()=>{
- assert.equal(Object.keys(faces).length,15);
+ assert.equal(Object.keys(faces).length,19);
  assert.deepEqual(Object.keys(profile.spec),['persona','skills']);
  assert.equal(profile.character_id,'pip');
  assert.equal(profile.spec.skills.length,2);
