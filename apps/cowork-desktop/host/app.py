@@ -81,7 +81,12 @@ class AgentSpec(Input):
 
 CharacterId = Literal['sora', 'patch', 'ari', 'kai', 'echo', 'yuna', 'index',
                       'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip',
-                      'sora-px', 'ari-px', 'noah-px', 'rin-px']
+                      'sora-px', 'ari-px', 'noah-px', 'rin-px',
+                      'mori',
+                      'coral',
+                      'momo',
+                      'haru',
+                      'dot']
 
 class CharacterChange(Input):
     character_id: CharacterId
