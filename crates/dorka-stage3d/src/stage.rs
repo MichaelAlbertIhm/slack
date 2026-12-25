@@ -173,8 +173,8 @@ pub struct Placement {
     pub seat: Option<(f32, f32)>,
     /// A point on the floor to look at.
     pub look: Option<(f32, f32)>,
-    /// For a clip that two people play together: the part of the loop that this one is ahead on
-    /// the clock of the stage.
+    /// For a clip that several people play together: the part of the loop that this one is ahead
+    /// of the others. They all begin at once.
     pub beat: Option<f32>,
     /// Shown when the character has no 3D model.
     pub sprite: Option<Sprite>,
@@ -241,7 +241,7 @@ pub(crate) struct Actor {
     placed: bool,
     /// Seconds since the last drawing, and that drawing with its place and scale.
     waited: f32,
-    /// The clock of the stage.
+    /// Seconds since a clip that several people play together began.
     clock: f32,
     drawn: Option<(Placement, f32, Tile)>,
 }
@@ -255,6 +255,8 @@ pub struct Stage {
     mingle: Mingle,
     /// Seconds for the clips that two people play together.
     clock: f32,
+    /// When each of them began.
+    begun: HashMap<&'static str, f32>,
     rest: usize,
     turn: usize,
     samples: usize,
@@ -269,6 +271,7 @@ impl Stage {
             effects: Effects::default(),
             mingle: Mingle::default(),
             clock: 0.,
+            begun: HashMap::new(),
             rest: 1,
             turn: 0,
             samples: FINE,
@@ -295,6 +298,15 @@ impl Stage {
         if still {
             self.effects.clear();
         } else {
+            let shared = |clip: &str| {
+                placements
+                    .iter()
+                    .any(|p| p.clip == clip && p.beat.is_some())
+            };
+            self.begun.retain(|clip, _| shared(clip));
+            for p in placements.iter().filter(|p| p.beat.is_some()) {
+                self.begun.entry(p.clip).or_insert(self.clock);
+            }
             self.clock += seconds;
             let cheering = |id: &str| self.actors.get(id).is_some_and(Actor::cheering);
             let can = |character: &str, clip: &str| self.library.can_show(character, clip);
@@ -329,8 +341,8 @@ impl Stage {
         let mut players = placements.iter().filter(|p| p.clip == RALLY);
         let player = players.find(|p| p.beat.is_some());
         let loops = player.and_then(|p| self.library.clips_of(&p.character).duration(RALLY));
-        self.moving
-            .rally(loops.map(|loops| self.clock / loops % 1.));
+        let time = self.clock - self.begun.get(RALLY).unwrap_or(&0.);
+        self.moving.rally(loops.map(|loops| time / loops % 1.));
         // The room is drawn beside the cast. Both only read the depth map.
         let mut moving = std::mem::take(&mut self.moving);
         let world = self.world.clone();
@@ -408,8 +420,8 @@ impl Stage {
         let library = &self.library;
         let (turn, rest, samples) = (self.turn, self.rest.max(1), self.samples);
         let clock = self.clock;
-        for (_, actor, _) in &mut jobs {
-            actor.clock = clock;
+        for (p, actor, _) in &mut jobs {
+            actor.clock = clock - self.begun.get(p.clip).unwrap_or(&0.);
         }
         let due = |number: usize| still || (number + turn) % rest == 0;
         // Everyone takes the next worker when done, because 3D ones cost more than pictures.

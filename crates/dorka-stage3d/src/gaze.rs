@@ -22,7 +22,7 @@ fn freedom(clip: &str) -> f32 {
         "walk" | "carry" => 0.25,
         "work" => 0.12,
         "desk" => 0.2,
-        "inspect" | "repair" | "read" | "workout" | "stretch" | "phone" => 0.1,
+        "exercise" | "inspect" | "repair" | "read" | "workout" | "stretch" | "phone" => 0.1,
         _ => 0.2,
     }
 }

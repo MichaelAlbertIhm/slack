@@ -30,6 +30,38 @@ fn stations(motion: &str) -> &'static [&'static str] {
     }
 }
 
+/// What several people do together, all in time.
+struct Together {
+    clip: &'static str,
+    people: (usize, usize),
+    /// Seconds from one to the next.
+    rest: (f32, f32),
+    /// How long it lasts, in whole rounds of the clip.
+    seconds: f32,
+}
+const TOGETHER: [Together; 2] = [
+    Together {
+        clip: "exercise",
+        people: (3, 4),
+        rest: (150., 240.),
+        seconds: 32.,
+    },
+    Together {
+        clip: "dance",
+        people: (2, 3),
+        rest: (70., 130.),
+        seconds: 16.,
+    },
+];
+struct Group {
+    /// Index in `TOGETHER`.
+    what: usize,
+    ids: Vec<String>,
+    /// Who plays the music, and stays there meanwhile.
+    keep: Option<String>,
+    until: f32,
+    on: bool,
+}
 struct Game {
     players: [String; 2],
     until: f32,
@@ -44,6 +76,8 @@ pub struct Pastimes {
     next_walk: f32,
     game: Option<Game>,
     next_game: f32,
+    group: Option<Group>,
+    next_group: [f32; 2],
     /// When somebody was sent to the present place.
     moved: HashMap<String, f32>,
 }
@@ -56,6 +90,8 @@ impl Default for Pastimes {
             next_walk: WANDER.1,
             game: None,
             next_game: GAME.0,
+            group: None,
+            next_group: TOGETHER.map(|t| t.rest.0 / 2.),
             moved: HashMap::new(),
         }
     }
@@ -93,6 +129,25 @@ impl Pastimes {
         let until = self.clock + self.between(PRESENT);
         self.presenter = Some((next, until));
     }
+    /// Has something else to do than to change places.
+    fn busy(&self, id: &str) -> bool {
+        let plays = |g: &Game| g.players.iter().any(|p| p == id);
+        let joins = |g: &Group| g.keep.as_deref() == Some(id) || g.ids.iter().any(|i| i == id);
+        self.game.as_ref().is_some_and(plays) || self.group.as_ref().is_some_and(joins)
+    }
+    /// Those who have been at their place for a while and could go to another one, the longest
+    /// first. `resting` lists all who have a station to go to and are not on their way.
+    pub fn settled(&self, resting: &[String]) -> Vec<String> {
+        let moved = |id: &String| self.moved.get(id).copied().unwrap_or(0.);
+        let ready = |id: &&String| self.clock - moved(id) > STAY && !self.busy(id);
+        let mut ready: Vec<_> = resting.iter().filter(ready).cloned().collect();
+        ready.sort_by(|a, b| moved(a).total_cmp(&moved(b)));
+        ready
+    }
+    /// Somebody goes to another place now.
+    pub fn leaves(&mut self, id: &str) {
+        self.moved.insert(id.to_owned(), self.clock);
+    }
     /// Now and then one of those who have been at a place for a while: time for another one.
     /// `resting` lists all who have a station to go to and are not on their way.
     pub fn restless(&mut self, resting: &[String]) -> Option<String> {
@@ -100,14 +155,11 @@ impl Pastimes {
             return None;
         }
         self.next_walk = self.clock + self.between(WANDER);
+        let ready = self.settled(resting);
         let moved = |id: &String| self.moved.get(id).copied().unwrap_or(0.);
-        let plays = |id: &String| self.game.as_ref().is_some_and(|g| g.players.contains(id));
-        let ready = |id: &&String| self.clock - moved(id) > STAY && !plays(id);
-        let ready = resting.iter().filter(ready);
-        let ready: Vec<_> = ready.collect();
         // Of two picked by chance, the one who has been there longer.
         let mut pick = || (self.random.next() * ready.len() as f32) as usize;
-        let (a, b) = (*ready.get(pick())?, *ready.get(pick())?);
+        let (a, b) = (ready.get(pick())?, ready.get(pick())?);
         let id = if moved(b) < moved(a) { b } else { a }.clone();
         self.moved.insert(id.clone(), self.clock);
         Some(id)
@@ -122,7 +174,8 @@ impl Pastimes {
             return None;
         }
         let rested = |id: &&String| self.moved.get(*id).is_none_or(|at| self.clock - at >= STAY);
-        let mut ready: Vec<_> = ready.iter().filter(rested).collect();
+        let ready = ready.iter().filter(|id| !self.busy(id));
+        let mut ready: Vec<_> = ready.filter(rested).collect();
         if ready.len() < 2 {
             self.next_game = self.clock + GAME.0 / 5.;
             return None;
@@ -155,6 +208,92 @@ impl Pastimes {
             self.moved.insert(id.clone(), self.clock);
         }
         Some(game.players)
+    }
+
+    /// Several people are together, or it is time for it.
+    pub fn may_gather(&self) -> bool {
+        self.group.is_some() || self.next_group.iter().any(|at| self.clock >= *at)
+    }
+    /// Now and then several idle people for something to do together: the clip, who they are and
+    /// how many it takes at least. Tell `gathered` who can come. `ready` lists the idle ones at
+    /// rest, `player` makes music, and `able` tells who can do it.
+    pub fn invite(
+        &mut self,
+        ready: &[String],
+        player: Option<&str>,
+        able: impl Fn(&str, &str) -> bool,
+    ) -> Option<(&'static str, Vec<String>, usize)> {
+        if self.group.is_some() {
+            return None;
+        }
+        let player = player.filter(|id| !self.busy(id));
+        for (what, plan) in TOGETHER.iter().enumerate() {
+            if self.clock < self.next_group[what] {
+                continue;
+            }
+            let free =
+                |id: &&String| player != Some(id.as_str()) && !self.busy(id) && able(id, plan.clip);
+            let mut ready: Vec<_> = ready.iter().filter(free).collect();
+            // Some stay where they are, so that the sofa is not empty. There is no dancing
+            // without music.
+            let (least, most) = plan.people;
+            let count = most.min(ready.len() * 3 / 5);
+            let dance = plan.clip == "dance";
+            if count < least || dance && player.is_none() {
+                self.next_group[what] = self.clock + GAME.0 / 5.;
+                continue;
+            }
+            let mut pick = || {
+                let at = (self.random.next() * ready.len() as f32) as usize % ready.len();
+                ready.swap_remove(at).clone()
+            };
+            let ids: Vec<String> = (0..count).map(|_| pick()).collect();
+            self.group = Some(Group {
+                what,
+                ids: ids.clone(),
+                keep: player.filter(|_| dance).map(str::to_owned),
+                until: self.clock + ARRIVE,
+                on: false,
+            });
+            return Some((plan.clip, ids, least));
+        }
+        None
+    }
+    /// Those of the invited who are on their way.
+    pub fn gathered(&mut self, ids: Vec<String>) {
+        if let Some(group) = &mut self.group {
+            group.ids = ids;
+        }
+    }
+    /// What somebody does in a group, once everybody is there.
+    pub fn together(&self, id: &str) -> Option<&'static str> {
+        let group = self.group.as_ref().filter(|g| g.on)?;
+        let joins = group.ids.iter().any(|i| i == id);
+        joins.then_some(TOGETHER[group.what].clip)
+    }
+    /// The people of a group that is over. Whoever is called to work drops out before.
+    pub fn parted(
+        &mut self,
+        idle: impl Fn(&str) -> bool,
+        there: impl Fn(&str) -> bool,
+    ) -> Vec<String> {
+        let Some(mut group) = self.group.take() else {
+            return vec![];
+        };
+        let plan = &TOGETHER[group.what];
+        group.ids.retain(|id| idle(id));
+        let enough = group.ids.len() >= plan.people.0;
+        if !group.on && enough && group.ids.iter().all(|id| there(id)) {
+            group.on = true;
+            group.until = self.clock + plan.seconds;
+        }
+        if self.clock < group.until && enough {
+            self.group = Some(group);
+            return vec![];
+        }
+        self.next_group[group.what] = self.clock + self.between(plan.rest);
+        group.ids.iter().for_each(|id| self.leaves(id));
+        group.ids
     }
 }
 
@@ -191,6 +330,57 @@ mod tests {
         assert!(!ids.iter().any(|id| pastimes.presents(id)));
         assert_eq!(pastimes.uses("a", "idle", |clip| clip == "pet"), ["pet"]);
         assert!(pastimes.uses("a", "work", |_| true).is_empty());
+    }
+
+    #[::core::prelude::v1::test]
+    fn groups_begin_together_and_only_dance_to_music() {
+        let mut pastimes = Pastimes::default();
+        let ids: Vec<String> = (0..8).map(|i| format!("p{i}")).collect();
+        let mut seen = vec![];
+        pastimes.clock = 200.;
+        assert_eq!(pastimes.invite(&ids[..2], None, |_, _| true), None);
+        for player in [None, Some("p0")] {
+            for _ in 0..3000 {
+                pastimes.advance(0.1);
+                let Some((clip, who, least)) = pastimes.invite(&ids, player, |_, _| true) else {
+                    continue;
+                };
+                assert!(least <= who.len() && !who.iter().any(|id| player == Some(id)));
+                assert!(clip != "dance" || player.is_some());
+                assert!(player.is_none() || pastimes.busy("p0") == (clip == "dance"));
+                pastimes.gathered(who.clone());
+                assert!(pastimes.parted(|_| true, |_| false).is_empty());
+                assert_eq!(pastimes.together(&who[0]), None);
+                let began = pastimes.clock;
+                let left = loop {
+                    pastimes.advance(0.1);
+                    let left = pastimes.parted(|_| true, |_| true);
+                    if !left.is_empty() {
+                        break left;
+                    }
+                    assert!(who.iter().all(|id| pastimes.together(id) == Some(clip)));
+                    assert!(!pastimes.settled(&ids).contains(&who[0]));
+                };
+                assert_eq!(left, who);
+                let lasts = if clip == "dance" { 16. } else { 32. };
+                assert!((pastimes.clock - began - lasts).abs() < 0.3);
+                seen.push(clip);
+            }
+        }
+        assert!(
+            seen.contains(&"dance") && seen.contains(&"exercise"),
+            "{seen:?}"
+        );
+        // Called to work: too few are left.
+        pastimes.group = Some(super::Group {
+            what: 0,
+            ids: ids[..3].to_vec(),
+            keep: None,
+            until: pastimes.clock + 9.,
+            on: true,
+        });
+        assert_eq!(pastimes.parted(|id| id != "p1", |_| true), ["p0", "p2"]);
+        assert!(pastimes.group.is_none());
     }
 
     #[::core::prelude::v1::test]

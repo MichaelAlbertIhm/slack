@@ -50,9 +50,8 @@ impl Face {
             "idle" | "walk" | "rest" | "drink" | "workout" => (0.3, 0., 0.),
             "wait" => (0., 0., 0.25),
             "work" | "desk" | "inspect" | "repair" | "read" => (0., 0., 0.12),
-            "talk" | "chat" | "gossip" | "play" | "present" | "music" | "snack" | "pingpong" => {
-                (0.8, 0., 0.)
-            }
+            "talk" | "chat" | "gossip" | "play" | "present" | "music" | "snack" | "pingpong"
+            | "exercise" => (0.8, 0., 0.),
             "listen" => (0.45, 0., 0.),
             "carry" | "phone" | "water" => (0.5, 0., 0.),
             "greet" | "clap" | "deliver" | "success" | "pet" | "dance" => (1., 0., 0.),

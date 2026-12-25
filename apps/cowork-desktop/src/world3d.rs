@@ -608,7 +608,13 @@ impl Desktop {
         let resting = nav.actors.iter().filter(free);
         let resting: Vec<String> = resting.map(|a| a.id.clone()).collect();
         if let Some(id) = self.pastimes.restless(&resting) {
-            self.navigation.wander(&id);
+            // Everything is taken, so somebody who has had it for long makes room.
+            if !self.navigation.wander(&id) {
+                let mut others = self.pastimes.settled(&resting).into_iter();
+                if let Some(other) = others.find(|other| self.navigation.trade(&id, other)) {
+                    self.pastimes.leaves(&other);
+                }
+            }
         }
         let nav = &self.navigation;
         let together = |a: &str, b: &str| {
@@ -619,30 +625,50 @@ impl Desktop {
         for id in self.pastimes.finished(together).into_iter().flatten() {
             self.navigation.part(&id);
         }
-        if !self.pastimes.may_play() {
+        if self.world3d.loaded.is_none() || !self.pastimes.may_play() && !self.pastimes.may_gather()
+        {
             return;
         }
-        let ready = self.idlers();
-        if let Some([first, second]) = self.pastimes.challenge(&ready) {
+        let idlers = self.idlers();
+        let library = &self.world3d.loaded.as_ref().unwrap().library;
+        let able = |id: &str, clip: &str| {
+            let character = idlers.get(id);
+            character.is_some_and(|character| library.can_show(character, clip))
+        };
+        let nav = &self.navigation;
+        let there = |id: &str| nav.actors.iter().any(|a| a.id == id && nav.rests(a));
+        // In the order of the room, so that chance alone decides.
+        let ids = nav.actors.iter().map(|a| &a.id);
+        let ready = ids.filter(|id| idlers.contains_key(*id) && there(id));
+        let ready: Vec<String> = ready.cloned().collect();
+        let mut players = nav.actors.iter().filter(|a| ready.contains(&a.id));
+        let player = players.find(|a| nav.purpose(a) == Some("music"));
+        let player = player.map(|a| a.id.clone());
+        let over = self.pastimes.parted(|id| idlers.contains_key(id), there);
+        let group = self.pastimes.invite(&ready, player.as_deref(), able);
+        let games = |id: &&String| GAMES.iter().all(|clip| able(id, clip));
+        let gamers: Vec<String> = ready.iter().filter(games).cloned().collect();
+        let two = self.pastimes.challenge(&gamers);
+        for id in over {
+            self.navigation.dismiss(&id);
+        }
+        if let Some((clip, ids, least)) = group {
+            let came = self.navigation.gather(&ids, clip, least);
+            self.pastimes.gathered(came);
+        }
+        if let Some([first, second]) = two {
             self.navigation.pair(&first, &second);
         }
     }
-    /// Those without anything to do whose model knows the games for two.
-    fn idlers(&self) -> Vec<String> {
-        let Some(loaded) = &self.world3d.loaded else {
-            return vec![];
-        };
+    /// Those without anything to do, with their characters.
+    fn idlers(&self) -> HashMap<String, String> {
         let tasks = self.tasks();
         let members = self.room.as_ref().map(|r| array(r, "members"));
         let agents = members.into_iter().flatten();
         let free = |m: Value| {
             let (id, profile) = (text(&m, "participant_id"), &m["profile"]);
             let s = worker_status::status(&tasks, &id, &text(profile, "role"), self.online);
-            let actor = self.navigation.actors.iter().find(|a| a.id == id)?;
-            let character = text(profile, "character_id");
-            let able = |clip: &&str| loaded.library.can_show(&character, clip);
-            let ready = s.motion == "idle" && self.navigation.rests(actor);
-            (ready && GAMES.iter().all(able)).then_some(id)
+            (s.motion == "idle").then(|| (id, text(profile, "character_id")))
         };
         agents.filter_map(free).collect()
     }
@@ -770,7 +796,9 @@ impl Desktop {
             // Two who stand opposite each other play together.
             let opposite = self.navigation.opposite(actor);
             let partner = opposite.map(|a| (a.id.clone(), actor.cell < a.cell));
+            let group = self.pastimes.together(&id).filter(|_| arrived);
             let motion = match state.motion {
+                _ if group.is_some() => group.unwrap(),
                 _ if partner.is_some() => purpose.unwrap_or("idle"),
                 motion if purpose.is_some() => purpose
                     .filter(|p| suits(p, motion) && can_show(p))
@@ -824,9 +852,10 @@ impl Desktop {
                 room,
                 look: None,
                 seat,
-                beat: partner
-                    .as_ref()
-                    .map(|(_, lower)| if *lower { 0. } else { -ANSWER }),
+                beat: match &partner {
+                    Some((_, lower)) => Some(if *lower { 0. } else { -ANSWER }),
+                    None => group.map(|_| 0.),
+                },
             });
             partners.extend(partner.map(|(other, _)| (cast.len() - 1, other)));
         }

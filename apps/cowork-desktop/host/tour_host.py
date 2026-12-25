@@ -37,8 +37,8 @@ DAY = [
 TITLES = ('로그인 화면 문구 다듬기', '이번 주 문의 정리하기', '검색이 느린 까닭 찾기', '새 기능 소개 글 쓰기',
           '결제 오류 다시 확인하기', '회의 내용 요약하기', '시험 항목 살펴보기', '배포 순서 점검하기',
           '첫 화면 그림 고르기', '사용 안내 고쳐 쓰기', '번역이 빠진 곳 찾기', '지난달 숫자 비교하기')
-# Every third worker has nothing to do and spends the time in the lounge.
-RESTING = 3
+# Every second worker has nothing to do and spends the time in the lounge.
+RESTING = 2
 
 
 class TourIdentity:

@@ -30,7 +30,7 @@ def test_every_character_is_there_and_the_day_goes_on(tmp_path):
         for second in range(0, sum(step[2] for step in DAY[1]), 10):
             host.clock = lambda: 1000 + second
             tasks = (await host.request('GET', room))['body']['tasks']
-            assert len(tasks) == len(catalog) - len(catalog) // 3
+            assert len(tasks) == len(catalog) - len(catalog) // 2
             seen |= {(t['state'], t['result'].get('activity')) for t in tasks}
         assert {s for s, _ in seen} == {'queued', 'running', 'completed', 'failed'}
         assert {a for _, a in seen} >= {'working', 'searching', 'speaking', 'delivering'}

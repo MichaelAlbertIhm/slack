@@ -33,6 +33,14 @@ const USES: [&str; 11] = [
 /// Whoever has waited for this many rounds squeezes past the one in the way.
 const PATIENCE: usize = 48;
 
+/// Free floor where several people do something together, as columns and rows. In the corridor the
+/// lanes on both sides stay free, and in the lounge nobody hides the sofa.
+const FLOORS: [(&str, &[(usize, usize)]); 3] = [
+    ("exercise", &[(18, 10), (20, 10), (22, 10), (24, 10)]),
+    ("exercise", &[(7, 10), (9, 10), (11, 10), (13, 10)]),
+    ("dance", &[(13, 16), (14, 15), (16, 15)]),
+];
+
 /// Rounds after which even a crowd has arrived.
 const LONGEST_WALK: usize = 400;
 
@@ -126,8 +134,8 @@ pub struct Navigation {
     overrides: HashMap<String, String>,
     sitters: HashSet<String>,
     uses: HashMap<String, Vec<&'static str>>,
-    /// Workers who stepped aside for someone, and the zone they still want.
-    aside: HashMap<String, String>,
+    /// Workers who stepped aside for someone, and the cell they still want.
+    aside: HashMap<String, usize>,
 }
 
 fn cells(list: &Value) -> Vec<usize> {
@@ -238,9 +246,10 @@ impl Navigation {
         self.actors.retain(|a| known(&a.id));
         self.sitters.retain(|id| known(id));
         self.uses.retain(|id, _| known(id));
-        for saved in [&mut self.desired, &mut self.overrides, &mut self.aside] {
+        for saved in [&mut self.desired, &mut self.overrides] {
             saved.retain(|id, _| known(id));
         }
+        self.aside.retain(|id, _| known(id));
         for Request {
             id,
             zone,
@@ -435,16 +444,19 @@ impl Navigation {
 
     /// At the goal, with the last step done.
     pub fn rests(&self, a: &Actor) -> bool {
-        a.cell == a.goal && !a.walking()
+        a.cell == a.goal && !a.walking() && !self.aside.contains_key(&a.id)
     }
     pub fn has_stations(&self, id: &str) -> bool {
         self.uses.get(id).is_some_and(|uses| !uses.is_empty())
     }
-    /// Sends somebody who has had enough of a chair to a station, or back.
-    pub fn wander(&mut self, id: &str) {
-        let Some(a) = self.actors.iter().find(|a| a.id == id) else {
-            return;
+    /// Sends somebody who has had enough of a chair to a station, or back. False if there is
+    /// nowhere else to go.
+    pub fn wander(&mut self, id: &str) -> bool {
+        let Some(i) = self.actors.iter().position(|a| a.id == id) else {
+            return false;
         };
+        let a = &self.actors[i];
+        let goal = a.goal;
         if self.rests(a) {
             let change = if self.purpose(a).is_some() {
                 Change::Leave
@@ -453,6 +465,81 @@ impl Navigation {
             };
             let zone = a.zone.clone();
             self.set_goal(id, &zone, Some(change));
+        }
+        self.actors[i].goal != goal
+    }
+
+    /// Two people change places, when everything there is to do is taken. False if one of the
+    /// places does not suit the other.
+    pub fn trade(&mut self, first: &str, second: &str) -> bool {
+        let find = |id: &str| {
+            let here = |a: &Actor| a.id == id && self.rests(a);
+            self.actors.iter().position(here)
+        };
+        let (Some(a), Some(b)) = (find(first), find(second)) else {
+            return false;
+        };
+        let place = |cell: usize| self.seats.iter().find(|s| s.cell == cell);
+        let purpose = |i: usize| place(self.actors[i].cell).and_then(|s| s.purpose);
+        let suits = |i: usize, cell: usize| {
+            let Actor { id, zone, .. } = &self.actors[i];
+            // When a room is full some already stand in another one, and there may be somebody
+            // else as well.
+            place(cell).is_none_or(|s| match s.purpose {
+                _ if s.partner.is_some() => false,
+                Some(purpose) => self.uses.get(id).is_some_and(|u| u.contains(&purpose)),
+                None => s.room == *zone && self.sitters.contains(id),
+            })
+        };
+        let (one, other) = (self.actors[a].cell, self.actors[b].cell);
+        if a == b || purpose(a) == purpose(b) || !suits(a, other) || !suits(b, one) {
+            return false;
+        }
+        for (i, goal) in [(a, other), (b, one)] {
+            self.actors[i].goal = goal;
+            self.aside.remove(&self.actors[i].id);
+        }
+        true
+    }
+
+    /// Sends people to the floor for `clip`, each to the nearest place. Returns those who found
+    /// one: nobody if there is no room for `least`.
+    pub fn gather(&mut self, ids: &[String], clip: &str, least: usize) -> Vec<String> {
+        for (_, floor) in FLOORS.iter().filter(|(name, _)| *name == clip) {
+            let floor = floor.iter().map(|(x, y)| y * self.width + x);
+            let taken = |c: usize| self.actors.iter().any(|a| a.goal == c);
+            let open = |c: &usize| self.walkable.contains(c) && self.chair(*c).is_none();
+            let mut free: Vec<usize> = floor.filter(|c| open(c) && !taken(*c)).collect();
+            let mut plan = vec![];
+            for id in ids {
+                let Some(i) = self.actors.iter().position(|a| a.id == *id) else {
+                    continue;
+                };
+                let far = |&c: &usize| {
+                    let path = self.path(self.actors[i].next, c, &HashSet::new());
+                    path.map(|p| (p.len(), c))
+                };
+                if let Some((_, cell)) = free.iter().filter_map(far).min() {
+                    free.retain(|&c| c != cell);
+                    plan.push((i, cell));
+                }
+            }
+            if plan.len() >= least {
+                for &(i, cell) in &plan {
+                    self.actors[i].goal = cell;
+                    self.aside.remove(&self.actors[i].id);
+                }
+                let ids = plan.iter().map(|&(i, _)| self.actors[i].id.clone());
+                return ids.collect();
+            }
+        }
+        vec![]
+    }
+    /// Sends somebody who stands anywhere back to a place of their own.
+    pub fn dismiss(&mut self, id: &str) {
+        let actor = self.actors.iter().find(|a| a.id == id);
+        if let Some(zone) = actor.map(|a| a.zone.clone()) {
+            self.set_goal(id, &zone, None);
         }
     }
 
@@ -639,10 +726,19 @@ impl Navigation {
                 .aside
                 .iter()
                 .filter(|(id, _)| arrived(id))
-                .map(|(id, zone)| (id.clone(), zone.clone()))
+                .map(|(id, goal)| (id.clone(), *goal))
                 .collect();
-            for (id, zone) in back {
-                self.set_goal(&id, &zone, None);
+            for (id, goal) in back {
+                self.aside.remove(&id);
+                let free = self.actors.iter().all(|a| a.goal != goal);
+                let actor = self.actors.iter_mut().find(|a| a.id == id);
+                let Some(a) = actor else { continue };
+                if free {
+                    a.goal = goal;
+                } else {
+                    let zone = a.zone.clone();
+                    self.set_goal(&id, &zone, None);
+                }
             }
             self.clear_parked_blocker();
         }
@@ -782,8 +878,9 @@ impl Navigation {
             };
             if let Some(goal) = self.retreat(blocker, &self.open, &needed) {
                 let a = &mut self.actors[blocker];
-                a.goal = goal;
-                self.aside.insert(a.id.clone(), a.zone.clone());
+                let wanted = std::mem::replace(&mut a.goal, goal);
+                // Who steps aside twice still wants the first place.
+                self.aside.entry(a.id.clone()).or_insert(wanted);
                 return;
             }
         }
@@ -1304,6 +1401,60 @@ mod tests {
         walk(&mut nav);
         assert!(players(&nav).is_empty());
         assert!(nav.actors.iter().all(|a| nav.partner_of(a).is_none()));
+    }
+
+    #[test]
+    fn two_people_trade_places_when_everything_is_taken() {
+        let mut nav = Navigation::new();
+        let one = |i| Request {
+            uses: USES.to_vec(),
+            ..request(format!("i{i}"), "lounge", true)
+        };
+        let crowd: Vec<_> = (0..24).map(one).collect();
+        nav.sync("room", &crowd);
+        let ids: Vec<_> = nav.actors.iter().map(|a| a.id.clone()).collect();
+        let goals = |nav: &Navigation| nav.actors.iter().map(|a| a.goal).collect::<HashSet<_>>();
+        let mut trades = 0;
+        for (first, second) in ids.iter().flat_map(|a| ids.iter().map(move |b| (a, b))) {
+            let before = goals(&nav);
+            if !nav.trade(first, second) {
+                continue;
+            }
+            trades += 1;
+            assert_eq!(goals(&nav), before);
+            let mut rounds = 0;
+            while !nav.actors.iter().all(|a| nav.rests(a)) {
+                nav.phase = 1.;
+                nav.tick(0.);
+                rounds += 1;
+                assert!(rounds < 500, "{first} and {second}");
+            }
+            if trades == 60 {
+                return;
+            }
+        }
+        assert!(trades > 20, "{trades}");
+    }
+
+    #[test]
+    fn a_group_gathers_on_free_floor_and_goes_home() {
+        for (clip, count) in [("exercise", 4), ("dance", 3)] {
+            let mut nav = Navigation::new();
+            let ask: Vec<_> = (0..count)
+                .map(|i| request(format!("g{i}"), "lounge", true))
+                .collect();
+            nav.sync("room", &ask);
+            let ids: Vec<_> = ask.iter().map(|r| r.id.clone()).collect();
+            nav.settle();
+            assert_eq!(nav.gather(&ids, clip, count), ids);
+            nav.settle();
+            assert!(nav.actors.iter().all(|a| nav.rests(a) && a.chair.is_none()));
+            // The dance floor is taken now, and for exercise there is a second one.
+            assert_eq!(nav.gather(&ids, clip, count).is_empty(), clip == "dance");
+            ids.iter().for_each(|id| nav.dismiss(id));
+            nav.settle();
+            assert!(nav.actors.iter().all(|a| a.chair.is_some()));
+        }
     }
 
     #[test]
