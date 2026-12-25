@@ -1,4 +1,4 @@
-import {Group,Mesh,Object3D,PlaneGeometry,ShaderMaterial,SRGBColorSpace,Sprite,SpriteMaterial,TextureLoader,Vector3} from 'three';
+import {Group,Mesh,NearestFilter,Object3D,PlaneGeometry,ShaderMaterial,SRGBColorSpace,Sprite,SpriteMaterial,TextureLoader,Vector3} from 'three';
 import {Animator} from './animator.ts';
 import {ACTOR_SCALE,FACE_CAMERA,SEATED,NOMINAL_HEIGHT,PROP_PREFIX,SPRING_PREFIX} from './contract.ts';
 import {Emote} from './emote.ts';
@@ -30,6 +30,8 @@ const TURN_RATE=11,TELEPORT=1.5;
  * of the wall behind.
  */
 const LEAN=0.3,FORWARD=0.35;
+/** In model units. */
+const CARD_FORWARD=0.6;
 const RIGHT=new Vector3(Math.cos(FACE_CAMERA),0,-Math.sin(FACE_CAMERA)),VIEW=new Vector3(1,1,1).normalize();
 const axis=new Vector3(),UP=new Vector3(0,1,0);
 
@@ -113,6 +115,8 @@ export class Actor {
     const {url,x=0,y=0,size=1}=portrait;
     const map=new TextureLoader().load(url);
     map.colorSpace=SRGBColorSpace;
+    // Keep the dots of pixel art square.
+    map.magFilter=NearestFilter;
     map.repeat.set(size,size);
     map.offset.set(x,1-y-size);
     this.card=new Sprite(new SpriteMaterial({map,transparent:true,alphaTest:0.05}));
@@ -149,7 +153,11 @@ export class Actor {
   /** Skip `animate` for actors off screen, but keep one-shots advancing with `visible` false. */
   animate(seconds:number,visible:boolean){
     this.time+=seconds;
-    if(this.card)this.card.position.y=this.speed>0&&!this.still?Math.abs(Math.sin(this.time*9))*0.06:0;
+    if(this.card){
+      // A flat picture sits in the middle of its chair, so bring it in front. Without perspective this cannot be seen.
+      this.card.position.copy(VIEW).applyAxisAngle(UP,-this.group.rotation.y).multiplyScalar(CARD_FORWARD);
+      if(this.speed>0&&!this.still)this.card.position.y+=Math.abs(Math.sin(this.time*9))*0.06;
+    }
     const body=this.body;
     if(!body)return;
     if(this.grown<1)this.grow(seconds);
