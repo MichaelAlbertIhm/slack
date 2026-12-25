@@ -1,5 +1,5 @@
 // Entry of the separate 3D bundle. Import it dynamically, so that chat loads without three.js.
-import {characterImage} from '../characters';
+import {characterImage,spriteImage} from '../characters';
 import {AssetLibrary,Stage} from './engine/index.ts';
 import type {ActorSpec,Placement,Portrait} from './engine/index.ts';
 import {FACE_CAMERA} from './engine/contract.ts';
@@ -33,6 +33,8 @@ const own=Object.fromEntries(Object.entries(ownClips).flatMap(([file,url])=>{
 }));
 
 function portrait(character:string):Portrait{
+  const sprite=spriteImage(character);
+  if(sprite)return {url:sprite};
   // The four featured faces share one 2x2 sheet; the fragment names the tile.
   const [url,tile]=characterImage(character).split('#gal-');
   // Inset a little, because the hair of a neighbour crosses the tile border.
