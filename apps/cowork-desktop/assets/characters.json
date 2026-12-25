@@ -77,7 +77,7 @@
   "characters": [
     {
       "id": "sora",
-      "name": "소라",
+      "name": "쿠파gal",
       "kind": "사람",
       "clips": {
         "idle": [
@@ -169,7 +169,7 @@
     },
     {
       "id": "ari",
-      "name": "아리",
+      "name": "굼바gal",
       "kind": "동물",
       "clips": {
         "idle": [
@@ -499,7 +499,7 @@
     },
     {
       "id": "noah",
-      "name": "노아",
+      "name": "샤이gal",
       "kind": "동물",
       "clips": {
         "idle": [
@@ -532,7 +532,7 @@
     },
     {
       "id": "rin",
-      "name": "린",
+      "name": "ppgal",
       "kind": "사람",
       "clips": {
         "idle": [
@@ -595,6 +595,434 @@
         ]
       },
       "source": "v10-modular"
+    },
+    {
+      "id": "sora-px",
+      "name": "소라",
+      "kind": "사람",
+      "clips": {
+        "idle": [
+          "characters/sora/idle-0.png",
+          "characters/sora/idle-1.png",
+          "characters/sora/idle-2.png",
+          "characters/sora/idle-3.png",
+          "characters/sora/idle-4.png",
+          "characters/sora/idle-5.png",
+          "characters/sora/idle-6.png",
+          "characters/sora/idle-7.png",
+          "characters/sora/idle-8.png"
+        ],
+        "walk": [
+          "characters/sora/walk-0.png",
+          "characters/sora/walk-1.png",
+          "characters/sora/walk-2.png",
+          "characters/sora/walk-3.png",
+          "characters/sora/walk-4.png",
+          "characters/sora/walk-5.png",
+          "characters/sora/walk-6.png",
+          "characters/sora/walk-7.png"
+        ],
+        "work": [
+          "characters/sora/work-0.png",
+          "characters/sora/work-1.png",
+          "characters/sora/work-2.png",
+          "characters/sora/work-3.png"
+        ],
+        "talk": [
+          "characters/sora/talk-0.png",
+          "characters/sora/talk-1.png",
+          "characters/sora/talk-2.png",
+          "characters/sora/talk-3.png"
+        ],
+        "inspect": [
+          "characters/sora/inspect-0.png",
+          "characters/sora/inspect-1.png",
+          "characters/sora/inspect-2.png",
+          "characters/sora/inspect-3.png"
+        ],
+        "success": [
+          "characters/sora/success-0.png",
+          "characters/sora/success-1.png",
+          "characters/sora/success-2.png",
+          "characters/sora/success-3.png"
+        ],
+        "blocked": [
+          "characters/sora/blocked-0.png",
+          "characters/sora/blocked-1.png",
+          "characters/sora/blocked-2.png",
+          "characters/sora/blocked-3.png"
+        ]
+      },
+      "source": "v11-full-body"
+    },
+    {
+      "id": "ari-px",
+      "name": "아리",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/ari/idle-0.png",
+          "characters/ari/idle-1.png"
+        ],
+        "walk": [
+          "characters/ari/walk-0.png",
+          "characters/ari/walk-1.png"
+        ],
+        "work": [
+          "characters/ari/work-0.png",
+          "characters/ari/work-1.png"
+        ],
+        "talk": [
+          "characters/ari/talk-0.png",
+          "characters/ari/talk-1.png"
+        ],
+        "inspect": [
+          "characters/ari/inspect-0.png"
+        ],
+        "success": [
+          "characters/ari/success-0.png"
+        ],
+        "blocked": [
+          "characters/ari/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "noah-px",
+      "name": "노아",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/noah/idle-0.png",
+          "characters/noah/idle-1.png"
+        ],
+        "walk": [
+          "characters/noah/walk-0.png",
+          "characters/noah/walk-1.png"
+        ],
+        "work": [
+          "characters/noah/work-0.png",
+          "characters/noah/work-1.png"
+        ],
+        "talk": [
+          "characters/noah/talk-0.png",
+          "characters/noah/talk-1.png"
+        ],
+        "inspect": [
+          "characters/noah/inspect-0.png"
+        ],
+        "success": [
+          "characters/noah/success-0.png"
+        ],
+        "blocked": [
+          "characters/noah/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "rin-px",
+      "name": "린",
+      "kind": "사람",
+      "clips": {
+        "idle": [
+          "characters/rin/idle-0.png",
+          "characters/rin/idle-1.png"
+        ],
+        "walk": [
+          "characters/rin/walk-0.png",
+          "characters/rin/walk-1.png"
+        ],
+        "work": [
+          "characters/rin/work-0.png",
+          "characters/rin/work-1.png"
+        ],
+        "talk": [
+          "characters/rin/talk-0.png",
+          "characters/rin/talk-1.png"
+        ],
+        "inspect": [
+          "characters/rin/inspect-0.png"
+        ],
+        "success": [
+          "characters/rin/success-0.png"
+        ],
+        "blocked": [
+          "characters/rin/blocked-0.png"
+        ]
+      },
+      "source": "v10-modular"
+    },
+    {
+      "id": "mori",
+      "name": "모리",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/mori/idle-0.png",
+          "characters/mori/idle-1.png",
+          "characters/mori/idle-2.png",
+          "characters/mori/idle-3.png"
+        ],
+        "walk": [
+          "characters/mori/walk-0.png",
+          "characters/mori/walk-1.png",
+          "characters/mori/walk-2.png",
+          "characters/mori/walk-3.png",
+          "characters/mori/walk-4.png",
+          "characters/mori/walk-5.png",
+          "characters/mori/walk-6.png",
+          "characters/mori/walk-7.png"
+        ],
+        "work": [
+          "characters/mori/work-0.png",
+          "characters/mori/work-1.png",
+          "characters/mori/work-2.png",
+          "characters/mori/work-3.png"
+        ],
+        "talk": [
+          "characters/mori/talk-0.png",
+          "characters/mori/talk-1.png",
+          "characters/mori/talk-2.png",
+          "characters/mori/talk-3.png"
+        ],
+        "inspect": [
+          "characters/mori/inspect-0.png",
+          "characters/mori/inspect-1.png",
+          "characters/mori/inspect-2.png",
+          "characters/mori/inspect-3.png"
+        ],
+        "success": [
+          "characters/mori/success-0.png",
+          "characters/mori/success-1.png",
+          "characters/mori/success-2.png",
+          "characters/mori/success-3.png"
+        ],
+        "blocked": [
+          "characters/mori/blocked-0.png",
+          "characters/mori/blocked-1.png",
+          "characters/mori/blocked-2.png",
+          "characters/mori/blocked-3.png"
+        ]
+      },
+      "source": "3d-model"
+    },
+    {
+      "id": "coral",
+      "name": "코랄",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/coral/idle-0.png",
+          "characters/coral/idle-1.png",
+          "characters/coral/idle-2.png",
+          "characters/coral/idle-3.png"
+        ],
+        "walk": [
+          "characters/coral/walk-0.png",
+          "characters/coral/walk-1.png",
+          "characters/coral/walk-2.png",
+          "characters/coral/walk-3.png",
+          "characters/coral/walk-4.png",
+          "characters/coral/walk-5.png",
+          "characters/coral/walk-6.png",
+          "characters/coral/walk-7.png"
+        ],
+        "work": [
+          "characters/coral/work-0.png",
+          "characters/coral/work-1.png",
+          "characters/coral/work-2.png",
+          "characters/coral/work-3.png"
+        ],
+        "talk": [
+          "characters/coral/talk-0.png",
+          "characters/coral/talk-1.png",
+          "characters/coral/talk-2.png",
+          "characters/coral/talk-3.png"
+        ],
+        "inspect": [
+          "characters/coral/inspect-0.png",
+          "characters/coral/inspect-1.png",
+          "characters/coral/inspect-2.png",
+          "characters/coral/inspect-3.png"
+        ],
+        "success": [
+          "characters/coral/success-0.png",
+          "characters/coral/success-1.png",
+          "characters/coral/success-2.png",
+          "characters/coral/success-3.png"
+        ],
+        "blocked": [
+          "characters/coral/blocked-0.png",
+          "characters/coral/blocked-1.png",
+          "characters/coral/blocked-2.png",
+          "characters/coral/blocked-3.png"
+        ]
+      },
+      "source": "3d-model"
+    },
+    {
+      "id": "momo",
+      "name": "모모",
+      "kind": "동물",
+      "clips": {
+        "idle": [
+          "characters/momo/idle-0.png",
+          "characters/momo/idle-1.png",
+          "characters/momo/idle-2.png",
+          "characters/momo/idle-3.png"
+        ],
+        "walk": [
+          "characters/momo/walk-0.png",
+          "characters/momo/walk-1.png",
+          "characters/momo/walk-2.png",
+          "characters/momo/walk-3.png",
+          "characters/momo/walk-4.png",
+          "characters/momo/walk-5.png",
+          "characters/momo/walk-6.png",
+          "characters/momo/walk-7.png"
+        ],
+        "work": [
+          "characters/momo/work-0.png",
+          "characters/momo/work-1.png",
+          "characters/momo/work-2.png",
+          "characters/momo/work-3.png"
+        ],
+        "talk": [
+          "characters/momo/talk-0.png",
+          "characters/momo/talk-1.png",
+          "characters/momo/talk-2.png",
+          "characters/momo/talk-3.png"
+        ],
+        "inspect": [
+          "characters/momo/inspect-0.png",
+          "characters/momo/inspect-1.png",
+          "characters/momo/inspect-2.png",
+          "characters/momo/inspect-3.png"
+        ],
+        "success": [
+          "characters/momo/success-0.png",
+          "characters/momo/success-1.png",
+          "characters/momo/success-2.png",
+          "characters/momo/success-3.png"
+        ],
+        "blocked": [
+          "characters/momo/blocked-0.png",
+          "characters/momo/blocked-1.png",
+          "characters/momo/blocked-2.png",
+          "characters/momo/blocked-3.png"
+        ]
+      },
+      "source": "3d-model"
+    },
+    {
+      "id": "haru",
+      "name": "하루",
+      "kind": "사람",
+      "clips": {
+        "idle": [
+          "characters/haru/idle-0.png",
+          "characters/haru/idle-1.png",
+          "characters/haru/idle-2.png",
+          "characters/haru/idle-3.png"
+        ],
+        "walk": [
+          "characters/haru/walk-0.png",
+          "characters/haru/walk-1.png",
+          "characters/haru/walk-2.png",
+          "characters/haru/walk-3.png",
+          "characters/haru/walk-4.png",
+          "characters/haru/walk-5.png",
+          "characters/haru/walk-6.png",
+          "characters/haru/walk-7.png"
+        ],
+        "work": [
+          "characters/haru/work-0.png",
+          "characters/haru/work-1.png",
+          "characters/haru/work-2.png",
+          "characters/haru/work-3.png"
+        ],
+        "talk": [
+          "characters/haru/talk-0.png",
+          "characters/haru/talk-1.png",
+          "characters/haru/talk-2.png",
+          "characters/haru/talk-3.png"
+        ],
+        "inspect": [
+          "characters/haru/inspect-0.png",
+          "characters/haru/inspect-1.png",
+          "characters/haru/inspect-2.png",
+          "characters/haru/inspect-3.png"
+        ],
+        "success": [
+          "characters/haru/success-0.png",
+          "characters/haru/success-1.png",
+          "characters/haru/success-2.png",
+          "characters/haru/success-3.png"
+        ],
+        "blocked": [
+          "characters/haru/blocked-0.png",
+          "characters/haru/blocked-1.png",
+          "characters/haru/blocked-2.png",
+          "characters/haru/blocked-3.png"
+        ]
+      },
+      "source": "3d-model"
+    },
+    {
+      "id": "dot",
+      "name": "도트",
+      "kind": "로봇",
+      "clips": {
+        "idle": [
+          "characters/dot/idle-0.png",
+          "characters/dot/idle-1.png",
+          "characters/dot/idle-2.png",
+          "characters/dot/idle-3.png"
+        ],
+        "walk": [
+          "characters/dot/walk-0.png",
+          "characters/dot/walk-1.png",
+          "characters/dot/walk-2.png",
+          "characters/dot/walk-3.png",
+          "characters/dot/walk-4.png",
+          "characters/dot/walk-5.png",
+          "characters/dot/walk-6.png",
+          "characters/dot/walk-7.png"
+        ],
+        "work": [
+          "characters/dot/work-0.png",
+          "characters/dot/work-1.png",
+          "characters/dot/work-2.png",
+          "characters/dot/work-3.png"
+        ],
+        "talk": [
+          "characters/dot/talk-0.png",
+          "characters/dot/talk-1.png",
+          "characters/dot/talk-2.png",
+          "characters/dot/talk-3.png"
+        ],
+        "inspect": [
+          "characters/dot/inspect-0.png",
+          "characters/dot/inspect-1.png",
+          "characters/dot/inspect-2.png",
+          "characters/dot/inspect-3.png"
+        ],
+        "success": [
+          "characters/dot/success-0.png",
+          "characters/dot/success-1.png",
+          "characters/dot/success-2.png",
+          "characters/dot/success-3.png"
+        ],
+        "blocked": [
+          "characters/dot/blocked-0.png",
+          "characters/dot/blocked-1.png",
+          "characters/dot/blocked-2.png",
+          "characters/dot/blocked-3.png"
+        ]
+      },
+      "source": "3d-model"
     }
   ]
 }

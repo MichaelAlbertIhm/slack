@@ -144,6 +144,19 @@ npm run dev   # then open /tests/world3d/room-preview.html
 
 The preview page uses plain capsules in place of characters and is not part of any build.
 
+## 3D character engine
+
+**작업실** in the live header or mobile dock opens the 3D workroom. `src/world3d/open.ts` joins the
+engine (`src/world3d/engine`), the room and navigation (`src/world3d/room`) and the character files in
+`apps/cowork-desktop/assets/characters3d`. It is built as `dorka-3d.js` and loads on first use, so chat
+does not download three.js. The host, packaging and release checks list that file and `.glb` assets.
+
+Task state picks the clip, movement overrides it with `walk`, and a character without a valid GLB
+appears as its 2D portrait. Reduced motion shows still poses at the destination. Without WebGL 2 the
+dialog lists workers and their states. The asset format is in
+[the 3D character contract](../../docs/CHARACTER-3D-CONTRACT.md); check files with
+`node tests/world3d/validate-3d-assets.mjs [file or folder]`.
+
 ## 3D furniture
 
 `src/world3d/furniture/` lists the pieces that furnish the workroom: 1,429 of them in 98 kinds and 1,008 designs. A

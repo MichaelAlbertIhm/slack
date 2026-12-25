@@ -84,7 +84,7 @@ html[data-style=ship] .mobile-chats .nav-footer .mantine-Button-root {width:auto
   .live.ship .composer-box {padding:4px 6px}
   .live.ship .composer-input textarea {font-size:var(--text-main); min-height:24px; padding:2px}
   .live.ship .composer-hint {font-size:var(--text-sub)!important; white-space:normal; padding-top:4px}
-  .mobile-dock {display:grid; grid-template-columns:repeat(3,1fr); flex:none; padding:0 8px env(safe-area-inset-bottom); border-top:1px solid #30485c; background:#102032}
+  .mobile-dock {display:grid; grid-template-columns:repeat(4,1fr); flex:none; padding:0 8px env(safe-area-inset-bottom); border-top:1px solid #30485c; background:#102032}
   .mobile-dock button {display:flex; justify-content:center; align-items:center; gap:5px; min-height:var(--list-row); padding:0; font-size:var(--text-sub); font-weight:400; color:#d3e3f2; border:0; background:transparent; cursor:pointer}
   .mobile-dock button svg {color:#85d9cf}
   .mobile-dock button:disabled {opacity:.5}

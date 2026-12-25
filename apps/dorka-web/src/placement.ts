@@ -2,13 +2,22 @@ import {ApiError} from './api.ts';
 import type {Agent,Room} from './api.ts';
 import type {Workspace} from './workspace.ts';
 
+/** The gals. Saved profiles use these four ids for them, so the pixel characters that had them before are `<id>-px`. */
 export const featured=['sora','ari','noah','rin'] as const;
 export const faces={
-  sora:'쿠파gal',ari:'굼바gal',noah:'샤이gal',rin:'ppgal',kai:'카이',
+  sora:'쿠파gal',ari:'굼바gal',noah:'샤이gal',rin:'ppgal',
+  'sora-px':'소라','ari-px':'아리','noah-px':'노아','rin-px':'린',kai:'카이',
   patch:'패치',echo:'에코',yuna:'유나',index:'인덱스',min:'민',
-  orbit:'오빗',jin:'진',muse:'뮤즈',bolt:'볼트',pip:'핍'
+  orbit:'오빗',jin:'진',muse:'뮤즈',bolt:'볼트',pip:'핍',
+  mori:'모리',coral:'코랄',momo:'모모',haru:'하루',dot:'도트'
 };
 export type Face=keyof typeof faces;
+/** How the picker sorts everybody but the gals. */
+export const kinds:readonly {name:string;faces:readonly Face[]}[]=[
+  {name:'사람',faces:['sora-px','rin-px','kai','yuna','min','jin','haru']},
+  {name:'동물',faces:['ari-px','noah-px','patch','index','muse','pip','mori','coral','momo']},
+  {name:'로봇',faces:['echo','orbit','bolt','dot']}
+];
 export const instructions={
   evidence:['근거 표시','판단에 사용한 원문 위치와 근거를 함께 적습니다.'],
   open:['미결 사항','결정하지 않은 일과 확인이 필요한 조건을 분리합니다.'],

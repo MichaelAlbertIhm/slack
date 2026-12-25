@@ -25,12 +25,12 @@ COOKIE = 'dorka_web_session'
 SESSION_TTL = 8 * 3600
 
 
-STATIC_TYPES={'dorka.js':'text/javascript','dorka-web-design.css':'text/css'}
-ASSET_TYPES={'png':'image/png','woff2':'font/woff2'}
-ASSET_REF=re.compile(rb'/assets/([0-9a-f]{64}\.(?:png|woff2))')
+STATIC_TYPES={'dorka.js':'text/javascript','dorka-3d.js':'text/javascript','dorka-web-design.css':'text/css'}
+ASSET_TYPES={'png':'image/png','woff2':'font/woff2','glb':'model/gltf-binary'}
+ASSET_REF=re.compile(rb'/assets/([0-9a-f]{64}\.(?:png|woff2|glb))')
 
 def static_files(root):
-    # Only public resources in the two production bundles. No directory mount.
+    # Only public resources in the production bundles. No directory mount.
     entries, media = {}, {}
     for name,mime in STATIC_TYPES.items():
         source=root/name

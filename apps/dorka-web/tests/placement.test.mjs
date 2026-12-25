@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {available,faces,newProfile,presets,suggestName} from '../src/placement.ts';
+import {available,faces,featured,kinds,newProfile,presets,suggestName} from '../src/placement.ts';
 import {Workspace} from '../src/workspace.ts';
 import {ApiError} from '../src/api.ts';
 
@@ -15,7 +15,8 @@ function workspace(request){
 const receipt={id:agent.id,room_id:'r'};
 
 test('templates keep their instructions separate from access rights',()=>{
- assert.equal(Object.keys(faces).length,15);
+ // Everybody is in the picker once.
+ assert.deepEqual([...featured,...kinds.flatMap(k=>k.faces)].sort(),Object.keys(faces).sort());
  assert.deepEqual(Object.keys(profile.spec),['persona','skills']);
  assert.equal(profile.character_id,'pip');
  assert.equal(profile.spec.skills.length,2);

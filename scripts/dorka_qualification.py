@@ -142,6 +142,8 @@ def check_web(client, built):
     assets=re.findall(r'(?:src|href)="(/[^"]+)"',html.text)
     require(sorted(assets)==['/dorka-web-design.css','/dorka.js'], 'Unexpected web assets')
     linked=set()
+    # Loaded on demand by dorka.js, so the page does not name it.
+    assets.append('/dorka-3d.js')
     for asset in ['/',*assets]:
         response=html if asset=='/' else client.get(asset)
         require(response.status_code==200 and response.content, 'Unavailable asset: '+asset)
@@ -149,11 +151,11 @@ def check_web(client, built):
             source=Path(built)/(asset.lstrip('/') or 'index.html')
             require(sha256(response.content).digest()==sha256(source.read_bytes()).digest(),
                     'Build differs from packaged file: '+asset)
-        linked.update(re.findall(r'/assets/[0-9a-f]{64}\.(?:woff2|png)',response.text))
+        linked.update(re.findall(r'/assets/[0-9a-f]{64}\.(?:woff2|png|glb)',response.text))
     for path in sorted(linked):
         response=client.get(path)
         digest,ext=path.split('/')[-1].split('.')
-        mime={'woff2':'font/woff2','png':'image/png'}[ext]
+        mime={'woff2':'font/woff2','png':'image/png','glb':'model/gltf-binary'}[ext]
         require(response.status_code==200 and response.headers.get('content-type')==mime,'Unexpected resource type')
         require(sha256(response.content).hexdigest()==digest,'Resource digest mismatch')
         if built:

@@ -65,6 +65,6 @@ html[data-style=ship] :is(button,a,summary):focus-visible {outline:2px solid #83
  .live.ship .composer-zone .compose-actions .mantine-ActionIcon-root {grid-column:4}
 }
 @media(max-width:47.99em) {
- .live.ship .mobile-dock {grid-template-columns:repeat(3,minmax(min-content,1fr))}
+ .live.ship .mobile-dock {grid-template-columns:repeat(4,minmax(min-content,1fr))}
  .live.ship .composer-zone .composer-input textarea {min-height:max(24px,1.5em)}
 }
