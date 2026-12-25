@@ -129,7 +129,7 @@ export class Stage {
   }
   /** True while an actor finishes its state on the spot, such as standing up. Keep it in place. */
   leaving(id:string){return !!this.actors.get(id)?.leaving;}
-  /** Whether a worker's model is there and holds what the clip needs. */
+  /** Whether a worker's model is there, with the clip itself and what is held in it. */
   can(id:string,clip:ClipName){return !!this.actors.get(id)?.can(clip);}
   /** How far the clip a worker shows is, from 0 to 1. */
   progress(id:string){return this.actors.get(id)?.progress??0;}

@@ -17,7 +17,7 @@ export type Placement={x:number;z:number;heading:number;speed:number;
   at?:'waiting'|'seated';
   /** A clip to show instead of the one for the state: something small on the side, or the use of a station. It is skipped where the model lacks a prop for it. */
   aside?:ClipName;
-  /** Where `aside` is on the clock that two people share: `seconds`, and the `share` of the loop that this one is ahead. */
+  /** Where `aside` is on the clock that two people share: `seconds`, and the `share` of the loop that this one is ahead, or behind if negative. */
   beat?:{seconds:number;share:number};
   /** The seat, where it is a step away from the place to stand. Sitting down moves the body there. */
   seat?:{x:number;z:number}};
@@ -204,12 +204,13 @@ export class Actor {
     this.small=small;
     this.group.traverse(node=>{if(node instanceof Mesh)showFar(node,small);if(isInner(node))node.visible=!small;});
   }
-  /** Whether the model is there and holds what the clip needs. */
-  can(clip:ClipName){return !!this.body?.animator.propsOf(clip).every(prop=>this.body!.props.has(prop));}
+  /** Whether the model is there, with the clip itself and what is held in it. */
+  can(clip:ClipName){return !!this.body?.animator.has(clip)&&this.holds(clip);}
+  private holds(clip:ClipName){return !!this.body?.animator.propsOf(clip).every(prop=>this.body!.props.has(prop));}
   private wanted(){
     if(this.speed>0)return this.clip==='deliver'?'carry':'walk';
     if(this.at==='waiting'||this.cheered&&this.clip==='success')return 'idle';
-    if(this.aside&&this.can(this.aside))return this.aside;
+    if(this.aside&&this.holds(this.aside))return this.aside;
     return this.at==='seated'?SEATED[this.clip]??this.clip:this.clip;
   }
   /** On a chair and at the arcade the hands must stay where the furniture is. */
