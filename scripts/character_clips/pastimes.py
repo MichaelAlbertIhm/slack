@@ -537,17 +537,18 @@ def huddle(t, who):
     up = curve(t, [(2.5, 0), (2.8, 1), (4.1, 1), (4.7, 0)])
     land = pulse_at(t, 3.24, 0.14)
     shake = wave(t - 3.2, 0.36) * curve(t, [(3.2, 0), (3.4, 1), (3.9, 1), (4.2, 0)])
-    nudge(p, "move", (0, -0.05 * k - 0.10 * dip - 0.20 * deep - 0.12 * land + 0.52 * air * who.spring, 0.04 * k))
+    nudge(p, "move", (0, -0.05 * k - 0.10 * dip - 0.20 * deep - 0.12 * land + 0.74 * air * who.spring, 0.04 * k))
     nudge(p, "hips", (7 * k + 4 * deep, 0, 0))
     nudge(p, "chest", (9 * k + 3 * dip - 8 * up, 13 * k, 3 * shake * e))
     nudge(p, "head", (-20 * k - 4 * dip - 7 * up, -8 * k, 4 * who.tilt * k + 4 * shake))
-    # The hands lie on each other in the middle, 0.50 to 0.58 high for every body.
+    # The hands lie on each other in the middle, 0.50 to 0.58 high for every body. Afterwards one
+    # arm points up over the middle and the other out of the ring: beside the big heads nobody sees them.
     put(p, "right", (-0.01, 0.55 - 0.07 * dip - 0.05 * deep, HUDDLE - 0.17), k, (0.25, 0.1, 1), (0, -1, 0.1))
     raised(p, "left", (0.20, -0.62, 0.20), k, palm=30.0, elbow=(1, 0, -0.35), lift=0)
-    raised(p, "right", (0.60, 0.78 + 0.08 * shake, 0.36), up, palm=-50.0, elbow=(1, -0.5, -0.2), lift=0.1)
-    raised(p, "left", (0.82, 0.16 + 0.20 * shake * e, 0.42), up, palm=-50.0, elbow=(1, -0.6, -0.3), lift=0)
+    raised(p, "right", (0.46, 0.44 + 0.14 * shake, 0.90), up, palm=-50.0, elbow=(1, -0.5, -0.2), lift=0.1)
+    raised(p, "left", (0.98, 0.34 + 0.16 * shake * e, 0.12), up, palm=-50.0, elbow=(1, -0.6, -0.3), lift=0)
     for side, s in SIDES:
-        nudge(p, f"foot.{side}", (0.05 * k, 0.46 * air * who.spring, -0.14 * air if s > 0 else 0))
+        nudge(p, f"foot.{side}", (0.05 * k, 0.66 * air * who.spring, -0.14 * air if s > 0 else 0))
         p[f"pitch.{side}"] += 26 * air
     return p
 
