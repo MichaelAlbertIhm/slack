@@ -182,7 +182,7 @@ function flight(){
   live.dispose();
   return {path,rest};
 }
-const BALL_STEPS=100;
+const BALL_STEPS=480;
 /** The order of `details()`. The app knows the motion of each by its name. */
 const DETAILS=['card','sheet','hand','strand','earth','fireflies-0','fireflies-1'];
 /** Machines, the robot, the shuttles, lights and screens, as JSON. */

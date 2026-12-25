@@ -16,6 +16,7 @@ pub(super) const POSES: [(&str, &str); 28] = [
     ("clap", "박수"),
     ("drink", "커피"),
     ("play", "게임"),
+    ("pingpong", "탁구"),
     ("music", "음악"),
     ("dance", "춤"),
     ("workout", "운동"),

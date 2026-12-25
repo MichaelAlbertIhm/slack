@@ -402,7 +402,7 @@ impl Moving {
         self.turn += 1;
     }
 
-    /// Lets the ball fly. At 0 the player at one end hits it and at 0.5 the other one. Without a
+    /// Lets the ball fly. `share` is how far the first player is in the clip. Without a
     /// game it lies on the table.
     pub(crate) fn rally(&mut self, share: Option<f32>) {
         self.share = share;

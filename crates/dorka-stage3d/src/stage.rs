@@ -326,10 +326,9 @@ impl Stage {
             placements.iter().any(here)
         };
         self.moving.update(seconds, life, used, still);
-        let rally = placements
-            .iter()
-            .any(|p| p.clip == RALLY && p.beat.is_some());
-        let loops = self.library.clips.duration(RALLY).filter(|_| rally);
+        let mut players = placements.iter().filter(|p| p.clip == RALLY);
+        let player = players.find(|p| p.beat.is_some());
+        let loops = player.and_then(|p| self.library.clips_of(&p.character).duration(RALLY));
         self.moving
             .rally(loops.map(|loops| self.clock / loops % 1.));
         // The room is drawn beside the cast. Both only read the depth map.

@@ -44,6 +44,8 @@ const GREETING: (usize, usize) = (200, 260);
 const GREETING_FRAMES: usize = 72;
 const GREETING_RATE: f32 = 12.;
 /// How far a speaker looks for a listener, in metres.
+/// The second player of a game runs this part of the loop behind the first: half a stroke of eight.
+const ANSWER: f32 = 1. / 16.;
 const EARSHOT: f32 = 7.;
 pub const ZOOM: (f32, f32) = (0.8, 4.);
 
@@ -824,7 +826,7 @@ impl Desktop {
                 seat,
                 beat: partner
                     .as_ref()
-                    .map(|(_, lower)| if *lower { 0. } else { 0.5 }),
+                    .map(|(_, lower)| if *lower { 0. } else { -ANSWER }),
             });
             partners.extend(partner.map(|(other, _)| (cast.len() - 1, other)));
         }
