@@ -68,6 +68,12 @@
   },
   "exercise": {
    "loop": true
+  },
+  "rps": {
+   "loop": true
+  },
+  "photo": {
+   "loop": true
   }
  }
 }

@@ -13,7 +13,7 @@ from .actions import WALK, clip, gesture, on_sofa, trot
 from .motion import BODIES, SIDES, add, breathe, curve, drift, hop, layer, lean, mul, nudge, stand, wave
 from .signatures import raised
 
-NAMES = ("music", "water", "workout", "pet", "repair", "observe", "read", "present", "stretch", "dance", "yawn", "phone", "snack", "pingpong", "exercise")
+NAMES = ("music", "water", "workout", "pet", "repair", "observe", "read", "present", "stretch", "dance", "yawn", "phone", "snack", "pingpong", "exercise", "rps", "photo")
 BOLT = (-0.05, 0.45, 0.34)  # the one to turn, on the robot
 
 
@@ -375,6 +375,63 @@ def pingpong(t, who):
     return p
 
 
+ROUND = 4.8  # one game of rock, paper, scissors; the second player starts one round later
+
+
+def rps(t, who):
+    """Rock, paper, scissors: wins the first round and loses the second.
+
+    Three swings of the fist and the throw. The other player runs the same clip one
+    round later, so that one cheers while the other droops.
+    """
+    e = who.energy
+    won, now = t < ROUND, t % ROUND
+    p = stand()
+    breathe(p, t, 2.4, 0.6)
+    ready = curve(now, [(0.0, 0), (0.35, 1), (2.9, 1), (3.25, 0)])
+    throw = curve(now, [(1.92, 0), (2.06, 1), (2.85, 1), (3.2, 0)])
+    fist = sum(curve(now, [(a, 0), (a + 0.26, 1), (a + 0.46, 0)]) for a in (0.42, 0.92, 1.42))
+    cock = curve(now, [(1.72, 0), (1.92, 1), (2.06, 0)])
+    tense = curve(now, [(2.1, 0), (2.25, 1), (2.75, 1), (2.95, 0)])
+    nudge(p, "move", (0, -0.09 * ready + 0.10 * fist - 0.07 * throw, 0.05 * throw))
+    nudge(p, "hips", (5 * ready, 0, 0))
+    nudge(p, "chest", (5 * throw - 5 * cock, 9 * ready * (1 - throw) - 12 * cock + 15 * throw, 0))
+    nudge(p, "head", (-11 - 5 * tense - 3 * fist, -7 * throw, 4 * who.tilt * tense))
+    # The fist swings beside the body in front, then shoots to the other player.
+    raised(p, "right", (0.62, -0.42 + 0.92 * fist + 0.80 * cock, 0.56), ready * (1 - throw), palm=0.0, elbow=(1, -0.4, -0.5), lift=0)
+    raised(p, "right", (0.20, 0.20, 0.96), throw, palm=-40.0, elbow=(1, -0.3, -0.2), lift=0)
+    raised(p, "left", (0.16, -0.66, 0.24), ready, palm=30.0, elbow=(1, 0, -0.35), lift=0)
+    for side, _ in SIDES:
+        p[f"pitch.{side}"] += 9 * fist
+
+    if won:
+        k = curve(now, [(2.85, 0), (3.15, 1), (4.35, 1), (4.75, 0)])
+        air = hop(now, 3.02, 3.42, 1.0) + hop(now, 3.48, 3.88, 0.8)
+        pump = 0.5 + 0.5 * wave(now - 3.0, 0.46)
+        raised(p, "right", (0.66, 0.50 + 0.18 * pump, 0.44), k, palm=-50.0, elbow=(1, -0.5, -0.2), lift=0.1)
+        raised(p, "left", (0.80, 0.10 + 0.30 * pump * e, 0.44), k, palm=-50.0, elbow=(1, -0.6, -0.3), lift=0)
+        nudge(p, "move", (0, 0.40 * air * who.spring, 0))
+        nudge(p, "chest", (-6 * k, 0, 0))
+        nudge(p, "head", (-4 * k, 0, 9 * k * who.tilt))
+        for side, _ in SIDES:
+            nudge(p, f"foot.{side}", (0.05 * k, 0.36 * air * who.spring, 0))
+            p[f"pitch.{side}"] += 22 * air
+    else:
+        k = curve(now, [(2.8, 0), (3.15, 1), (4.2, 1), (4.75, 0)])
+        shake = wave(now - 3.2, 0.62) * k
+        nudge(p, "move", (0, -0.24 * k, -0.06 * k))
+        nudge(p, "hips", (10 * k, 0, 0))
+        nudge(p, "spine", (12 * k, 0, 2 * shake))
+        nudge(p, "chest", (12 * k, 0, 0))
+        nudge(p, "head", (-13 * k, 11 * shake, 11 * k * who.tilt))
+        for side, s in SIDES:
+            # The arms dangle, and swing a little with the head.
+            raised(p, side, (0.30 + 0.08 * s * shake, -0.66, 0.62), k, palm=0.0, elbow=(1, -0.2, -0.6), lift=0)
+            nudge(p, f"shoulder.{side}", (0, 0, -12 * k))
+            nudge(p, f"foot.{side}", (0.03 * k, 0, 0))
+    return p
+
+
 # -------------------------------------------------------- everybody together
 
 
@@ -460,6 +517,61 @@ def snack(t, who):
     nudge(p, "chest", (3 * bite - 3 * joy, 0, 4 * wiggle))
     nudge(p, "head", (6 * bite - 8 * joy + 2.2 * chew, 0, 6 * wiggle + 3 * who.tilt))
     raised(p, "left", (0.10, 0.12, 0.92), joy * (0.5 + 0.5 * (who.tilt > 0)), palm=-20.0, elbow=(1, -0.6, -0.1), lift=0.1)
+    return p
+
+
+# ------------------------------------------------------------- a group photo
+
+# (right hand, left hand, chest pitch/yaw/roll, head pitch/yaw/roll) of each pose. Hands are
+# relative to the shoulders like in raised(); all of them stay clear of the face.
+POSES = {
+    "peace": ((0.80, 0.40, 0.52), (0.16, -0.66, 0.24), (-3, 8, 5), (-8, -4, 12)),
+    "cheeks": ((0.42, 0.22, 0.72), (0.42, 0.22, 0.72), (0, 0, 0), (-10, 0, 13)),
+    "wide": ((0.95, 0.42, 0.26), (0.95, 0.42, 0.26), (-7, 0, 0), (-10, 0, 6)),
+    "flex": ((0.84, 0.30, 0.10), (0.84, 0.30, 0.10), (-6, 0, 4), (-9, 8, -5)),
+    "salute": ((0.66, 0.52, 0.52), (0.40, -0.82, 0.05), (-4, 0, 0), (-9, 0, -6)),
+    "heart": ((0.42, 0.88, 0.30), (0.42, 0.88, 0.30), (-4, 0, 0), (-10, 0, 9)),
+    "cool": ((-0.30, -0.26, 0.74), (-0.30, -0.34, 0.66), (-6, 14, 0), (-8, -10, 9)),
+    "point": ((0.40, 0.10, 0.95), (0.16, -0.66, 0.24), (2, 14, -4), (-9, -10, 9)),
+    "tada": ((0.92, 0.30, 0.42), (0.22, -0.60, 0.34), (-5, -10, 7), (-9, 8, 11)),
+    "shy": ((-0.20, -0.52, 0.72), (-0.20, -0.52, 0.72), (3, 8, 0), (-12, -8, 14)),
+}
+# The first picture, and the second one, which is taken in the air.
+PICTURES = {
+    "sora": ("peace", "wide"), "ari": ("cool", "heart"), "noah": ("shy", "cheeks"), "rin": ("point", "flex"), "yuna": ("cheeks", "heart"),
+    "kai": ("flex", "wide"), "echo": ("salute", "tada"), "index": ("cheeks", "wide"), "min": ("peace", "heart"), "orbit": ("salute", "wide"),
+    "jin": ("tada", "peace"), "muse": ("tada", "heart"), "bolt": ("flex", "point"), "patch": ("cool", "flex"), "pip": ("wide", "peace"),
+    "mori": ("peace", "wide"), "coral": ("cheeks", "peace"), "momo": ("shy", "heart"), "haru": ("point", "cheeks"), "dot": ("salute", "wide"),
+}
+FLASHES = (2.4, 6.0)  # the camera goes off at these seconds
+
+
+def photo(t, who, pictures=("peace", "wide")):
+    """Poses for a group photo, shuffles about, and jumps for the second one."""
+    e = who.energy
+    p = stand()
+    breathe(p, t, 4.0, 0.7)
+    holds = (curve(t, [(1.35, 0), (1.75, 1), (3.0, 1), (3.5, 0)], 8.0), curve(t, [(5.5, 0), (5.85, 1), (6.9, 1), (7.4, 0)], 8.0))
+    fuss = curve(t, [(0.1, 0), (0.5, 1), (1.1, 1), (1.5, 0)], 8.0)  # is the hair all right?
+    look = curve(t, [(3.4, 0), (3.8, 1), (4.5, 1), (4.9, 0)], 8.0)  # how was it?
+    shuffle = wave(t, 0.5) * max(fuss, look)
+    crouch = pulse_at(t, 5.5, 0.32) + pulse_at(t, 6.5, 0.22)
+    air = hop(t, 5.66, 6.34, 1.0)
+    laugh = wave(t, 0.3) * curve(t, [(6.5, 0), (6.7, 1), (7.1, 1), (7.4, 0)], 8.0)
+    lean(p, who.tilt * (0.5 * fuss - 0.7 * look))
+    nudge(p, "move", (0, -0.05 - 0.15 * crouch + 0.40 * air * who.spring, 0))
+    nudge(p, "head", (-8 - 4 * look, 16 * who.tilt * look, 3 * shuffle))
+    nudge(p, "chest", (1.5 * laugh, 0, 1.5 * shuffle * e))
+    raised(p, "right", (0.62, 0.52, 0.52), fuss, palm=-40.0, elbow=(1, -0.5, -0.1), lift=0.1)
+    for picture, k in zip(pictures, holds):
+        right, left, chest, head = POSES[picture]
+        nudge(p, "chest", mul(chest, k))
+        nudge(p, "head", mul(head, k * 0.9))
+        for side, hand in (("right", right), ("left", left)):
+            raised(p, side, hand, k, palm=30.0 if hand[1] < -0.55 else -45.0, elbow=(1, -0.5, -0.25), lift=0.1)
+    for side, s in SIDES:
+        nudge(p, f"foot.{side}", (0.07 * holds[0], 0.36 * air * who.spring, (0.10 * s - 0.12) * air))
+        p[f"pitch.{side}"] += 24 * air + 7 * max(0.0, s * shuffle)
     return p
 
 
@@ -611,7 +723,7 @@ DANCES = {
 
 SECONDS = {
     "music": 9.6, "water": 8.0, "workout": 12 * WALK, "pet": 8.0, "repair": 8.0, "observe": 10.0, "read": 10.0, "present": 10.0,
-    "stretch": 6.0, "dance": DANCE, "yawn": 5.0, "phone": 10.0, "snack": 10.0, "pingpong": STROKE * len(RALLY), "exercise": 16.0,
+    "stretch": 6.0, "dance": DANCE, "yawn": 5.0, "phone": 10.0, "snack": 10.0, "pingpong": STROKE * len(RALLY), "exercise": 16.0, "rps": 2 * ROUND, "photo": 8.0,
 }
 NOTES = {
     "water": {"props": ["can"]}, "repair": {"props": ["wrench"]}, "read": {"props": ["book"]}, "workout": {"speed": True},
@@ -621,13 +733,13 @@ NOTES = {
 }
 SHARED = {
     "music": music, "water": water, "workout": workout, "pet": pet, "repair": repair, "observe": observe, "read": read,
-    "present": present, "stretch": stretch, "dance": lambda t, who: finale(disco(t, who), t), "yawn": yawn, "phone": phone, "snack": snack, "pingpong": pingpong, "exercise": exercise,
+    "present": present, "stretch": stretch, "dance": lambda t, who: finale(disco(t, who), t), "yawn": yawn, "phone": phone, "snack": snack, "pingpong": pingpong, "exercise": exercise, "rps": rps, "photo": photo,
 }
 
 
-def pastimes(character, who, dance):
+def pastimes(character, who, dance, pictures):
     """Register all pastimes of one character."""
-    for name, way in (SHARED | {"dance": lambda t, who: finale(dance(t, who), t)}).items():
+    for name, way in (SHARED | {"dance": lambda t, who: finale(dance(t, who), t), "photo": lambda t, who: photo(t, who, pictures)}).items():
         clip(f"{name}_{character}", SECONDS[name], loose=0.0, **NOTES.get(name, {}))(lambda t, at=way: at(t, who))
 
 
@@ -636,4 +748,4 @@ for _name, _way in SHARED.items():
 for _who, _temper in TEMPER.items():
     for _name in (_who, f"{_who}-px"):
         if _name in BODIES:
-            pastimes(_name, _temper, DANCES[_who])
+            pastimes(_name, _temper, DANCES[_who], PICTURES[_who])

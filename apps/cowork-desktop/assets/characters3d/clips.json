@@ -129,7 +129,7 @@
    "contact": 0.76,
    "palm": [
     -0.355,
-    0.759,
+    0.894,
     0.272
    ]
   },
@@ -211,6 +211,12 @@
    ]
   },
   "exercise": {
+   "loop": true
+  },
+  "rps": {
+   "loop": true
+  },
+  "photo": {
    "loop": true
   }
  }

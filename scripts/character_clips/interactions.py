@@ -35,7 +35,7 @@ def clap(t):
 
 @clip("high_five", 1.9, loop=False, loose=0.3, contact=HIGH_FIVE["contact"])
 def high_five(t):
-    """Winds up, slaps the other's palm at 0.76 s, shakes it off with a grin."""
+    """Crouches, jumps, slaps the other's palm in the air at 0.76 s, lands and bounces with a fist."""
     p = idle(0.0)
     wind = curve(t, [(0.05, 0), (0.42, 1), (0.54, 1), (0.70, 0)])
     slap = curve(t, [(0.50, 0), (HIGH_FIVE["contact"], 1), (0.84, 1), (1.12, 0)])
@@ -49,11 +49,17 @@ def high_five(t):
     nudge(p, "hips", (0, -6 * wind + 10 * slap, 0))
     nudge(p, "chest", (-4 * wind + 7 * slap - 4 * after, -16 * wind + 8 * slap, 0))
     nudge(p, "head", (-4 * wind - 7 * slap - 3 * after, 10 * wind - 22 * slap, -7 * after))
-    nudge(p, "move", (0, 0.05 * slap - 0.05 * wind, 0.05 * slap))
+    air = hop(t, 0.52, 1.0, 1.0)
+    land = curve(t, [(0.96, 0), (1.06, 1), (1.24, 0)])
+    bounce = hop(t, 1.26, 1.54, 1.0)
+    p["raise"] = 0.15 * air + 0.045 * bounce  # in metres, so that both are equally high
+    nudge(p, "move", (0, -0.17 * wind - 0.13 * land, 0.05 * slap))
+    nudge(p, "spine", (6 * wind + 5 * land, 0, 0))
     p["fixed.right"] = curve(t, [(0.50, 0), (0.75, 1), (0.88, 1), (1.05, 0)])
-    nudge(p, "hand.left", (0.25 * up, 0.12 * up, -0.10 * slap))
-    for side, _ in SIDES:
-        p[f"pitch.{side}"] += 16 * slap
+    nudge(p, "hand.left", (0.30 * up, 0.30 * up, -0.10 * slap))
+    for side, s in SIDES:
+        p[f"pitch.{side}"] += 26 * air + 14 * bounce
+        nudge(p, f"foot.{side}", (0, 0.10 * air if s > 0 else 0, -0.22 * air if s > 0 else 0))  # one heel kicks back
     return p
 
 
