@@ -218,6 +218,9 @@
   },
   "photo": {
    "loop": true
+  },
+  "huddle": {
+   "loop": true
   }
  }
 }
