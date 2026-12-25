@@ -51,7 +51,7 @@ const on=(wall:Taken['wall'],at:number,width:number,where:'stands'|'hangs'|'both
 const fixed:Record<RoomId,Fixed[]>={
   development:[on('north',2.1,2.7,'hangs',kanban),on('north',5.4,2.33,'hangs',neon('</>')),on('west',6,2.1,'hangs',notes),on('west',6,1.8,'stands',cabinet(c.teal,printer))],
   research:[on('north',1.4,2.33,'hangs',neon('LAB')),on('north',4.2,2.8,'hangs',display('radar',2.8))],
-  review:[on('north',4.4,.84,'hangs',clock),on('north',6.2,1.67,'hangs',neon('QA')),on('north',8.4,2.6,'hangs',display('chart',2.6))],
+  review:[on('north',4.3,.84,'hangs',clock),on('north',5.95,1.67,'hangs',neon('QA')),on('north',8.4,2.6,'hangs',display('chart',2.6))],
   meeting:[on('west',5.8,3.4,'hangs',display('line',3.4)),on('north',2.2,1.8,'both',cabinet(c.teal,refreshments))],
   lounge:[on('north',1.6,1.1,'both',arcade)],
   operations:[]
