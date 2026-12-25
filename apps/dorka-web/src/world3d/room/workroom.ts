@@ -6,7 +6,7 @@ import {furniture,workplace,type Moving} from './furniture.ts';
 import {details} from './details.ts';
 import {deck,deckSpots,roomShell} from './shell.ts';
 import {arrange,seedOfDay} from './arrange.ts';
-import {taken} from './decor.ts';
+import {rugSpots,taken} from './decor.ts';
 import {pieces} from '../furniture/index.ts';
 import {color as c,roomTheme} from './palette.ts';
 import {Effects} from './effects.ts';
@@ -43,7 +43,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
   const noise=noiseTexture(),backdrop=new THREE.Mesh(new THREE.PlaneGeometry(2,2),backdropMaterial(uniforms,noise));
   backdrop.name='backdrop';backdrop.frustumCulled=false;backdrop.renderOrder=-10;
   group.add(backdrop);
-  const placed=arrange(pieces,taken,deckSpots,furnishing),plate=deck(placed.filter(p=>!p.room));
+  const placed=arrange(pieces,taken,deckSpots,furnishing,rugSpots),plate=deck(placed.filter(p=>!p.room));
 
   // Moving parts sit in their own group, as 'life' does, so a still render can hide both by name.
   const machines=new THREE.Group();

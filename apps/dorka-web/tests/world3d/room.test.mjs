@@ -4,7 +4,7 @@ import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,
 import {furniture,DESK_EDGE,DESK_TOP,SEAT_TOP} from '../../src/world3d/room/furniture.ts';
 import {deck,deckSpots,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
-import {decorate,taken} from '../../src/world3d/room/decor.ts';
+import {decorate,rugSpots,taken} from '../../src/world3d/room/decor.ts';
 import {arrange} from '../../src/world3d/room/arrange.ts';
 import {pieces} from '../../src/world3d/furniture/index.ts';
 import {Baker,boxShape} from '../../src/world3d/room/shapes.ts';
@@ -58,7 +58,7 @@ const obstacles=(group,offset,name)=>{
  }
 };
 // Any day can bring any arrangement, so checks run over a few fixed ones.
-const arrangements=[1,2,3,4].map(seed=>arrange(pieces,taken,deckSpots,seed));
+const arrangements=[1,2,3,4].map(seed=>arrange(pieces,taken,deckSpots,seed,rugSpots));
 test('the deck, furniture, walls and decor leave room for a worker on every walkable cell',()=>{
  for(const {asset,cell} of officeMap.furniture){
   const kit=new Kit(0);furniture[asset].build(kit,0xffffff);

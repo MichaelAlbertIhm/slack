@@ -116,7 +116,7 @@ All geometry and shaders are procedural, so no model or texture files are fetche
   projection as `scripts/build_office_world.py`. The flat `office-world.png` predates the present map.
 - `furniture.ts` holds the pieces the map places. `decor.ts` holds each room's own props, wall pieces
   and floor markings. The test checks that neither reaches into a walkable cell.
-- `arrange.ts` fills the far walls and the deck's edge from the pieces in `src/world3d/furniture/`. The seed
+- `arrange.ts` fills the far walls, the deck's edge and the rug places from the pieces in `src/world3d/furniture/`. The seed
   changes with the viewer's calendar day; pass `createWorkroom({furnishing: 1})` for one fixed arrangement.
   Pieces keep off doorways, signs, chairs and walkable cells. `taken` in `decor.ts` lists what a room already holds there.
 - `life.ts` holds things that move on their own. Doors light up when `effects.footstep` is called nearby,
@@ -154,3 +154,19 @@ appears as its 2D portrait. Reduced motion shows still poses at the destination.
 dialog lists workers and their states. The asset format is in
 [the 3D character contract](../../docs/CHARACTER-3D-CONTRACT.md); check files with
 `node tests/world3d/validate-3d-assets.mjs [file or folder]`. The native client still uses the 2D sprites.
+
+## 3D furniture
+
+`src/world3d/furniture/` lists the pieces that furnish the workroom: 1,429 of them in 98 kinds and 1,008 designs. A
+design in several sizes gives several pieces; a repainted copy does not count. `pieces` is the whole list and `piece(id)`
+finds one. `build(kit, look)` draws it with its front to +Z. `piece.ts` says where each `mount` (stand, hang, top, floor,
+rug) has its origin and how large it may be.
+
+To add a design, put an entry in a `family()` call: a name, one size per size key, and a function that draws with the
+`Pen`, whose origin is the middle of the footprint. Ids are built from kind, design and size, so do not rename them.
+The test checks that ids, names and shapes are unique, that pieces keep to their size, and what they cost to draw.
+
+```sh
+node --experimental-strip-types --test tests/world3d/furniture.test.mjs
+npm run dev   # then open /tests/world3d/furniture-preview.html?kind=sofa,lab
+```

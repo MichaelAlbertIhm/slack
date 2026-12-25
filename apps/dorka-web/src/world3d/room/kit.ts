@@ -45,12 +45,14 @@ export class Kit{
     return this;
   }
 
+  /** Darkens what follows. Rugs lie in the brightest light of a room, where cream would turn white. */
+  fade=1;
   private push(shape:Shape,hex:number,at:Vec3,{surface:wanted='matte',rotate=[0,0,0],outline=true}:Options,screen?:number[]){
     // Metal is a darker matte: one material fewer, and nothing here reflects anything.
     const surface:Surface=wanted==='metal'?'matte':wanted;
     if(this.inked&&outline&&surface==='matte')this.shell(shape,hex,at,rotate);
     const place=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rotate)).setPosition(...at).premultiply(this.frame);
-    const tint=new THREE.Color(hex).multiplyScalar(wanted==='metal'?.72:1);
+    const tint=new THREE.Color(hex).multiplyScalar(wanted==='metal'?.72:this.fade);
     // Floors and markings catch shadows and throw none.
     const caster=surface==='matte'&&shape.caster();
     if(caster)this.casters.add(caster,place,tint,this.room,undefined,.08);
