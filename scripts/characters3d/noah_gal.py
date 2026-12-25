@@ -30,15 +30,18 @@ def build():
                     frown=lambda q: np.c_[q[:, 0], np.minimum(q[:, 1], .850 - .30 * (np.abs(q[:, 0]) - .060))])
     canvas.blob(faces.oval((.004, .652), (.028, .031), 22), BLACK, .003, 2, mouthOpen=lambda q: np.c_[q[:, 0] * 1.25, .630 + (q[:, 1] - .630) * 1.5],
                 smile=lambda q: np.c_[q[:, 0] * 1.35, .632 + (q[:, 1] - .632) * .8], frown=lambda q: np.c_[q[:, 0] * .8, q[:, 1] - .004])
-    gals.hood(c, RED, RED_DEEP, '#3b2630', radii=(.272, .262, .290), opening=52, flare=(((.225, .720, -.050), (.085, .140, .120)),), tail=(capsule((0, .76, -.200), (0, .640, -.330), .110, .034), .10))
+    gals.hood(c, RED, RED_DEEP, '#3b2630', radii=(.272, .262, .290), drawn=(47, 62, 56, 2.0), flare=(((.225, .720, -.050), (.085, .140, .120)),), tail=(capsule((0, .76, -.200), (0, .640, -.330), .110, .034), .10))
     # One smooth sweep of teal hair with a straight edge across the mask, and a jagged lock on the other side.
     dome = D.mound((66, 116), (72, 62), .100, .215, 2.3)
-    sweep = [(114, 70), (90, 65), (66, 70), (42, 84), (25, 104), (20, 122), (24, 142), (38, 156), (64, 164), (60, 152), (62, 143), (76, 138), (92, 118), (105, 98)]
+    sweep = [(114, 70), (103, 66), (90, 64.5), (74, 67), (57, 73), (41, 84), (28, 97), (21.5, 111), (20.5, 125), (25, 139), (36, 151), (50, 159), (66, 165), (63, 154), (63.5, 145), (67, 137),
+             (77, 130), (86, 121), (97, 108), (105, 95), (110, 83)]
     add_hair(c, [D.slab(sweep, dome, skirt=.12)], TEAL)
+    # The nick in the fringe, next to the eye that peeks out below it.
+    c.add(D.slab([(73, 113), (69.5, 124), (67.5, 136), (64.5, 143), (65, 132), (68, 121)], dome, skirt=.004, bevel=.002, lift=.004, rings=2, step=99), BLACK, 'head', 'cloth_noline')
     gloss = faces.spline([(28, 108), (36, 95), (51, 91), (48, 103), (36, 113), (28, 108)], 24)[:-1]
     c.add(D.slab(gloss, dome, skirt=.004, bevel=.002, lift=.004, rings=2, step=99), '#ffffff', 'head', 'cloth_noline')
-    jag = [(139, 126), (124, 136), (106, 133), (115, 141), (110, 146), (120, 151), (119, 161), (139, 158)]
-    add_hair(c, [D.slab(jag, lambda q: np.full(len(q), .175), skirt=.09, rings=2)], TEAL)
+    jag = [(140, 130), (127, 137), (109, 136), (116, 145), (128, 149), (111, 152), (118, 160), (131, 164), (141, 156)]
+    add_hair(c, [D.slab(jag, lambda q: np.full(len(q), .205), skirt=.09, rings=2)], TEAL)
     flick = [D.lock(line, width, (.10, .06, .03), .024) for line, width in (([(40, 136), (24, 140), (12, 136), (1, 127)], 22), ([(44, 146), (34, 156), (24, 158), (8, 150)], 20), ([(56, 156), (46, 168), (34, 172), (18, 166)], 18))]
     add_hair(c, flick, TEAL_DEEP, 'spring_hair_side')
     # Three startled drops above the hood.

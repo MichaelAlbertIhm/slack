@@ -24,8 +24,8 @@ def build():
     # One white face made of two brow lobes and a wide chin.
     a = np.linspace(0, 2 * np.pi, 61)[:-1]
     for side in (1, -1):
-        animals.patch(c, canvas, faces.oval((side * .106, .782), (.112, .132), 36), WHITE, .0040)
-    animals.patch(c, canvas, faces.oval((0, .696), (.222, .092), 48, 2.4), WHITE, .0036)
+        animals.patch(c, canvas, faces.oval((side * .112, .782), (.108, .132), 36), WHITE, .0040)
+    animals.patch(c, canvas, faces.oval((0, .682), (.222, .080), 48, 2.4), WHITE, .0036)
     faces.dot_eyes(canvas, (.105, .794), (.030, .048))
     z = float(canvas.depth(np.array([[0., .732]]))[0])
     beak = blend(ball((0, .746, z + .004), (.046, .030, .044)), (ball((0, .738, z + .034), (.018, .020, .034)), .014))
