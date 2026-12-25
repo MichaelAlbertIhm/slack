@@ -38,7 +38,7 @@ def beret(c):
     # The band shows at the back only; in front the fringe covers it.
     a = np.radians(np.linspace(82, 278, 26))
     r = .212 - .040 * np.abs(np.linspace(-1, 1, 26)) ** 8       # both ends sink into the hair
-    band = tube(np.c_[r * np.sin(a), np.zeros(26), r * np.cos(a)], [.013, .015, .013], 8, 26)
+    band = tube(np.c_[r * np.sin(a), np.zeros(26), r * np.cos(a)], [.013, .015, .013], 8, 26, up=(0, 1, 0))
     c.add(band.turned(rotation((0, 0, 1), -5)).moved((.004, .926, -.010)), RED_DEEP, 'head')
 
 
