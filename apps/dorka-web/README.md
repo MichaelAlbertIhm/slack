@@ -153,7 +153,7 @@ Task state picks the clip, movement overrides it with `walk`, and a character wi
 appears as its 2D portrait. Reduced motion shows still poses at the destination. Without WebGL 2 the
 dialog lists workers and their states. The asset format is in
 [the 3D character contract](../../docs/CHARACTER-3D-CONTRACT.md); check files with
-`node tests/world3d/validate-3d-assets.mjs [file or folder]`. The native client still uses the 2D sprites.
+`node tests/world3d/validate-3d-assets.mjs [file or folder]`.
 
 ## 3D furniture
 
