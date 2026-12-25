@@ -133,12 +133,12 @@ def simplify(mesh, error, fixed=None, prune=False, care=1.0):
 
 
 def slim(mesh):
-    """Drop the triangles that nobody would miss: the shape moves by at most 2 mm, hair by 3.
+    """Drop the triangles that nobody would miss: the shape moves by at most 2 mm, hair by 3.6.
     Drawn features, faces and stacked markings stay whole, or they would poke through each other."""
     name = mesh['material']
     flat, face = name.startswith('flat_') or name.endswith('_noline'), name.startswith('face_')
     if not flat and not face:
-        mesh['faces'] = simplify(mesh, .003 if name.startswith('hair_') else .002, mesh.get('fixed'))
+        mesh['faces'] = simplify(mesh, .0036 if name.startswith('hair_') else .002, mesh.get('fixed'))
     used, faces = np.unique(mesh['faces'], return_inverse=True)
     mesh['faces'] = faces.reshape(-1, 3)
     for key in ('position', 'normal', 'color', 'joints', 'weights'):

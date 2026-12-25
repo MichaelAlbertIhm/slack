@@ -7,7 +7,7 @@ import rig
 import wardrobe as w
 from forms import both, join, spline, strand, tube
 from model import FUR_BODY, Character
-from paint import bands
+from paint import bands, color
 
 FUR, FUR_DEEP, CREAM, MASK = '#ad958c', '#695853', '#f0dccb', '#42363a'
 RUST, RUST_DEEP, TEAL, AMBER = '#c75f2c', '#9c431d', '#417d78', '#e8982c'
@@ -17,15 +17,19 @@ TAIL = [(0, .285, -.080), (.070, .205, -.140), (.130, .150, -.150), (.180, .160,
 def build():
     c = Character('muse', animals.ear_joints(.160, .940) + animals.tail_joints(TAIL))
     c.build = rig.Build(head=1.07, width=1.16, torso=.90, sleeve=1.12, arm=.92, hand=1.29, leg=.66, thigh=1.12, foot=1.05)
-    canvas = animals.head(c, FUR, (.236, .214, .208), (.216, .108, .172), cheek=((.196, .704, .040), (.104, .076, .084), .05),
+    def coat(form):
+        # Cream from the cheeks down, further round than the patches on the face can reach.
+        x, y, z = form.v.T
+        return np.where(((y < .775) & (z > -.02))[:, None], color(CREAM), color(FUR))
+    canvas = animals.head(c, coat, (.226, .214, .208), (.204, .108, .172), cheek=((.196, .728, .040), (.104, .080, .084), .05),
                           muzzle=((0, .678, .185), (.062, .046, .050), .05))
     # Fluffy cheek points.
-    c.add(both(join(strand([(.165, .735, .040), (.240, .708, .036), (.312, .716, .016)], [.074, .060, 0], [.034, .026, 0], (0, .74, 0), 8),
-                    strand([(.165, .690, .050), (.232, .652, .044), (.292, .632, .024)], [.070, .054, 0], [.032, .024, 0], (0, .72, 0), 8))),
+    c.add(both(join(strand([(.160, .790, .070), (.238, .764, .070), (.300, .772, .050)], [.070, .058, 0], [.034, .026, 0], (0, .74, 0), 8),
+                    strand([(.160, .735, .080), (.232, .704, .078), (.290, .690, .058)], [.074, .058, 0], [.032, .024, 0], (0, .72, 0), 8))),
           CREAM, 'head', FUR_BODY)
     for side in (1, -1):
-        animals.patch(c, canvas, faces.oval((side * .108, .764), (.108, .096), 34), CREAM, .0030)
-    animals.patch(c, canvas, faces.oval((0, .668), (.214, .078), 44, 2.2), CREAM, .0034)
+        animals.patch(c, canvas, faces.oval((side * .108, .762), (.116, .100), 34), CREAM, .0030)
+    animals.patch(c, canvas, faces.oval((0, .775), (.046, .046), 20), FUR_DEEP, .0048)
     for side in (1, -1):
         mask = spline([(.022, .752), (.052, .800), (.108, .812), (.170, .778), (.226, .706), (.172, .668), (.100, .680), (.046, .708), (.022, .752)], 33)[:-1]
         animals.patch(c, canvas, mask * [side, 1], MASK, .0062)
@@ -38,7 +42,7 @@ def build():
     faces.dot_eyes(canvas, (.092, .742), (.022, .046), rgb='#241615', iris=AMBER, pupil=False)
     animals.nose(c, canvas, .706, (.022, .015, .013), '#2f2427')
     faces.animal_mouth(canvas, .676, .034, always_open=.95, stem=.016, height=1.25, line='#3a2018')
-    animals.add_ears(c, *animals.pointed_ear((.148, .885, -.005), (.212, 1.105, -.012), .124, inner=.64, point=2.2), FUR_DEEP, CREAM)
+    animals.add_ears(c, *animals.pointed_ear((.142, .885, -.005), (.200, 1.100, -.012), .124, inner=.70, point=2.2), FUR_DEEP, CREAM)
     tufts = [animals.tuft([(x, .990, .02), (x * 1.2, 1.040, .025), (x * 1.6 + .010, 1.070 + dy, .030)], .024, .014, (0, .9, 0)) for x, dy in ((0, .02), (.028, 0), (-.028, 0))]
     c.add(join(*tufts), FUR_DEEP, 'head', FUR_BODY)
 

@@ -20,7 +20,7 @@ def hair(c):
     over = shingles(s, [(80, 22, 7, .014)], width=.080, flick=.065, puff=.020)
     under += [
         # Behind the ears and in the nape.
-        d.lock([(33, 20), (35, 27), (32.5, 34.5)], 6, back=.05), d.lock([(27, 28), (28, 34), (29.5, 37.5)], 4, back=.10),
+        d.lock([(34, 20), (36.5, 27), (34, 35)], 6, back=.10), d.lock([(27, 28), (28, 34), (29.5, 37.5)], 4, back=.10),
         d.lock([(8, 18), (6.5, 26), (9, 33)], 5, back=.03), d.lock([(5, 19), (2, 24), (.5, 30)], 5, back=.05),
         d.lock([(35, 19), (38, 24), (38, 30.5)], 5, back=.05)]
     over += [
@@ -45,7 +45,7 @@ def hair(c):
 
 def build():
     c = Character('kai')
-    c.build = rig.Build(head=1.08, width=1.16, depth=1.02, torso=.92, sleeve=1.31, hand=1.21, leg=.93, thigh=1.02, foot=.98)
+    c.build = rig.Build(head=1.08, width=1.16, depth=1.02, torso=.92, sleeve=1.31, hand=1.21, leg=.94, thigh=1.02, foot=.98)
     canvas = faces.human_head(c, SKINTONE, ears=True, width=.87)
     faces.human_eyes(canvas, ('#14121f', '#263352', '#6683ae'), INK, center=(.079, .722), half=(.040, .044), iris_half=(.035, .052), look=-.012,
                      pupil='#171426', lash_weight=1.35, flick=.1, white=('#ffffff', '#e6dcea'))

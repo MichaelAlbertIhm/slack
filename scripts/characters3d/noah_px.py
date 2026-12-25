@@ -14,7 +14,7 @@ OLIVE, OLIVE_DEEP, SHIRT, LEATHER, LEATHER_DEEP, GOLD, LEAF, BOOT = '#7f7843', '
 
 def build():
     c = Character('noah', animals.ear_joints(.150, .950))
-    c.build = rig.Build(head=1.08, width=1.16, depth=1.12, torso=.94, sleeve=1.16, arm=.92, hand=1.30, leg=.68, thigh=1.18, foot=1.08)
+    c.build = rig.Build(head=1.08, width=1.16, depth=1.12, torso=.94, sleeve=1.16, arm=.92, hand=1.30, leg=.73, thigh=1.18, foot=1.08)
     canvas = animals.head(c, FUR, (.246, .222, .214), (.214, .112, .176), cheek=((.176, .690, .050), (.084, .070, .080), .06), muzzle=((0, .690, .170), (.082, .070, .066), .05))
     # Tufts of fur on the cheeks and the crown.
     c.add(both(join(strand([(.180, .735, .030), (.232, .728, .030), (.284, .742, .012)], [.044, .036, 0], [.026, .020, 0], (0, .74, 0), 8),

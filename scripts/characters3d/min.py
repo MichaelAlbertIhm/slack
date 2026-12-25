@@ -9,7 +9,7 @@ from hair import Scalp
 from model import Character
 from trace import Trace, add_locks
 
-SKINTONE, HAIR, SHADE, LIGHT, INK = '#c6865d', '#5f4136', '#442d26', '#775142', '#35211a'
+SKINTONE, HAIR, SHADE, LIGHT, INK = '#c6865d', '#5f4136', '#4f352c', '#775142', '#35211a'
 TEAL, TEAL_DEEP, CREAM, GOLD, CHAR = '#37707a', '#27525c', '#fbe6cd', '#e8a838', '#4a403d'
 
 
@@ -31,8 +31,8 @@ def hair(c):
         flat = d + (np.cos(angle)[:, None] * across + np.sin(angle)[:, None] * upward) * reach / .235
         path = s.surface(flat, lift + .030 * np.sin(np.pi * k) + .020 * k)
         return strand(path, size * np.array([.25, .72, .88, .90, .84, .70, .44, 0]), size * np.array([.20, .55, .68, .70, .64, .50, .30, 0]),
-                      s.center, 11, soften=(s.center, .25))
-    rows = [(76, 3, 40, .076, .016), (52, 8, 10, .072, .028), (28, 11, 24, .068, .022), (4, 12, 0, .068, .014), (-20, 11, 18, .064, .006)]
+                      s.center, 9, soften=(s.center, .25))
+    rows = [(76, 3, 40, .076, .016), (52, 8, 10, .072, .028), (28, 8, 24, .074, .022), (4, 10, 0, .074, .014), (-20, 8, 18, .068, .006)]
     for r, (elevation, count, turn, size, lift) in enumerate(rows):
         for i in range(count):
             azimuth = turn + i * 360 / count
@@ -43,7 +43,7 @@ def hair(c):
             locks.append(ringlet(azimuth, elevation + 4 * (i % 2), size * (1 + .10 * ((i * 7 + r) % 3 - 1)), side, 90 + side * (20 + 35 * (i % 3)), lift))
     d = Trace(s, middle=20)
     bump = dict(root=.6, belly=.5, point=3.2, thick=2.2)
-    under = [d.lock([(34, 25), (36, 30), (35, 36)], 5, back=.12, **bump), d.lock([(27, 33), (28, 36), (30, 38.5)], 4.5, back=.10, **bump)]
+    under = [d.lock([(34, 20), (36, 24), (36, 29)], 5, back=.12, **bump)]
     # The outline is a row of blunt tufts.
     over = [d.lock(line, width, back=.02, **bump) for line, width in (
         ([(12, 12), (6, 10), (1.5, 6)], 6), ([(10, 16), (4, 16.5), (-1.5, 17)], 7), ([(9, 19), (4, 21), (.5, 27)], 7), ([(14, 11), (10, 7), (7.5, 4)], 6),
@@ -54,17 +54,17 @@ def hair(c):
         ([(20, 9), (14, 7.5), (9, 11)], 7.5), ([(21, 9), (27, 7.5), (32, 12)], 7.5), ([(13, 11), (8, 14), (7.5, 21.5)], 7), ([(17, 9), (12, 13), (10.5, 18.5)], 7),
         ([(18, 10), (15.5, 14), (15.5, 17)], 5.5), ([(20.5, 9), (19.5, 12), (20.5, 13)], 5.5), ([(23, 9), (23.5, 13), (23, 13)], 5), ([(24, 9), (28.5, 13), (27.5, 19)], 6.5), ([(27, 10), (32, 17), (29.5, 25)], 7))]
     light = [d.lock(line, 2, thick=1, lift=(.036, .046, .040)) for line in ([(12.5, 9), (10.5, 11), (10, 14)], [(17.5, 5.5), (16, 7), (16, 10)], [(26, 11), (28, 13), (28, 17)], [(33, 13), (34.5, 14.5), (34.5, 17)])]
-    add_locks(c, [(SHADE, locks + under), (HAIR, over)], [(LIGHT, light)])
+    add_locks(c, [(SHADE, under + locks[13:]), (HAIR, locks[:13] + over)], [(LIGHT, light)])
 
 
 def build():
     c = Character('min')
-    c.build = rig.Build(head=1.02, width=1.2, depth=1.10, torso=.94, sleeve=1.2, arm=.94, hand=1.25, leg=.78, thigh=1.12, foot=1.0)
+    c.build = rig.Build(head=1.02, width=1.2, depth=1.10, torso=.94, sleeve=1.2, arm=.94, hand=1.25, leg=.80, thigh=1.04, foot=1.0)
     canvas = faces.human_head(c, SKINTONE, blush='#d9694e', ears=True, width=.94)
     faces.human_eyes(canvas, ('#2c1a16', '#33201a', '#4a2e22'), INK, center=(.072, .730), half=(.023, .044), iris_half=(.045, .056), look=0,
                      pupil=None, white=None, lash_weight=.45, flick=0, shine=.55)
     faces.brows(canvas, '#4a2f28', thickness=.034, center=(.080, .842), width=.046)
-    faces.human_mouth(canvas, line=INK, inside='#5d241f', tongue='#e0766c', y=.640, width=.034, always_open=1.0)
+    faces.human_mouth(canvas, line=INK, inside='#5d241f', tongue='#e0766c', y=.654, width=.036, always_open=1.0, drop=.052)
     faces.glasses(c, canvas.depth, '#4a8a90', center=(.080, .728), half=(.062, .058), power=4.0, wire=.0085)
     hair(c)
     w.neck(c, SKINTONE)

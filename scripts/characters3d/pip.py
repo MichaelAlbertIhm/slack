@@ -10,7 +10,7 @@ from hair import curl
 from model import FUR_BODY, Character
 from paint import color
 
-NAVY, NAVY_LIGHT, WHITE, ORANGE, YELLOW, YELLOW_DEEP, RED = '#4a4c68', '#53566f', '#fcebd6', '#ee982f', '#e9a138', '#bd7a22', '#d75749'
+NAVY, NAVY_LIGHT, WHITE, ORANGE, YELLOW, YELLOW_DEEP, RED = '#515068', '#565570', '#fcebd6', '#ee982f', '#e9a138', '#bd7a22', '#d75749'
 
 
 def build():
@@ -26,11 +26,11 @@ def build():
     for side in (1, -1):
         animals.patch(c, canvas, faces.oval((side * .106, .770), (.108, .128), 36), WHITE, .0040)
     animals.patch(c, canvas, faces.oval((0, .690), (.226, .088), 48, 2.4), WHITE, .0036)
-    faces.dot_eyes(canvas, (.105, .776), (.028, .048))
+    faces.dot_eyes(canvas, (.105, .776), (.031, .050))
     z = float(canvas.depth(np.array([[0., .712]]))[0])
-    beak = blend(ball((0, .714, z + .004), (.050, .034, .046)), (ball((0, .712, z + .028), (.026, .022, .036)), .014))
-    c.add(wrap(beak, (0, .713, z + .006), 22, 14, .1), ORANGE, 'head', FUR_BODY)
-    faces.animal_mouth(canvas, .692, .038, stem=0, line='#3a2018', always_open=1.0, height=1.35, tongue='#ee7f6e')
+    beak = blend(ball((0, .724, z + .004), (.050, .034, .046)), (ball((0, .722, z + .030), (.026, .022, .036)), .014))
+    c.add(wrap(beak, (0, .723, z + .006), 22, 14, .1), ORANGE, 'head', FUR_BODY)
+    faces.animal_mouth(canvas, .700, .040, stem=0, line='#3a2018', always_open=1.0, height=1.35, tongue='#ee7f6e')
     tufts = [curl([(x, 1.000, -.02), (x * 1.3 + .006, 1.050, -.018), (tx, ty, -.012)], [.046, .040, 0], [.026, .022, 0], (0, .95, 0), 9)
              for x, tx, ty in ((0, .034, 1.108), (.026, .092, 1.070), (-.022, -.048, 1.075))]
     c.add(join(*tufts), NAVY, 'spring_tuft', FUR_BODY)
@@ -40,9 +40,9 @@ def build():
                    (.505, .072, .068, 0), (.525, .050, .052, 0)])
     w.top(c, NAVY, .196, .515, 0, body=body, material=FUR_BODY)
     front = w.front_of(body, 0)
-    w.badge(c, faces.oval((0, .245), (.085, .050), 28), WHITE, front, .005)
+    w.badge(c, faces.oval((0, .248), (.104, .056), 28), WHITE, front, .005)
     vest = w.Body([(.250, .146, .122, 0), (.31, .147, .121, 0), (.40, .134, .110, 0), (.465, .115, .096, 0), (.505, .082, .076, 0), (.525, .060, .060, 0)])
-    c.add(vest.coat(.262, .506, .006, .014), YELLOW, rig.garment)
+    c.add(vest.coat(.276, .506, .006, .014), YELLOW, rig.garment)
     face = w.front_of(vest, .007)
     back = w.back_of(vest, .007)
     w.badge(c, w.rectangle(-.030, .318, .050, .036, .4), YELLOW_DEEP, back, .006, side=-1)
@@ -55,8 +55,8 @@ def build():
     c.add(both(tube([(.062, .470, 0), (.110, .482, 0), (.200, .490, 0), (.300, .488, 0), (.362, .482, 0)], [.040, .050, .056, .050, .026],
                     18, 16, squash=.62, up=(0, 1, 0))), NAVY_LIGHT, rig.arm, FUR_BODY)
     w.trousers(c, NAVY, low=.020, waist=.28, radii=(.060, .054, .042, .036), grow=.004, material=FUR_BODY)
-    toes = [wrap(blend(ball((.078 + dx, .001, .050), (.026, .022, .046)), (ball((.078, .006, .010), (.036, .026, .036)), .02)),
-                 (.078 + dx * .5, .002, .030), 18, 12, .15) for dx in (-.032, 0, .032)]
+    toes = [wrap(blend(ball((.080 + dx, .003, .056), (.031, .026, .056)), (ball((.078, .006, .010), (.044, .032, .040)), .02)),
+                 (.078 + dx * .5, .002, .030), 18, 12, .15) for dx in (-.042, 0, .042)]
     c.add(both(join(*toes)), ORANGE, rig.foot, FUR_BODY)
     w.satchel(c, RED, RED, body=vest, grow=.020, clasp='#ffd7c0', size=1.34)
     c.lower_head(.045)
