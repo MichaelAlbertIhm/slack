@@ -20,7 +20,7 @@ D = gals.Drawing(118, 160)
 def build():
     c = Character('rin', [('spring_hair_left', 'head', (.200, .790, -.04)), ('spring_hair_right', 'head', (-.200, .790, -.04))])
     c.ink, c.look = gals.INK, gals.LOOK
-    c.build = rig.Build(head=1.0, width=1.09, torso=.96, sleeve=1.17, arm=.94, hand=1.18, leg=.74, thigh=1.04, foot=1.16)
+    c.build = rig.Build(head=1.0, width=1.01, torso=.98, sleeve=.98, arm=.96, hand=1.08, leg=.78, thigh=1.10, foot=1.16)
     canvas = faces.human_head(c, SKINTONE)
     # Two great cream teeth hang from the cap where her eyes would be, and do the work of eyes.
     for corners in ([(76, 104), (112, 82), (113, 128), (80, 142)], [(117, 80), (149, 62), (151, 112), (118, 127)]):
@@ -85,6 +85,8 @@ def build():
         free = rig.ramp(-p[:, 1], -.76, -.62) * np.clip(np.abs(p[:, 0]) / .12, 0, 1)
         left = p[:, 0] > 0
         return {'head': 1 - free, 'spring_hair_left': free * left, 'spring_hair_right': free * ~left}
+    # A curl in front of the cheek covers the edge of her face.
+    front.append(gals.Drawing(118, 160, .0038).lock([(172, 62), (162, 92), (160, 122), (174, 142), (192, 134), (190, 116)], 34, (.08, .150, .150, .120, .110), .044, root=.8, count=24))
     add_hair(c, front, paint, swing)
     add_hair(c, [cap, *curls], GREEN_DEEP, swing)
 
@@ -118,11 +120,11 @@ def build():
 
     w.neck(c, SKINTONE)
     w.top(c, SKINTONE, .40, .512, .0, material=SKIN)
-    dress = w.Body([(.195, .160, .130, 0), (.25, .144, .116, 0), (.33, .108, .090, 0), (.40, .117, .098, 0), (.462, .104, .086, 0)])
+    dress = w.Body([(.195, .160, .130, 0), (.25, .144, .116, 0), (.33, .092, .080, 0), (.40, .112, .098, 0), (.462, .104, .086, 0)])
     w.top(c, RED, .204, .456, 0, body=dress)
     w.ring(c, dress, .206, WHITE, .009, .004)
     w.ring(c, dress, .335, '#b9141f', .009, .004)
-    front = w.front_of(dress, 0)
+    front = w.front_of(dress, .004)
     for x, y, r in ((-.082, .262, .040), (.086, .250, .042), (.0, .300, .016)):
         w.badge(c, faces.oval((x, y), (r, r * .92), 16), WHITE, front, .003)
         w.badge(c, faces.oval((-x, y + .004), (r, r * .92), 16), WHITE, lambda q: dress.front(q, -1), .003, side=-1)
@@ -134,7 +136,7 @@ def build():
     w.sleeve(c, SKINTONE, radii=(.038, .040, .037, .034, .030), end=.312, material=SKIN)
     w.mitts(c, SKINTONE, .9)
     w.trousers(c, '#b9141f', low=.228, waist=.27, radii=(.053, .053, .053, .053), grow=-.010)
-    w.bare_legs(c, SKINTONE)
-    w.pumps(c, RED, SKINTONE, '#8f0f18')
+    w.bare_legs(c, SKINTONE, radii=(.047, .042, .035, .032))
+    w.pumps(c, RED, SKINTONE, '#8f0f18', splay=34)
     c.lower_head(.010)
     return c

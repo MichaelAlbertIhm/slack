@@ -19,7 +19,7 @@ D = gals.Drawing(103, 180, .0043)
 def build():
     c = Character('ari', [('spring_ear_left', 'head', (.110, 1.040, -.02)), ('spring_ear_right', 'head', (-.110, 1.040, -.02))])
     c.ink, c.look = gals.INK, gals.LOOK
-    c.build = rig.Build(head=1.0, width=1.26, torso=.86, sleeve=1.31, arm=.88, hand=1.25, leg=.64, thigh=1.10, foot=1.10)
+    c.build = rig.Build(head=1.0, width=1.15, torso=.88, sleeve=1.18, arm=.88, hand=1.18, leg=.66, thigh=1.20, foot=1.10)
     canvas = faces.human_head(c, SKINTONE, blush='#cf6a45')
     faces.human_eyes(canvas, ('#1f1730', '#3a2c5a', '#6a56a0'), '#2a1a22', half=(.062, .064), lid_drop=.16, sides=(1,), lash_weight=1.25, flick=.3, center=(.104, .752), white=('#c9bcf5', '#9a86d6'))
     # Straight heavy brows and a flat, unimpressed mouth.
@@ -51,14 +51,14 @@ def build():
     w.ring(c, hoodie, .224, BROWN_DEEP, .013, .002)
     pocket = np.array([(-.086, .256), (.086, .256), (.098, .300), (.074, .392), (-.074, .392), (-.098, .300)])
     pocket = faces.spline(np.vstack([pocket, pocket[:1]]), 31)[:-1]
-    w.badge(c, pocket, BROWN_DEEP, w.front_of(hoodie, 0), .012, rings=3)
+    w.badge(c, pocket, '#75380f', w.front_of(hoodie, 0), .012, rings=3)
     w.collar(c, BROWN, spread=.092, drop=.470, stand=.538, thick=.028, back=.090)
     for side in (1, -1):
         c.add(w.tube([(side * .030, .492, .100), (side * .034, .455, .116), (side * .032, .420, .122)], [.0055, .0055, .0070], 7, 6), WHITE, 'chest')
-    w.sleeve(c, BROWN, radii=(.054, .066, .070, .068, .058), end=.300, cuff=BROWN_DEEP, cuff_radius=.056)
+    w.sleeve(c, BROWN, radii=(.046, .056, .066, .072, .062), end=.300, cuff=BROWN_DEEP, cuff_radius=.056)
     w.mitts(c, SKINTONE, .9)
-    w.bare_legs(c, SKINTONE, high=.222)
+    w.bare_legs(c, SKINTONE, high=.222, radii=(.046, .042, .037, .035))
     w.trousers(c, BLACK, low=.200, waist=.27, radii=(.058, .060, .062, .062), grow=-.004)
-    w.shoes(c, RED, '#241c26', shaft=.008, shaft_radius=.056, trim='#c21c22', width=.068, length=.092, height=.050)
+    w.shoes(c, RED, '#241c26', shaft=.008, shaft_radius=.056, trim='#c21c22', width=.068, length=.092, height=.050, splay=26, apart=.014)
     c.lower_head(.020)
     return c

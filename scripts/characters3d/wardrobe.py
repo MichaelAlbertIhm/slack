@@ -89,11 +89,11 @@ def bare_legs(c, paint, low=.03, radii=(.050, .046, .040, .038), material=SKIN, 
 
 
 def shoes(c, paint, sole='#3a2a30', length=.080, width=.055, height=.040, toe=1.0, shaft=0.0, shaft_radius=.055,
-          trim=None, toe_cap=None, welt=True, splay=16):
+          trim=None, toe_cap=None, welt=True, splay=16, apart=0.0):
     """Chunky shoes; shaft raises them into boots, trim adds a rolled top.
-    splay turns the toes out by that many degrees."""
+    splay turns the toes out by that many degrees, apart sets the feet further apart."""
     def splayed(shape):
-        return shape.turned(rotation((0, 1, 0), splay), (.078, 0, 0))
+        return shape.turned(rotation((0, 1, 0), splay), (.078, 0, 0)).moved((apart, 0, 0))
 
     x, y = .078, .010
     form = blend(ball((x + .003, y, .040), (width, height, length * .93), 2.25),
@@ -133,7 +133,7 @@ def shoes(c, paint, sole='#3a2a30', length=.080, width=.055, height=.040, toe=1.
               mixdown(paint, .72), rig.leg)
 
 
-def pumps(c, paint, skin, sole='#3a2a30'):
+def pumps(c, paint, skin, sole='#3a2a30', splay=0):
     """Low-cut shoes with a pointed toe and a small heel; the instep stays bare."""
     x = .078
     bare = blend(capsule((x, .075, -.006), (x, .022, -.004), .037, .036), (capsule((x, .020, .000), (x + .002, -.002, .066), .036, .026), .030))
@@ -144,9 +144,11 @@ def pumps(c, paint, skin, sole='#3a2a30'):
         top = .030 - .30 * np.clip(p[..., 2] + .010, 0, .075)
         under = -.024 + .20 * np.clip(.030 - p[..., 2], 0, .08)
         return np.maximum(np.maximum(shape(p), p[..., 1] - top), under - p[..., 1])
-    c.add(both(wrap(bare, (x, .020, .010), 18, 14, .15)), skin, rig.foot, SKIN)
-    c.add(both(wrap(low, (x, -.004, .022), 28, 18, .12)), paint, rig.foot)
-    c.add(both(tube([(x, .006, -.036), (x, -.012, -.040), (x, -.0225, -.040)], [.020, .014, .012], 14, 5)), sole, rig.foot)
+    def splayed(form):
+        return form.turned(rotation((0, 1, 0), splay), (x, 0, 0))
+    c.add(both(splayed(wrap(bare, (x, .020, .010), 18, 14, .15))), skin, rig.foot, SKIN)
+    c.add(both(splayed(wrap(low, (x, -.004, .022), 28, 18, .12))), paint, rig.foot)
+    c.add(both(splayed(tube([(x, .006, -.036), (x, -.012, -.040), (x, -.0225, -.040)], [.020, .014, .012], 14, 5))), sole, rig.foot)
 
 
 def ring(c, body, y, paint, height=.012, grow=.010, weights=rig.garment, tube_=False):

@@ -19,7 +19,7 @@ D = gals.Drawing(97, 167, .0042)
 def build():
     c = Character('noah', [('spring_hair_side', 'head', (-.215, .700, .060))])
     c.ink, c.look = gals.INK, gals.LOOK
-    c.build = rig.Build(head=1.0, width=1.2, torso=.88, sleeve=1.35, arm=.92, hand=1.46, leg=.70, thigh=1.12, foot=1.10)
+    c.build = rig.Build(head=1.0, width=1.07, torso=.90, sleeve=1.20, arm=.94, hand=1.46, leg=.72, thigh=1.22, foot=1.10)
     canvas = faces.human_head(c, MASK, blush=None)
     # The mask: tall hollow eyes and a small round mouth.
     for side in (1, -1):
@@ -57,9 +57,9 @@ def build():
     a = np.linspace(0, 2 * np.pi, 36, endpoint=False)
     for y, rx, rz, r, tip, paint_ in ((.480, .108, .096, .036, -.012, RED_DEEP), (.540, .124, .122, .052, .024, RED)):
         c.add(loop(np.c_[rx * np.sin(a), y + tip * np.sin(a + .5), rz * np.cos(a) + .014], r, 14, up=(0, 1, 0)), paint_, 'chest')
-    w.sleeve(c, RED, radii=(.050, .060, .064, .064, .058), end=.296, cuff=RED_DEEP, cuff_radius=.058, cuff_length=.020)
+    w.sleeve(c, RED, radii=(.042, .050, .058, .068, .066), end=.296, cuff=RED_DEEP, cuff_radius=.066, cuff_length=.020)
     w.mitts(c, RED, 1.05, CLOTH)
-    w.trousers(c, MASK, low=.030, waist=.29, radii=(.056, .052, .046, .045), grow=.0)
-    w.shoes(c, PURPLE, '#3b2178', shaft=.010, shaft_radius=.054, trim='#7d55d0', width=.068, length=.092, height=.052)
+    w.trousers(c, MASK, low=.030, waist=.29, radii=(.050, .046, .041, .040), grow=.0)
+    w.shoes(c, PURPLE, '#3b2178', shaft=.010, shaft_radius=.054, trim='#7d55d0', width=.068, length=.092, height=.052, splay=26, apart=.014)
     c.lower_head(.006)
     return c
