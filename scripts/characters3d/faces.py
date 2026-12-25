@@ -167,15 +167,19 @@ def dot_eyes(face, center=(.095, .715), half=(.022, .034), rgb='#2b1a1c', shine=
             # The upper lid hangs towards the outer corner.
             u = (np.abs(q[:, 0]) - cx) / half[0]
             return np.c_[q[:, 0], np.minimum(q[:, 1], cy + half[1] * (.58 - .46 * u))]
+        def inside(q):
+            # Iris and shines vanish within the line of the closed lid.
+            return shut(np.c_[np.sign(q[:, 0]) * (cx + (np.abs(q[:, 0]) - cx) * .3), np.full(len(q), cy)])
         eye = dict(blink=shut, smile=happy, frown=sad)
+        within = dict(eye, blink=inside)
         middle = (side * cx, cy)
         face.blob(oval(middle, half, 24), rgb, .0030, 3, **eye)
         if iris:
-            face.blob(oval((side * cx, cy), (half[0] * .74, half[1] * .84), 22), iris, .0038, 3, **eye)
+            face.blob(oval((side * cx, cy), (half[0] * .74, half[1] * .84), 22), iris, .0038, 3, **within)
             if pupil:
-                face.blob(oval((side * cx, cy + .002), (half[0] * .34, half[1] * .56), 14), rgb, .0046, 2, **eye)
-        face.blob(oval((side * cx - half[0] * .30, cy + half[1] * .42), (half[0] * .36, half[1] * .28), 12), shine, .0054, 1, **eye)
-        face.blob(oval((side * cx + half[0] * .34, cy - half[1] * .46), (half[0] * .17, half[1] * .13), 8), shine, .0054, 1, **eye)
+                face.blob(oval((side * cx, cy + .002), (half[0] * .34, half[1] * .56), 14), rgb, .0046, 2, **within)
+        face.blob(oval((side * cx - half[0] * .30, cy + half[1] * .42), (half[0] * .36, half[1] * .28), 12), shine, .0054, 1, **within)
+        face.blob(oval((side * cx + half[0] * .34, cy - half[1] * .46), (half[0] * .17, half[1] * .13), 8), shine, .0054, 1, **within)
 
 
 def animal_mouth(face, y=.655, width=.026, line='#5a3230', inside='#8c2a33', tongue='#f08a80', always_open=0.0, stem=.016, height=1.0):
