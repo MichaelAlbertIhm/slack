@@ -329,11 +329,12 @@ test('every chair and station can be reached without crossing another one',()=>{
 test('the ball flies over the net, bounces on the other half and returns',()=>{
  const room=createWorkroom(),ball=room.group.getObjectByName('ball'),[a,b]=places.filter(p=>p.use==='pingpong').map(p=>cellToWorld(p.cell)),net=(a.x+b.x)/2,rest=ball.position.clone();
  const at=share=>{room.setRally(share);return ball.position.clone();};
- assert.ok(at(0).x-a.x<1&&b.x-at(.5).x<1);assert.ok(at(.999).distanceTo(at(0))<.1);
- for(const start of [0,.5]){
+ assert.ok(at(0).x-a.x<1&&b.x-at(1/16).x<1);assert.ok(at(.999).distanceTo(at(0))<.1);
+ for(let n=0;n<16;n++){
+  const start=n/16;
   let low=9,where=0;
-  for(let i=0;i<=200;i++){const p=at(start+i/400);if(Math.abs(p.x-net)<.05)assert.ok(p.y>.95,`net ${p.y}`);if(p.y<low){low=p.y;where=p.x;}}
-  assert.ok(low>.75&&low<.85);assert.ok(start?where<net:where>net);
+  for(let i=0;i<=200;i++){const p=at(start+i/200/16.001);if(Math.abs(p.x-net)<.05)assert.ok(p.y>.875+.09,`net ${p.y}`);if(p.y<low){low=p.y;where=p.x;}}
+  assert.ok(low>.75&&low<.85);assert.ok(n%2?where<net:where>net);
  }
  assert.ok(at(null).equals(rest));room.setReducedMotion(true);assert.ok(at(.3).equals(rest));room.dispose();
 });

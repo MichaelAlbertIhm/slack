@@ -26,7 +26,7 @@ export type Workroom={
   setRoomActivity(roomId:string,level:number):void;
   /** The cells of all stations where somebody is busy right now. What stands there responds until the next call. */
   setUsed(cells:ReadonlySet<number>):void;
-  /** Where the ball of the table tennis is, as a share of one loop: at 0 the player on the lower cell hits, at .5 the other. Null while nobody plays. */
+  /** Where the ball of the table tennis is, as a share of the `pingpong` loop of the player on the lower cell. The other one plays 1/16 of the loop later. Null while nobody plays. */
   setRally(share:number|null):void;
   setReducedMotion(reduced:boolean):void;
   update(dt:number):void;dispose():void;
