@@ -128,7 +128,7 @@ export const storage=[
       p.soft(w,h,d,0,0,0,c.white,.14).chip(w-.3,h-.45,.02,0,.25,d/2-.003,p.main).chip(.02,h-.45,.01,0,.25,d/2+.004,c.dark).lit(.24,.05,.012,0,h-.16,d/2-.002).chip(.04,.3,.02,-.09,h*.45,d/2-.002,c.steel).chip(.04,.3,.02,.09,h*.45,d/2-.002,c.steel);
     }],
     folding:['접이문',{m:[1.5,2.3,.62],l:[2.6,2.4,.65]},(p,w,h,d)=>{
-      p.bar(w,h-.1,d-.12,0,.1,-.05,c.steelDark).bar(w,.1,d,0,0,0,p.wood).bar(w,.08,d,0,h-.08,0,p.wood);const n=Math.round(w/.36),g=(w-.06)/n;
+      p.bar(w-.02,h-.18,d-.14,0,.1,-.05,hue.ash).bar(w,.1,d,0,0,0,p.wood).bar(w,.08,d,0,h-.08,0,p.wood);const n=Math.round(w/.36),g=(w-.06)/n;
       p.row(n,g,(x,i)=>p.bar(g*1.02,h-.22,.03,x,.12,d/2-.09,i%2?p.wood:hue.birch,[0,i%2?.22:-.22,0]));
     }]
   }),
