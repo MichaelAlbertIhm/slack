@@ -174,7 +174,12 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
           for(const a of navigation.actors)if(a.hold)rose.add(a.id);
           navigation.tick(seconds);mingle(seconds);
           const id=social.restless();
-          if(id!==undefined&&!engaged(id))rising(()=>navigation.wander(id));
+          if(id!==undefined&&!engaged(id))rising(()=>{
+            if(navigation.wander(id))return;
+            // Everything is taken, so somebody who has had it for long makes room.
+            const other=social.settled().find(other=>!engaged(other)&&navigation.trade(id,other));
+            if(other!==undefined)social.leaves(other);
+          });
           for(const player of social.finished())rising(()=>navigation.part(player));
           const two=games.length?social.challenge(id=>!engaged(id)&&games.every(clip=>stage.can(id,clip))):undefined;
           if(two)rising(()=>navigation.pair(...two));

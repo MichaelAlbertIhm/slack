@@ -319,6 +319,19 @@ test('idle people visit the stations, one at a time, and come back',()=>{
  run(nav,200,check);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.deepEqual([...used].sort(),[...uses].sort());
  assert.ok(!places.some(s=>seats.some(c=>c.cell===s.cell)));
 });
+test('when every place is taken two people change over, and nobody gets stuck',()=>{
+ const uses=['play','water','music','drink','workout','pet','observe'],nav=new Navigation(),cast=Array.from({length:18},(_,i)=>({id:`t-${i}`,zone:'lounge',seat:true,uses})),used=new Map(cast.map(({id})=>[id,new Set()]));
+ nav.sync('room',cast);run(nav,300);
+ let trades=0;
+ for(let i=0;i<200;i++){
+  const id=cast[i%18].id,other=cast[(i+1+Math.floor(i/18)*5)%18].id;
+  trades+=Number(nav.trade(id,other));
+  run(nav,30,()=>{for(const a of nav.actors){assert.ok(nav.actors.filter(b=>b.cell===a.cell).length===1);if(a.use)used.get(a.id).add(a.use);}});
+ }
+ run(nav,300);assert.ok(trades>40,`${trades}`);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.ok([...used.values()].every(s=>s.size),[...used].map(([id,s])=>id+s.size).join());
+ // Someone at work is not sent to the coffee machine.
+ nav.sync('room',cast.map((r,i)=>i?r:{id:r.id,zone:'development',seat:true}));run(nav,200);assert.ok(cast.slice(1).every(({id})=>!nav.trade(cast[0].id,id)));
+});
 test('a place for two takes both or nobody',()=>{
  const [{cell:west},{cell:east}]=places.filter(p=>p.use==='pingpong');
  const nav=new Navigation(),cast=['a','b','c','d'].map(id=>({id,zone:'lounge',seat:true,uses:['pingpong','drink']})),at=id=>nav.actors.find(a=>a.id===id);

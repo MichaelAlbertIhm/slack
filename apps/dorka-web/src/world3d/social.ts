@@ -60,13 +60,21 @@ export class Social {
     this.presenter={id:enough?talkers[(at+1)%talkers.length]:'',until:this.clock+PRESENT[0]+this.random()*(PRESENT[1]-PRESENT[0])};
     return this.presenter.id!==now.id;
   }
+  /** Those who have been at their place for a while and could go to another one, the longest first. */
+  settled(){
+    const since=(p:Person)=>this.moved.get(p.id)??0;
+    return [...this.people.values()].filter(p=>p.resting&&!this.game.ids.includes(p.id)&&p.clip in USES&&this.uses(p.id,p.clip).length&&this.clock-since(p)>STAY)
+      .sort((a,b)=>since(a)-since(b)).map(p=>p.id);
+  }
+  /** Somebody goes to another place now. */
+  leaves(id:string){this.moved.set(id,this.clock);}
   /** Now and then somebody who has been at a place for a while: time for another one. */
   restless():string|undefined{
     if(this.clock<this.nextWalk)return;
     this.nextWalk=this.clock+WANDER[0]+this.random()*(WANDER[1]-WANDER[0]);
-    const ready=[...this.people.values()].filter(p=>p.resting&&!this.game.ids.includes(p.id)&&p.clip in USES&&this.uses(p.id,p.clip).length&&this.clock-(this.moved.get(p.id)??0)>STAY);
+    const ready=this.settled();
     // Of two picked by chance, the one who has been there longer.
-    const pick=()=>ready[Math.floor(this.random()*ready.length)]?.id,since=(who?:string)=>this.moved.get(who??'')??0;
+    const pick=()=>ready[Math.floor(this.random()*ready.length)],since=(who?:string)=>this.moved.get(who??'')??0;
     const [id]=[pick(),pick()].sort((a,b)=>since(a)-since(b));
     if(id!==undefined)this.moved.set(id,this.clock);
     return id;

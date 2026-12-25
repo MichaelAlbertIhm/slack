@@ -80,6 +80,22 @@ export class Navigation{
     return actor.goal!==goal;
   }
 
+  /** Two people change places, when everything there is to do is taken. False if one of the places does not suit the other. */
+  trade(first:string,second:string){
+    const [a,b]=[first,second].map(id=>this.actors.find(a=>a.id===id&&a.cell===a.goal&&a.next===a.goal));
+    if(!a||!b||a===b||this.chairs.get(a.cell)?.use===this.chairs.get(b.cell)?.use)return false;
+    const suits=({id,zone}:NavActor,cell:number)=>{
+      const place=this.chairs.get(cell);
+      if(place&&'partner' in place&&place.partner!==undefined)return false;
+      if(place?.use)return !!this.uses.get(id)?.includes(place.use);
+      // When a room is full some already stand in another one, and there may be somebody else as well.
+      return !place||place.room===zone&&this.sitters.has(id);
+    };
+    if(!suits(a,b.cell)||!suits(b,a.cell))return false;
+    const {cell}=a;
+    this.send(a,b.cell);this.send(b,cell);
+    return true;
+  }
   /** Sends two people to a place that takes both, such as a table for a game. False if there is no free one. */
   pair(first:string,second:string){
     const two=[first,second].map(id=>this.actors.find(a=>a.id===id)),goals=new Set(this.actors.map(a=>a.goal));
