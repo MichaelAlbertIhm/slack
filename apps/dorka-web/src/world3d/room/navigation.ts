@@ -1,17 +1,19 @@
 // TypeScript port of apps/cowork-desktop/src/navigation.rs. Keep the two in step:
 // one shared movement clock, exclusive destinations and whole-cell reservations.
 // This is presentation state only: movement never submits or completes an LLM task.
-import {cellToWorld,officeMap,seats,type OfficeMap} from './map.ts';
+import {cellToWorld,officeMap,seats,places,type OfficeMap} from './map.ts';
 
 export const STEP_SECONDS=.48;
 const ROOM_CAPACITY=6,USE_EVERY=3;
 /** Whoever cannot get past a parked worker walks up to it, but keeps this many cells free for it to leave. */
 const APPROACH=2;
 export type NavActor={id:string;/** The cell before `cell`: the walk is drawn half a cell behind the grid. */last:number;cell:number;next:number;goal:number;zone:string;waiting:boolean;heading:number;seated:boolean;
-  /** What the place is for while `seated`, if not a chair: 'play' at the arcade machine. */
-  use?:string};
-/** `seat` asks for a chair in the zone. Without a free one the worker gets a standing place. */
-export type NavRequest={id:string;zone:string;seat?:boolean};
+  /** The clip that belongs to the place while `seated`, if it is not a chair: 'play' at the arcade machine. */
+  use?:string;
+  /** Stays where it is until this is cleared, to stand up first. */
+  hold?:boolean};
+/** `seat` asks for a chair in the zone, and `uses` names the stations that would do as well. Without a free one the worker gets a standing place. */
+export type NavRequest={id:string;zone:string;seat?:boolean;uses?:readonly string[]};
 /** `speed` is in metres a second. */
 export type NavPose={x:number;z:number;heading:number;speed:number;state:'walking'|'waiting'|'arrived'};
 
@@ -20,12 +22,14 @@ export class Navigation{
   actors:NavActor[]=[];
   phase=0;rounds=0;moves=0;waits=0;
   private readonly walkable:Set<number>;
-  private readonly chairs=new Map(seats.map(s=>[s.cell,s]));
+  /** Chairs and stations: only entered by whoever goes there. */
+  private readonly chairs=new Map([...seats,...places].map(s=>[s.cell,s]));
   private readonly fronts=new Map(seats.flatMap(s=>s.front===undefined?[]:[[s.cell,s.front] as const]));
   /** Every cell to stand on: no chairs, and nothing that can only be reached across a chair. */
   private readonly open:number[];
   private readonly standing=new Map<string,number[]>();
   private sitters=new Set<string>();
+  private uses=new Map<string,readonly string[]>();
   private room='';
   private desired=new Map<string,string>();
   private overrides=new Map<string,string>();
@@ -39,14 +43,14 @@ export class Navigation{
 
   sync(room:string,requests:NavRequest[]){
     if(this.room!==room){
-      this.actors=[];this.desired.clear();this.overrides.clear();this.sitters.clear();this.aside.clear();this.phase=0;this.room=room;
+      this.actors=[];this.desired.clear();this.overrides.clear();this.sitters.clear();this.uses.clear();this.aside.clear();this.phase=0;this.room=room;
     }
     const ids=new Set(requests.map(r=>r.id));
     this.actors=this.actors.filter(a=>ids.has(a.id));
-    for(const saved of [this.desired,this.overrides,this.aside])for(const id of [...saved.keys()])if(!ids.has(id))saved.delete(id);
+    for(const saved of [this.desired,this.overrides,this.aside,this.uses])for(const id of [...saved.keys()])if(!ids.has(id))saved.delete(id);
     for(const id of this.sitters)if(!ids.has(id))this.sitters.delete(id);
     const {spawn}=this.map;
-    for(const {id,zone:wanted,seat=false} of requests){
+    for(const {id,zone:wanted,seat=false,uses=[]} of requests){
       const previous=this.desired.get(id);
       if(previous!==undefined&&previous!==wanted)this.overrides.delete(id);
       this.desired.set(id,wanted);
@@ -57,13 +61,23 @@ export class Navigation{
         if(cell!==undefined)this.actors.push({id,last:cell,cell,next:cell,goal:cell,zone:'',waiting:false,heading:0,seated:false});
       }
       const zone=this.overrides.get(id)??wanted;
-      const changed=this.sitters.has(id)!==seat;
+      const changed=this.sitters.has(id)!==seat||(this.uses.get(id)??[]).join()!==uses.join();
+      this.uses.set(id,uses);
       if(seat)this.sitters.add(id);else this.sitters.delete(id);
       if(this.actors.some(a=>a.id===id&&(a.zone!==zone||changed)))this.setGoal(id,zone);
     }
   }
 
   moveTo(id:string,zone:string){this.overrides.set(id,zone);this.setGoal(id,zone);}
+
+  /** Sends somebody who has had enough of a chair to a station, or back. False if there is nowhere else to go. */
+  wander(id:string){
+    const actor=this.actors.find(a=>a.id===id);
+    if(!actor||actor.cell!==actor.goal||actor.next!==actor.goal)return false;
+    const {goal}=actor;
+    this.setGoal(id,actor.zone,actor.use?'leave':'use');
+    return actor.goal!==goal;
+  }
 
   private distance(a:number,b:number){
     const width=this.map.columns;
@@ -78,29 +92,31 @@ export class Navigation{
     return Math.abs(dx-dy)<=1&&Math.abs(dx+dy)<=3;
   }
 
-  private setGoal(id:string,zone:string){
+  private setGoal(id:string,zone:string,change?:'use'|'leave'){
     const actor=this.actors.find(a=>a.id===id);
     if(!actor||!this.map.rooms.some(r=>r.id===zone))return;
     this.aside.delete(id);
     const used=new Set(this.actors.filter(a=>a.id!==id).map(a=>a.goal));
-    if(this.sitters.has(id)){
-      const free=seats.filter(s=>s.room===zone&&!used.has(s.cell));
-      // Chairs come first. Now and then someone prefers the other thing to do.
-      const other=(this.hash(id)+BigInt(this.rounds>>6))%BigInt(USE_EVERY)===0n;
-      const chair=free.find(s=>!!s.use===other)??free[0];
-      if(chair){this.send(actor,chair.cell);actor.zone=zone;return;}
-    }
+    const sits=this.sitters.has(id),free=sits?seats.filter(s=>s.room===zone&&!used.has(s.cell)):[],uses=this.uses.get(id)??[];
+    const open=places.filter(s=>uses.includes(s.use)&&!used.has(s.cell)),here=open.filter(s=>s.room===zone),turn=this.hash(id)+BigInt(this.rounds>>6);
+    const chairs=free.filter(s=>!s.use),others=[...free.filter(s=>s.use),...here],some=<T>(list:T[])=>list[Number(turn/BigInt(USE_EVERY)%BigInt(list.length||1))];
+    // Chairs come first. Now and then someone prefers something else to do. Stations in other rooms are for when this one is full, or for a change.
+    const place=change==='use'?some([...others,...open.filter(s=>s.room!==zone)]):change==='leave'?chairs[0]
+      :(sits&&turn%BigInt(USE_EVERY)!==0n?chairs[0]:undefined)??some(others)??chairs[0]??open[0];
+    if(place){this.send(actor,place.cell);actor.zone=zone;return;}
+    // Nothing else to do, so stay.
+    if(change==='use'||change==='leave'&&sits)return;
     // Extra workers use the least occupied office instead of filling doorways or trapping peers.
     const rooms=this.map.rooms.map(room=>({cells:this.standing.get(room.id)!,id:room.id,count:room.cells.filter(c=>used.has(c)).length}))
       .filter(r=>r.count<ROOM_CAPACITY)
       .sort((a,b)=>Number(a.id!==zone)-Number(b.id!==zone)||a.count-b.count);
     const hash=this.hash(id);
-    const here=this.roomOf(actor.next)?.id;
+    const now=this.roomOf(actor.next)?.id;
     for(const {id:room,cells} of rooms){
       const offset=Number(hash%BigInt(cells.length));
       // Whoever is already in the room takes the nearest place; arrivals spread out by their id.
       const steps=(c:number)=>this.path(actor.next,c,new Set())?.length??Infinity;
-      const order=room===here?cells.map(c=>({c,far:steps(c)})).sort((a,b)=>a.far-b.far||a.c-b.c).map(x=>x.c):[...cells.slice(offset),...cells.slice(0,offset)];
+      const order=room===now?cells.map(c=>({c,far:steps(c)})).sort((a,b)=>a.far-b.far||a.c-b.c).map(x=>x.c):[...cells.slice(offset),...cells.slice(0,offset)];
       const free=order.filter(c=>[...used].every(g=>this.distance(c,g)>=2));
       // A few more steps are worth it when nobody hides behind anybody.
       const goal=free.find(c=>![...used].some(g=>this.covers(c,g)))??free[0];
@@ -158,7 +174,7 @@ export class Navigation{
       // Destination claims prohibit shared cells; occupied start cells prohibit swaps
       // and enforce a whole-cell following gap throughout interpolated movement.
       const blocked=new Set([...occupied].filter(c=>c!==a.cell).concat([...reserved]));
-      const next=(this.path(a.cell,a.goal,blocked)??this.approach(a,occupied,reserved))?.[0]??a.cell;
+      const next=a.hold?a.cell:(this.path(a.cell,a.goal,blocked)??this.approach(a,occupied,reserved))?.[0]??a.cell;
       reserved.add(next);
       a.waiting=next===a.cell&&a.cell!==a.goal;
       if(a.waiting)this.waits++;

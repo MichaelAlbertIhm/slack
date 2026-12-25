@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CELL,CameraRig,seats} from '../../src/world3d/room/index.ts';
+import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CELL,CameraRig,seats,places} from '../../src/world3d/room/index.ts';
 import {furniture,DESK_EDGE,DESK_TOP,SEAT_TOP} from '../../src/world3d/room/furniture.ts';
 import {deck,deckSpots,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
@@ -48,7 +48,7 @@ test('every framing shows its whole target in wide and tall windows',()=>{
 });
 // Floor markings are walkable; only parts between ankle and head can collide.
 // A seat's cell holds its chair, and nobody walks there.
-const chairs=new Set(seats.map(s=>s.cell));
+const chairs=new Set([...seats,...places].map(s=>s.cell));
 const obstacles=(group,offset,name)=>{
  const cells=officeMap.walkable.filter(c=>!chairs.has(c)).map(cell=>({cell,...cellToWorld(cell)}));
  for(const mesh of group.children){
@@ -72,8 +72,8 @@ test('the deck, furniture, walls and decor leave room for a worker on every walk
 });
 test('what stands at a place to use leaves the cells around it free',()=>{
  for(const [use,{build,moving}] of Object.entries(stations))for(const heading of [0,Math.PI/2]){
-  const place=seats.find(s=>s.use===use),kit=new Kit(0);
-  if(!place)continue;
+  const place=places.find(s=>s.use===use),kit=new Kit(0);
+  assert.ok(place,use);
   const at=cellToWorld(place.cell);
   if(heading===0)kit.at(0,0,0,place.heading,()=>build(kit,0xffffff,0xffffff));
   else for(const part of moving?.(0xffffff)??[])if(part.parent===undefined)kit.at(Math.sin(place.heading)*part.at[2],part.at[1],Math.cos(place.heading)*part.at[2],place.heading,()=>part.build(kit));
@@ -284,6 +284,19 @@ test('the arcade machine is a place to play, within reach, and used now and then
   nav.sync('room',[{id:a.id,zone:'lounge'}]);assert.equal(a.use,undefined);
  }
  assert.ok(playing>3&&playing<18,`${playing} of 30`);
+});
+test('idle people visit the stations, one at a time, and come back',()=>{
+ const uses=['play','water','music','drink','workout','pet','observe'],nav=new Navigation(),used=new Set(),cast=Array.from({length:9},(_,i)=>({id:`w-${i}`,zone:'lounge',seat:true,uses}));
+ const check=()=>{for(const a of nav.actors){assert.ok(a.next===a.cell||!chairs.has(a.next)||a.next===a.goal);if(a.use){used.add(a.use);const at=[...seats,...places].find(s=>s.cell===a.cell);assert.equal(at.use,a.use);assert.equal(nav.pose(a).heading,at.heading);}}};
+ nav.sync('room',cast);run(nav,200,check);
+ for(let i=0;i<120;i++){nav.wander(cast[i%9].id);run(nav,12,check);}
+ run(nav,200,check);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.deepEqual([...used].sort(),[...uses].sort());
+ assert.ok(!places.some(s=>seats.some(c=>c.cell===s.cell)));
+});
+test('someone at a chair or a station stays when there is nowhere else to go',()=>{
+ const nav=new Navigation();nav.sync('room',[{id:'a',zone:'development',seat:true}]);run(nav,120);assert.equal(nav.wander('a'),false);assert.ok(nav.actors[0].seated);
+ // Desks are never given up for a station that was not asked for.
+ nav.sync('room',[{id:'a',zone:'operations',uses:['repair']}]);run(nav,120);assert.equal(nav.actors[0].use,'repair');assert.ok(nav.wander('a'));run(nav,60);assert.ok(!nav.actors[0].seated);
 });
 test('someone stuck turns the lights of that room red until it is solved',()=>{
  for(const reducedMotion of [false,true]){

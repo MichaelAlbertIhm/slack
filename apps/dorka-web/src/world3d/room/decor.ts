@@ -1,5 +1,5 @@
 import {stations} from './stations.ts';
-import {CELL,gridToWorld,officeMap,roomRects,seats,type RoomId} from './map.ts';
+import {CELL,gridToWorld,officeMap,roomRects,seats,places,type RoomId} from './map.ts';
 import type {Placed,Taken,RugSpot} from './arrange.ts';
 import type {Kit,ScreenKind} from './kit.ts';
 import {color as c,roomTheme} from './palette.ts';
@@ -64,7 +64,7 @@ const crowded:Partial<Record<RoomId,Taken[]>>={
 };
 /** Everything arrange.ts has to keep off, chairs next to a wall included. */
 export const taken=Object.fromEntries(roomRects.map(({id,rect:[left,top]})=>[id,[...fixed[id],...crowded[id]??[],
-  ...seats.filter(s=>s.room===id&&(s.use===undefined||s.use in stations)).flatMap(({cell}):Taken[]=>{
+  ...[...seats,...places].filter(s=>s.room===id&&(s.use===undefined||s.use in stations)).flatMap(({cell}):Taken[]=>{
     const x=cell%officeMap.columns-left,y=Math.floor(cell/officeMap.columns)-top;
     return [...(y===1?[{wall:'north' as const,at:x*CELL,width:1.3,stands:true,hangs:false}]:[]),...(x===1?[{wall:'west' as const,at:y*CELL,width:1.3,stands:true,hangs:false}]:[])];
   })]])) as Record<RoomId,Taken[]>;
