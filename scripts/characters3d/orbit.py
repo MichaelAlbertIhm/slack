@@ -24,7 +24,7 @@ def star_eyes(canvas, center=(.084, .778), lift=.013):
 
 def build():
     c = Character('orbit')
-    c.build = rig.Build(head=1.13, width=1.13, torso=.95, sleeve=1.18, arm=.92, hand=1.28, leg=.90, thigh=1.02, foot=1.02)
+    c.build = rig.Build(head=1.13, width=1.05, torso=.95, sleeve=1.18, arm=.92, hand=1.28, leg=.90, thigh=1.02, foot=1.02)
     canvas = robots.helmet(c, SHELL, (.218, .214, .214), (0, .785, 0))
     outline = faces.oval((0, .757), (.156, .150), 40, 2.3)
     robots.rim(c, canvas, faces.oval((0, .757), (.167, .161), 44, 2.3), '#d9bda9', .012)
@@ -59,6 +59,9 @@ def build():
     w.badge(c, faces.oval((0, .305), (.021, .021), 20), NAVY_LIGHT, front, .029)
     w.badge(c, faces.oval((0, .305), (.010, .010), 14), MINT, front, .033)
     outer = w.front_of(vest, .007)
+    w.folds(c, '#34304c', w.front_of(vest, .009), [[(s * .112, .440), (s * .096, .410), (s * .098, .350)] for s in (1, -1)] + [[(s * .118, .338), (s * .092, .334), (s * .062, .338)] for s in (1, -1)])
+    w.worn_sleeve(c, '#c9ad9b', (.043, .051, .056, .060, .058))
+    w.limb_folds(c, '#c9ad9b', (.070, .068, .066, .058), [(.225, -55, 20, .012), (.165, -10, 65, .012), (.150, -65, -5, -.008)], start=.268, end=.030, leg=True)
     # The life pack: two gold-capped tanks on a plate.
     back = w.back_of(vest, .007)
     w.badge(c, w.rectangle(0, .375, .078, .066, .4, 24), NAVY_LIGHT, back, .016, side=-1)
@@ -68,7 +71,7 @@ def build():
     for side in (1, -1):
         w.badge(c, w.rectangle(side * .096, .300, .024, .026, .3), NAVY_LIGHT, outer, .008)
     w.ring(c, vest, .256, NAVY_LIGHT, .008, .010)
-    w.sleeve(c, w.bands(SHELL, (.52, NAVY_LIGHT), (.58, SHELL)), radii=(.050, .060, .061, .060, .056), borders=(.52, .58), cuff='#ead4c2', cuff_radius=.056)
+    w.sleeve(c, w.bands(SHELL, (.52, NAVY_LIGHT), (.58, SHELL)), radii=(.043, .051, .056, .060, .058), borders=(.52, .58), cuff='#ead4c2', cuff_radius=.060)
     w.mitts(c, '#f0c0a0', material=CLOTH)
     w.trousers(c, w.bands(SHELL, (.70, NAVY), (.84, SHELL)), low=.030, waist=.30, radii=(.062, .060, .058, .050), grow=.008, borders=(.70, .84))
     w.shoes(c, NAVY, '#2f3258', shaft=.004, shaft_radius=.058)

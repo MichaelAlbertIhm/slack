@@ -40,8 +40,8 @@ def hair(c):
 
 def build():
     c = Character('jin')
-    c.build = rig.Build(head=1.0, width=1.22, depth=1.18, torso=.98, sleeve=1.26, arm=.94, hand=1.21, leg=.82, thigh=1.02, foot=1.0)
-    canvas = faces.human_head(c, SKINTONE, ears=True, width=.94, crown=.940)
+    c.build = rig.Build(head=1.0, width=1.12, depth=1.10, torso=.98, sleeve=1.26, arm=.94, hand=1.21, leg=.82, thigh=1.02, foot=1.0)
+    canvas = faces.human_head(c, SKINTONE, ears=True, width=.88, crown=.940)
     faces.human_eyes(canvas, ('#2c1e1a', '#33231e', '#4a332a'), INK, center=(.074, .742), half=(.026, .042), iris_half=(.045, .056), look=0,
                      pupil=None, white=None, lash_weight=.5, flick=0, shine=.55)
     faces.brows(canvas, BROW, thickness=.036, center=(.080, .846), width=.046)
@@ -58,6 +58,9 @@ def build():
     # The waistcoat opens in a V over the shirt.
     c.add(vest.coat(.262, .500, lambda y: .003 + .052 * np.clip((y - .415) / .085, 0, 1), .013), WINE, w.rig.garment)
     front = w.front_of(vest, .006)
+    w.folds(c, WINE_DEEP, w.front_of(vest, .013), [[(s * .092, .430), (s * .080, .390), (s * .082, .345)] for s in (1, -1)] + [[(s * .050, .292), (s * .080, .300), (s * .108, .296)] for s in (1, -1)])
+    w.worn_sleeve(c, '#cfb393', (.040, .050, .058, .062, .060), .255)
+    w.worn_legs(c, '#2e2725', (.063, .060, .061, .063), .050)
     # The cinch strap and buckle at the back of the waistcoat.
     back = w.back_of(vest, .006)
     w.badge(c, w.rectangle(0, .318, .088, .0095, .2, 24), WINE_DEEP, back, .005, side=-1)
@@ -73,9 +76,9 @@ def build():
     w.badge(c, np.array([(-.017, .497), (.017, .497), (.011, .474), (-.011, .474)]), WINE_DEEP, shirt, .018, rings=1)
     # A watch chain looping to the pocket.
     x = np.linspace(.014, .092, 9)
-    y = .345 - .062 * np.sin(np.linspace(0, np.pi, 9)) - .012 * np.linspace(0, 1, 9)
+    y = .345 - .078 * np.sin(np.linspace(0, np.pi, 9)) - .030 * np.linspace(0, 1, 9)
     c.add(tube(np.c_[x, y, front(np.c_[x, y]) + .006], [.0085, .0085], 7, 16), GOLD, w.rig.garment)
-    w.sleeve(c, CREAM, radii=(.046, .057, .061, .060, .055), end=.255, cuff='#ecd8c0', cuff_radius=.057, cuff_length=.028)
+    w.sleeve(c, CREAM, radii=(.040, .050, .058, .062, .060), end=.255, cuff='#ecd8c0', cuff_radius=.061, cuff_length=.028)
     w.forearm(c, SKINTONE, start=.20)
     w.mitts(c, SKINTONE, 1.06)
     w.trousers(c, CHAR, low=.050, radii=(.063, .060, .061, .063))

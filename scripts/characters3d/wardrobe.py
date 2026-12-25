@@ -7,6 +7,7 @@ from model import CLOTH, SKIN
 from paint import bands, color
 
 SHOULDER, WRIST = .49, .305
+FOLD = 'cloth_noline'
 
 # Half width and depth of the trunk, from the hips to the base of the neck.
 TRUNK = Body([(.215, .100, .078, 0), (.27, .116, .090, 0), (.34, .112, .088, 0), (.41, .106, .084, 0),
@@ -197,6 +198,56 @@ def badge(c, outline, paint, surface, thick=.007, weights=rig.garment, seam=.005
     form = plate(outline, surface, thick, **kw)
     point = (middle[0], middle[1], .1 * kw.get('side', 1))
     return c.add(form, paint, rig.stuck_to(point, weights))
+
+
+def _crease(path, out, width):
+    """A flat ribbon that thins out at both ends and lies on cloth whose normals are out."""
+    along = np.gradient(path, axis=0)
+    side = unit(np.cross(out, along)) * (width * np.sin(np.linspace(.2, np.pi - .1, len(path))))[:, None]
+    form = grid(np.stack([path - side, path + out * .0008, path + side], 1), around=False)
+    if np.sum(form.n * np.repeat(out, 3, axis=0)) < 0:
+        form.n, form.f = -form.n, form.f[:, ::-1]
+    return form
+
+
+def folds(c, paint, surface, lines, width=.0042):
+    """Creases and seams on the front of a garment: each line is a few (x, y) points."""
+    for line in lines:
+        q = spline(np.asarray(line, float), 8)
+        step = .004
+        slope = np.c_[surface(q - [step, 0]) - surface(q + [step, 0]), surface(q - [0, step]) - surface(q + [0, step]), np.full(len(q), 2 * step)]
+        out = unit(slope)
+        c.add(_crease(np.c_[q, surface(q)] + out * .0025, out, width), paint, rig.garment, FOLD)
+
+
+def limb_folds(c, paint, radii, spots, start=.060, end=.285, width=.0042, leg=False):
+    """Creases round a sleeve, or round a trouser leg. radii are those of the cloth; a spot is
+    (place along it, first angle, last angle, slant), with 0 degrees at the front and 90 on top (outside on a leg)."""
+    for at, first, last, slant in spots:
+        t = np.linspace(0, 1, 7)
+        a, x = np.radians(first + (last - first) * t), at + slant * t
+        r = np.interp(x, np.linspace(*sorted((start, end)), len(radii)), radii if start < end else radii[::-1]) + .0025
+        if leg:
+            middle = np.c_[np.interp(x, [.03, .12, .20, .268], [.075, .073, .068, .055]), x, np.zeros(7)]
+            out = np.c_[np.sin(a), np.zeros(7), np.cos(a)]
+        else:
+            middle = np.c_[x, np.full(7, SHOULDER), np.zeros(7)]
+            out = np.c_[np.zeros(7), np.sin(a), np.cos(a)]
+        c.add(both(_crease(middle + out * r[:, None], out, width)), paint, rig.leg if leg else rig.arm, FOLD)
+
+
+def worn_sleeve(c, paint, radii, end=.285):
+    """The usual creases of a loose sleeve: at the shoulder, in the elbow and above the cuff."""
+    span = end - .060
+    limb_folds(c, paint, radii, [(.060 + span * at, first, last, slant * span) for at, first, last, slant in
+                                 ((.16, 10, 80, .09), (.34, -20, 75, .11), (.54, -65, 15, -.09), (.72, 15, 85, .07))], end=end)
+
+
+def worn_legs(c, paint, radii, low):
+    """Creases below the hip and round the knee of long trousers."""
+    span = .268 - low
+    limb_folds(c, paint, radii, [(.268 - span * at, first, last, slant) for at, first, last, slant in
+                                 ((.26, -60, 20, .014), (.60, -20, 60, .012), (.72, -65, 0, -.010), (.86, 10, 75, .010))], start=.268, end=low, leg=True)
 
 
 def satchel(c, strap, bag, clasp='#ffc93c', body=TRUNK, grow=.016, side=-1, shoulder=1, height=.272, size=1.0):

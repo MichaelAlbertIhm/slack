@@ -32,7 +32,7 @@ def hair(c):
         path = s.surface(flat, lift + .030 * np.sin(np.pi * k) + .020 * k)
         return strand(path, size * np.array([.25, .72, .88, .90, .84, .70, .44, 0]), size * np.array([.20, .55, .68, .70, .64, .50, .30, 0]),
                       s.center, 9, soften=(s.center, .25))
-    rows = [(76, 3, 40, .074, .012), (52, 8, 10, .069, .020), (28, 8, 24, .070, .012), (4, 10, 0, .070, .006), (-20, 8, 18, .068, .006)]
+    rows = [(76, 3, 40, .074, .012), (52, 7, 10, .073, .020), (28, 7, 24, .074, .012), (4, 9, 0, .074, .006), (-20, 7, 18, .072, .006)]
     for r, (elevation, count, turn, size, lift) in enumerate(rows):
         for i in range(count):
             azimuth = turn + i * 360 / count
@@ -42,7 +42,7 @@ def hair(c):
             side = 1 if (i + r) % 2 else -1
             locks.append(ringlet(azimuth, elevation + 4 * (i % 2), size * (1 + .10 * ((i * 7 + r) % 3 - 1)), side, 90 + side * (20 + 35 * (i % 3)), lift))
     d = Trace(s, middle=20)
-    bump = dict(root=.6, belly=.5, point=3.2, thick=2.2)
+    bump = dict(root=.6, belly=.5, point=3.2, thick=2.2, count=12)
     under = [d.lock([(34, 20), (36, 24), (36, 29)], 5, back=.12, **bump)]
     # The outline is a row of blunt tufts.
     over = [d.lock(line, width, back=.02, **bump) for line, width in (
@@ -59,13 +59,13 @@ def hair(c):
 
 def build():
     c = Character('min')
-    c.build = rig.Build(head=1.02, width=1.2, depth=1.10, torso=.94, sleeve=1.2, arm=.94, hand=1.25, leg=.80, thigh=1.04, foot=1.0)
-    canvas = faces.human_head(c, SKINTONE, blush='#d9694e', ears=True, width=.94)
+    c.build = rig.Build(head=1.02, width=1.10, depth=1.04, torso=.94, sleeve=1.2, arm=.94, hand=1.25, leg=.80, thigh=1.04, foot=1.0)
+    canvas = faces.human_head(c, SKINTONE, blush='#d9694e', ears=True, width=.88)
     faces.human_eyes(canvas, ('#2c1a16', '#33201a', '#4a2e22'), INK, center=(.072, .730), half=(.023, .044), iris_half=(.045, .056), look=0,
                      pupil=None, white=None, lash_weight=.45, flick=0, shine=.55)
     faces.brows(canvas, '#4a2f28', thickness=.034, center=(.080, .842), width=.046)
     faces.human_mouth(canvas, line=INK, inside='#5d241f', tongue='#e0766c', y=.654, width=.036, always_open=1.0, drop=.052)
-    faces.glasses(c, canvas.depth, '#4a8a90', center=(.080, .728), half=(.062, .058), power=4.0, wire=.0085)
+    faces.glasses(c, canvas.depth, '#4a8a90', center=(.078, .728), half=(.060, .058), power=4.0, wire=.0085)
     hair(c)
     w.neck(c, SKINTONE)
     w.top(c, CREAM)
@@ -78,16 +78,19 @@ def build():
     front = w.front_of(jacket, .004)
     w.badge(c, w.rectangle(0, .378, .0115, .126, .1, 16), CREAM, front, .006)
     # Shoulder patches are part of the sleeve, so they bend with it.
-    w.sleeve(c, w.bands(TEAL, (.13, CREAM), (.33, TEAL)), radii=(.050, .059, .060, .058, .052), borders=(.13, .33), cuff=TEAL_DEEP, cuff_radius=.055)
+    w.sleeve(c, w.bands(TEAL, (.15, CREAM), (.44, TEAL)), radii=(.042, .049, .055, .059, .057), borders=(.15, .44), cuff=TEAL_DEEP, cuff_radius=.060)
     w.collar(c, TEAL_DEEP, spread=.076, thick=.018, drop=.478)
     top = w.front_of(jacket, .007)
+    w.folds(c, '#1f434b', top, [[(s * .126, .455), (s * .106, .440), (s * .098, .400)] for s in (1, -1)] + [[(s * .118, .392), (s * .088, .388), (s * .054, .392)] for s in (1, -1)])
+    w.limb_folds(c, '#1f434b', (.042, .049, .055, .059, .057), [(.165, -20, 75, .025), (.200, -65, 15, -.02), (.235, 15, 85, .015)])
+    w.worn_legs(c, '#2f2826', (.064, .061, .061, .062), .056)
     back = w.back_of(jacket, .007)
     w.badge(c, w.rectangle(0, .425, .094, .0045, .2, 24), TEAL_DEEP, back, .003, side=-1)
     u = np.linspace(-1, 1, 14)
     moon = np.r_[np.c_[.050 * u, .345 + .022 * u ** 2], np.c_[.050 * u, .345 - .024 + .046 * u ** 2][::-1]]
     w.badge(c, moon, GOLD, back, .006, side=-1)
     for side in (1, -1):
-        w.badge(c, w.rectangle(side * .084, .335, .027, .026, .3), TEAL_DEEP, top, .006)
+        w.badge(c, w.rectangle(side * .084, .338, .030, .030, .3), '#55857f', top, .006)
     wing = np.array([(0, .012), (.012, .010), (.036, .018), (.030, .004), (.016, -.008), (0, -.014)])
     outline = np.vstack([wing, wing[-2:0:-1] * [-1, 1]]) + [.080, .425]
     w.badge(c, outline, GOLD, top, .009)

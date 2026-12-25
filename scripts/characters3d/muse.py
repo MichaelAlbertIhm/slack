@@ -16,11 +16,11 @@ TAIL = [(0, .285, -.080), (.070, .205, -.140), (.130, .150, -.150), (.180, .160,
 
 def build():
     c = Character('muse', animals.ear_joints(.160, .940) + animals.tail_joints(TAIL))
-    c.build = rig.Build(head=1.07, width=1.16, torso=.90, sleeve=1.12, arm=.92, hand=1.29, leg=.66, thigh=1.12, foot=1.05)
+    c.build = rig.Build(head=1.07, width=1.08, torso=.90, sleeve=1.12, arm=.92, hand=1.29, leg=.66, thigh=1.12, foot=1.05)
     def coat(form):
         # Cream from the cheeks down, further round than the patches on the face can reach.
         x, y, z = form.v.T
-        return np.where(((y < .775) & (z > -.02))[:, None], color(CREAM), color(FUR))
+        return np.where(((y < .80) & (z > -.02))[:, None], color(CREAM), color(FUR))
     canvas = animals.head(c, coat, (.226, .214, .208), (.204, .108, .172), cheek=((.196, .728, .040), (.104, .080, .084), .05),
                           muzzle=((0, .678, .185), (.062, .046, .050), .05))
     # Fluffy cheek points.
@@ -48,7 +48,7 @@ def build():
 
     w.neck(c, FUR, FUR_BODY)
     w.top(c, CREAM, grow=.004)
-    w.sleeve(c, CREAM, end=.190, radii=(.046, .057, .061, .060, .058), cuff='#ead0b4', cuff_radius=.060, cuff_length=.018)
+    w.sleeve(c, CREAM, end=.190, radii=(.040, .050, .058, .062, .061), cuff='#ead0b4', cuff_radius=.063, cuff_length=.018)
     w.forearm(c, FUR_DEEP, start=.13, radii=(.038, .036, .034), material=FUR_BODY)
     w.mitts(c, FUR_DEEP, material=FUR_BODY)
     w.trousers(c, FUR_DEEP, low=.03, waist=.31, radii=(.056, .052, .046, .045), grow=-.002, material=FUR_BODY)
@@ -56,13 +56,15 @@ def build():
     apron = w.Body([(.215, .162, .134, 0), (.27, .146, .118, 0), (.335, .128, .102, 0), (.40, .122, .098, 0), (.460, .108, .090, 0), (.500, .080, .074, 0)])
     c.add(apron.coat(.220, .352, .030, .012, back=True), RUST, rig.garment)
     front = w.front_of(apron, .006)
+    w.folds(c, RUST_DEEP, w.front_of(apron, .012), [[(-.028, .250), (-.024, .290), (-.026, .322)], [(.020, .232), (.016, .250), (.018, .262)], [(-.112, .236), (-.104, .262), (-.104, .300)], [(.120, .236), (.112, .262), (.112, .300)]])
+    w.limb_folds(c, '#c9ab8c', (.040, .050, .058, .062, .061), [(.085, 10, 80, .015), (.120, -20, 75, .016), (.150, -65, 15, -.014)], end=.190)
     w.badge(c, w.rectangle(0, .408, .072, .066, .3), RUST, w.front_of(w.TRUNK, .008), .010, rings=3)
     w.ring(c, apron, .345, RUST_DEEP, .008, .010)
     for side in (1, -1):
         x = side * np.array([.054, .058, .050, .030])
         path = np.c_[x, [.455, .492, .515, .518], [.092, .066, .020, -.050]]
         c.add(tube(path, [.0085, .0085], 8, 10), RUST_DEEP, 'chest')
-    w.badge(c, w.rectangle(.066, .292, .040, .030, .3), CREAM, front, .009)
+    w.badge(c, w.rectangle(.060, .298, .046, .036, .3), CREAM, front, .009)
     w.badge(c, w.rectangle(-.066, .286, .036, .028, .3), TEAL, front, .009)
     # The apron is tied at the back: two loops, two ends and a knot.
     behind = w.back_of(apron, .012)

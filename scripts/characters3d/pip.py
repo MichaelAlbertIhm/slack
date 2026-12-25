@@ -15,7 +15,7 @@ NAVY, NAVY_LIGHT, WHITE, ORANGE, YELLOW, YELLOW_DEEP, RED = '#515068', '#565570'
 
 def build():
     c = Character('pip', [('spring_tuft', 'head', (0, 1.005, -.02))])
-    c.build = rig.Build(head=1.10, width=1.28, depth=1.20, torso=.92, sleeve=1.31, arm=.86, hand=1.18, leg=.56, thigh=1.12, foot=1.12)
+    c.build = rig.Build(head=1.10, width=1.18, depth=1.12, torso=.92, sleeve=1.31, arm=.86, hand=1.18, leg=.56, thigh=1.12, foot=1.12)
     def plumage(form):
         # The chin is white to its edge, further round than the face below can reach.
         x, y, z = form.v.T
@@ -44,6 +44,7 @@ def build():
     vest = w.Body([(.250, .146, .122, 0), (.31, .147, .121, 0), (.40, .134, .110, 0), (.465, .115, .096, 0), (.505, .082, .076, 0), (.525, .060, .060, 0)])
     c.add(vest.coat(.276, .506, .006, .014), YELLOW, rig.garment)
     face = w.front_of(vest, .007)
+    w.folds(c, YELLOW_DEEP, face, [[(s * .122, .450), (s * .106, .425), (s * .108, .360)] for s in (1, -1)] + [[(s * .118, .372), (s * .080, .368), (s * .030, .372)] for s in (1, -1)])
     back = w.back_of(vest, .007)
     w.badge(c, w.rectangle(-.030, .318, .050, .036, .4), YELLOW_DEEP, back, .006, side=-1)
     w.badge(c, w.rectangle(-.030, .345, .053, .010, .4), YELLOW, back, .011, side=-1)

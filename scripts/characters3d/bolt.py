@@ -13,7 +13,7 @@ YELLOW, YELLOW_DEEP, BROWN, STEEL, GLASS, CREAM, RED, LID = '#e8a038', '#b87224'
 
 def build():
     c = Character('bolt')
-    c.build = rig.Build(head=1.04, width=1.22, depth=1.16, torso=.94, sleeve=1.24, arm=.96, hand=1.3, leg=.80, thigh=1.22, foot=1.14)
+    c.build = rig.Build(head=1.04, width=1.12, depth=1.08, torso=.94, sleeve=1.24, arm=.96, hand=1.3, leg=.80, thigh=1.14, foot=1.14)
     canvas = robots.helmet(c, YELLOW, (.236, .218, .226), (0, .780, 0), 2.1)
     eye = np.array([0, .775, .205])
     # The porthole: brass collar, steel ring and a glass dome.
@@ -81,6 +81,9 @@ def build():
     w.badge(c, w.rectangle(-.012, .398, .034, .026, .3), YELLOW_DEEP, chest, .018)
     w.ring(c, overall, .345, YELLOW_DEEP, .010, .006)
     front = w.front_of(overall, 0)
+    w.folds(c, YELLOW_DEEP, w.front_of(overall, .003), [[(.040, .312), (.076, .304), (.112, .312)], [(.004, .300), (.0, .270), (.0, .246)]])
+    w.worn_sleeve(c, '#cfae88', (.042, .052, .060, .064, .061), .240)
+    w.worn_legs(c, YELLOW_DEEP, (.078, .076, .076, .076), .055)
     w.badge(c, w.rectangle(-.090, .305, .042, .046, .35), BROWN, front, .020)
     w.badge(c, w.rectangle(-.090, .332, .044, .018, .4), '#6d5752', front, .025)
     # A spanner tucked behind the bib.
@@ -89,7 +92,7 @@ def build():
     c.add(tube([(.046, .368, z), (.046, .438, z)], [.0085, .0085], 8, 5, squash=.6), STEEL, 'chest')
     for side in (1, -1):
         c.add(tube([(.046, .436, z), (.046 + side * .016, .446, z), (.046 + side * .015, .466, z)], [.0095, .0095, .0070], 8, 7), STEEL, 'chest')
-    w.sleeve(c, CREAM, end=.240, radii=(.048, .060, .064, .062, .058), cuff='#ecd2ac', cuff_radius=.060, cuff_length=.024)
+    w.sleeve(c, CREAM, end=.240, radii=(.042, .052, .060, .064, .061), cuff='#ecd2ac', cuff_radius=.064, cuff_length=.024)
     w.forearm(c, BROWN, start=.19, radii=(.044, .046, .046), material='cloth')
     w.mitts(c, BROWN, 1.10, 'cloth')
     w.trousers(c, YELLOW, low=.055, waist=.30, radii=(.068, .066, .066, .066), grow=.010, cuff=YELLOW_DEEP)

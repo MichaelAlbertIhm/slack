@@ -20,7 +20,7 @@ def build():
     c = Character('index', [('spring_ear_left', 'head', (.080, .985, -.01)), ('spring_ear_left_tip', 'spring_ear_left', (.262, .850, .018)),
                             ('spring_ear_right', 'head', (-.075, .985, -.01)), ('spring_ear_right_tip', 'spring_ear_right', (-.225, .880, .02))]
                   + animals.tail_joints([(0, .29, -.08), (0, .30, -.12), (0, .31, -.16)]))
-    c.build = rig.Build(head=1.08, width=1.07, torso=.92, sleeve=1.23, arm=.92, hand=1.23, leg=.64, thigh=1.05, foot=.96)
+    c.build = rig.Build(head=1.08, width=1.02, torso=.92, sleeve=1.23, arm=.92, hand=1.23, leg=.64, thigh=1.05, foot=.96)
     canvas = animals.head(c, FUR, (.192, .218, .206), (.168, .118, .168), cheek=((.108, .678, .080), (.066, .066, .085), .06))
     faces.dot_eyes(canvas, (.079, .772), (.024, .044))
     animals.nose(c, canvas, .730, (.018, .012, .011), '#e08a7c')
@@ -50,12 +50,14 @@ def build():
     vest = w.Body([(.270, .126, .100, 0), (.33, .124, .098, 0), (.40, .118, .094, 0), (.460, .104, .086, 0), (.500, .076, .068, 0), (.520, .052, .052, 0)])
     w.top(c, NAVY, .280, .505, 0, body=vest)
     front = w.front_of(vest, 0)
+    w.worn_sleeve(c, '#cdb08c', (.040, .050, .059, .064, .054))
+    w.limb_folds(c, '#2f2926', (.066, .065, .064, .063), [(.225, -50, 30, .012), (.180, 0, 70, .010), (.165, -65, -5, -.008)], start=.268, end=.135, leg=True)
     w.badge(c, w.rectangle(0, .378, .0045, .098, .1, 12), NAVY_DEEP, front, .004)
     for y in (.345, .395, .440):
         for side in (1, -1):
             w.badge(c, faces.oval((side * .026, y), (.0095, .0095), 12), GOLD, front, .009)
         w.badge(c, w.rectangle(0, y, .022, .004, .4, 12), GOLD, front, .006)
-    w.sleeve(c, CREAM, radii=(.046, .058, .064, .064, .050), end=.285, cuff='#ead3b4', cuff_radius=.049, cuff_length=.020)
+    w.sleeve(c, CREAM, radii=(.040, .050, .059, .064, .054), end=.285, cuff='#ead3b4', cuff_radius=.054, cuff_length=.020)
     w.mitts(c, FUR, material=FUR_BODY)
     w.trousers(c, SHORTS, low=.135, waist=.325, radii=(.066, .065, .064, .063), grow=.006)
     w.bare_legs(c, FUR, radii=(.050, .048, .044, .042), material=FUR_BODY)

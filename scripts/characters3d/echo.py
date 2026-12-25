@@ -31,6 +31,8 @@ def build():
     w.top(c, OLIVE, .222, .508, 0, body=tunic)
     w.ring(c, tunic, .228, OLIVE_DEEP, .009, .005)
     front = w.front_of(tunic, 0)
+    w.folds(c, OLIVE_DEEP, w.front_of(tunic, .006), [[(s * .112, .440), (s * .096, .410), (s * .098, .350)] for s in (1, -1)] + [[(s * .110, .368), (s * .080, .364), (s * .034, .368)] for s in (1, -1)])
+    w.worn_legs(c, '#26222a', (.058, .054, .050, .050), .030)
     # A small power pack, with a charge light.
     back = w.back_of(tunic, 0)
     w.badge(c, w.rectangle(0, .378, .066, .064, .4, 24), GREY, back, .030, side=-1, rings=2)

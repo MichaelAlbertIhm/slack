@@ -10,13 +10,13 @@ from trace import Trace, add_locks, shingles
 
 SKINTONE, HAIR, SHADE, LIGHT = '#fccfae', '#78454f', '#5a333b', '#9c5f69'
 INK = '#2c1a1c'
-MUSTARD, DEEP, NAVY, CREAM = '#e9a63a', '#c47d26', '#34364c', '#fff0dc'
+MUSTARD, DEEP, NAVY, CREAM, FOLD = '#e9a63a', '#c47d26', '#3c3e57', '#fff0dc', '#a9661b'
 
 
 def hair(c):
     s = Scalp(center=(0, .815, -.010), radii=(.205, .222, .205), whorl=(200, 74))
     d = Trace(s, middle=19.5)
-    under = [s.cap(front=34)] + shingles(s, [(38, -4, 9, .012), (6, -30, 9, .006)], flick=.075)
+    under = [s.cap(front=34)] + shingles(s, [(38, -4, 9, .012), (6, -30, 8, .006)], flick=.075)
     over = shingles(s, [(80, 22, 7, .014)], width=.080, flick=.065, puff=.020)
     under += [
         # Behind the ears and in the nape.
@@ -26,10 +26,10 @@ def hair(c):
     over += [
         # The outline: points to the left, a curl and points to the right.
         d.lock([(11, 11), (5, 14), (-1.5, 16)], 6, back=.03), d.lock([(9, 15), (4, 18.5), (-2.5, 21)], 6, back=.02),
-        d.lock([(32, 13), (37, 16.5), (41, 14), (39.6, 8.5)], 4.5, back=.04), d.lock([(33, 15), (37, 19), (41, 25.5)], 5.5, back=.03),
+        d.lock([(30, 13), (35, 15), (40, 12.5)], 4, back=.05), d.lock([(33, 15), (37, 19), (39.8, 24.5)], 5, back=.03),
         d.lock([(16, 7), (9.5, 5.5), (3.5, 9)], 4.4, back=.03),
         d.lock([(10, 17), (6, 22), (2.5, 25.5)], 4.5, back=.0), d.lock([(12, 9), (7, 10.5), (2.5, 12.5)], 4.5, back=.02),
-        d.lock([(33, 18), (37, 23), (40.5, 29)], 4.5, back=.05), d.lock([(31, 9), (36, 11), (39, 17.5)], 4.5, back=.05),
+        d.lock([(33, 18), (37, 23), (39, 28.5)], 4.5, back=.05), d.lock([(31, 9), (36, 11), (39, 17.5)], 4.5, back=.05),
         # Crown.
         d.lock([(23, 7), (13, 8), (6, 16)], 9, lift=(.0, .016, .024)), d.lock([(25, 7), (31, 9), (35.5, 18)], 9, lift=(.0, .014, .024)),
         # Fringe.
@@ -45,9 +45,9 @@ def hair(c):
 
 def build():
     c = Character('kai')
-    c.build = rig.Build(head=1.08, width=1.16, depth=1.02, torso=.92, sleeve=1.31, hand=1.21, leg=.94, thigh=1.02, foot=.98)
-    canvas = faces.human_head(c, SKINTONE, ears=True, width=.87)
-    faces.human_eyes(canvas, ('#14121f', '#263352', '#6683ae'), INK, center=(.079, .722), half=(.040, .044), iris_half=(.035, .052), look=-.012,
+    c.build = rig.Build(head=1.08, width=1.06, depth=.98, torso=.92, sleeve=1.31, hand=1.21, leg=.94, thigh=1.02, foot=.98)
+    canvas = faces.human_head(c, SKINTONE, ears=True, width=.81)
+    faces.human_eyes(canvas, ('#14121f', '#263352', '#6683ae'), INK, center=(.075, .722), half=(.040, .044), iris_half=(.035, .052), look=-.012,
                      pupil='#171426', lash_weight=1.35, flick=.1, white=('#ffffff', '#e6dcea'))
     faces.brows(canvas, INK, center=(.080, .806), width=.034, thickness=.016)
     faces.human_mouth(canvas, line='#7a3a34', y=.636, width=.026)
@@ -60,10 +60,13 @@ def build():
     jacket = w.Body([(.250, .140, .112, 0), (.31, .142, .113, 0), (.40, .132, .104, 0), (.465, .114, .092, 0), (.505, .080, .072, 0), (.522, .060, .060, 0)])
     c.add(jacket.coat(.272, .508, .034, .014), MUSTARD, w.rig.garment)
     c.add(jacket.coat(.256, .276, .036, .018, count=4, grow=.002), CREAM, w.rig.garment)
-    w.sleeve(c, w.bands(NAVY, (.24, MUSTARD)), radii=(.050, .058, .059, .057, .052), borders=(.24,), cuff=NAVY, cuff_radius=.054)
+    w.sleeve(c, w.bands(NAVY, (.24, MUSTARD)), radii=(.042, .049, .054, .058, .057), borders=(.24,), cuff=NAVY, cuff_radius=.059)
     w.collar(c, NAVY, spread=.080)
     front = w.front_of(jacket, .007)
     back = w.back_of(jacket, .007)
+    w.folds(c, FOLD, front, [[(s * .046, .480), (s * .052, .440), (s * .050, .290)] for s in (1, -1)] + [[(s * .128, .452), (s * .106, .440), (s * .096, .398)] for s in (1, -1)] + [[(s * .118, .392), (s * .090, .388), (s * .060, .392)] for s in (1, -1)])
+    w.limb_folds(c, FOLD, (.042, .049, .054, .058, .057), [(.130, -20, 80, .025), (.175, -70, 20, -.02), (.205, 10, 90, .015), (.095, 10, 80, .02)])
+    w.limb_folds(c, '#22232f', (.061, .057, .058, .061), [(.215, -60, 20, .014), (.130, -20, 60, .012), (.110, -70, 0, -.010), (.085, 10, 80, .010)], start=.268, end=.050, leg=True)
     w.badge(c, w.rectangle(0, .418, .094, .0045, .2, 24), DEEP, back, .003, side=-1)
     w.badge(c, w.rectangle(0, .352, .040, .030, .3), CREAM, back, .005, side=-1)
     w.badge(c, w.star(0, .353, .021), NAVY, back, .009, side=-1)
