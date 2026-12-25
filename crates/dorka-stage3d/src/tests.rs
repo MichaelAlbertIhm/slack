@@ -87,8 +87,8 @@ fn walls_hide_workers_behind_them_but_not_in_front() {
         let whole = solid(&open.frame(0., &at, 40., None, true)[0]);
         solid(&room.frame(0., &at, 40., None, true)[0]) as f32 / whole as f32
     };
-    // The corridor is open floor. Cell (5, 1) lies behind the tall rear wall of the first room.
-    let open_floor = share(0., -0.8);
+    // The corridor is open floor beyond the table for table tennis. Cell (5, 1) lies behind the tall rear wall of the first room.
+    let open_floor = share((23. - 15.5) * 1.6, -0.8);
     let behind = share((5. - 15.5) * 1.6, (1. - 11.5) * 1.6);
     assert!(open_floor > 0.98, "{open_floor}");
     assert!(behind < 0.5, "{behind}");
