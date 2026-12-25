@@ -50,10 +50,12 @@ class Build:
     clip, because joints move but never turn. All pieces are sculpted on the plain
     skeleton and carried along by their weights when the character is written."""
 
-    def __init__(self, head=1.0, width=1.0, depth=None, torso=1.0, arm=1.0, sleeve=1.0, hand=1.0, leg=1.0, thigh=None, foot=1.0):
+    def __init__(self, head=1.0, width=1.0, depth=None, torso=1.0, arm=1.0, sleeve=1.0, hand=1.0, leg=1.0, thigh=None, foot=1.0, stance=0.0):
+        # stance sets each hip joint further out, for figures drawn with their legs apart.
         depth, thigh = depth or width, thigh or width
         # Written into the model file, where the clip tools read them.
-        self.numbers = dict(head=head, width=width, depth=depth, torso=torso, arm=arm, sleeve=sleeve, hand=hand, leg=leg, thigh=thigh, foot=foot)
+        self.numbers = dict(head=head, width=width, depth=depth, torso=torso, arm=arm, sleeve=sleeve, hand=hand, leg=leg, thigh=thigh, foot=foot, stance=stance)
+        self.stance = stance
         self.scales = {'head': (head,) * 3, 'neck': (width, torso, depth)}
         self.scales.update({n: (width, torso, depth) for n in ('hips', 'spine', 'chest', 'Shoulder')})
         self.scales.update({n: (arm, sleeve, sleeve) for n in ('UpperArm', 'LowerArm')})
@@ -77,7 +79,8 @@ class Build:
             before, size, after = out[parent]
             if name.startswith('spring_'):
                 scale = size
-            out[name] = (old[name], scale, after + size * (old[name] - before))
+            apart = self.stance * np.sign(old[name][0]) if name.endswith('UpperLeg') else 0
+            out[name] = (old[name], scale, after + size * (old[name] - before) + [apart, 0, 0])
         before, size, after = out['leftFoot']
         rise = FLOOR - (after[1] + size[1] * (FLOOR - before[1]))
         return {n: (a, s, b if n == 'root' else b + [0, rise, 0]) for n, (a, s, b) in out.items()}
