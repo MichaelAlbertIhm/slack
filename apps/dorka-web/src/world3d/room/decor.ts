@@ -71,7 +71,7 @@ export const taken=Object.fromEntries(roomRects.map(({id,rect:[left,top]})=>[id,
 /** Rugs that change with the furnishing: below the lounge table, in two open corners and on the deck. */
 export const rugSpots:readonly RugSpot[]=[
   {room:'lounge',x:16,y:17.7,width:4.4,depth:3.5,least:2.4},{room:'meeting',x:3.3,y:17.6,width:2.8,depth:2.4,least:1.4},
-  {room:'review',x:28.1,y:7.1,width:2.6,depth:2.4,least:1.4},
+  {room:'review',x:28.2,y:7.1,width:1.8,depth:1.8,least:1.4},
   {room:null,x:6.4,y:19.97,width:4.4,depth:1.5,least:2.8},{room:null,x:24.8,y:19.97,width:4.4,depth:1.5,least:2.8}
 ];
 export function decorate(k:Kit,id:RoomId,[left,top,right,bottom]:[number,number,number,number],placed:readonly Placed[]=[]){
