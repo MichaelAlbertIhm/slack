@@ -282,7 +282,7 @@ impl Desktop {
         if let Some(view) = camera {
             label_boxes.extend([60., 82.].map(|top| (view.width - 180., top, 180.)));
             if !self.selected_agent.is_empty() {
-                label_boxes.extend((1..9).map(|row| (0., view.height - 25. * row as f32, 282.)));
+                label_boxes.extend((1..10).map(|row| (0., view.height - 25. * row as f32, 282.)));
             }
         }
         let tasks = self.tasks();
@@ -406,7 +406,7 @@ impl Desktop {
                         cx.notify();
                     })),
             );
-            let title: String = if actor.waiting && self.online {
+            let title: String = if actor.waiting && self.online && self.selected_agent == actor.id {
                 "길 양보 중".into()
             } else {
                 s.label.into()
@@ -415,7 +415,7 @@ impl Desktop {
             // From afar the full text would cover the crew: only the colour tells the state.
             // Up close a worker at rest needs only the name too, and a walk can be seen.
             let selected = self.selected_agent == actor.id;
-            let resting = s.label == "대기 중" && !(actor.waiting && self.online);
+            let resting = s.label == "대기 중";
             let afar = !selected && (self.world_zoom < 1.5 || resting);
             let badge = if afar {
                 name
@@ -480,6 +480,11 @@ impl Desktop {
                 }
             }
             self.name_places.insert(actor.id.clone(), chosen);
+            // A name half behind the card of the chosen worker is only in the way.
+            let card = !self.selected_agent.is_empty() && !selected;
+            if card && pos.0 < 278. && pos.1 + high > camera.height - 222. {
+                continue;
+            }
             label_boxes.push((pos.0, pos.1, width));
             let badge_id = actor.id.clone();
             stage = stage.child(
