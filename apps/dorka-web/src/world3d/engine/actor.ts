@@ -135,6 +135,7 @@ export class Actor {
   }
   /** At the top of the jump for a success, or past it. */
   get leapt(){return this.playing==='success'&&!!this.body?.animator.peaked;}
+  get progress(){return this.body?.animator.progress??0;}
   /** Still finishing an exit clip, such as standing up. */
   get leaving(){return !!this.body?.animator.leaving;}
   /** A point on the floor to look at, or null to look around freely. */

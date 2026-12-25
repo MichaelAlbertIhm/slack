@@ -1,4 +1,5 @@
 import type {Kit,Vec3} from './kit.ts';
+import {pingpong} from './rally.ts';
 import {color as c} from './palette.ts';
 
 /** A part that moves. It is built once at its pivot and posed every frame. */
@@ -194,6 +195,7 @@ export const furniture:Record<string,Piece>={
     plant(k,.55,.66,.4,.42);plant(k,-.6,.66,.42,.36);
     for(const [x,z,hex] of [[.1,.5,c.coral],[.72,-.35,c.amber],[-.65,-.4,c.lilac],[-.2,.52,c.amber]])k.ball(.09,[x,.8,z],hex);
   }},
+  pingpong:{build:pingpong},
   power_cell:{build(k,glow){
     k.pool('shadow',3.4,3,.35,0);
     k.box([2.5,.2,1.7],[.35,0,0],c.steelDark,{surface:'metal'});

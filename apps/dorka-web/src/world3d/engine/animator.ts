@@ -113,6 +113,11 @@ export class Animator {
     const {duration}=top.action.getClip(),time=(seconds+share*duration)%duration;
     top.action.time=time<0?time+duration:time;
   }
+  /** How far the clip on screen is, from 0 to 1. */
+  get progress(){
+    const top=this.layers.at(-1);
+    return top?top.action.time/top.action.getClip().duration:0;
+  }
   /** Playback rate of the walk clip, to match the feet to the ground speed. */
   setWalkSpeed(speed:number,scale:number){
     const natural=(this.clips.get('walk')?.info.speed??0)*scale;
