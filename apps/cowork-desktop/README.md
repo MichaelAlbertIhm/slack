@@ -2,10 +2,10 @@
 
 Run `cowork-desktop.exe` from an unpacked package. Keep it together with `host`, `assets` and `python`, the private Python that `scripts/windows_python.py` assembles. A package made without it needs Python 3.12+ and `host/requirements.txt` on the computer. The guide for users is `읽어주세요.txt`.
 
-**Looking around without signing in** starts `host/tour_host.py` instead of `host/desktop_host.py`: 15 example workers in a temporary directory that is deleted at the end. It takes no data directory and refuses every request that would reach an account, a file or the network, so it is not a way around the login. `--tour` opens it directly.
+**Looking around without signing in** starts `host/tour_host.py` instead of `host/desktop_host.py`: 19 example workers in a temporary directory that is deleted at the end. It takes no data directory and refuses every request that would reach an account, a file or the network, so it is not a way around the login. `--tour` opens it directly.
 
 1. Sign in to Dorka with Google. Application developers configure the Desktop OAuth client once in the login screen or through `DORKA_GOOGLE_CLIENT_FILE`; ordinary users use that application configuration.
-2. Create a workroom and add an agent profile with a name, role, skills and one of 15 characters. Preview its poses before saving. Use **캐릭터 변경** on a workroom card to change appearance later; the execution account and permissions are preserved.
+2. Create a workroom and add an agent profile with a name, role, skills and one of 19 characters. Preview its poses before saving. Use **캐릭터 변경** on a workroom card to change appearance later; the execution account and permissions are preserved.
 3. If your Dorka user is the explicitly configured `COWORK_ORCA_OWNER`, select an agent, open the Orca connection dialog, choose an existing conversation and save.
 4. Request a task with a title and instruction. Use the document-paste action for multiline source text; line breaks are preserved.
 5. Inspect requester, recipient, state and result in the task view. Log out to return to Google sign-in.
@@ -41,7 +41,7 @@ cells cannot be swapped or crossed. A six-worker parking limit per room sends ov
 to other free rooms. Clicking a room label moves the selected worker without submitting
 an LLM task. Drag to pan and use the wheel to zoom; a worker-card overlay is separate.
 
-The 15 character choices use Sora v11 and v10 modular artwork (191 transparent frames).
+The 15 pixel characters use Sora v11 and v10 modular artwork (191 transparent frames). `sora`, `ari`, `noah` and `rin` show the four gals, as saved profiles expect; the pixel originals of those four are `sora-px`, `ari-px`, `noah-px` and `rin-px`.
 Movement, working, speaking, delivery, searching and waiting appear as status chips on
 actors and cards. Search/speaking require explicit provider events, never role-name
 guesses. Orca's coarse receipt interface only exposes sending/running/completion.

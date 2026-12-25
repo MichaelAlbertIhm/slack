@@ -23,13 +23,13 @@ def toured(tmp_path, visit):
 def test_every_character_is_there_and_the_day_goes_on(tmp_path):
     async def visit(host, state):
         room = '/api/rooms/' + state['rooms'][0]['id']
-        assert len(state['agents']) == 15
-        assert len({a['character_id'] for a in state['agents']}) == 15
+        assert len(state['agents']) == 19
+        assert len({a['character_id'] for a in state['agents']}) == 19
         seen = set()
         for second in range(0, sum(step[2] for step in DAY[1]), 10):
             host.clock = lambda: 1000 + second
             tasks = (await host.request('GET', room))['body']['tasks']
-            assert len(tasks) == 10
+            assert len(tasks) == 13
             seen |= {(t['state'], t['result'].get('activity')) for t in tasks}
         assert {s for s, _ in seen} == {'queued', 'running', 'completed', 'failed'}
         assert {a for _, a in seen} >= {'working', 'searching', 'speaking', 'delivering'}
