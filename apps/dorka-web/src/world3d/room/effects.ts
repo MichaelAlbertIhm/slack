@@ -3,9 +3,15 @@ import {color as c} from './palette.ts';
 
 export type Point={x:number;y?:number;z:number};
 export type RingKind='select'|'work'|'alert';
-type Shape=0|1|2; // soft disc, four-point star, square chip
+type Shape=0|1|2|3|4; // soft disc, four-point star, square chip, music note, heart
 type Spray={count:number;shape:Shape;colors:number[];size:[number,number];life:[number,number];spread:number;speed:[number,number];lift:[number,number];gravity:number;height?:number};
 
+const SPRAYS={
+  notes:{count:1,shape:3,colors:[c.white,c.amber,c.cyan],size:[.6,.8],life:[1.8,2.4],spread:.5,speed:[.05,.25],lift:[.8,1.15],gravity:0},
+  hearts:{count:1,shape:4,colors:[c.coral,0xff8fa8],size:[.45,.6],life:[1.4,2],spread:.2,speed:[.05,.2],lift:[.5,.8],gravity:0},
+  drops:{count:3,shape:0,colors:[0x9fe4ff,c.white],size:[.16,.24],life:[.3,.42],spread:.07,speed:[.02,.12],lift:[-.2,0],gravity:5},
+  sparks:{count:3,shape:1,colors:[c.amber,c.warm,c.white],size:[.3,.5],life:[.3,.55],spread:.05,speed:[.4,1.1],lift:[.5,1.3],gravity:4}
+} satisfies Record<string,Spray>;
 const CAPACITY=600,WAVE=1.5;
 const between=([a,b]:[number,number])=>a+Math.random()*(b-a);
 
@@ -50,6 +56,8 @@ void main(){float t=uTime-born.x;vAge=t/max(born.y,.001);vTint=tint;vShape=born.
 void main(){vec2 p=gl_PointCoord*2.-1.;float a;
   if(vShape<.5)a=smoothstep(1.,.2,length(p))*.5;
   else if(vShape<1.5){vec2 q=abs(p);a=smoothstep(.1,.0,q.x*q.y)*smoothstep(1.,.3,length(p));}
+  else if(vShape>3.5){vec2 q=vec2(p.x,-p.y)*1.15;q.y-=.62*sqrt(abs(q.x))-.12;a=smoothstep(.62,.5,dot(q,q));}
+  else if(vShape>2.5){float head=smoothstep(.34,.27,length((p-vec2(-.2,.55))*vec2(1.,1.25))),stem=step(abs(p.x-.06),.07)*step(abs(p.y+.12),.68),flag=step(abs(p.y+.62-p.x*.7),.16)*step(abs(p.x-.3),.28);a=max(head,max(stem,flag));}
   else{float r=vAge*9.;p=mat2(cos(r),-sin(r),sin(r),cos(r))*p;a=step(max(abs(p.x),abs(p.y)*1.6),.62);}
   a*=smoothstep(1.,.6,vAge);if(a<.01)discard;gl_FragColor=vec4(vTint,a);
 #include <colorspace_fragment>
@@ -115,6 +123,9 @@ void main(){float r=length(vUv),go=1.-(1.-uAge)*(1.-uAge),light=front(r,go*.95)+
   }
   /** Rising steam, used by the galley. */
   steam(at:Point){this.spray(at,{count:1,shape:0,colors:[c.white],size:[.3,.5],life:[1.2,2],spread:.08,speed:[.02,.12],lift:[.35,.6],gravity:0});}
+
+  /** Notes, drops, sparks or hearts from a station that somebody uses. */
+  play(at:Point,kind:keyof typeof SPRAYS){this.spray(at,SPRAYS[kind]);}
 
   /** Show, move or restyle a floor ring under an actor. Rings carry state, so reduced motion keeps them. */
   ring(id:string,kind:RingKind,at:Point){
