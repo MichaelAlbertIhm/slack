@@ -16,7 +16,7 @@ MUSTARD, DEEP, NAVY, CREAM, FOLD = '#e9a63a', '#c47d26', '#3c3e57', '#fff0dc', '
 def hair(c):
     s = Scalp(center=(0, .815, -.010), radii=(.205, .222, .205), whorl=(200, 74))
     d = Trace(s, middle=19.5)
-    under = [s.cap(front=34)] + shingles(s, [(38, -4, 9, .012), (6, -30, 8, .006)], flick=.075)
+    under = [s.cap(front=25)] + shingles(s, [(38, -4, 8, .012), (6, -30, 8, .006)], flick=.075)
     over = shingles(s, [(80, 22, 7, .014)], width=.080, flick=.065, puff=.020)
     under += [
         # Behind the ears and in the nape.
@@ -33,7 +33,7 @@ def hair(c):
         # Crown.
         d.lock([(23, 7), (13, 8), (6, 16)], 9, lift=(.0, .016, .024)), d.lock([(25, 7), (31, 9), (35.5, 18)], 9, lift=(.0, .014, .024)),
         # Fringe.
-        d.lock([(16, 9), (10, 15), (10.5, 23.5)], 6.5), d.lock([(30, 9), (34, 18), (32.6, 28)], 6),
+        d.lock([(17, 8), (11.2, 14), (10.5, 23.5)], 9), d.lock([(30, 9), (34, 18), (32.6, 28)], 6),
         d.lock([(22, 8), (15, 16), (14, 28)], 7.5, lift=(.006, .036, .020)), d.lock([(24, 8), (22, 16), (19.6, 27)], 7.6, lift=(.006, .034, .014)),
         d.lock([(24, 8), (29.5, 15), (30.4, 30)], 5.6, lift=(.006, .038, .020))]
     # The long one stands up and bends over to one side.
@@ -47,6 +47,8 @@ def build():
     c = Character('kai')
     c.build = rig.Build(head=1.08, width=1.06, depth=.98, torso=.92, sleeve=1.31, hand=1.21, leg=.94, thigh=1.02, foot=0.90)
     canvas = faces.human_head(c, SKINTONE, ears=True, width=.81)
+    # Scalp in the colour of the hair, where the side view looks in under the fringe.
+    canvas.blob(faces.oval((-.092, .905), (.052, .058), 20), SHADE, .0025, 2)
     faces.human_eyes(canvas, ('#14121f', '#263352', '#6683ae'), INK, center=(.075, .722), half=(.040, .044), iris_half=(.035, .052), look=-.012,
                      pupil='#171426', lash_weight=1.35, flick=.1, white=('#ffffff', '#e6dcea'))
     faces.brows(canvas, INK, center=(.080, .806), width=.034, thickness=.016)
