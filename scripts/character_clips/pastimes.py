@@ -13,7 +13,7 @@ from .actions import WALK, clip, gesture, on_sofa, trot
 from .motion import BODIES, SIDES, add, breathe, curve, drift, hop, layer, lean, mul, nudge, stand, wave
 from .signatures import raised
 
-NAMES = ("music", "water", "workout", "pet", "repair", "observe", "read", "present", "stretch", "dance", "yawn", "phone", "snack", "pingpong", "exercise", "rps", "photo")
+NAMES = ("music", "water", "workout", "pet", "repair", "observe", "read", "present", "stretch", "dance", "yawn", "phone", "snack", "pingpong", "exercise", "rps", "photo", "huddle")
 BOLT = (-0.05, 0.45, 0.34)  # the one to turn, on the robot
 
 
@@ -520,6 +520,38 @@ def snack(t, who):
     return p
 
 
+# ---------------------------------------------------------------- all hands in
+
+HUDDLE = 0.52  # metres from the feet to the middle of the ring
+
+
+def huddle(t, who):
+    """A ring of people, all right hands in the middle: one, two, three, and up in the air."""
+    e = who.energy
+    p = stand()
+    breathe(p, t, 2.4, 0.6)
+    k = curve(t, [(0.05, 0), (0.55, 1), (2.45, 1), (2.75, 0)])
+    dip = sum(curve(t, [(a, 0), (a + 0.24, 1), (a + 0.48, 0)]) for a in (0.75, 1.25, 1.75))
+    deep = curve(t, [(2.2, 0), (2.5, 1), (2.7, 0)])
+    air = hop(t, 2.62, 3.16, 1.0)
+    up = curve(t, [(2.5, 0), (2.8, 1), (4.1, 1), (4.7, 0)])
+    land = pulse_at(t, 3.24, 0.14)
+    shake = wave(t - 3.2, 0.36) * curve(t, [(3.2, 0), (3.4, 1), (3.9, 1), (4.2, 0)])
+    nudge(p, "move", (0, -0.05 * k - 0.10 * dip - 0.20 * deep - 0.12 * land + 0.52 * air * who.spring, 0.04 * k))
+    nudge(p, "hips", (7 * k + 4 * deep, 0, 0))
+    nudge(p, "chest", (9 * k + 3 * dip - 8 * up, 13 * k, 3 * shake * e))
+    nudge(p, "head", (-20 * k - 4 * dip - 7 * up, -8 * k, 4 * who.tilt * k + 4 * shake))
+    # The hands lie on each other in the middle, 0.50 to 0.58 high for every body.
+    put(p, "right", (-0.01, 0.55 - 0.07 * dip - 0.05 * deep, HUDDLE - 0.17), k, (0.25, 0.1, 1), (0, -1, 0.1))
+    raised(p, "left", (0.20, -0.62, 0.20), k, palm=30.0, elbow=(1, 0, -0.35), lift=0)
+    raised(p, "right", (0.60, 0.78 + 0.08 * shake, 0.36), up, palm=-50.0, elbow=(1, -0.5, -0.2), lift=0.1)
+    raised(p, "left", (0.82, 0.16 + 0.20 * shake * e, 0.42), up, palm=-50.0, elbow=(1, -0.6, -0.3), lift=0)
+    for side, s in SIDES:
+        nudge(p, f"foot.{side}", (0.05 * k, 0.46 * air * who.spring, -0.14 * air if s > 0 else 0))
+        p[f"pitch.{side}"] += 26 * air
+    return p
+
+
 # ------------------------------------------------------------- a group photo
 
 # (right hand, left hand, chest pitch/yaw/roll, head pitch/yaw/roll) of each pose. Hands are
@@ -723,7 +755,7 @@ DANCES = {
 
 SECONDS = {
     "music": 9.6, "water": 8.0, "workout": 12 * WALK, "pet": 8.0, "repair": 8.0, "observe": 10.0, "read": 10.0, "present": 10.0,
-    "stretch": 6.0, "dance": DANCE, "yawn": 5.0, "phone": 10.0, "snack": 10.0, "pingpong": STROKE * len(RALLY), "exercise": 16.0, "rps": 2 * ROUND, "photo": 8.0,
+    "stretch": 6.0, "dance": DANCE, "yawn": 5.0, "phone": 10.0, "snack": 10.0, "pingpong": STROKE * len(RALLY), "exercise": 16.0, "rps": 2 * ROUND, "photo": 8.0, "huddle": 4.8,
 }
 NOTES = {
     "water": {"props": ["can"]}, "repair": {"props": ["wrench"]}, "read": {"props": ["book"]}, "workout": {"speed": True},
@@ -733,7 +765,7 @@ NOTES = {
 }
 SHARED = {
     "music": music, "water": water, "workout": workout, "pet": pet, "repair": repair, "observe": observe, "read": read,
-    "present": present, "stretch": stretch, "dance": lambda t, who: finale(disco(t, who), t), "yawn": yawn, "phone": phone, "snack": snack, "pingpong": pingpong, "exercise": exercise, "rps": rps, "photo": photo,
+    "present": present, "stretch": stretch, "dance": lambda t, who: finale(disco(t, who), t), "yawn": yawn, "phone": phone, "snack": snack, "pingpong": pingpong, "exercise": exercise, "rps": rps, "photo": photo, "huddle": huddle,
 }
 
 
