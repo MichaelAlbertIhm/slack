@@ -86,8 +86,8 @@ export class Kit{
   gem(radius:number,at:Vec3,hex:number,options:Options={}){
     return this.push(shapeOf(new THREE.OctahedronGeometry(radius)),hex,at,options);
   }
-  ring(radius:number,thickness:number,at:Vec3,hex:number,options:Options={}){
-    return this.push(shapeOf(new THREE.TorusGeometry(radius,thickness,6,30)),hex,at,{rotate:[Math.PI/2,0,0],...options});
+  ring(radius:number,thickness:number,at:Vec3,hex:number,options:Options&{sides?:number}={}){
+    return this.push(shapeOf(new THREE.TorusGeometry(radius,thickness,6,options.sides??30)),hex,at,{rotate:[Math.PI/2,0,0],...options});
   }
   /** Lit display facing +Z before rotation. `at` is its centre. */
   screen(width:number,height:number,at:Vec3,hex:number,kind:ScreenKind,rotate:Vec3=[0,0,0]){
@@ -116,8 +116,8 @@ export class Kit{
     const shape=new THREE.Shape([new THREE.Vector2(.12,0),new THREE.Vector2(length*.5,-width/2),new THREE.Vector2(length,0),new THREE.Vector2(length*.5,width/2)]);
     return this.push(shapeOf(new THREE.ShapeGeometry(shape)),hex,[0,.006+level*.003,0],{rotate:[-Math.PI/2,0,0]});
   }
-  disc(inner:number,outer:number,x:number,z:number,hex:number,level=0,surface:Surface='matte'){
-    return this.push(shapeOf(new THREE.RingGeometry(inner,outer,56,1)),hex,[x,.006+level*.003,z],{surface,rotate:[-Math.PI/2,0,0]});
+  disc(inner:number,outer:number,x:number,z:number,hex:number,level=0,surface:Surface='matte',sides=56){
+    return this.push(shapeOf(new THREE.RingGeometry(inner,outer,sides,1)),hex,[x,.006+level*.003,z],{surface,rotate:[-Math.PI/2,0,0]});
   }
   /** Light falling down a wall: an additive quad in front of it, brightest along its middle. */
   wash(width:number,height:number,at:Vec3,hex:number){
