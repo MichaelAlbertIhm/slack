@@ -1,7 +1,10 @@
 //! The 3D workroom: loads the baked room, runs the character stage off the UI
 //! thread and keeps the camera. `world_view.rs` lays the result out.
 use super::*;
-use crate::{navigation::Cheer, pastimes::GAMES};
+use crate::{
+    navigation::Cheer,
+    pastimes::{GAMES, HIGH_FIVE},
+};
 use dorka_stage3d::{
     CHIP_TURNS, Framing, Library, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape,
     Shot, Sign, Sprite, Stage, World, chip as chip_picture,
@@ -45,6 +48,10 @@ const GREETING_FRAMES: usize = 72;
 const GREETING_RATE: f32 = 12.;
 /// The second player of a game runs this part of the loop behind the first: half a stroke of eight.
 const ANSWER: f32 = 1. / 16.;
+/// Metres between two people who play rock, paper, scissors, and radians that both turn from each
+/// other to the viewer.
+const APART: f32 = 1.75;
+const OPEN: f32 = 0.6;
 /// How far a speaker looks for a listener, in metres.
 const EARSHOT: f32 = 7.;
 pub const ZOOM: (f32, f32) = (0.8, 4.);
@@ -350,6 +357,35 @@ impl Camera {
     }
 }
 
+/// Where somebody stands who has stepped up to another one, by a share of `near`, and the heading.
+/// `palms` are the places of the two hands that meet, to the left and ahead of each.
+fn face_to_face(
+    (x, z): (f32, f32),
+    to: (f32, f32),
+    near: f32,
+    palms: Option<((f32, f32), (f32, f32))>,
+) -> ((f32, f32), f32) {
+    let (dx, dz) = (to.0 - x, to.1 - z);
+    let (far, towards) = (dx.hypot(dz).max(0.01), dx.atan2(dz));
+    let (apart, turn) = match palms {
+        // They face opposite ways, each with the other's palm in reach.
+        Some((mine, theirs)) => {
+            let (left, ahead) = (mine.0 + theirs.0, mine.1 + theirs.1);
+            (left.hypot(ahead), -left.atan2(ahead))
+        }
+        // Half turned to the viewer, so that the face shows.
+        None => {
+            let side = std::f32::consts::FRAC_PI_4 - towards;
+            (
+                APART.min(far),
+                side.sin().atan2(side.cos()).clamp(-OPEN, OPEN),
+            )
+        }
+    };
+    let step = near * (1. - apart / far) / 2.;
+    ((x + dx * step, z + dz * step), towards + turn)
+}
+
 impl Desktop {
     /// Loads the room in the background, then draws the cast for as long as the app runs.
     pub(super) fn start_workroom3d(&self, cx: &mut Context<Self>) {
@@ -644,7 +680,10 @@ impl Desktop {
         let mut players = nav.actors.iter().filter(|a| ready.contains(&a.id));
         let player = players.find(|a| nav.purpose(a) == Some("music"));
         let player = player.map(|a| a.id.clone());
-        let over = self.pastimes.parted(|id| idlers.contains_key(id), there);
+        let five = self.world3d.clips()(HIGH_FIVE);
+        let over = self
+            .pastimes
+            .parted(five, |id| idlers.contains_key(id), there);
         let group = self.pastimes.invite(&ready, player.as_deref(), able);
         let games = |id: &&String| GAMES.iter().all(|clip| able(id, clip));
         let gamers: Vec<String> = ready.iter().filter(games).cloned().collect();
@@ -779,7 +818,7 @@ impl Desktop {
                 continue;
             };
             let state = worker_status::status(&tasks, &id, &text(profile, "role"), self.online);
-            let ((x, z), seat) = self.navigation.footing(actor);
+            let ((mut x, mut z), seat) = self.navigation.footing(actor);
             let arrived = actor.cell == actor.goal && !actor.walking();
             let room = actor.zone.clone();
             let chair = actor.chair;
@@ -797,6 +836,23 @@ impl Desktop {
             let opposite = self.navigation.opposite(actor);
             let partner = opposite.map(|a| (a.id.clone(), actor.cell < a.cell));
             let group = self.pastimes.together(&id).filter(|_| arrived);
+            let duel = self.pastimes.opponent(&id).filter(|_| group.is_some());
+            let duel = duel.and_then(|o| {
+                let other = self.navigation.actors.iter().find(|a| a.id == o.id)?;
+                let palm = |id: &str| {
+                    let member = members.iter().find(|m| text(m, "participant_id") == id)?;
+                    let character = text(&member["profile"], "character_id");
+                    loaded?.library.palm(&character, HIGH_FIVE)
+                };
+                let palms = palm(&id).zip(palm(&o.id)).filter(|_| o.five);
+                let to = self.navigation.ground(other);
+                let place = face_to_face((x, z), to, o.near, palms);
+                Some((o, place))
+            });
+            if let Some((_, (at, _))) = &duel {
+                (x, z) = *at;
+            }
+            let turned = duel.as_ref().map(|(_, (_, heading))| *heading);
             let motion = match state.motion {
                 _ if group.is_some() => group.unwrap(),
                 _ if partner.is_some() => purpose.unwrap_or("idle"),
@@ -845,7 +901,10 @@ impl Desktop {
                 x,
                 z,
                 // Workers turn to their desk, or else to the viewer, when they stop.
-                heading: heading.or(chair).unwrap_or(std::f32::consts::FRAC_PI_4),
+                heading: heading
+                    .or(chair)
+                    .or(turned)
+                    .unwrap_or(std::f32::consts::FRAC_PI_4),
                 speed: speed.map_or(0., |s| s.max(0.2)),
                 ring,
                 sprite,
@@ -854,10 +913,15 @@ impl Desktop {
                 seat,
                 beat: match &partner {
                     Some((_, lower)) => Some(if *lower { 0. } else { -ANSWER }),
-                    None => group.map(|_| 0.),
+                    // One of two in a duel throws half a loop later, so that each wins once.
+                    None => group.filter(|clip| *clip != HIGH_FIVE).map(|_| {
+                        let second = duel.as_ref().is_some_and(|(o, _)| !o.first);
+                        if second { -0.5 } else { 0. }
+                    }),
                 },
             });
-            partners.extend(partner.map(|(other, _)| (cast.len() - 1, other)));
+            let other = partner.map(|(other, _)| other).or(duel.map(|(o, _)| o.id));
+            partners.extend(other.map(|other| (cast.len() - 1, other)));
         }
         for (i, other) in partners {
             let other = cast.iter().find(|p| p.id == other);
@@ -1450,6 +1514,25 @@ mod tests {
             changes += (before != world.quality) as usize;
         }
         changes
+    }
+    #[::core::prelude::v1::test]
+    fn hands_meet_in_a_high_five() {
+        let (a, b) = ((3., 1.), (4.6, -0.6));
+        let (mine, theirs) = ((-0.62, 0.48), (-0.55, 0.42));
+        let hand = |((x, z), heading): ((f32, f32), f32), (left, ahead): (f32, f32)| {
+            let (sin, cos) = heading.sin_cos();
+            (x + cos * left + sin * ahead, z - sin * left + cos * ahead)
+        };
+        let one = hand(face_to_face(a, b, 1., Some((mine, theirs))), mine);
+        let other = hand(face_to_face(b, a, 1., Some((theirs, mine))), theirs);
+        assert!(
+            (one.0 - other.0).hypot(one.1 - other.1) < 0.01,
+            "{one:?} {other:?}"
+        );
+        let ((x, z), _) = face_to_face(a, b, 1., None);
+        let ((to_x, to_z), _) = face_to_face(b, a, 1., None);
+        assert!(((x - to_x).hypot(z - to_z) - APART).abs() < 0.01);
+        assert_eq!(face_to_face(a, b, 0., None).0, a);
     }
     #[::core::prelude::v1::test]
     fn the_world_below_is_bright_at_noon_and_dark_at_midnight() {

@@ -54,6 +54,8 @@ pub(crate) struct Mingle {
     story: (Option<String>, f32, usize),
     /// The last one of every worker.
     signs: HashMap<String, Sign>,
+    /// One of those who play table tennis now.
+    player: Option<String>,
 }
 impl Default for Mingle {
     fn default() -> Self {
@@ -63,6 +65,7 @@ impl Default for Mingle {
             speakers: HashMap::new(),
             story: (None, 20., 0),
             signs: HashMap::new(),
+            player: None,
         }
     }
 }
@@ -122,6 +125,7 @@ impl Mingle {
         }
 
         let place = |p: &Placement| (p.id.clone(), p.x, p.z);
+        self.applaud(cast);
         let walkers: Vec<_> = cast.iter().filter(|p| p.speed > 0.).map(place).collect();
         let heroes: Vec<_> = cast.iter().filter(|p| cheering(&p.id)).map(place).collect();
         for p in cast.iter_mut() {
@@ -155,6 +159,33 @@ impl Mingle {
                     .map(|(_, x, z)| (*x, *z));
             } else if p.clip != "inspect" {
                 p.clip = self.pastime(p, &STANDING, &can).unwrap_or(p.clip);
+            }
+        }
+    }
+
+    /// Whoever stands idle near the table claps when a game is over.
+    fn applaud(&mut self, cast: &[Placement]) {
+        let plays = |p: &&Placement| p.clip == "pingpong" && p.beat.is_some();
+        let player = cast.iter().find(plays).map(|p| p.id.clone());
+        let Some(hero) = std::mem::replace(&mut self.player, player) else {
+            return;
+        };
+        if self.player.is_some() {
+            return;
+        }
+        let Some(hero) = cast.iter().find(|p| p.id == hero) else {
+            return;
+        };
+        for p in cast.iter().filter(|p| p.id != hero.id && p.speed == 0.) {
+            let near = (p.x - hero.x).hypot(p.z - hero.z) < CLAP_REACH;
+            if near && matches!(p.clip, "idle" | "wait") {
+                let (to, at) = (hero.id.clone(), self.clock);
+                let sign = Sign {
+                    clip: "clap",
+                    to,
+                    at,
+                };
+                self.signs.insert(p.id.clone(), sign);
             }
         }
     }

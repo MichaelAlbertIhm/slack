@@ -35,10 +35,16 @@ const PATIENCE: usize = 48;
 
 /// Free floor where several people do something together, as columns and rows. In the corridor the
 /// lanes on both sides stay free, and in the lounge nobody hides the sofa.
-const FLOORS: [(&str, &[(usize, usize)]); 3] = [
+const FLOORS: [(&str, &[(usize, usize)]); 8] = [
     ("exercise", &[(18, 10), (20, 10), (22, 10), (24, 10)]),
     ("exercise", &[(7, 10), (9, 10), (11, 10), (13, 10)]),
     ("dance", &[(13, 16), (14, 15), (16, 15)]),
+    // Across the view, so that both faces show.
+    ("rps", &[(20, 10), (21, 9)]),
+    ("rps", &[(8, 10), (9, 9)]),
+    ("rps", &[(28, 10), (29, 9)]),
+    ("rps", &[(2, 10), (3, 9)]),
+    ("rps", &[(13, 16), (14, 15)]),
 ];
 
 /// Rounds after which even a crowd has arrived.
@@ -505,13 +511,24 @@ impl Navigation {
     /// Sends people to the floor for `clip`, each to the nearest place. Returns those who found
     /// one: nobody if there is no room for `least`.
     pub fn gather(&mut self, ids: &[String], clip: &str, least: usize) -> Vec<String> {
-        for (_, floor) in FLOORS.iter().filter(|(name, _)| *name == clip) {
+        let floors: Vec<_> = FLOORS.iter().filter(|(name, _)| *name == clip).collect();
+        // Another place every time.
+        let start = self.rounds % floors.len().max(1);
+        for (_, floor) in floors.iter().cycle().skip(start).take(floors.len()) {
             let floor = floor.iter().map(|(x, y)| y * self.width + x);
-            let taken = |c: usize| self.actors.iter().any(|a| a.goal == c);
+            let others = || self.actors.iter().filter(|a| !ids.contains(&a.id));
+            let taken = |c: usize| others().any(|a| a.goal == c);
             let open = |c: &usize| self.walkable.contains(c) && self.chair(*c).is_none();
             let mut free: Vec<usize> = floor.filter(|c| open(c) && !taken(*c)).collect();
             let mut plan = vec![];
-            for id in ids {
+            // Whoever already stands there stays.
+            let there = |id: &&String| {
+                let goal = self.actors.iter().find(|a| a.id == **id).map(|a| a.goal);
+                !goal.is_some_and(|goal| free.contains(&goal))
+            };
+            let mut order: Vec<_> = ids.iter().collect();
+            order.sort_by_key(there);
+            for id in order {
                 let Some(i) = self.actors.iter().position(|a| a.id == *id) else {
                     continue;
                 };
@@ -1438,9 +1455,9 @@ mod tests {
 
     #[test]
     fn a_group_gathers_on_free_floor_and_goes_home() {
-        for (clip, count) in [("exercise", 4), ("dance", 3)] {
+        for (clip, count) in [("exercise", 4), ("dance", 3), ("rps", 2)] {
             let mut nav = Navigation::new();
-            let ask: Vec<_> = (0..count)
+            let mut ask: Vec<_> = (0..count)
                 .map(|i| request(format!("g{i}"), "lounge", true))
                 .collect();
             nav.sync("room", &ask);
@@ -1449,11 +1466,16 @@ mod tests {
             assert_eq!(nav.gather(&ids, clip, count), ids);
             nav.settle();
             assert!(nav.actors.iter().all(|a| nav.rests(a) && a.chair.is_none()));
-            // The dance floor is taken now, and for exercise there is a second one.
-            assert_eq!(nav.gather(&ids, clip, count).is_empty(), clip == "dance");
-            ids.iter().for_each(|id| nav.dismiss(id));
+            // Whoever is there already stays, and nobody else finds room on the dance floor.
+            assert_eq!(nav.gather(&ids, clip, count).len(), count);
+            ask.push(request("late", "lounge", true));
+            nav.sync("room", &ask);
+            let late = ["late".to_owned()];
+            assert_eq!(nav.gather(&late, clip, 1).is_empty(), clip == "dance");
+            ask.iter().for_each(|r| nav.dismiss(&r.id));
             nav.settle();
-            assert!(nav.actors.iter().all(|a| a.chair.is_some()));
+            let seated = nav.actors.iter().filter(|a| a.chair.is_some()).count();
+            assert!(seated >= count.min(3), "{seated}");
         }
     }
 

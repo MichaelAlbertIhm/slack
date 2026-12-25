@@ -32,6 +32,8 @@ pub(crate) struct Clip {
     pub top: f32,
     /// Ground speed in m/s at rate 1, for a character of nominal size.
     pub speed: f32,
+    /// Where the hand meets another one: metres to the left, up and ahead.
+    pub palm: Option<Vec3>,
     pub props: Vec<String>,
     /// One-shot clips that lead into this loop and out of it.
     pub enter: Option<String>,
@@ -82,6 +84,7 @@ impl ClipSet {
                 top: 0.,
                 looped: info["loop"].as_bool().unwrap_or(name != "success"),
                 speed: info["speed"].as_f64().unwrap_or(0.) as f32,
+                palm: serde_json::from_value(info["palm"].clone()).ok(),
                 own: false,
                 props: serde_json::from_value(info["props"].clone()).unwrap_or_default(),
                 enter: info["enter"].as_str().map(str::to_owned),

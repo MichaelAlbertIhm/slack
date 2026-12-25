@@ -18,6 +18,7 @@ fn freedom(clip: &str) -> f32 {
         "snack" => 0.4,
         "music" | "dance" | "pingpong" => 0.3,
         "pet" | "water" => 0.15,
+        "rps" | "high_five" => 0.17,
         "blocked" => 0.35,
         "walk" | "carry" => 0.25,
         "work" => 0.12,

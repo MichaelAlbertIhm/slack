@@ -127,6 +127,13 @@ impl Library {
                 .iter()
                 .all(|p| self.has_prop(character, p))
     }
+    /// Where the hand of a character meets another one in a clip, in metres on the floor: to the
+    /// left and ahead.
+    pub fn palm(&self, character: &str, clip: &str) -> Option<(f32, f32)> {
+        let clips = self.clips_of(character);
+        let clip = clips.get(clips.resolve(clip, character).1);
+        clip.palm.map(|p| (p[0] * ACTOR_SCALE, p[2] * ACTOR_SCALE))
+    }
     /// The clips that anybody has.
     pub fn clip_names(&self) -> HashSet<String> {
         let sets = self.own.values().chain([&self.clips]);

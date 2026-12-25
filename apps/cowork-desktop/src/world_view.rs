@@ -278,6 +278,13 @@ impl Desktop {
         let mut stage = self.world_stage(camera, window, cx);
         // Left, top and width of every label so far, so that badges keep clear of them.
         let mut label_boxes: Vec<(f32, f32, f32)> = Vec::new();
+        // The buttons on the right and the card of the chosen worker lie over the stage.
+        if let Some(view) = camera {
+            label_boxes.extend([60., 82.].map(|top| (view.width - 180., top, 180.)));
+            if !self.selected_agent.is_empty() {
+                label_boxes.extend((1..9).map(|row| (0., view.height - 25. * row as f32, 282.)));
+            }
+        }
         let tasks = self.tasks();
         let members = self
             .room
@@ -406,10 +413,15 @@ impl Desktop {
             };
             let name: String = text(a, "name").chars().take(5).collect();
             // From afar the full text would cover the crew: only the colour tells the state.
-            let afar = self.selected_agent != actor.id && self.world_zoom < 1.5;
+            // Up close a worker at rest needs only the name too, and a walk can be seen.
+            let selected = self.selected_agent == actor.id;
+            let resting = s.label == "대기 중" && !(actor.waiting && self.online);
+            let afar = !selected && (self.world_zoom < 1.5 || resting);
             let badge = if afar {
                 name
-            } else if moving {
+            } else if moving && selected && resting {
+                format!("{name} · 이동 중")
+            } else if moving && selected {
                 format!("{name} · 이동 중 · {}", s.label)
             } else {
                 format!("{name} · {title}")

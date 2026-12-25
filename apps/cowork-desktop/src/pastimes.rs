@@ -39,7 +39,7 @@ struct Together {
     /// How long it lasts, in whole rounds of the clip.
     seconds: f32,
 }
-const TOGETHER: [Together; 2] = [
+const TOGETHER: [Together; 3] = [
     Together {
         clip: "exercise",
         people: (3, 4),
@@ -52,13 +52,38 @@ const TOGETHER: [Together; 2] = [
         rest: (70., 130.),
         seconds: 16.,
     },
+    Together {
+        clip: DUEL,
+        people: (2, 2),
+        rest: (50., 90.),
+        seconds: 19.2,
+    },
 ];
+/// Two people play rock, paper, scissors.
+const DUEL: &str = "rps";
+/// Seconds for the step towards an opponent.
+const STEP_UP: f32 = 0.5;
+/// Every second duel ends with a high five of so many seconds.
+const FIVE: f32 = 2.;
+pub const HIGH_FIVE: &str = "high_five";
+
+/// The other one in a duel.
+pub struct Opponent {
+    pub id: String,
+    /// Whether the one who asks is the first of the two.
+    pub first: bool,
+    /// How far they have stepped up to each other, from 0 to 1.
+    pub near: f32,
+    /// It has come to the high five.
+    pub five: bool,
+}
 struct Group {
     /// Index in `TOGETHER`.
     what: usize,
     ids: Vec<String>,
     /// Who plays the music, and stays there meanwhile.
     keep: Option<String>,
+    from: f32,
     until: f32,
     on: bool,
 }
@@ -77,7 +102,9 @@ pub struct Pastimes {
     game: Option<Game>,
     next_game: f32,
     group: Option<Group>,
-    next_group: [f32; 2],
+    next_group: [f32; 3],
+    /// Whether the last duel ended with a high five.
+    fives: bool,
     /// When somebody was sent to the present place.
     moved: HashMap<String, f32>,
 }
@@ -92,6 +119,7 @@ impl Default for Pastimes {
             next_game: GAME.0,
             group: None,
             next_group: TOGETHER.map(|t| t.rest.0 / 2.),
+            fives: false,
             moved: HashMap::new(),
         }
     }
@@ -252,6 +280,7 @@ impl Pastimes {
                 what,
                 ids: ids.clone(),
                 keep: player.filter(|_| dance).map(str::to_owned),
+                from: 0.,
                 until: self.clock + ARRIVE,
                 on: false,
             });
@@ -269,11 +298,36 @@ impl Pastimes {
     pub fn together(&self, id: &str) -> Option<&'static str> {
         let group = self.group.as_ref().filter(|g| g.on)?;
         let joins = group.ids.iter().any(|i| i == id);
-        joins.then_some(TOGETHER[group.what].clip)
+        let five = self.opponent(id).is_some_and(|o| o.five);
+        let clip = if five {
+            HIGH_FIVE
+        } else {
+            TOGETHER[group.what].clip
+        };
+        joins.then_some(clip)
     }
-    /// The people of a group that is over. Whoever is called to work drops out before.
+    /// The one that somebody plays rock, paper, scissors with, once both are there.
+    pub fn opponent(&self, id: &str) -> Option<Opponent> {
+        let group = self.group.as_ref().filter(|g| g.on)?;
+        let plan = &TOGETHER[group.what];
+        let [a, b] = &group.ids[..] else { return None };
+        if plan.clip != DUEL || a != id && b != id {
+            return None;
+        }
+        let since = self.clock - group.from;
+        let near = since.min(group.until - self.clock) / STEP_UP;
+        Some(Opponent {
+            id: if a == id { b } else { a }.clone(),
+            first: a == id,
+            near: near.clamp(0., 1.),
+            five: since >= plan.seconds,
+        })
+    }
+    /// The people of a group that is over. Whoever is called to work drops out before. `five`
+    /// tells whether there is a high five.
     pub fn parted(
         &mut self,
+        five: bool,
         idle: impl Fn(&str) -> bool,
         there: impl Fn(&str) -> bool,
     ) -> Vec<String> {
@@ -285,7 +339,12 @@ impl Pastimes {
         let enough = group.ids.len() >= plan.people.0;
         if !group.on && enough && group.ids.iter().all(|id| there(id)) {
             group.on = true;
+            group.from = self.clock;
             group.until = self.clock + plan.seconds;
+            if plan.clip == DUEL {
+                self.fives = !self.fives;
+                group.until += if self.fives && five { FIVE } else { 0. };
+            }
         }
         if self.clock < group.until && enough {
             self.group = Some(group);
@@ -349,21 +408,32 @@ mod tests {
                 assert!(clip != "dance" || player.is_some());
                 assert!(player.is_none() || pastimes.busy("p0") == (clip == "dance"));
                 pastimes.gathered(who.clone());
-                assert!(pastimes.parted(|_| true, |_| false).is_empty());
+                assert!(pastimes.parted(true, |_| true, |_| false).is_empty());
                 assert_eq!(pastimes.together(&who[0]), None);
                 let began = pastimes.clock;
                 let left = loop {
                     pastimes.advance(0.1);
-                    let left = pastimes.parted(|_| true, |_| true);
+                    let left = pastimes.parted(true, |_| true, |_| true);
                     if !left.is_empty() {
                         break left;
                     }
-                    assert!(who.iter().all(|id| pastimes.together(id) == Some(clip)));
+                    let five = pastimes.opponent(&who[0]).is_some_and(|o| o.five);
+                    let now = if five { "high_five" } else { clip };
+                    assert!(who.iter().all(|id| pastimes.together(id) == Some(now)));
+                    if let Some(other) = pastimes.opponent(&who[0]) {
+                        assert!(clip == "rps" && other.id == who[1] && other.first);
+                    }
                     assert!(!pastimes.settled(&ids).contains(&who[0]));
                 };
                 assert_eq!(left, who);
-                let lasts = if clip == "dance" { 16. } else { 32. };
-                assert!((pastimes.clock - began - lasts).abs() < 0.3);
+                let time = pastimes.clock - began;
+                let near = |lasts: f32| (time - lasts).abs() < 0.3;
+                assert!(match clip {
+                    "dance" => near(16.),
+                    // Every second time with a high five.
+                    "rps" => near(19.2) || near(21.2),
+                    _ => near(32.),
+                });
                 seen.push(clip);
             }
         }
@@ -376,10 +446,14 @@ mod tests {
             what: 0,
             ids: ids[..3].to_vec(),
             keep: None,
+            from: 0.,
             until: pastimes.clock + 9.,
             on: true,
         });
-        assert_eq!(pastimes.parted(|id| id != "p1", |_| true), ["p0", "p2"]);
+        assert_eq!(
+            pastimes.parted(true, |id| id != "p1", |_| true),
+            ["p0", "p2"]
+        );
         assert!(pastimes.group.is_none());
     }
 
