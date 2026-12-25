@@ -112,8 +112,8 @@ scene group, lights, camera rig and effects; the caller owns the renderer, canva
 All geometry and shaders are procedural, so no model or texture files are fetched.
 
 - `map.ts` reads the desktop app's `office-world.json`. Rooms, doors, furniture cells and walkable
-  cells are therefore the same in both apps. One cell is 1.6 m, and the default camera direction
-  matches the projection of `office-world.png`.
+  cells are therefore the same in both apps. One cell is 1.6 m, and the default camera uses the same
+  projection as `scripts/build_office_world.py`. The flat `office-world.png` predates the present map.
 - `furniture.ts` holds the pieces the map places. `decor.ts` holds each room's own props, wall pieces
   and floor markings. The test checks that neither reaches into a walkable cell.
 - `life.ts` holds things that move on their own. Doors light up when `effects.footstep` is called nearby,
@@ -125,8 +125,10 @@ All geometry and shaders are procedural, so no model or texture files are fetche
 - `navigation.ts` is a port of `cowork-desktop/src/navigation.rs`. Change the two together.
 - `hidden` in the map lists cells behind tall furniture: workers walk through them but do not stop there.
 - `seats` in the map are the chairs. A worker synced with `seat: true` takes a free chair in its zone and
-  gets `seated` on arrival; without one it stands. Nobody walks across a chair. Desk and chair sizes in
+  gets `seated` on arrival; without one it stands. Nobody walks across a chair. Sofa seats have a `front`,
+  the only cell they are entered from. `use` marks a standing place with something to do, like the arcade. Desk and chair sizes in
   `furniture.ts` fit the seated clip, so change them only together with it.
+- The planet, the deck and the lamps follow the viewer's clock. Pass `createWorkroom({hour: 12})` for stable stills.
 - Reduced motion freezes moving parts, particles and camera easing. Floor rings remain, because
   they show selection, work and alerts.
 
