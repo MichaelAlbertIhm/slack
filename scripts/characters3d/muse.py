@@ -18,10 +18,10 @@ def build():
     c = Character('muse', animals.ear_joints(.160, .940) + animals.tail_joints(TAIL))
     c.build = rig.Build(head=1.02, width=1.0, depth=.90, torso=0.98, sleeve=1.10, arm=1.02, hand=1.29, leg=0.77, thigh=1.12, foot=0.78)
     def coat(form):
-        # Cream from the cheeks down, further round than the patches on the face can reach.
+        # Cream from the cheeks down, as far round as the side views show it.
         x, y, z = form.v.T
-        return np.where((y < np.minimum(.80, .725 + .45 * z))[:, None], color(CREAM), color(FUR))
-    canvas = animals.head(c, coat, (.226, .214, .208), (.204, .108, .172), cheek=((.176, .735, .040), (.098, .080, .084), .05),
+        return np.where(((y < .735) & (np.abs(np.arctan2(x, z)) < np.radians(90)))[:, None], color(CREAM), color(FUR))
+    canvas = animals.head(c, coat, (.226, .214, .208), border=.735, seam=90, jaw=(.204, .108, .172), cheek=((.176, .735, .040), (.098, .080, .084), .05),
                           muzzle=((0, .696, .185), (.062, .046, .050), .05))
     # Fluffy cheek points.
     c.add(both(join(strand([(.150, .800, .070), (.226, .796, .070), (.278, .814, .050)], [.066, .054, 0], [.034, .026, 0], (0, .74, 0), 8),

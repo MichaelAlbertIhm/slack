@@ -19,8 +19,8 @@ def build():
     def plumage(form):
         # The chin is white to its edge, further round than the face below can reach.
         x, y, z = form.v.T
-        return np.where((((x / .232) ** 2 + ((y - .668) / .108) ** 2 < 1) & (z > .02))[:, None], color(WHITE), color(NAVY))
-    canvas = animals.head(c, plumage, (.248, .224, .218), (.204, .116, .182), cheek=((.136, .690, .065), (.080, .072, .088), .06))
+        return np.where(((y < .742) & (np.abs(np.arctan2(x, z)) < np.radians(78)))[:, None], color(WHITE), color(NAVY))
+    canvas = animals.head(c, plumage, (.248, .224, .218), border=.742, seam=78, jaw=(.204, .116, .182), cheek=((.136, .690, .065), (.080, .072, .088), .06))
     # One white face made of two brow lobes and a wide chin.
     a = np.linspace(0, 2 * np.pi, 61)[:-1]
     for side in (1, -1):

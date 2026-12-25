@@ -53,7 +53,7 @@ def hair(c):
 def build():
     c = Character('min')
     c.spare = 1.3
-    c.build = rig.Build(head=1.09, width=1.02, depth=.92, torso=.94, sleeve=1.13, arm=1.04, hand=1.25, leg=.80, thigh=1.04, foot=0.77)
+    c.build = rig.Build(head=1.055, width=1.02, depth=.92, torso=.94, sleeve=1.13, arm=1.04, hand=1.25, leg=.80, thigh=1.04, foot=0.77)
     canvas = faces.human_head(c, SKINTONE, blush='#d9694e', ears=True, width=.88)
     faces.human_eyes(canvas, ('#2c1a16', '#33201a', '#4a2e22'), INK, center=(.072, .730), half=(.023, .044), iris_half=(.045, .056), look=0,
                      pupil=None, white=None, lash_weight=.45, flick=0, shine=.55)

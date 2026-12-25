@@ -24,11 +24,11 @@ def hair(c):
         d.lock([(35, 19), (38, 24), (38, 30.5)], 5, back=.05)]
     over += [
         # The outline: points to the left, a curl and points to the right.
-        d.lock([(11, 11), (4, 14.5), (-3.5, 16)], 6, back=.03), d.lock([(9, 15), (3, 19.5), (-4.5, 21.5)], 6, back=.02),
-        d.lock([(30, 13), (36, 15.5), (42.5, 11.5)], 4.4, back=.05), d.lock([(33, 15), (38, 20), (42, 24)], 5, back=.03),
+        d.lock([(11, 11), (5, 14.5), (-1, 16)], 6, back=.03), d.lock([(9, 15), (4, 19.5), (-1.8, 21.5)], 6, back=.02),
+        d.lock([(30, 13), (35, 15.5), (40, 11.5)], 4.4, back=.05), d.lock([(33, 15), (37, 20), (39.8, 24)], 5, back=.03),
         d.lock([(16, 7), (9, 4.8), (2, 8)], 4.6, back=.03),
-        d.lock([(10, 17), (5, 23), (-1, 26.5)], 4.8, back=.0), d.lock([(12, 9), (7, 10.5), (2.5, 12.5)], 4.5, back=.02),
-        d.lock([(33, 18), (38, 24), (41, 28.5)], 4.6, back=.05), d.lock([(31, 9), (36, 11), (39, 17.5)], 4.5, back=.05),
+        d.lock([(10, 17), (5.5, 23), (1, 26.5)], 4.8, back=.0), d.lock([(12, 9), (7, 10.5), (2.5, 12.5)], 4.5, back=.02),
+        d.lock([(33, 18), (37, 24), (39.3, 28.5)], 4.6, back=.05), d.lock([(31, 9), (36, 11), (39, 17.5)], 4.5, back=.05),
         # Crown.
         d.lock([(23, 7), (13, 8), (6, 16)], 9, lift=(.0, .016, .024)), d.lock([(25, 7), (31, 9), (35.5, 18)], 9, lift=(.0, .014, .024)),
         # Fringe.
@@ -50,7 +50,7 @@ def hair(c):
 def build():
     c = Character('kai')
     c.spare = 1.2
-    c.build = rig.Build(head=1.08, width=1.0, depth=.90, torso=.92, arm=1.06, sleeve=1.19, hand=1.18, leg=.94, thigh=1.02, foot=0.77, stance=0.015)
+    c.build = rig.Build(head=1.03, width=1.0, depth=.90, torso=.92, arm=1.06, sleeve=1.19, hand=1.18, leg=.94, thigh=1.02, foot=0.77, stance=0.015)
     canvas = faces.human_head(c, SKINTONE, ears=True, width=.81)
     # Scalp in the colour of the hair, where the side view looks in under the fringe.
     canvas.blob(faces.oval((-.092, .905), (.052, .058), 20), SHADE, .0025, 2)

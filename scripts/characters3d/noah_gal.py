@@ -63,6 +63,6 @@ def build():
     w.sleeve(c, RED, radii=(.042, .050, .058, .068, .066), end=.296)
     w.mitts(c, RED, 1.05, CLOTH)
     w.trousers(c, MASK, low=.030, waist=.29, radii=(.050, .046, .041, .040), grow=.0)
-    w.shoes(c, PURPLE, '#3b2178', shaft=.010, shaft_radius=.054, trim='#7d55d0', width=.068, length=.092, height=.052, splay=26, apart=.014)
+    w.shoes(c, PURPLE, '#3b2178', shaft=.010, shaft_radius=.054, trim='#7d55d0', width=.068, length=.092, height=.052, splay=26, apart=.014, reach=0)
     c.lower_head(.006)
     return c

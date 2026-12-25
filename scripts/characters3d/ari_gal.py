@@ -60,6 +60,6 @@ def build():
     w.mitts(c, SKINTONE, .9)
     w.bare_legs(c, SKINTONE, high=.222, radii=(.046, .042, .037, .035))
     w.trousers(c, BLACK, low=.200, waist=.27, radii=(.058, .060, .062, .062), grow=-.004)
-    w.shoes(c, RED, '#241c26', shaft=.008, shaft_radius=.056, trim='#c21c22', width=.068, length=.092, height=.050, splay=26, apart=.014)
+    w.shoes(c, RED, '#241c26', shaft=.008, shaft_radius=.056, trim='#c21c22', width=.068, length=.092, height=.050, splay=26, apart=.014, reach=0)
     c.lower_head(.020)
     return c

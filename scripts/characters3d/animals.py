@@ -7,9 +7,10 @@ from forms import ball, blend, both, flipped, join, plate, rotation, strand, tub
 from model import FUR_BODY, PATCH
 
 
-def head(c, paint, radii=(.246, .226, .215), jaw=(.205, .110, .175), cheek=None, muzzle=None, center=(0, .795, 0), border=None):
+def head(c, paint, radii=(.246, .226, .215), jaw=(.205, .110, .175), cheek=None, muzzle=None, center=(0, .795, 0), border=None, seam=None):
     """A wide plush head. cheek and muzzle are (centre, radii, softness).
-    border is a height where the paint changes along a clean level line."""
+    border is a height where the paint changes along a clean level line,
+    seam an angle from the front, in degrees, where it changes along an upright one."""
     x, y, z = center
     parts = [(ball((x, y - .105, z + .022), jaw), .07)]
     for extra in (cheek, muzzle):
@@ -19,7 +20,7 @@ def head(c, paint, radii=(.246, .226, .215), jaw=(.205, .110, .175), cheek=None,
             if extra[0][0]:
                 parts.append((flipped(lump), extra[2]))
     lump = blend(ball(center, radii), *parts)
-    c.add(wrap(lump, (0, border or .755, 0), 46, 34, borders=(0,) if border else ()), paint, 'head', FUR_BODY)
+    c.add(wrap(lump, (0, border or .755, 0), 46, 34, borders=(0,) if border else (), seams=(seam,) if seam else ()), paint, 'head', FUR_BODY)
     return FaceCanvas(c, lump)
 
 
