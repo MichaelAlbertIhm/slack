@@ -9,7 +9,7 @@ pip install -r scripts/characters3d/requirements.txt
 python scripts/characters3d/build.py [id ...]
 ```
 
-- Each character has a module of its own, such as `kai.py`. `sora`, `ari`, `noah` and `rin` have two: `<id>_gal.py` follows the "gal" artwork that the app shows (`gal-portraits.png`), `<id>_px.py` the pixel art in `characters/<id>`. `DORKA_DESIGNS=px` builds the second set; `DORKA_MODELS=<folder>` writes elsewhere.
+- Each character has a module of its own, such as `kai.py`. `sora`, `ari`, `noah` and `rin` have two: `<id>_gal.py` follows the "gal" artwork that the app shows (`gal-portraits.png`), `<id>_px.py` the pixel art in `characters/<id>`. The first is built as `<id>`, the second as `<id>-px`: 19 models in all. `DORKA_MODELS=<folder>` writes elsewhere.
 - `forms.py` makes the smooth surfaces. `faces.py`, `hair.py`, `wardrobe.py`, `animals.py`, `robots.py` and `gals.py` are the shared parts.
 - `rig.py` holds the joint positions that all characters share. The action clips depend on them, so do not change them for a single character.
 - Material names tell the engine how to shade a surface: `face_`, `skin_`, `hair_`, `fur_`, `flat_`, and cloth for anything else. A `_noline` suffix leaves out the outline.
