@@ -63,7 +63,7 @@ def sora(p, t):
     nudge(p, "chest", (-5 * k, 0, 0))
 
 
-# ------------------------------------------------ ari: grumpy in a hoodie
+# ------------------------------------------------------ ari: alert, a bit proud
 
 walks("ari", roll=4, yaw=12, counter=18, bounce=0.06, bend=5, hunch=2, head=-15, lift=0.30, front=(0.42, -0.50, 0.70), back=(0.72, -0.60, -0.42), elbow=(1, -0.1, -0.7))
 
