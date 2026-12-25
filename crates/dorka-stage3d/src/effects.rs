@@ -234,9 +234,9 @@ impl Effects {
                 life: (1.1, 1.9),
                 spread: 0.2,
                 speed: (0.8, 2.6),
-                lift: (3.5, 6.5),
+                lift: (2.8, 5.6),
                 gravity: 6.5,
-                height: 2.4,
+                height: 3.4,
             },
         );
         self.spray(
