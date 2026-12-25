@@ -5,7 +5,7 @@ import type {Look,Mount,Piece} from './piece.ts';
 
 /** Colours beyond the room palette. */
 export const hue={oak:0xddb27c,pine:0xeccb95,walnut:0x7a4e33,ebony:0x3d3036,ash:0xb9aa98,birch:0xf0dfc2,
-  rose:0xe88fa8,sky:0x78b7e0,navy:0x34508a,mint:0x9adcc0,sand:0xe0cfae,grey:0x99a5b5,brass:0xd6a84e,copper:0xc77b52,paper:0xfaf3e2,brick:0xb3573f} as const;
+  rose:0xe88fa8,sky:0x78b7e0,navy:0x34508a,mint:0x9adcc0,water:0x3f8fc4,slate:0x52607d,sand:0xe0cfae,grey:0x99a5b5,brass:0xd6a84e,copper:0xc77b52,paper:0xfaf3e2,brick:0xb3573f} as const;
 const woods=[hue.oak,c.wood,hue.walnut,hue.birch,c.woodDark,hue.pine,hue.ash];
 const mains=[c.teal,c.coral,c.amber,c.lilac,hue.sky,hue.rose,c.leaf,hue.navy,c.cream,c.orange,hue.mint,c.violet];
 const seconds=[c.cream,hue.navy,c.coralDark,c.amber,c.white,c.teal,hue.sand,c.coral,c.leafDark,c.dark,c.violet,hue.mint];
@@ -23,6 +23,8 @@ export class Pen{
   get wood(){return woods[this.seed%woods.length];}
   get main(){return mains[this.seed*5%mains.length];}
   get second(){return seconds[this.seed*5%seconds.length];}
+  /** Housing of a machine. Plain dark turns into a black block in a dim room, so it is kept for small parts. */
+  get casing(){return this.pick([hue.slate,hue.grey,hue.navy,c.steel]);}
   pick(list:readonly number[],at=0){return list[(this.seed+at)%list.length];}
   spine(i:number){return spines[(i*3+this.seed)%spines.length];}
 
@@ -62,6 +64,15 @@ export class Pen{
     this.k.ball(radius,[x,y,z],hex,{squash,detail,surface,outline:radius>.24});return this;
   }
   gem(radius:number,x:number,y:number,z:number,hex:number,surface?:Surface){this.k.gem(radius,[x,y,z],hex,{surface,outline:false});return this;}
+  /** Glass case or water: the two far sides are solid, because glass alone hardly shows in a dim room. */
+  tank(w:number,h:number,d:number,x:number,y:number,z:number,hex:number,far:number){
+    this.chip(w,h,.012,x,y,z-d/2+.006,far).chip(.012,h,d-.014,x-w/2+.006,y,z+.007,far);
+    this.k.box([w,h,d],[x,y,z],hex,{surface:'glass',round:0});return this;
+  }
+  /** Open frame around the top of a case, so that a camera looking down sees what is inside. */
+  rim(w:number,d:number,x:number,y:number,z:number,hex:number,thick=.05){
+    for(const s of [-1,1])this.bar(w,thick,thick,x,y,z+s*(d-thick)/2,hex).bar(thick,thick,d-thick*2,x+s*(w-thick)/2,y,z,hex);return this;
+  }
   screen(w:number,h:number,x:number,y:number,z:number,kind:ScreenKind,rotate?:Turn){this.k.screen(w,h,[x,y,z],this.glow,kind,rotate);return this;}
   at(x:number,y:number,z:number,turn:number,build:()=>void){this.k.at(x,y,z,turn,build);return this;}
   /** The same thing at several distances along X. */
@@ -129,6 +140,14 @@ export class Pen{
     }
     return this;
   }
+  /** Lays thin parts on a panel that leans back by `lean`: its middle is at (y,z), its face `out` in front; `up` runs along the panel. */
+  leaning(y:number,z:number,lean:number,out:number){
+    const at=(up:number,more:number):[number,number]=>[y+up*Math.cos(lean)+(out+more)*Math.sin(lean),z-up*Math.sin(lean)+(out+more)*Math.cos(lean)];
+    return {
+      chip:(w:number,h:number,x:number,up:number,hex:number)=>{const [cy,cz]=at(up,.008);this.chip(w,h,.012,x,cy-h/2,cz,hex,[-lean,0,0]);},
+      screen:(w:number,h:number,x:number,up:number,kind:ScreenKind)=>{const [cy,cz]=at(up,.01);this.screen(w,h,x,cy,cz,kind,[-lean,0,0]);}
+    };
+  }
   /** Leaves around a stem point. */
   leaves(count:number,length:number,width:number,x:number,y:number,z:number,lift:number,spread=.5,tones:readonly number[]=[c.leaf,c.leafLight,c.leafDark]){
     for(let i=0;i<count;i++)this.k.leaf(length*(1-(i%3)*.12),width,[x,y,z],i*2.4+this.seed,lift-(i/count)*spread,tones[i%tones.length]);
@@ -143,13 +162,13 @@ type Draw=(p:Pen,w:number,h:number,d:number)=>void;
 /** Name, sizes, drawing. A name that starts with = is used without the name of the kind. `flat` marks a free top at the full height. */
 export type Design=readonly [name:string,sizes:Partial<Record<SizeKey,Size>>,draw:Draw,flat?:boolean];
 
-/** All pieces of one kind. A design is a construction of its own; its sizes are drawn anew for their measures, not scaled. */
-export function family(kind:string,kindName:string,mount:Mount,designs:Record<string,Design>,rooms?:readonly RoomId[]):Piece[]{
+/** All pieces of one kind. `only` names designs that suit fewer rooms than the rest of the kind. A design is a construction of its own; its sizes are drawn anew for their measures, not scaled. */
+export function family(kind:string,kindName:string,mount:Mount,designs:Record<string,Design>,rooms?:readonly RoomId[],only:Readonly<Record<string,readonly RoomId[]>>={}):Piece[]{
   let seed=kind.length;
   return Object.entries(designs).flatMap(([design,[label,sizes,draw,flat]])=>Object.entries(sizes).map(([key,size]):Piece=>{
-    const [w,h,d]=size,own=seed++,word=words[key as SizeKey],against=mount==='stand'||mount==='hang';
+    const [w,h,d]=size,own=seed++,suited=only[design]??rooms,word=words[key as SizeKey],against=mount==='stand'||mount==='hang';
     return {id:`${kind}-${design}-${key}`,name:(label.startsWith('=')?[word,label.slice(1)]:[word,label,kindName]).filter(Boolean).join(' '),kind,kindName,design,mount,size,
-      ...rooms&&{rooms},...flat&&{top:[h,w,d] as const},
+      ...suited&&{rooms:suited},...flat&&{top:[h,w,d] as const},
       build(k,look){
         k.at(0,0,against?d/2:0,0,()=>{
           if(mount==='stand'||mount==='floor')k.pool('shadow',w*1.3+.3,d*1.4+.4,0,0);

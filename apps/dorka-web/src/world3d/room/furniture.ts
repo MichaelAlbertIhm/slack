@@ -133,7 +133,6 @@ export const furniture:Record<string,Piece>={
   lounge:{build(k,glow){
     // Three seats along the back, built to the chair sizes, with open floor in front and the table beyond it.
     k.pool('shadow',7,2.6,0,-.7).pool('shadow',2.2,3.6,-2.5,.3);
-    k.disc(0,1.75,.8,1.9,c.cream,1).disc(0,1.5,.8,1.9,c.coralDark,2).disc(0,1.2,.8,1.9,c.amber,3);
     k.box([6.2,.24,1],[0,.12,-.78],c.coralDark,{round:.06}).box([6.2,.84,.34],[0,.24,-1.19],c.coral,{round:.13})
       .box([1.2,.24,2.5],[-2.5,.12,.35],c.coralDark,{round:.06}).box([.34,.84,2.95],[-3.05,.24,.12],c.coral,{round:.13}).box([.24,.62,.95],[3.2,.12,-.86],c.coral,{round:.1});
     for(let i=0;i<3;i++)k.box([1.5,.185,.78],[-.8+i*1.6,.34,-.63],c.coral,{round:.07});

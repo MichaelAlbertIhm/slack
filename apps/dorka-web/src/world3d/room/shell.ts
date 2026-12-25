@@ -132,8 +132,7 @@ export function deck(placed:readonly Placed[]=[]){
 /** Free places on the open edge of the deck, seen from the front. The cleaning robot passes outside them. */
 export const deckSpots:readonly Spot[]=[
   ...[[2.3,1.4],[4.3,1.4],[6.6,1.4],[13.4,1.4],[15.4,1.4]].map(([y,width])=>({x:29.95,y,width,depth:1.4,turn:Math.PI/2})),
-  ...[[6.4,3],[8.5,1.4],[14,1.4],[22.8,1.4],[24.8,3],[26.7,1.4]].map(([x,width])=>({x,y:19.97,width,depth:1.4,turn:0})),
-  {x:12.9,y:.98,width:1.4,depth:1.1,turn:0},{x:23,y:.98,width:1.4,depth:1.1,turn:0}
+  ...[[6.4,3],[8.5,1.4],[14,1.4],[22.8,1.4],[24.8,3],[26.7,1.4]].map(([x,width])=>({x,y:19.97,width,depth:1.4,turn:0}))
 ];
 /** Plants, furniture and equipment stand only on cells outside the rooms and corridors. */
 function cargo(k:Kit,placed:readonly Placed[]){
