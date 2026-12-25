@@ -8,7 +8,9 @@ type Aside=Placement['aside'];
 /** Seconds one person speaks at a table. */
 const TURN=[11,14],GOSSIP={seconds:12,turns:3,pause:30};
 /** What an idle worker does now and then, one after the other. */
-const BREAK={every:47,seconds:12},STANDING:readonly ClipName[]=['drink','stretch','dance','yawn'],ON_SOFA:readonly ClipName[]=['phone','snack'];
+const BREAK=47,STANDING:readonly ClipName[]=['drink','stretch','dance','yawn'],ON_SOFA:readonly ClipName[]=['phone','snack'];
+/** Seconds for each: whole rounds of the clip. */
+const LENGTH:Readonly<Partial<Record<ClipName,number>>>={drink:12,stretch:6,dance:16,yawn:5,phone:20,snack:16};
 /** The stations that suit a state. */
 const USES:Readonly<Record<string,readonly ClipName[]>>={idle:['play','water','music','drink','workout','pet','observe'],wait:['repair'],inspect:['read']};
 /** Someone at the board speaks to at least this many others, and then sits down again. */
@@ -140,8 +142,8 @@ export class Social {
   }
   /** Now and then an idle worker does something small, each at a different time. */
   private pastime({id,clip}:Person,choice:readonly ClipName[]):ClipName|undefined{
-    const phase=[...id].reduce((sum,c)=>sum*31+c.charCodeAt(0),7)%(BREAK.every*choice.length),time=this.clock+phase;
-    const act=choice.filter(this.can);
-    return IDLE.includes(clip)&&act.length&&time%BREAK.every<BREAK.seconds?act[Math.floor(time/BREAK.every)%act.length]:undefined;
+    const phase=[...id].reduce((sum,c)=>sum*31+c.charCodeAt(0),7)%(BREAK*choice.length),time=this.clock+phase;
+    const known=choice.filter(this.can),act=known[Math.floor(time/BREAK)%known.length];
+    return IDLE.includes(clip)&&act&&time%BREAK<LENGTH[act]!?act:undefined;
   }
 }

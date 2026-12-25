@@ -1,7 +1,7 @@
 // TypeScript port of apps/cowork-desktop/src/navigation.rs. Keep the two in step:
 // one shared movement clock, exclusive destinations and whole-cell reservations.
 // This is presentation state only: movement never submits or completes an LLM task.
-import {cellToWorld,officeMap,seats,stations,type OfficeMap} from './map.ts';
+import {cellToWorld,officeMap,seats,places,type OfficeMap} from './map.ts';
 
 export const STEP_SECONDS=.48;
 const ROOM_CAPACITY=6,USE_EVERY=3;
@@ -23,7 +23,7 @@ export class Navigation{
   phase=0;rounds=0;moves=0;waits=0;
   private readonly walkable:Set<number>;
   /** Chairs and stations: only entered by whoever goes there. */
-  private readonly chairs=new Map([...seats,...stations].map(s=>[s.cell,s]));
+  private readonly chairs=new Map([...seats,...places].map(s=>[s.cell,s]));
   private readonly fronts=new Map(seats.flatMap(s=>s.front===undefined?[]:[[s.cell,s.front] as const]));
   /** Every cell to stand on: no chairs, and nothing that can only be reached across a chair. */
   private readonly open:number[];
@@ -98,7 +98,7 @@ export class Navigation{
     this.aside.delete(id);
     const used=new Set(this.actors.filter(a=>a.id!==id).map(a=>a.goal));
     const sits=this.sitters.has(id),free=sits?seats.filter(s=>s.room===zone&&!used.has(s.cell)):[],uses=this.uses.get(id)??[];
-    const open=stations.filter(s=>uses.includes(s.use)&&!used.has(s.cell)),here=open.filter(s=>s.room===zone),turn=this.hash(id)+BigInt(this.rounds>>6);
+    const open=places.filter(s=>uses.includes(s.use)&&!used.has(s.cell)),here=open.filter(s=>s.room===zone),turn=this.hash(id)+BigInt(this.rounds>>6);
     const chairs=free.filter(s=>!s.use),others=[...free.filter(s=>s.use),...here],some=<T>(list:T[])=>list[Number(turn/BigInt(USE_EVERY)%BigInt(list.length||1))];
     // Chairs come first. Now and then someone prefers something else to do. Stations in other rooms are for when this one is full, or for a change.
     const place=change==='use'?some([...others,...open.filter(s=>s.room!==zone)]):change==='leave'?chairs[0]

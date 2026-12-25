@@ -39,7 +39,7 @@ export const deckEdge={left:.4,top:.4,right:31.15,bottom:21.15,hull:4.1};
 const towards=(facing:string)=>({S:0,E:Math.PI/2,N:Math.PI,W:-Math.PI/2}[facing]??0);
 export const seats=officeMap.seats.map(({room,cell,facing,front,use})=>({room,cell,front,use,heading:towards(facing)}));
 /** Places to stand at a piece of furniture and use it, with the clip that does so. The arcade machine is among the seats. */
-export const stations=officeMap.stations.map(({room,cell,facing,use})=>({room,cell,use,heading:towards(facing)}));
+export const places=officeMap.stations.map(({room,cell,facing,use})=>({room,cell,use,heading:towards(facing)}));
 export function roomCenter(id:string):Ground{
   const found=roomRects.find(r=>r.id===id);
   if(!found)throw new Error('Unknown room '+id);

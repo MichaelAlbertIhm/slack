@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {gridToWorld,officeMap,roomIndex,roomRects,seats,cellToWorld,type RoomId} from './map.ts';
+import {gridToWorld,officeMap,roomIndex,roomRects,seats,places,cellToWorld,type RoomId} from './map.ts';
 import {Kit,type Materials} from './kit.ts';
 import {backdropMaterial,glossMaterial,glowMaterial,noiseTexture,poolMaterial,roomUniforms,screenMaterial,solidMaterials} from './materials.ts';
 import {furniture,workplace,type Moving} from './furniture.ts';
@@ -84,7 +84,7 @@ export function createWorkroom({quality='high',reducedMotion=false,hour,furnishi
     node.position.set(...part.at);machines.add(node);
     moving.push({node,part,room:index});
   }
-  for(const {room,cell,heading,use} of seats){
+  for(const {room,cell,heading,use} of [...seats,...places]){
     const station=use===undefined?undefined:stations[use];
     if(!station&&(use!==undefined||room==='lounge'))continue; // the sofa is a map piece
     const shell=shells.get(room as RoomId)!,at=cellToWorld(cell),{accent,glow}=roomTheme[room as RoomId];
