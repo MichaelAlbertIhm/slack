@@ -97,6 +97,7 @@ def trot(
 ):
     """The shared gait. Feet always match the published speed; the rest is manner."""
     p = stand()
+    p["stride"] = 1.0
     phase = t / WALK
     swing = math.cos(TAU * phase)  # +1 when the left foot is ahead
     beat = math.cos(2 * TAU * (phase - STANCE / 2))  # +1 at the middle of each stance
