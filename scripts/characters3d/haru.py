@@ -4,7 +4,7 @@ import numpy as np
 import faces
 import rig
 import wardrobe as w
-from forms import ball, blend, both, loop, rotation, spline, tube, wrap
+from forms import ball, blend, both, rotation, spline, tube, wrap
 from hair import Scalp
 from model import Character
 from trace import Mantle, Trace, add_locks, add_mantle
@@ -21,6 +21,8 @@ def hair(c):
     blunt = dict(root=.6, belly=.4, point=9, count=12)
     fringe = [d.lock([(20, 7), (20, 14), (20, 22.6)], 6.2, lift=(0, .026, .022), **blunt)]
     fringe += [both(d.lock(line, wide, lift=(0, .025, .020), **blunt)) for line, wide in (([(22, 7), (25, 13), (25.4, 23)], 6), ([(23, 7), (29, 12.5), (30.6, 22.4)], 6))]
+    # A lock at the temple closes the gap that opens between them from the side.
+    fringe += [both(d.lock([(24, 8), (31.5, 13), (33.8, 23)], 6, back=.012, lift=(0, .016, .014), **blunt))]
     sides = [both(d.lock([(24, 7), (33, 14), (35.4, 25), (35, 37.4)], 5.6, back=.030, lift=(0, .016, .012, .008), **blunt))]
     light = [both(d.lock(line, 1.8, thick=1, lift=(.030, .040, .036))) for line in ([(23.5, 15.4), (26.5, 14.8), (29, 15.6)],)]
     creases = [both(d.lock(line, 1.3, thick=1, lift=(.026, .038, .034), root=.7)) for line in ([(21.6, 14), (22.6, 18), (22.8, 22)], [(26.5, 14.5), (28, 18), (28.2, 22)])]
@@ -33,18 +35,18 @@ def beret(c):
     lump = blend(ball((.012, .960, .002), (.226, .060, .228)), (ball((.048, 1.010, -.010), (.216, .074, .214)), .05))
     c.add(wrap(lump, (.036, .990, -.016), 40, 24), RED, 'head')
     c.add(tube([(.045, 1.070, -.020), (.050, 1.100, -.020), (.066, 1.122, -.020)], [.013, .012, .012], 10, 6), RED, 'head')
-    # The band that holds it.
-    turn = rotation((0, 0, 1), -5)
-    a = np.linspace(0, 2 * np.pi, 36, endpoint=False)
-    out = np.c_[np.sin(a), np.zeros(36), np.cos(a)]
-    c.add(loop(np.c_[.206 * np.sin(a), np.zeros(36), .206 * np.cos(a)], .015, 8, .6, up=out).turned(turn).moved((.004, .926, -.010)), RED_DEEP, 'head')
+    # The band shows at the back only; in front the fringe covers it.
+    a = np.radians(np.linspace(82, 278, 26))
+    r = .212 - .040 * np.abs(np.linspace(-1, 1, 26)) ** 8       # both ends sink into the hair
+    band = tube(np.c_[r * np.sin(a), np.zeros(26), r * np.cos(a)], [.013, .015, .013], 8, 26, up=(0, 1, 0))
+    c.add(band.turned(rotation((0, 0, 1), -5)).moved((.004, .926, -.010)), RED_DEEP, 'head')
 
 
 def build():
     c = Character('haru')
     c.ink = INK
     c.build = rig.Build(head=1.05, width=.95, depth=.90, torso=.92, sleeve=1.12, arm=1.05, hand=1.16, leg=.80, thigh=.98, foot=.76)
-    canvas = faces.human_head(c, SKINTONE, width=.90, crown=.930)
+    canvas = faces.human_head(c, SKINTONE, width=.90, crown=.880)
     faces.human_eyes(canvas, ('#3a2119', '#5e3a2c', '#a06a44'), INK, center=(.086, .728), half=(.045, .055), iris_half=(.035, .054), look=-.010,
                      pupil='#2a1510', lash_weight=1.4, flick=.7, white=('#ffffff', '#ead8d4'))
     faces.brows(canvas, SHADE, center=(.080, .836), width=.026, thickness=.010)
