@@ -352,6 +352,7 @@ struct Desktop {
     /// Nothing when the app came without it.
     furniture: Option<furniture::Catalogue>,
     images: HashMap<String, Arc<RenderImage>>,
+    portraits: HashMap<&'static str, Arc<RenderImage>>,
     /// The workroom alone, on the full screen.
     wide: bool,
     reduced_motion: bool,
@@ -459,6 +460,7 @@ impl Desktop {
         })
         .detach();
         let mut images = HashMap::new();
+        let mut portraits = HashMap::new();
         let characters = Characters::load();
         let mut folders = vec![assets.clone()];
         for character in characters.entries() {
@@ -467,13 +469,29 @@ impl Desktop {
         for folder in folders {
             if let Ok(files) = std::fs::read_dir(folder) {
                 for file in files.flatten() {
-                    // The gal pictures show another design of four characters.
-                    let gal = file.file_name().to_string_lossy().starts_with("gal-");
-                    if !gal && file.path().extension().is_some_and(|e| e == "png") {
+                    if file.path().extension().is_some_and(|e| e == "png") {
                         if let Ok(image) = image::open(file.path()) {
                             let mut pixels = image.to_rgba8();
                             for pixel in pixels.pixels_mut() {
                                 pixel.0.swap(0, 2);
+                            }
+                            if file.path() == assets.join("gal-world.png") {
+                                for (key, tile) in characters::world_tiles(&pixels) {
+                                    images.insert(
+                                        key,
+                                        Arc::new(RenderImage::new(vec![image::Frame::new(tile)])),
+                                    );
+                                }
+                                continue;
+                            }
+                            if file.path() == assets.join("gal-portraits.png") {
+                                for (id, tile) in characters::split_portraits(&pixels) {
+                                    portraits.insert(
+                                        id,
+                                        Arc::new(RenderImage::new(vec![image::Frame::new(tile)])),
+                                    );
+                                }
+                                continue;
                             }
                             images.insert(
                                 file.path()
@@ -547,6 +565,7 @@ impl Desktop {
             furniture: furniture::Catalogue::load(&assets),
             assets,
             images,
+            portraits,
             wide: false,
             reduced_motion: false,
             frame: 0,

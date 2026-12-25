@@ -72,6 +72,17 @@ impl Desktop {
 
     /// Name of the 2D picture for this moment in `self.images`, or a path below `self.assets`.
     pub(super) fn character_key(&self, id: &str, clip: &str, animate: bool) -> String {
+        if self.portraits.contains_key(id) {
+            let pose = match clip {
+                "walk" if animate && !self.reduced_motion => 1 + self.frame % 2,
+                "work" | "inspect" => 3,
+                _ => 0,
+            };
+            let key = format!("gal/{id}/{pose}");
+            if self.images.contains_key(&key) {
+                return key;
+            }
+        }
         self.characters
             .frame(id, clip, self.frame, animate && !self.reduced_motion)
     }
@@ -87,17 +98,30 @@ impl Desktop {
 
     pub(super) fn portrait_image(&self, id: &str, clip: &str, animate: bool) -> ImageSource {
         self.bust(id)
+            .or_else(|| self.portraits.get(id).cloned())
             .map(ImageSource::from)
             .unwrap_or_else(|| self.character_image(id, clip, animate))
     }
 
     fn portrait_label(&self, id: &str) -> String {
+        if self.portraits.contains_key(id) {
+            if let Some((_, label)) = characters::PORTRAITS.iter().find(|(slot, _)| *slot == id) {
+                return (*label).into();
+            }
+        }
         text(self.characters.get(id), "name")
     }
 
     pub(super) fn character_picker(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut grid = div().flex().flex_wrap().gap_2();
-        for character in self.characters.entries() {
+        let mut entries: Vec<_> = self.characters.entries().iter().collect();
+        entries.sort_by_key(|entry| {
+            characters::PORTRAITS
+                .iter()
+                .position(|(slot, _)| entry["id"] == *slot)
+                .unwrap_or(usize::MAX)
+        });
+        for character in entries {
             let id = text(character, "id");
             let selected = self.selected_character == id;
             let sprite = self.portrait_image(&id, "idle", false);
@@ -158,6 +182,11 @@ impl Desktop {
         };
         let kind = if self.bust(&self.selected_character).is_some() {
             "3D 캐릭터".to_owned()
+        } else if self
+            .portraits
+            .contains_key(self.selected_character.as_str())
+        {
+            "프로필 · 동작은 작업실 모습".to_owned()
         } else {
             text(self.characters.get(&self.selected_character), "kind")
         };
