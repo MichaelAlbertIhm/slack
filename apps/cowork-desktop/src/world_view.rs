@@ -278,51 +278,6 @@ impl Desktop {
         let mut stage = self.world_stage(camera, window, cx);
         // Left, top and width of every label so far, so that badges keep clear of them.
         let mut label_boxes: Vec<(f32, f32, f32)> = Vec::new();
-        for zone in self.navigation.map["rooms"].as_array().unwrap() {
-            let Some(camera) = camera else { break };
-            let id = text(zone, "id");
-            let label = text(zone, "name");
-            let (x, z) = self.navigation.label_point(zone);
-            let (x, y) = camera.place(x, 1.6, z);
-            label_boxes.push((x - 30., y - 34., label.chars().count() as f32 * 11. + 18.));
-            let marker = div().absolute().left(px(x - 30.)).top(px(y - 34.));
-            stage = stage.child(if self.disclosure == Disclosure::World {
-                marker.child(
-                    panel_button(button(SharedString::from(format!("zone-{id}")), label))
-                        .px_2()
-                        .py_1()
-                        .text_size(px(11.))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if !this.selected_agent.is_empty() {
-                                this.navigation.move_to(&this.selected_agent.clone(), &id);
-                                this.notice = "선택한 작업자가 구역으로 이동합니다.".into();
-                            } else {
-                                this.notice = "먼저 이동할 작업자를 선택하세요.".into();
-                            }
-                            cx.notify();
-                        })),
-                )
-            } else {
-                marker.child(
-                    div()
-                        .id(SharedString::from(format!("look-{id}")))
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            // The same label also leads back to the whole deck.
-                            let close = this.world_zoom > ROOM_ZOOM * 0.9;
-                            this.look_at_room(if close { "" } else { &id });
-                            cx.notify();
-                        }))
-                        .px_2()
-                        .py_1()
-                        .rounded_md()
-                        .bg(rgba(0x20323cbb))
-                        .text_color(rgb(0xd0e9e2))
-                        .text_size(px(11.))
-                        .child(label),
-                )
-            });
-        }
         let tasks = self.tasks();
         let members = self
             .room
@@ -362,6 +317,58 @@ impl Desktop {
                 (String::new(), x - half, y - half, size, size)
             }));
         }
+        for zone in self.navigation.map["rooms"].as_array().unwrap() {
+            let Some(camera) = camera else { break };
+            let id = text(zone, "id");
+            let label = text(zone, "name");
+            let (x, z) = self.navigation.label_point(zone);
+            let (x, y) = camera.place(x, 1.6, z);
+            let width = label.chars().count() as f32 * 11. + 18.;
+            label_boxes.push((x - 30., y - 34., width));
+            // People pass in front of the name of a room, not behind it.
+            let hides = |(_, left, top, w, h): &(String, f32, f32, f32, f32)| {
+                x - 30. < left + w && x - 30. + width > *left && y - 34. < top + h && y - 9. > *top
+            };
+            let hides = faces.iter().any(hides);
+            let marker = div().absolute().left(px(x - 30.)).top(px(y - 34.));
+            stage = stage.child(if self.disclosure == Disclosure::World {
+                marker.child(
+                    panel_button(button(SharedString::from(format!("zone-{id}")), label))
+                        .px_2()
+                        .py_1()
+                        .text_size(px(11.))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if !this.selected_agent.is_empty() {
+                                this.navigation.move_to(&this.selected_agent.clone(), &id);
+                                this.notice = "선택한 작업자가 구역으로 이동합니다.".into();
+                            } else {
+                                this.notice = "먼저 이동할 작업자를 선택하세요.".into();
+                            }
+                            cx.notify();
+                        })),
+                )
+            } else {
+                marker.child(
+                    div()
+                        .id(SharedString::from(format!("look-{id}")))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            // The same label also leads back to the whole deck.
+                            let close = this.world_zoom > ROOM_ZOOM * 0.9;
+                            this.look_at_room(if close { "" } else { &id });
+                            cx.notify();
+                        }))
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .bg(rgba(0x20323cbb))
+                        .text_color(rgb(0xd0e9e2))
+                        .text_size(px(11.))
+                        .when(hides, |d| d.opacity(0.35))
+                        .child(label),
+                )
+            });
+        }
         for (actor, camera, (x, y)) in actors {
             let Some(member) = members.iter().find(|m| m["participant_id"] == actor.id) else {
                 continue;
@@ -399,7 +406,8 @@ impl Desktop {
             };
             let name: String = text(a, "name").chars().take(5).collect();
             // From afar the full text would cover the crew: only the colour tells the state.
-            let badge = if self.selected_agent != actor.id && self.world_zoom < 1.5 {
+            let afar = self.selected_agent != actor.id && self.world_zoom < 1.5;
+            let badge = if afar {
                 name
             } else if moving {
                 format!("{name} · 이동 중 · {}", s.label)
@@ -410,14 +418,15 @@ impl Desktop {
                 .chars()
                 .map(|c| if c.is_ascii() { 6.2 } else { 11. })
                 .sum::<f32>()
-                + 18.)
-                .min(240.);
+                + if afar { 12. } else { 18. })
+            .min(240.);
             let w = camera.width;
             // Over the head, beside it, or under the feet: the best of the places that stay
             // close, cover no other label and as few faces as possible.
             let top = y - tall;
             let beside = 0.55 * camera.scale + width / 2. + 4.;
-            let mut places = vec![(0., top - 26., 0.), (0., y + 6., 14.)];
+            let high = if afar { 18. } else { 25. };
+            let mut places = vec![(0., top - high - 1., 0.), (0., y + 6., 14.)];
             for down in [0.1, 0.35, 0.6] {
                 let at = top + tall * down;
                 places.extend([(beside, at, 18.), (-beside, at, 18.)]);
@@ -425,12 +434,12 @@ impl Desktop {
             for shift in [0.3, 0.6] {
                 let cost = 40. * shift;
                 places.extend([
-                    (width * shift, top - 26., cost),
-                    (-width * shift, top - 26., cost),
+                    (width * shift, top - high - 1., cost),
+                    (-width * shift, top - high - 1., cost),
                 ]);
             }
-            places.extend([(0., top - 53., 45.), (0., y + 33., 60.)]);
-            let mut pos = (x - width / 2., top - 26.);
+            places.extend([(0., top - 2. * high - 3., 45.), (0., y + high + 8., 60.)]);
+            let mut pos = (x - width / 2., top - high - 1.);
             let mut least = f32::MAX;
             // The place in use needs a clear reason to change, or names would hop about as
             // people walk by.
@@ -440,10 +449,11 @@ impl Desktop {
                 let px = (x + right - width / 2.).clamp(6., (w - width - 6.).max(6.));
                 let py = at.max(58.);
                 let labels = label_boxes.iter().filter(|(bx, by, bw)| {
-                    px < bx + bw + 3. && px + width + 3. > *bx && py < by + 25. && py + 25. > *by
+                    px < bx + bw + 3. && px + width + 3. > *bx && py < by + 25. && py + high > *by
                 });
                 let faces = faces.iter().filter(|(id, bx, by, bw, bh)| {
-                    let over = px < bx + bw && px + width > *bx && py < by + bh && py + 24. > *by;
+                    let over =
+                        px < bx + bw && px + width > *bx && py < by + bh && py + high - 1. > *by;
                     over && *id != actor.id
                 });
                 let cost = labels.count() as f32 * 200.
@@ -471,6 +481,9 @@ impl Desktop {
                     .child(
                         chip(badge, if moving { 0x8ccee8 } else { s.color })
                             .text_center()
+                            .when(afar, |d| {
+                                d.px_1().py_0().rounded_full().bg(rgba(0x142334e0))
+                            })
                             .when(self.selected_agent == badge_id, |d| {
                                 d.border_1().border_color(rgb(0x7cf0d0))
                             }),
