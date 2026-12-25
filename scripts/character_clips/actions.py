@@ -108,6 +108,7 @@ def trot(
     bounce=0.07, low=0.10, lift=0.26, width=-0.05, toe=-6.0, sway=0.05,
     roll=4.0, yaw=13.0, counter=20.0, bend=6.0, hunch=2.0, head=-16.0, nod=3.5, steady=1.0,
     front=(0.10, -0.42, 0.74), back=(0.46, -0.66, -0.36), elbow=(0.75, -0.2, -1), palm=-20.0,
+    leap=0.0,  # height of the one big hop in each cycle, for those whose feet land almost together
 ):
     """The shared gait. Feet always match the published speed; the rest is manner."""
     p = stand()
@@ -117,7 +118,9 @@ def trot(
     beat = math.cos(2 * TAU * (phase - STANCE / 2))  # +1 at the middle of each stance
     side_to_side = wave(t, WALK)
     p["move"] = (sway * wave(t, WALK, STANCE / 2 - 0.25), -low - bounce * beat, 0)
-    p["hips"] = (bend, -yaw * swing, -roll * side_to_side)
+    flight = math.cos(TAU * (phase - (1 + gap + STANCE) / 2)) if leap else 0.0  # +1 with both feet in the air
+    nudge(p, "move", (0, leap * (max(0.0, flight) ** 1.5 - 0.35 * max(0.0, -flight) ** 2), 0))
+    p["hips"] = (bend - 6 * flight, -yaw * swing, -roll * side_to_side)
     p["spine"] = (2, 0.46 * yaw * swing, 0)
     p["chest"] = (hunch + 2.5 * beat, counter * swing, 1.25 * roll * side_to_side * steady)
     late = math.cos(2 * TAU * (phase - STANCE / 2 - 0.09))
@@ -134,6 +137,8 @@ def trot(
         p[f"pitch.{side}"] = curve(u, [(0, -12), (0.10, 0), (0.18, 0), (0.50, 32), (0.94, -12)], 1.0)
         p[f"toe.{side}"] = toe
         arm = math.cos(TAU * (phase + (0.0 if side == "left" else 0.5) - 0.05))  # +1 swung back
+        if leap:
+            arm = -math.cos(TAU * (phase - (1 + gap + STANCE) / 2 + 0.06))  # both arms fly up together
         p[f"hand.{side}"] = blend(front, back, (arm + 1) / 2)
         p[f"elbow.{side}"] = elbow
         p[f"palm.{side}"] = palm

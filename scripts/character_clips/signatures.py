@@ -280,7 +280,7 @@ def yuna(p, t):
 
 # ------------------------------------------------------- index: a bunny
 
-walks("index", gap=0.10, bounce=0.0, low=0.11, roll=1, yaw=3, counter=4, sway=0, bend=10, hunch=5, head=-13, nod=0, lift=0.34, front=(0.50, -0.56, 0.44), back=(0.58, -0.66, 0.10), elbow=(1, -0.1, -0.6), palm=20.0)
+walks("index", leap=0.22, gap=0.10, bounce=0.0, low=0.11, roll=1, yaw=3, counter=4, sway=0, bend=10, hunch=5, head=-13, nod=0, lift=0.34, front=(0.66, -0.06, 0.58), back=(0.60, -0.66, -0.06), elbow=(1, -0.3, -0.6), palm=-20.0)
 
 
 @idles("index")
