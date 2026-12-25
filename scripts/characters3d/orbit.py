@@ -41,7 +41,7 @@ def build():
     hood = wrap(ball((0, .785, 0), (.211, .226, .226), 2.2), (0, .785, 0), 40, 28)
     hood.keep(np.all(((hood.v[:, 2] < .075) & (hood.v[:, 1] > .690))[hood.f], axis=1))
     c.add(hood, NAVY_LIGHT, 'head')
-    ring = loop(circle((0, .905, -.004), .236, .264, 44, axis=1), .0275, 10, squash=1.0, up=(0, 1, 0))
+    ring = loop(circle((0, .905, -.004), .258, .248, 44, axis=1), .0275, 10, squash=1.0, up=(0, 1, 0))
     c.add(ring.turned(tilt, middle), GOLD, 'head')
 
     w.neck(c, SHELL, CLOTH)
