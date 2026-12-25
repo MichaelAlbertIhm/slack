@@ -273,6 +273,17 @@ test('a crowd that wants every chair at once still settles after changing rooms'
  requests.forEach((r,i)=>nav.moveTo(r.id,zones[(i+3)%6]));run(nav,300);
  assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.equal(nav.actors.filter(a=>a.seated).length,seats.length);
 });
+test('crowds that sit never block each other for good',()=>{
+ const jams=[];
+ for(const size of [15,24,30])for(let turn=0;turn<6;turn++){
+  const nav=new Navigation();
+  for(let shift=0;shift<3;shift++){
+   nav.sync('room',Array.from({length:size},(_,i)=>({id:`c${i}`,zone:zones[(i*5+turn+shift)%6],seat:(i+shift)%3>0})));run(nav,600);
+   if(nav.actors.some(a=>a.cell!==a.goal))jams.push([size,turn,shift].join());
+  }
+ }
+ assert.deepEqual(jams,[]);
+});
 test('sofa seats are entered and left only from the front',()=>{
  const nav=new Navigation(),fronts=new Map(seats.filter(s=>s.front).map(s=>[s.cell,s.front]));assert.equal(fronts.size,3);let used=0;
  const check=()=>{for(const a of nav.actors)if(a.cell!==a.next)for(const [here,there] of [[a.cell,a.next],[a.next,a.cell]])if(fronts.has(here)){assert.equal(there,fronts.get(here));used++;}};
