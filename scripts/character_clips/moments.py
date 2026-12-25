@@ -276,7 +276,7 @@ def rin_reacts(p, t, k):
 # ---------------------------------------------------- one thing to do while waiting
 
 
-@moments("sora", 4.8, 7.2, 0.35, clip="wait")
+@moments("sora", 4.7, 7.4, 0.6, clip="wait")
 def sora_waits(p, t, k):
     """Well? Both arms fly open."""
     for side, _ in SIDES:
