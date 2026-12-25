@@ -147,6 +147,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
       else if(clip==='work'&&at.speed===0&&!at.at)effects.ring(a.id,'work',at);
       else effects.clearRing(a.id);
     }
+    workroom.setUsed(new Set(navigation.actors.filter(a=>a.use&&shown[a.id]===a.use).map(a=>a.cell)));
     for(const {id} of officeMap.rooms)workroom.setRoomActivity(id,life.get(id)??0);
   };
   let stage:Stage;
