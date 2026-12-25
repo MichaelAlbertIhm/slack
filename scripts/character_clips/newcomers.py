@@ -39,7 +39,7 @@ def face_front(p, k):
 
 # ---------------------------------------------------------- mori: a calm frog
 
-walks("mori", gap=0.12, bounce=0.02, low=0.13, roll=2, yaw=4, counter=5, sway=0, bend=8, hunch=3, head=-13, nod=1, lift=0.36, front=(0.66, -0.50, 0.42), back=(0.72, -0.58, 0.02), elbow=(1, -0.2, -0.5), palm=20.0)
+walks("mori", leap=0.26, gap=0.12, bounce=0.02, low=0.13, roll=2, yaw=4, counter=5, sway=0, bend=8, hunch=3, head=-13, nod=1, lift=0.36, front=(0.84, -0.08, 0.44), back=(0.66, -0.64, -0.04), elbow=(1, -0.3, -0.5), palm=-20.0)
 
 
 @idles("mori")
