@@ -15,12 +15,12 @@ SOCKETS = {
     'tablet': ('leftHand', (0.083, -0.057, -0.027), (-0.4172, -0.5522, -0.7148, 0.1003)),
     'parcel': ('leftHand', (0.08, -0.131, 0.0), (0.5, 0.5, 0.5, 0.5)),
     'mug': ('rightHand', (-0.062, -0.062, 0.018), (-0.3162, 0.6325, 0.6325, -0.3162)),
-    'can': ('rightHand', (-0.065, -0.050, 0.0), (0.0, 0.0, -0.7071, 0.7071)),
+    'can': ('rightHand', (-0.065, -0.050, 0.0), (-0.5, 0.5, 0.5, -0.5)),
     'wrench': ('rightHand', (-0.065, -0.050, 0.0), (0.7071, 0.0, 0.0, 0.7071)),
-    # The book is held like the tablet and the snack like the mug.
+    # The book is held like the tablet and the snack like the mug, further out so that it shows.
     'book': ('leftHand', (0.083, -0.057, -0.027), (-0.4172, -0.5522, -0.7148, 0.1003)),
     'phone': ('rightHand', (-0.080, -0.055, 0.0), (0.5, -0.5, 0.5, 0.5)),
-    'snack': ('rightHand', (-0.062, -0.062, 0.018), (-0.3162, 0.6325, 0.6325, -0.3162)),
+    'snack': ('rightHand', (-0.105, -0.085, 0.015), (-0.3162, 0.6325, 0.6325, -0.3162)),
 }
 
 
@@ -101,12 +101,13 @@ def painted(form, rgb):
 
 
 def can():
-    """A watering can, held by the handle on top; the spout points ahead."""
-    handle = tube([(0, -.062, .044), (0, -.012, .036), (0, 0, 0), (0, -.012, -.036), (0, -.062, -.052)], [.0095] * 5, 5, 6, up=(1, 0, 0))
-    spout = tube([(0, -.140, .052), (0, -.105, .120), (0, -.046, .190)], [.020, .014, .012], 6, 3, up=(1, 0, 0))
-    rose = tube([(0, -.050, .184), (0, -.036, .202)], [.016, .030], 8, 2, dome=.15, up=(1, 0, 0))
-    return [turned([(0, -.170), (.062, -.170), (.065, -.150), (.056, -.062)], '#5fa8a0', 12), turned([(.056, -.062), (.046, -.056), (.044, -.066), (0, -.066)], '#3f7f7a', 12),
-            painted(handle, '#f0b040'), painted(spout, '#5fa8a0'), painted(rose, '#f0b040')]
+    """A watering can with an upright handle at the back; the spout points ahead."""
+    middle = np.array([0, 0, .100])
+    body = [turned([(0, -.070), (.052, -.070), (.055, -.054), (.047, .046)], '#5fa8a0', 12), turned([(.047, .046), (.038, .050), (.036, .040), (0, .040)], '#3f7f7a', 12)]
+    handle = tube([(0, .040, .060), (0, .042, .012), (0, 0, 0), (0, -.042, .012), (0, -.050, .052)], [.0095] * 5, 5, 6, up=(1, 0, 0))
+    spout = tube([(0, -.040, .145), (0, -.016, .200), (0, .020, .256)], [.019, .013, .011], 6, 3, up=(1, 0, 0))
+    rose = tube([(0, .018, .252), (0, .030, .270)], [.015, .027], 8, 2, dome=.15, up=(1, 0, 0))
+    return [(v + middle, n, f, rgb) for v, n, f, rgb in body] + [painted(handle, '#f0b040'), painted(spout, '#5fa8a0'), painted(rose, '#f0b040')]
 
 
 def wrench():
