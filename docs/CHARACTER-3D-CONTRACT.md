@@ -90,17 +90,17 @@ Clips that must meet furniture or a prop exactly go in `clips/<character id>.glb
 ## Materials and faces
 
 - Base colour comes from the material `baseColorFactor`, optionally multiplied by vertex colours (`COLOR_0`). **No textures.** **[checked]**
-- The engine replaces materials with cel shading and adds the lines: a heavy one around the whole figure, about 1.6 percent of its height, and a thin one between its parts. Their colour is `asset.extras.ink` of the model (such as `"#0c0810"`), or `#3a2018` without it. Do not model an outline, and do not paint shadows or highlights into vertex colours: use the plain lit colour.
+- The engine replaces materials with cel shading and adds the lines: a heavy one around the whole figure, about 1.6 percent of its height, and a thin one between its parts. Their colour is `asset.extras.ink` of the model (such as `"#0c0810"`), or `#3a2018` without it. Three more optional entries in `asset.extras` choose a bolder style: `shade` (a tint for the shade of all coloured surfaces), `white` (the shade of white ones) and `gloss` (0 to 1, a white patch as the hair highlight). Do not model an outline, and do not paint shadows or highlights into vertex colours: use the plain lit colour.
 - The start of the material name picks the shading:
 
   | Prefix | For | Shading |
   | --- | --- | --- |
   | `face_` | The face | Almost no shade, takes no cast shadow |
   | `skin_` | Hands, neck, legs | Warm shade |
-  | `hair_` | Hair, brows | Warm purple shade, highlight band |
-  | `fur_` | Animal heads, limbs, tails | Warm brown shade, takes no cast shadow |
+  | `hair_` | Hair, brows | Neutral shade, highlight band |
+  | `fur_` | Animal heads, limbs, tails | Warm shade, takes no cast shadow |
   | `flat_` | Eyes, mouth, screens | Unlit, no outline |
-  | any other | Clothes and props | Muted plum shade |
+  | any other | Clothes and props | Warm grey shade |
 
   A name that ends with `_noline` gets no outline.
 - The engine turns `neck` and `head` a little on top of every clip: glances, and towards a listener while talking.

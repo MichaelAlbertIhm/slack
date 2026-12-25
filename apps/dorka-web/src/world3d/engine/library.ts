@@ -82,7 +82,7 @@ export class AssetLibrary {
       clips.set(clip.name,{clip:fitClip(clip,rig,rig),info:{...clipInfo(manifest,clip.name),...own!.manifest.clips[clip.name]}});
     for(const clip of gltf.animations)clips.set(clip.name,{clip:fitClip(clip,rig,rig),info:clipInfo(manifest,clip.name)});
     if(!clips.has('idle'))throw new Error('No idle clip');
-    return {scene:gltf.scene,clips,height:rig.height,materials:stylize(gltf.scene,gltf.asset.extras?.ink)};
+    return {scene:gltf.scene,clips,height:rig.height,materials:stylize(gltf.scene,gltf.asset.extras)};
   }
   private async ownClips(id:string){
     const {own}=this.sources;
