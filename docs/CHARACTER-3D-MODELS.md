@@ -27,3 +27,5 @@ All pieces are sculpted on one plain skeleton. `c.build = rig.Build(head=..., wi
 The last step of `model.py` (`slim`) drops triangles that move the surface by at most 2 mm (hair 3 mm). It respects light, colour and joint weights, and leaves faces, flat markings and pieces under 8 cm alone.
 
 Each primitive also names a second index list over the same points, `extras.coarse`: 3,400 to 7,600 triangles per character, meant for figures under about 150 pixels and for shadows. The proportions are repeated in `asset.extras.proportions` for the clip tools.
+
+The method for likeness: `turnaround/sheet.py` draws every character from 8 directions in the originals' own pixels (`turnaround/sheets/<id>/<direction>.png`); the models are fitted to those drawings from the same 8 sides.
