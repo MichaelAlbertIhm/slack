@@ -30,20 +30,21 @@ const potted=pairs(plants,tubs,(plant,tub,name):Design=>{
     const y=tub(p,(SIZES[key]?d*.48:w*.3));plant(p,y-.01,h-y-.01,SIZES[key]?.36*d/.44:w*.46);
   }];
 });
-const flower=(p:Pen,x:number,y:number,z:number,i:number,r=.06)=>p.stick([x,y,z],[x,y+.14+i%3*.04,z],.016,c.leafDark).gem(r,x,y+.18+i%3*.04,z,p.spine(i));
+const petal=[c.coral,c.amber,c.white,c.lilac,hue.rose];
+const flower=(p:Pen,x:number,y:number,z:number,i:number,r=.06)=>p.stick([x,y,z],[x,y+.14+i%3*.04,z],.016,c.leafDark).gem(r,x,y+.18+i%3*.04,z,petal[(i+p.seed)%5]);
 
 export const greenery=[
   ...family('plant','화분','floor',potted),
   ...family('planter','화단','stand',{
-    box:['긴',{m:[1.2,.68,.42],w:[1.8,.68,.42],n:[.8,.68,.42]},(p,w,_h,d)=>{p.bar(w,.36,d,0,0,0,p.wood).chip(w-.08,.01,d-.08,0,.358,0,c.soil);p.row(Math.round(w/.2),.19,(x,i)=>flower(p,x,.34,(i%2-.5)*.16,i,.055));}],
-    hedge:['울타리',{m:[1.3,.95,.42],w:[2,.95,.42],b:[1.3,.65,.42]},(p,w,h,d)=>{p.bar(w,.3,d,0,0,0,p.main).bar(w-.08,h-.3,d-.1,0,.29,0,c.leaf,undefined);for(let i=0;i<5;i++)p.chip(.14,.1,.02,-w*.38+i*w*.19,.4+(i%2)*(h-.62),d/2-.045,i%2?c.leafLight:c.leafDark);}],
+    box:['긴',{m:[1.2,.68,.42],w:[1.8,.68,.42],n:[.8,.68,.42]},(p,w,_h,d)=>{p.bar(w,.36,d,0,0,0,p.wood).chip(w-.08,.01,d-.08,0,.358,0,c.soil);p.row(Math.round(w/.2),.19,(x,i)=>p.ball(.1,x,.4,(i%2-.5)*-.16,i%3?c.leaf:c.leafDark,.8,0));p.row(Math.round(w/.2),.19,(x,i)=>flower(p,x,.34,(i%2-.5)*.16,i,.075));}],
+    hedge:['울타리',{m:[1.3,.95,.42],w:[2,.95,.42],b:[1.3,.65,.42]},(p,w,h,d)=>{p.bar(w,.3,d,0,0,0,p.main).bar(w-.1,h-.42,d-.16,0,.29,0,c.leafDark);const n=Math.round(w/.27),g=(w-.3)/(n-1);p.row(n,g,(x,i)=>p.ball(.15,x,h-.14,0,i%2?c.leaf:c.leafLight,.85,0).ball(.13,x+(i<n-1?g/2:0),.42+(i%2)*(h-.65)*.4,d/2-.15,i%2?c.leafLight:c.leaf,.85,0));}],
     wall:['수직',{m:[1.16,2.1,.54],w:[1.78,2.1,.5]},(p,w,h,d)=>{p.bar(w,h,.06,0,0,-d/2+.03,p.wood);for(let r=0;r<4;r++){const y=.12+r*(h-.3)/4;p.bar(w-.06,.16,.18,0,y,-.06,p.main);p.row(Math.round(w/.36),.33,(x,i)=>p.leaves(4,.26,.1,x+(r%2?.06:-.06),y+.15,-.05,.9,.4,[c.leaf,(i+r)%2?c.leafLight:c.leafDark]));}}],
     ladder:['사다리',{m:[.95,1.5,.6]},(p,w,h,d)=>{for(const s of [-1,1])p.stick([s*w*.46,.02,d*.44],[s*w*.46,h-.02,-d*.42],.04,p.wood);for(let i=0;i<4;i++){const y=.16+i*.32,q=d*(.82-i*.17);p.bar(w*.92,.03,q,0,y,-d/2+q/2+.02,p.wood);const z=-d/2+q*.6;for(const x of [-.22,.2])p.tube(.075,.055,.11,x+(i%2)*.05,y+.03,z,p.spine(i*2+(x>0?1:0)),7).ball(.08,x+(i%2)*.05,y+.19,z,(i+(x>0?1:0))%2?c.leaf:c.leafLight,.8,0);}}],
     trellis:['덩굴',{m:[1,1.9,.42]},(p,w,h,d)=>{p.bar(w,.34,d,0,0,0,p.main);for(let i=0;i<4;i++)p.bar(.03,h-.34,.03,-w*.42+i*w*.28,.33,-.1,p.wood);for(let i=0;i<4;i++)p.bar(w*.9,.03,.03,0,.55+i*.38,-.08,p.wood);for(let i=0;i<9;i++)p.ball(.12,Math.sin(i*2.1)*w*.36,.42+i*.155,-.04,i%2?c.leaf:c.leafDark,.8,0);for(let i=0;i<5;i++)p.gem(.045,Math.sin(i*2.7)*w*.34,.6+i*.26,.06,hue.rose);}],
     hydro:['수경 재배',{m:[1.1,1.8,.5],b:[1.1,1,.5]},(p,w,h,d)=>{const n=h>1.4?3:2,g=(h-.14)/n;for(const s of [-1,1])p.bar(.05,h,d,s*(w/2-.025),0,0,c.white);p.bar(w,.06,d,0,h-.06,0,c.white);for(let i=0;i<n;i++){const y=.08+i*g;p.bar(w-.1,.1,d-.06,0,y,0,c.white).lit(w-.2,.02,.08,0,y+g-.05,0,hue.rose);p.row(4,w*.22,(x,j)=>p.leaves(4,.16,.09,x,y+.1,0,1,.4,[(i+j)%2?c.leafLight:hue.mint,c.leaf]));}}],
     herb:['허브 수레',{m:[1,.95,.5]},(p,w,_h,d)=>{p.bar(w-.14,.05,d-.06,.03,.16,0,p.wood).bar(w-.14,.16,d-.04,.03,.6,0,p.wood).legs(w-.2,d-.1,.62,p.wood,'square',.045);p.row(5,.16,(x,i)=>p.ball(.09,x+.03,.8,0,i%2?c.leaf:c.leafLight,.8,0));p.dial(.12,.04,w/2-.14,.13,d/2-.06,c.dark,10).bar(.3,.24,.26,-.1,.21,0,p.main);}],
     stones:['돌 정원',{m:[1.2,.5,.6]},(p,w,_h,d)=>{p.bar(w,.18,d,0,0,0,hue.ash).chip(w-.1,.01,d-.1,0,.178,0,hue.sand);p.ball(.15,-.3,.26,0,hue.grey,.75,0).ball(.1,-.1,.23,.1,c.steel,.7,0).stick([.25,.17,-.05],[.35,.36,-.05],.04,c.woodDark).ball(.14,.36,.41,-.05,c.leafDark,.55,1).chip(.5,.004,.02,.1,.19,.18,c.white).chip(.6,.004,.02,.1,.19,.13,c.white);}],
-    tulips:['층층',{m:[1.1,.94,.72]},(p,w,_h,d)=>{for(let i=0;i<3;i++){const q=d/3,z=d/2-q/2-i*q,t=.2+i*.2;p.bar(w,t,q-.01,0,0,z,p.wood);p.row(4,.24,(x,j)=>flower(p,x+(i%2)*.06,t-.01,z,i+j,.06));}}]
+    tulips:['층층',{m:[1.1,.94,.72]},(p,w,_h,d)=>{for(let i=0;i<3;i++){const q=d/3,z=d/2-q/2-i*q,t=.2+i*.2;p.bar(w,t,q-.01,0,0,z,p.wood);p.row(4,.24,(x,j)=>p.ball(.08,x+(i%2)*.06,t+.03,z,j%2?c.leaf:c.leafDark,.7,0));p.row(4,.24,(x,j)=>flower(p,x+(i%2)*.06,t-.01,z,i+j,.075));}}]
   }),
   ...family('garden','정원 소품','floor',{
     stump:['=나무 그루터기',{s:[.5,.42,.5],m:[.75,.5,.75]},(p,w,h)=>p.tube(w*.44,w*.48,h*.86,0,0,0,c.woodDark,10).tube(w*.4,w*.4,.02,0,h*.86,0,c.wood,10).tube(w*.22,w*.22,.006,0,h*.86+.02,0,c.woodDark,8).tube(w*.17,w*.17,.007,0,h*.86+.021,0,c.wood,8).ball(w*.12,w*.32,h*.2,w*.34,c.leafLight,.6,0)],
