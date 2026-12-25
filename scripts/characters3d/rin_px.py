@@ -52,11 +52,11 @@ def build():
     faces.human_eyes(canvas, ('#28211f', '#33403c', '#6d9084'), INK, center=(.078, .742), half=(.039, .052), iris_half=(.033, .053), look=-.012,
                      pupil='#1f1a19', lash_weight=1.4, flick=.8, white=('#fff2e4', '#ecc9ab'))
     faces.brows(canvas, '#4a5a4c', center=(.078, .852), width=.030, thickness=.013)
-    faces.human_mouth(canvas, line=INK, tongue='#ee7f70', y=.642, width=.026, always_open=.9)
+    faces.human_mouth(canvas, line=INK, tongue='#ee7f70', y=.650, width=.030, always_open=1.0, drop=.042)
     hair(c)
     # A gold stud in the ear.
-    x = .222 * .91 + .012
-    c.add(both(wrap(ball((x, .640, .024), (.014, .018, .014)), (x, .640, .024), 10, 8, .1)), GOLD, 'head')
+    x = .220
+    c.add(both(wrap(ball((x, .622, .064), (.014, .018, .014)), (x, .622, .064), 10, 8, .1)), GOLD, 'head')
     w.neck(c, SKINTONE)
     w.top(c, SKINTONE, .44, .512, .0, material=SKIN)
     w.top(c, SLATE, .262, .470, .004)
