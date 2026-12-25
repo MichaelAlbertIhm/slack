@@ -83,6 +83,12 @@ A clip named `<clip>_<character id>`, such as `walk_pip`, replaces `<clip>` for 
 
 `cheer` is optional: a one-shot that starts seated at a desk, celebrates on top of the chair and ends in the first pose of `idle` on the floor. The engine shows it instead of `<exit>` and `success` for whoever succeeds from `desk`, `chat` or `listen`.
 
+### Places and breaks
+
+`stations` in `office-world.json` are places to stand at a piece of furniture. Their `use` is the name of the clip that plays there, and nobody is sent to a station whose clip does not exist. Idle workers move between the sofa and `play`, `water`, `music`, `drink`, `workout`, `pet` and `observe`; those who wait for a request `repair`; those who search may `read`; and with three or more at the meeting table one of them stands at the board to `present` while the others `listen`. `play`, `water`, `music`, `repair`, `workout`, `pet` and `observe` are played upright, without the lean towards the camera, so that hands meet the furniture.
+
+Idle workers also take breaks, 47 s apart: standing `drink` (12 s), `stretch` (6 s), `dance` (16 s) and `yawn` (5 s), on the sofa `phone` (20 s) and `snack` (16 s). `phone` and `snack` share `enter` and `exit` with `rest`. A clip that lists a prop which the model lacks is skipped.
+
 When a state begins on screen its loop starts at the first frame, so put the readable part first. Only `idle`, and whatever plays when the view opens, start at a random phase.
 
 Clips that must meet furniture or a prop exactly go in `clips/<character id>.glb` with their entries in `clips/<character id>.json`, solved on that character's own joints and under plain names such as `desk`. They replace the shared clips of the same name and are played unscaled. Aim for 200 KB each.
