@@ -37,8 +37,8 @@ def build():
                      (0, at[1], -.4), 8), WHITE, 'head', CLOTH)
     # Blunt white hair in two flat pieces, with a lilac one in shade behind them.
     # They stand well in front of the head, so they are drawn a little smaller and lower than on paper.
-    near = lambda corners: (np.array(corners, float) - [84, 118]) * [.91, .88] + [86, 126]
-    dome = D.mound((86, 126), (98, 68), .070, .225, 2.4)
+    near = lambda corners: (np.array(corners, float) - [84, 118]) * [.89, .84] + [82, 118]
+    dome = D.mound((82, 118), (98, 68), .070, .225, 2.4)
     for corners, paint, lift in (([(1, 119), (12, 100), (30, 84), (52, 73), (74, 70), (80, 84), (64, 106), (50, 124), (26, 121)], WHITE, -.016),
                                  ([(70, 69), (95, 73), (113, 83), (122, 99), (120, 118), (116, 135), (82, 139), (43, 144), (50, 122), (64, 101)], WHITE, .0),
                                  ([(110, 84), (128, 97), (143, 113), (130, 121), (114, 130)], '#a99bee', -.022),

@@ -6,7 +6,7 @@ import rig
 import wardrobe as w
 from hair import Scalp
 from model import Character
-from trace import Mantle, Trace, add_locks, add_mantle, shingles
+from trace import Mantle, Tones, Trace, add_locks, add_mantle, shingles
 
 SKINTONE, HAIR, SHADE, LIGHT = '#fccfae', '#78454f', '#5a333b', '#9c5f69'
 INK = '#2c1a1c'
@@ -42,7 +42,9 @@ def hair(c):
     over.append(d.lock([(24.5, 8), (26, 3), (21, -1), (10.5, 1.2)], 3.8, thick=2.2, lift=(.0, .0, .0), root=.8, belly=.5))
     light = [d.lock(line, width, thick=1.2, lift=(.030, .046, .034)) for line, width in (
         ([(12.5, 8.5), (10.5, 11), (10, 14.5)], 3), ([(18, 11.5), (16.5, 14), (16.5, 18)], 3), ([(25, 12.5), (26.3, 15), (26.8, 18.5)], 2.6), ([(30, 9.5), (32, 12), (32.6, 15.5)], 3))]
-    add_locks(c, [(SHADE, under), (HAIR, over)], [(LIGHT, light)])
+    creases = [d.lock(line, 1.5, thick=1, lift=(.038, .055, .042), root=.7) for line in (
+        [(22.8, 10.3), (18, 9.5), (14.2, 12.5), (12.5, 15.5)], [(22.8, 13.3), (22.6, 16.8), (20.7, 21)], [(25, 7.3), (28.4, 10), (30.6, 16)], [(14.6, 13.8), (11.2, 16.7), (7.3, 20.6)])]
+    add_locks(c, [(SHADE, under), (Tones(d, 'kai', HAIR, '#985a66', '#5f353f'), over)], [(LIGHT, light), ('#4a2832', creases)])
 
 
 def build():

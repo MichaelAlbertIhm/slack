@@ -15,7 +15,7 @@ TAIL = [(0, .285, -.075), (-.030, .225, -.135), (-.080, .205, -.200), (-.135, .2
 
 def build():
     c = Character('patch', animals.ear_joints(.135, .945) + animals.tail_joints(TAIL))
-    c.build = rig.Build(head=1.08, width=.98, depth=.90, torso=.90, sleeve=1.14, arm=1.02, hand=1.32, leg=.68, thigh=1.10, foot=0.79)
+    c.build = rig.Build(head=1.08, width=.98, depth=.90, torso=0.99, sleeve=1.14, arm=1.02, hand=1.32, leg=0.75, thigh=1.10, foot=0.79)
     canvas = animals.head(c, FUR, (.254, .222, .215), (.204, .114, .180), cheek=((.150, .700, .066), (.090, .080, .090), .06))
     animals.add_ears(c, *animals.pointed_ear((.140, .870, -.005), (.196, 1.105, -.012), .142, point=1.75, inner=.62), FUR, PINK)
     faces.dot_eyes(canvas, (.112, .784), (.032, .055))

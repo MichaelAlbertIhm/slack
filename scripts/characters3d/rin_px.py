@@ -8,7 +8,7 @@ from forms import ball, both, circle, loop, plate, unit, wrap
 from hair import Scalp
 from model import SKIN, Character
 from paint import bands
-from trace import Mantle, Trace, add_locks, add_mantle
+from trace import Mantle, Tones, Trace, add_locks, add_mantle
 
 SKINTONE, HAIR, SHADE, LIGHT, INK = '#f6ba88', '#8dab8a', '#5b7a66', '#b2caa2', '#2f2320'
 CORAL, CORAL_DEEP, CREAM, CREAM_DEEP, SLATE, NAVY, TIGHTS, GOLD = '#e46f5a', '#b04a40', '#fbe3c6', '#d9b692', '#4e485c', '#46425a', '#54444a', '#eccf6a'
@@ -35,9 +35,14 @@ def hair(c):
     light = [d.lock(line, 2.4, thick=1, lift=(.032, .046, .036)) for line in ([(14, 9), (10.5, 11.5), (8.5, 15.5)], [(20, 3.5), (22, 3), (25, 4.2)], [(29, 9.5), (31.5, 11.5), (33, 14)])]
     # Tufts that stand off the back of the head.
     over += [s.lock(a, e, .066, .024, lift=.024, puff=.014, flick=.045, start=(a + 8, e + 48), count=11) for a, e in ((118, 14), (150, -2), (186, 10), (214, -6), (244, 12), (168, 34), (226, 36))]
+    # Spikes that leave the head on either side, as in the drawing.
+    over += [d.lock([(28, 14), (35, 21), (41.5, 26.5)], 6.5, back=.05, **free), d.lock([(10, 12), (3.5, 14.5), (-1.5, 17)], 6, back=.03, **free), d.lock([(9, 19), (3, 23.5), (-1, 28)], 6, back=.03, **free),
+             d.lock([(27, 16), (34, 25), (39.5, 32)], 6, back=.07, **free)]
+    creases = [d.lock(line, 1.5, thick=1, lift=(.038, .055, .042), root=.7) for line in (
+        [(17.2, 7), (21.5, 7.8), (24, 11)], [(13.8, 10), (11.6, 13.5), (11.2, 17)], [(25, 11), (28.4, 9.3), (30, 11.8)], [(7.5, 14), (6, 16), (5.2, 18.5)])]
     add_mantle(c, Mantle([(70, 23), (91, 28), (112, 31), (135, 34), (158, 32.5), (180, 35), (202, 32.5), (225, 34), (248, 31), (269, 28), (290, 23)],
-                         top=1.6, wide=(17, 16.4, 13.5, 17.5), low=(36, .80), notch=5, groove=.07, flick=.034), HAIR, SHADE)
-    add_locks(c, [(SHADE, under), (HAIR, over)], [(LIGHT, light)])
+                         top=1.6, wide=(18, 17.6, 13.5, 17.5), low=(36, .80), notch=5, groove=.07, flick=.034), HAIR, SHADE)
+    add_locks(c, [(SHADE, under), (Tones(d, 'rin', HAIR, '#b4cfa4', '#64876f'), over)], [(LIGHT, light), ('#4f7060', creases)])
     # The coral clip over her left temple.
     at = d.points([(29.8, 17)], [.044])[0]
     out = unit(at - s.center + .3 * d.near)
@@ -50,7 +55,7 @@ def hair(c):
 
 def build():
     c = Character('rin-px')
-    c.build = rig.Build(head=1.05, width=.98, depth=.90, torso=.92, sleeve=1.16, arm=1.02, hand=1.14, leg=.82, thigh=1.04, foot=0.78)
+    c.build = rig.Build(head=1.09, width=.98, depth=.90, torso=.92, sleeve=1.16, arm=1.02, hand=1.14, leg=.82, thigh=1.04, foot=0.78)
     canvas = faces.human_head(c, SKINTONE, ears=True, width=.91)
     faces.human_eyes(canvas, ('#28211f', '#33403c', '#6d9084'), INK, center=(.084, .738), half=(.045, .054), iris_half=(.035, .055), look=-.012,
                      pupil='#1f1a19', lash_weight=1.4, flick=.8, white=('#fff2e4', '#ecc9ab'))

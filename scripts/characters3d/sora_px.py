@@ -8,7 +8,7 @@ from forms import both, join, loop, circle, strand, tube
 from hair import Scalp
 from model import HAIR as HAIR_MATERIAL, Character
 from paint import bands
-from trace import Mantle, Trace, add_locks, add_mantle
+from trace import Mantle, Tones, Trace, add_locks, add_mantle
 
 SKINTONE, HAIR, SHADE, LIGHT, INK = '#fbd8c4', '#7d3f5a', '#54283f', '#a35672', '#30161f'
 CORAL, CORAL_DEEP, CREAM, NAVY, GOLD, BOOT = '#dc6a63', '#a8434a', '#fbe8d4', '#3b3852', '#eaad3a', '#4d3648'
@@ -35,7 +35,7 @@ def hair(c):
              pair([(30.5, 10), (33, 12.5), (34.5, 16)], 2.2, thick=1, lift=(.030, .034, .030))]
     add_mantle(c, Mantle([(74, 33), (98, 36), (122, 38), (150, 38.5), (180, 38.5), (210, 38.5), (238, 38), (262, 36), (286, 33)],
                          top=5.4, wide=(21, 16.4, 14.5, 16.5), low=(38.5, .80), front=13, side=22, notch=1.8, flick=.0), HAIR, SHADE)
-    add_locks(c, [(SHADE, under), (HAIR, over)], [(LIGHT, light)])
+    add_locks(c, [(SHADE, under), (Tones(d, 'sora', HAIR, '#a8587a', '#5d2d47', view='front'), over)], [(LIGHT, light)])
     # Bushy tails that hang from the ties beside the neck.
     tails, middle = [], TIE + [.070, -.090, .010]
     for angle in range(0, 360, 60):

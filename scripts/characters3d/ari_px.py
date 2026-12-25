@@ -16,7 +16,7 @@ TAIL = [(0, .290, -.075), (.050, .228, -.130), (.100, .188, -.185), (.142, .185,
 
 def build():
     c = Character('ari-px', animals.ear_joints(.150, .930) + animals.tail_joints(TAIL))
-    c.build = rig.Build(head=1.08, width=.98, depth=.90, torso=.90, sleeve=1.08, arm=1.02, hand=1.26, leg=.68, thigh=1.10, foot=0.78)
+    c.build = rig.Build(head=1.03, width=.98, depth=.90, torso=.90, sleeve=1.08, arm=1.02, hand=1.26, leg=.68, thigh=1.10, foot=0.78)
 
     def coat(form):
         # The chin is cream all the way round; the drawn patch gives it a clean upper edge in front.

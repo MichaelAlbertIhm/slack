@@ -16,7 +16,7 @@ TAIL = [(0, .285, -.075), (.050, .230, -.130), (.100, .182, -.185), (.142, .172,
 
 def build():
     c = Character('muse', animals.ear_joints(.160, .940) + animals.tail_joints(TAIL))
-    c.build = rig.Build(head=1.07, width=1.0, depth=.90, torso=.90, sleeve=1.10, arm=1.02, hand=1.29, leg=.71, thigh=1.12, foot=0.78)
+    c.build = rig.Build(head=1.02, width=1.0, depth=.90, torso=0.98, sleeve=1.10, arm=1.02, hand=1.29, leg=0.77, thigh=1.12, foot=0.78)
     def coat(form):
         # Cream from the cheeks down, further round than the patches on the face can reach.
         x, y, z = form.v.T

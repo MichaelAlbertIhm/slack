@@ -91,7 +91,7 @@ def build():
     add_hair(c, [cap, *curls], GREEN_DEEP, swing)
 
     # The cap: a red dome, a fat white lip lined with lilac, and fangs. It sits far to one side.
-    tilt = rotation((0, 1, 0), 10) @ rotation((0, 0, 1), 25) @ rotation((1, 0, 0), -14)
+    tilt = rotation((0, 1, 0), 10) @ rotation((0, 0, 1), 25) @ rotation((1, 0, 0), -21)
     middle = np.array([0, .850, -.004])
     size3 = np.array([.310, .300, .300])
     dome = ball(middle, size3)

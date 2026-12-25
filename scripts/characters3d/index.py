@@ -20,7 +20,7 @@ def build():
     c = Character('index', [('spring_ear_left', 'head', (.080, .985, -.01)), ('spring_ear_left_tip', 'spring_ear_left', (.262, .850, .018)),
                             ('spring_ear_right', 'head', (-.075, .985, -.01)), ('spring_ear_right_tip', 'spring_ear_right', (-.225, .880, .02))]
                   + animals.tail_joints([(0, .29, -.08), (0, .30, -.12), (0, .31, -.16)]))
-    c.build = rig.Build(head=1.08, width=.98, depth=.90, torso=.92, sleeve=1.12, arm=1.03, hand=1.23, leg=.64, thigh=1.05, foot=0.75)
+    c.build = rig.Build(head=1.08, width=.98, depth=.90, torso=0.98, sleeve=1.12, arm=1.03, hand=1.23, leg=0.68, thigh=1.05, foot=0.75)
     canvas = animals.head(c, FUR, (.192, .218, .206), (.168, .118, .168), cheek=((.108, .678, .080), (.066, .066, .085), .06))
     faces.dot_eyes(canvas, (.090, .772), (.030, .056))
     animals.nose(c, canvas, .730, (.018, .012, .011), '#e08a7c')
