@@ -33,7 +33,7 @@ def linger(t):
     lean(p, curve(t, [(0, 0), (0.8, 0.9), (3.2, 1), (4.2, -0.9), (7.0, -1), (7.8, 0), (11.4, 0)], 12.0))
     look = curve(t, [(0.3, 0), (1.3, 0), (1.65, 24), (2.8, 22), (3.2, 0), (4.9, 0), (5.25, -26), (6.4, -23), (6.8, 0)], 12.0)
     tip = curve(t, [(1.3, 0), (1.48, 5), (1.8, 0), (4.9, 0), (5.08, 5), (5.4, 0)], 12.0)
-    nudge(p, "head", (tip, look, look * 0.18))
+    nudge(p, "head", (tip - 9, look, look * 0.18))  # chin up, for a camera that looks down
     # The chest follows the look a little later.
     turned = curve(t, [(0.3, 0), (1.45, 0), (2.0, 7), (2.9, 6), (3.5, 0), (5.05, 0), (5.6, -7), (6.5, -6), (7.1, 0)], 12.0)
     nudge(p, "chest", (0, turned, 0))
@@ -68,7 +68,7 @@ def trot(
     t,
     gap=0.5,  # share of the cycle between the two footfalls
     bounce=0.07, low=0.10, lift=0.26, width=-0.05, toe=4.0, sway=0.05,
-    roll=4.0, yaw=13.0, counter=20.0, bend=7.0, hunch=4.0, head=-11.0, nod=3.5, steady=1.0,
+    roll=4.0, yaw=13.0, counter=20.0, bend=6.0, hunch=2.0, head=-16.0, nod=3.5, steady=1.0,
     front=(0.10, -0.42, 0.74), back=(0.46, -0.66, -0.36), elbow=(0.75, -0.2, -1), palm=-20.0,
 ):
     """The shared gait. Feet always match the published speed; the rest is manner."""

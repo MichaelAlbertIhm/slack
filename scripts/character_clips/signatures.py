@@ -152,7 +152,7 @@ def jump(pose, t, start, end, height):
 
 # ------------------------------------------------------------ patch: cat
 
-walks("patch", roll=3, yaw=10, counter=12, bounce=0.05, bend=11, hunch=8, head=-19, lift=0.32, front=(0.02, -0.46, 0.78), back=(0.12, -0.60, 0.30), elbow=(0.6, -0.6, -0.8))
+walks("patch", roll=4, yaw=12, counter=18, bounce=0.06, bend=5, hunch=2, head=-15, lift=0.32, front=(0.42, -0.50, 0.70), back=(0.72, -0.60, -0.42), elbow=(1, -0.1, -0.7))
 
 
 @idles("patch")
@@ -169,13 +169,12 @@ def patch(p, t):
 
 # ------------------------------------------------------ kai: laid back
 
-walks("kai", roll=5, yaw=11, counter=9, bounce=0.05, bend=3, hunch=2, head=-6, front=POCKETS["hand"], back=POCKETS["hand"], elbow=POCKETS["elbow"], toe=10)
+walks("kai", roll=5, yaw=13, counter=20, bounce=0.06, bend=3, hunch=0, head=-13, front=(0.42, -0.50, 0.70), back=(0.72, -0.60, -0.42), elbow=(1, -0.1, -0.7), toe=10)
 
 
 @idles("kai")
 def kai(p, t):
-    """Hands in the pockets; checks a watch and shrugs."""
-    arms(p, 1.0, **POCKETS)
+    """Checks a watch and shrugs."""
     nudge(p, "chest", (-3, 0, 0))
     k = span(t, 7.7, 9.5)
     p["hand.left"] = gesture(p["hand.left"], (-0.24, -0.18, 0.78), k, 0.12)
@@ -190,13 +189,13 @@ def kai(p, t):
 
 # ------------------------------------------------ echo: eager little robot
 
-walks("echo", roll=2, yaw=5, counter=8, bounce=0.04, head=-8, nod=0.5, steady=0, front=(0.24, -0.72, 0.60), back=(0.24, -0.72, -0.56), elbow=(0.2, 0, -1), palm=0.0, width=0.0)
+walks("echo", roll=2, yaw=5, counter=12, bounce=0.04, head=-13, nod=0.5, steady=0, front=(0.56, -0.56, 0.62), back=(0.66, -0.58, -0.56), elbow=(1, 0, -0.6), palm=0.0, width=0.0)
 
 
 @idles("echo", loose=0.0)
 def echo(p, t):
     """Scans the room in steps, then beeps with a double nod."""
-    arms(p, 1.0, (0.34, -0.72, 0.36), (0.3, 0, -1))
+    arms(p, 1.0, (0.50, -0.74, 0.20), (1, 0, -0.5))
     steps = [(7.8, 0), (7.95, 16), (8.3, 16), (8.45, 32), (8.9, 32), (9.1, 0), (9.3, 0), (9.45, -16), (9.8, -16), (9.95, -32), (10.4, -32), (10.6, 0)]
     nudge(p, "head", (0, curve(t, steps, IDLE), 0))
     beep = sum(curve(t, [(at - 0.12, 0), (at, 1), (at + 0.14, 0)], IDLE) for at in (10.95, 11.3))
@@ -208,14 +207,12 @@ def echo(p, t):
 
 # ---------------------------------------------------------- yuna: graceful
 
-walks("yuna", roll=5, yaw=12, counter=9, bounce=0.045, bend=4, hunch=1, head=-6, nod=1.5, width=-0.10, lift=0.20, front=(0.34, -0.70, 0.42), back=(0.44, -0.74, -0.16), elbow=(0.4, 0, -1), palm=15.0)
+walks("yuna", roll=5, yaw=12, counter=12, bounce=0.045, bend=3, hunch=0, head=-13, nod=1.5, width=-0.08, lift=0.20, front=(0.46, -0.64, 0.46), back=(0.62, -0.68, -0.24), elbow=(1, 0, -0.7), palm=15.0)
 
 
 @idles("yuna")
 def yuna(p, t):
-    """Hands folded; tucks a lock of hair behind the ear."""
-    arms(p, 1.0, (-0.24, -0.58, 0.64), (1, -0.3, -0.5))
-    p["hand.right"] = (-0.30, -0.52, 0.80)
+    """Tucks a lock of hair behind the ear."""
     k = span(t, 7.9, 10.4, 0.5)
     tuck = curve(t, [(8.5, 0), (9.2, 1), (9.7, 1), (10.2, 0)], IDLE)
     p["hand.left"] = gesture(p["hand.left"], (0.52 + 0.14 * tuck, 0.44, 0.66 - 0.34 * tuck), k, 0.15)
@@ -225,7 +222,7 @@ def yuna(p, t):
 
 # ------------------------------------------------------- index: a bunny
 
-walks("index", gap=0.10, bounce=0.0, low=0.11, roll=1, yaw=3, counter=4, sway=0, bend=10, hunch=5, head=-13, nod=0, lift=0.34, front=(-0.04, -0.34, 0.74), back=(0.02, -0.44, 0.64), elbow=(0.7, -0.8, -0.5), palm=20.0)
+walks("index", gap=0.10, bounce=0.0, low=0.11, roll=1, yaw=3, counter=4, sway=0, bend=10, hunch=5, head=-13, nod=0, lift=0.34, front=(0.50, -0.56, 0.44), back=(0.58, -0.66, 0.10), elbow=(1, -0.1, -0.6), palm=20.0)
 
 
 @idles("index")
@@ -241,7 +238,7 @@ def index(p, t):
 
 # ------------------------------------------------------ min: thinks a lot
 
-walks("min", roll=3, yaw=10, counter=14, hunch=7, head=-9, front=(-0.02, -0.36, 0.78), back=(0.40, -0.62, -0.22))
+walks("min", roll=4, yaw=11, counter=17, hunch=1, head=-15, front=(0.36, -0.50, 0.66), back=(0.64, -0.62, -0.32), elbow=(1, -0.1, -0.7))
 
 
 @idles("min")
@@ -281,15 +278,13 @@ def orbit(p, t):
 
 # -------------------------------------------------------- jin: the elder
 
-walks("jin", roll=3, yaw=6, counter=7, bounce=0.04, bend=8, hunch=12, head=-14, nod=1.5, lift=0.17, toe=12, front=(0.16, -0.70, 0.52), back=(0.30, -0.80, 0.0), elbow=(0.5, 0, -1))
+walks("jin", roll=3, yaw=8, counter=11, bounce=0.04, bend=4, hunch=1, head=-14, nod=1.5, lift=0.17, toe=14, front=(0.44, -0.62, 0.46), back=(0.60, -0.68, -0.18), elbow=(1, 0, -0.6))
 
 
 @idles("jin")
 def jin(p, t):
-    """A little stooped; strokes the chin and nods to himself."""
-    nudge(p, "spine", (5, 0, 0))
-    nudge(p, "chest", (4, 0, 0))
-    nudge(p, "head", (-5, 0, 0))
+    """Straight as a candle; strokes the chin and nods to himself."""
+    nudge(p, "chest", (-3, 0, 0))
     k = span(t, 7.6, 11.2, 0.55)
     stroke = wave(t, 0.8) * span(t, 8.2, 9.8)
     p["hand.right"] = gesture(p["hand.right"], (-0.40, 0.06 - 0.06 * stroke, 0.88), k, 0.12)
@@ -300,7 +295,7 @@ def jin(p, t):
 
 # ------------------------------------------------- muse: up to something
 
-walks("muse", roll=4, yaw=11, counter=10, bounce=0.05, low=0.14, bend=12, hunch=10, head=-19, lift=0.34, front=(-0.14, -0.28, 0.80), back=(-0.02, -0.40, 0.60), elbow=(0.9, -0.6, -0.4))
+walks("muse", roll=5, yaw=12, counter=16, bounce=0.06, bend=5, hunch=2, head=-16, lift=0.32, front=(0.40, -0.52, 0.62), back=(0.66, -0.60, -0.30), elbow=(1, -0.1, -0.7))
 
 
 @idles("muse")
@@ -686,7 +681,7 @@ def desks(character, lift=0.0, swing=0.25, back=1.0):
             nudge(pose, "spine", (-12 * away, 0, 0))
             nudge(pose, "head", (-2 + 7 * away, 0, 0))
             nudge(pose, "move", (0, 0, -0.16 * away))
-            nudge(pose, "head", (-lift, 0, 0))
+            nudge(pose, "head", (-5 - lift, 0, 0))
             calm = dict(pose)
             change(pose, t)
             for part in ("spine", "chest", "head"):  # the room is seen from far away
@@ -699,7 +694,7 @@ def desks(character, lift=0.0, swing=0.25, back=1.0):
             legs = {key: value for key, value in pose.items() if key.startswith(("foot", "toe", "pitch", "knee"))}
             away = span(t, 4.5, 9.4, 0.7)
             nudge(pose, "spine", (-6 * away, 0, 0))
-            nudge(pose, "head", (-5 - lift - 3 * away, 0, 0))
+            nudge(pose, "head", (-15 - lift - 3 * away, 0, 0))
             place = pose["move"]
             change(pose, t)
             pose["move"] = blend(place, pose["move"], 0.4)
@@ -1099,10 +1094,10 @@ def yuna_chat(p, t):
 
 @chats("kai", lift=2, swing=0.8, chatter=1.2)
 def kai_chat(p, t):
-    """All in: chops the plan into steps and punches the air."""
+    """All in: lays out the plan on an open hand and punches the air."""
     chop = beats(t, 1.0, 1.6, 2.2, 2.8, rise=0.2, fall=0.14)
     k = span(t, 0.3, 3.5, 0.35)
-    raised(p, "right", (0.70, 0.30 - 0.50 * chop, 0.70), k, palm=-90.0, elbow=(1, -0.6, -0.2))
+    raised(p, "right", (0.94, 0.02 - 0.20 * chop, 0.52), k, **OPEN)
     wide = span(t, 3.9, 6.8, 0.35)
     for side, _ in SIDES:
         raised(p, side, (0.96, 0.12 + 0.14 * wave(t, 0.8), 0.46), wide, **WIDE)
@@ -1122,7 +1117,7 @@ def echo_chat(p, t):
     right = step((0.2, 0), (2.2, 0), (3.2, 1), (4.2, 1), (5.2, 0), (7.2, 1), (9.2, 1), (10.4, 0))
     high = step((0.2, 0), (2.2, 1), (3.2, 0), (4.2, 1), (5.2, 0), (7.2, 0), (8.2, 1), (9.2, 0), (10.4, 0))
     for side, k in (("left", left), ("right", right)):
-        raised(p, side, (0.92, -0.06 + 0.44 * high, 0.50), k, palm=-90.0, elbow=(1, -0.6, -0.2), lift=0.0)
+        raised(p, side, (0.94, -0.16 + 0.42 * high, 0.48), k, palm=-100.0, elbow=(1, -0.6, -0.2), lift=0.0)
     nudge(p, "head", (0, step((0.2, 0), (1.2, 14), (3.2, -14), (5.2, 0), (7.2, 12), (8.2, -12), (9.2, 0), (10.4, 0)), 0))
     nudge(p, "head", (10 * beats(t, 5.8, 10.0, 10.5), 0, 0))
 
