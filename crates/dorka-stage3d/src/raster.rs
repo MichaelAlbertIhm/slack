@@ -170,11 +170,23 @@ pub(crate) struct Surface<'a> {
     /// The heavy line around the figure goes round this part.
     pub edged: bool,
 }
+/// The drawing style that a model asks for in the `extras` of its asset block, in linear colours.
+/// It is `Look` in `toon.ts`.
+#[derive(Clone, Copy)]
+pub(crate) struct Style {
+    /// Colour of the lines.
+    pub ink: Vec3,
+    /// Tint for the shade of every coloured surface.
+    pub shade: Option<Vec3>,
+    /// The same for white surfaces.
+    pub white: Option<Vec3>,
+    /// Paints the highlight on hair as a white patch of this strength.
+    pub gloss: f32,
+}
 /// The lines of a character. Machines have none of their own.
 #[derive(Clone, Copy)]
 pub(crate) struct Lines {
-    /// Linear colour.
-    pub ink: Vec3,
+    pub style: Style,
     /// Width of the line around the whole figure, in metres.
     pub edge: f32,
 }
@@ -411,7 +423,7 @@ impl<'a> Canvas<'a> {
             .flat_map(|y| (-reach..=reach).map(move |x| (x, y)))
             .filter(|&(x, y)| ((x * x + y * y) as f32) <= radius * radius)
             .collect();
-        let [r, g, b] = encode(&LIGHT, lines.ink);
+        let [r, g, b] = encode(&LIGHT, lines.style.ink);
         let (width, height) = (self.width as i32, self.height as i32);
         // Distance of the line toward the viewer, where there is one.
         let mut line: Vec<f32> = vec![0.; covered.len()];
@@ -650,7 +662,7 @@ impl Body<'_> {
             Paint::Flat => base,
             // Lines keep a trace of the colour they enclose.
             Paint::Ink => {
-                let (ink, trace) = self.lines.map_or((light.ink, 0.5), |l| (l.ink, 0.35));
+                let (ink, trace) = self.lines.map_or((light.ink, 0.5), |l| (l.style.ink, 0.35));
                 std::array::from_fn(|n| ink[n] * (1. - trace) + base[n] * base[n] * 0.35 * trace)
             }
             Paint::Toon => {
@@ -666,7 +678,14 @@ impl Body<'_> {
                 } else {
                     1.
                 };
-                cel(light, surface.look, base, normal, open)
+                cel(
+                    light,
+                    surface.look,
+                    self.lines.map(|l| l.style),
+                    base,
+                    normal,
+                    open,
+                )
             }
         };
         encode(light, color)
@@ -675,7 +694,14 @@ impl Body<'_> {
 
 /// The `cel` shader of `world3d/engine/toon.ts`. The lit tone is the artist's colour,
 /// the shade tone is derived from it.
-fn cel(light: &Light, kind: usize, base: Vec3, normal: Vec3, open: f32) -> Vec3 {
+fn cel(
+    light: &Light,
+    kind: usize,
+    style: Option<Style>,
+    base: Vec3,
+    normal: Vec3,
+    open: f32,
+) -> Vec3 {
     let look = &LOOKS[kind];
     let facing = dot(normal, light.direction) * 0.5 + 0.5;
     let lit = smoothstep(look.edge.0, look.edge.1, facing)
@@ -684,13 +710,30 @@ fn cel(light: &Light, kind: usize, base: Vec3, normal: Vec3, open: f32) -> Vec3 
     let rim = look.rim
         * smoothstep(0.62, 0.72, 1. - dot(normal, light.view).max(0.))
         * smoothstep(0.1, 0.5, dot(normal, light.up));
-    let shine = if look.shine > 0. {
+    // Only on what shines at all, which is hair.
+    let gloss = style.filter(|_| look.shine > 0.).map_or(0., |s| s.gloss);
+    let tint = style.and_then(|s| s.shade).unwrap_or(light.shades[kind]);
+    let tint = match style.and_then(|s| s.white) {
+        Some(white) => {
+            let most = base[0].max(base[1]).max(base[2]).max(0.001);
+            let share = smoothstep(0.65, 0.9, base[0].min(base[1]).min(base[2]) / most);
+            std::array::from_fn(|n| tint[n] + (white[n] - tint[n]) * share)
+        }
+        None => tint,
+    };
+    let patch = if gloss > 0. {
+        gloss * smoothstep(0.972, 0.978, dot(normal, light.half))
+    } else {
+        0.
+    };
+    let shine = if look.shine > 0. && gloss == 0. {
         look.shine * smoothstep(0.955, 0.975, dot(normal, light.half)) * lit
     } else {
         0.
     };
     std::array::from_fn(|n| {
-        let shade = (grey + (base[n] - grey) * look.saturate).max(0.) * light.shades[kind][n];
-        shade + (base[n] - shade) * lit + (base[n] * 0.7 + 0.06) * (rim + shine)
+        let shade = (grey + (base[n] - grey) * look.saturate).max(0.) * tint[n];
+        let color = shade + (base[n] - shade) * lit + (base[n] * 0.7 + 0.06) * (rim + shine);
+        color + (1. - color) * patch
     })
 }

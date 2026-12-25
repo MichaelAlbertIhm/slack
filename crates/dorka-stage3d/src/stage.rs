@@ -644,7 +644,7 @@ impl Body {
     /// Never thinner than nearly two pixels.
     fn lines(&self, pixels_per_metre: f32) -> Lines {
         Lines {
-            ink: self.model.ink,
+            style: self.model.style,
             edge: (1.9 / pixels_per_metre).clamp(0.046, 0.09),
         }
     }

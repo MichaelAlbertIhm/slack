@@ -20,7 +20,7 @@ function steady(group:THREE.Group){
   if(!material.vertexShader.includes(pulse))throw new Error('The guide lights have changed');
   material.vertexShader=material.vertexShader.replace(pulse,'.8');
 }
-const room=createWorkroom({reducedMotion:true,hour:12});
+const room=createWorkroom({reducedMotion:true,hour:12,furnishing:1});
 for(const {id} of officeMap.rooms)room.setRoomActivity(id,.7);
 steady(room.group);
 room.update(0);
