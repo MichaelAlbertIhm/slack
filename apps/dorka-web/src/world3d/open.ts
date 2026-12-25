@@ -26,6 +26,8 @@ const DUEL=1.75;
 const OPEN=0.6;
 /** How much people move up to each other for a photo, as a share of the way to the middle. */
 const CLOSE=0.22;
+/** Metres from the middle of a ring, and the pace of the steps into it. */
+const RING=0.91,RING_PACE=0.8;
 const STEP_DUST=0.24,SPARKLE=0.45;
 
 const sofas=seats.filter(s=>s.front!==undefined);
@@ -120,6 +122,13 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     // Workers turn to the viewer when they stop.
     const photo=social.photo(),group=photo?.ids.includes(a.id)?middle(photo.ids):undefined;
     if(photo&&group&&!still){x+=(group.x-x)*CLOSE*photo.near;z+=(group.z-z)*CLOSE*photo.near;}
+    const ring=social.ring();
+    if(ring?.ids.includes(a.id)&&!still){
+      // The middle is between the two who are furthest apart.
+      const at=ring.ids.flatMap(id=>{const one=actor(id);return one?[navigation.pose(one)]:[];}),pairs=at.flatMap(p=>at.map(q=>({x:(p.x+q.x)/2,z:(p.z+q.z)/2,far:Math.hypot(p.x-q.x,p.z-q.z)})));
+      const centre=pairs.reduce((a,b)=>b.far>a.far?b:a),dx=centre.x-x,dz=centre.z-z,step=ring.near*Math.max(0,1-RING/Math.hypot(dx,dz)),seconds=social.together(a.id);
+      return {x:x+dx*step,z:z+dz*step,heading:Math.atan2(dx,dz)+(ring.way<0?Math.PI:0),speed:ring.way?RING_PACE:0,aside,beat:seconds===undefined?undefined:{seconds,share:0}};
+    }
     const since=social.together(a.id),foe=social.opponent(a.id),other=actor(foe?.id??'');
     // One of two who play a round throws half a loop later, so that each wins once.
     const beat=since===undefined?undefined:{seconds:since,share:foe&&!foe.first?-0.5:0};
