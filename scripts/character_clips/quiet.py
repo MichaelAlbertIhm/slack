@@ -527,7 +527,7 @@ def rin_inspect(p, t, k):
     raised(p, "right", (0.86, 0.08, 0.68), k, palm=-90.0, elbow=(1, -0.6, -0.3))
     nudge(p, "hips", (0, 0, 4 * shimmy))
     nudge(p, "chest", (-4 * k, 0, -7 * shimmy))
-    nudge(p, "move", (0, 0.03 * abs(shimmy), 0))
+    nudge(p, "move", (0, -0.03 * abs(shimmy), 0))
 
 
 @verdicts("yuna")

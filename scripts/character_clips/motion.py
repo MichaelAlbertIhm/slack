@@ -147,6 +147,7 @@ class Rig:
     def __init__(self, bones, ball=0.14, heel=0.07, seat=0.108, size=None, feet=(0.0, 0.0)):
         self.bones = bones
         self.toe, self.apart = feet
+        self.reference = size is None  # clips are written for this one
         self.size = {part: 1.0 for part in ("head", "width", "depth", "hand", "foot", "thigh")} | (size or {})
         self.ball, self.heel = ball * self.size["foot"], heel * self.size["foot"]
         self.seat = seat * self.size["thigh"]
@@ -192,8 +193,7 @@ BODIES = json.loads(BODIES_FILE.read_text("utf-8"))
 # The drawings stand on feet that point at the viewer, but the shoes of these models are turned out:
 # degrees that the toes turn back in, and leg lengths that each foot stands further out to keep the outline as wide.
 FEET = {character: (-15.0, 0.075) for character in BODIES if character not in ("sora", "ari", "noah", "rin")}
-# Drawn with a wider stance.
-FEET |= {"kai": (-15.0, 0.15), "rin-px": (-15.0, 0.18), "noah-px": (-15.0, 0.16)}
+FEET |= {"rin-px": (-15.0, 0.0), "bolt": (-15.0, 0.0)}  # their hips are as far apart as the drawn feet
 
 
 def character_rig(character):
@@ -223,6 +223,7 @@ def character_rig(character):
 # The room builds its furniture from the same numbers, see docs/ACTION-CLIPS.md.
 SEAT = {"height": 0.30, "forward": 0.10}
 DESK = {"height": 0.52, "edge": 0.42}
+EYEPIECE = (-0.07, 0.86, 0.36)
 
 
 def stand():
@@ -237,6 +238,7 @@ def stand():
     pose["face"] = 0.0  # degrees that the whole figure turns to the left, feet included
     pose["go"] = (0, 0, 0)  # leg lengths that the whole figure moves, feet included
     pose["raise"] = 0.0  # metres that the whole figure stands above the floor, on a chair
+    pose["eye"] = 0.0  # 1 brings the right eye to EYEPIECE, for every body
     pose["stride"] = 0.0  # 1 walks: nobody keeps a wide stance then
     pose["grip"] = 0.0  # 1 keeps hands level, palms facing, to carry a box
     for side, _ in SIDES:
@@ -247,6 +249,11 @@ def stand():
             f"wrist.{side}": (0, 0, 0),
             f"palm.{side}": 0.0,
             f"fixed.{side}": 0.0,  # 1 puts the hand at the same place in the room for every body
+            f"reach.{side}": 0.0,  # 1 puts the wrist at the place in metres that spot gives, x to the figure's left
+            f"spot.{side}": (0, 0, 0),
+            f"aim.{side}": 0.0,  # 1 points the fingers and the palm along these directions of the room
+            f"fingers.{side}": (0, 0, 1),
+            f"faces.{side}": (0, -1, 0),
             f"foot.{side}": (0.07, 0, 0),
             f"pitch.{side}": 0.0,
             f"toe.{side}": 0.0,  # out, on top of the feet of the body
@@ -315,7 +322,14 @@ def touch(rig, pose, side, target, place, plain):
 
 def solve(rig, pose):
     """Pose -> (hips translation, {bone: local rotation}, {bone: joint position})."""
-    plain = None if rig is REFERENCE else solve(REFERENCE, pose | {"face": 0.0, "go": (0, 0, 0), "raise": 0.0})[2]
+    if pose["eye"]:
+        turns, places = solve(rig, pose | {"eye": 0.0})[1:]
+        look = (0.0, 0.0, 0.0, 1.0)
+        for bone in ("hips", "spine", "chest", "neck", "head"):
+            look = qmul(look, turns[bone])
+        eye = add(places["head"], rotate(look, mul((-0.10, 0.22, 0.30), rig.size["head"])))
+        pose = pose | {"eye": 0.0, "move": add(pose["move"], mul(sub(EYEPIECE, eye), pose["eye"] / rig.leg))}
+    plain = None if rig.reference else solve(REFERENCE, pose | {"face": 0.0, "go": (0, 0, 0), "raise": 0.0})[2]
     still = (0.0, 0.0, 0.0, 1.0)
     # Model-space rotations and joint positions.
     spin, place = {"root": still}, {"root": rig.at("root")}
@@ -351,6 +365,7 @@ def solve(rig, pose):
         target = add(place[upper], rotate(chest, mul(flip(hand_at), rig.arm)))
         if plain is not None:
             target = touch(rig, pose, side, target, place, plain)
+        target = blend(target, pose[name("spot")], pose[name("reach")])
         elbow = rotate(chest, flip(pose[name("elbow")]))
         up, low, up_out, low_out = limb(place[upper], target, length(sub(b, a)), length(sub(c, b)), elbow)
         spin[upper] = aim(sub(b, a), (0, 0, -1), up, up_out)
@@ -361,6 +376,9 @@ def solve(rig, pose):
         else:
             hang(hand, qmul(turn(low, roll / 2), qmul(spin[lower], euler(turned(pose[name("wrist")])))))
 
+        if pose[name("aim")]:
+            held = aim((s, 0, 0), (0, -1, 0), pose[name("fingers")], pose[name("faces")])
+            spin[hand] = slerp(spin[hand], held, pose[name("aim")])
         if pose["cup"] and side == "right":
             upright = aim((-1, 0, 0), (0, -1, 0), (0.6, 0, 0.8), (0.8, 0, -0.6))
             held = qmul(spin["hips"], qmul(turn((1, 0, 0), -pose["tip"]), upright))

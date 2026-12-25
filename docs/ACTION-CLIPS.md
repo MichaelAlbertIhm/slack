@@ -4,6 +4,7 @@ The action clips move the shared 20-bone skeleton of the 3D characters. They are
 
 - `clips.glb` and `clips.json`: the clips that everybody can play, on a plain reference body.
 - `clips/<character id>.glb` and `.json`: the clips of one character, solved on that character's own joints. They hold the character's own walk, idle, success, `desk`, `chat` and `rest`, and every clip in which hands or body touch something. A clip in here replaces the shared clip of the same name. The hips need no scaling, because the file has the joint positions of the model.
+- `pastimes/<character id>.glb` and `.json`: what the character does in a break. They are apart so that a character can appear before they have arrived.
 
 The JSON lists looping, walk speed, props, and the optional `enter` and `exit` clips of a state.
 
@@ -16,6 +17,8 @@ The JSON lists looping, walk speed, props, and the optional `enter` and `exit` c
 - `scripts/character_clips/quiet.py`: how each character listens, sleeps and checks a result, named the same way.
 - `scripts/character_clips/social.py`: how each character greets, applauds, waits, asks for help and hands over a parcel.
 - `scripts/character_clips/breaks.py`: how each character drinks a coffee and celebrates a win at the arcade machine.
+- `scripts/character_clips/pastimes.py`: the 13 pastimes. `TEMPER` says how lively each character is, `DANCES` who dances which dance.
+- `TAKES_AFTER` in `scripts/character_clips/actions.py`: newcomers without ways of their own, and whom they take after in what.
 - `scripts/character_clips/chairs.py`: `cheer`, the character's own `success` on the seat of a chair. It starts from `desk`, ends in `idle` on the floor and replaces `desk_out` plus `success`, because a jump on the floor is hidden behind the desk.
 - `scripts/character_clips/moments.py`: a second thing that each character does while standing around or waiting, and reactions of the quieter listeners at the table.
 - `scripts/character_clips/motion.py`: the bodies, posing and timing helpers.
@@ -24,6 +27,23 @@ The JSON lists looping, walk speed, props, and the optional `enter` and `exit` c
 Clips are written once, for the reference body. For another body `solve` keeps hands on what they touch: the desk, the laptop, the own head or the other hand.
 
 Edit the clip functions rather than the GLB, rebuild, then run `python scripts/test_character_clips.py`. After the joints or proportions of a model change, rebuild with `--bodies <folder with the models>`.
+
+## Pastimes
+
+All are loops. In model metres, feet at the origin, forward +Z, +X is the character's own left:
+
+| Clip | What it meets | Prop |
+| --- | --- | --- |
+| `music` | keys: top 0.47 high, 0.26 to 0.38 ahead | |
+| `water` | plants from 0.60 ahead, rim at most 0.47 high | `can` |
+| `workout` | treadmill belt; `speed` in the JSON is the speed of the belt | |
+| `pet` | cat: head centre 0.34 ahead, 0.28 high; back to 0.55 ahead, 0.24 high | |
+| `repair` | bolt at x -0.05, 0.45 high, 0.34 ahead | `wrench` |
+| `observe` | eyepiece at x -0.07, 0.86 high, 0.36 ahead (`EYEPIECE`); every body bends down to it | |
+| `read` | nothing | `book` |
+| `present` | nothing; the board is on the left | |
+| `stretch`, `dance`, `yawn` | nothing | |
+| `phone`, `snack` | the sofa, between `rest_in` and `rest_out` | `phone`, `snack` |
 
 ## Seats
 
