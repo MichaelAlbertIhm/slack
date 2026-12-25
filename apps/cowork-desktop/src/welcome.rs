@@ -3,7 +3,7 @@
 use super::*;
 
 /// Characters that greet the person, from left to right.
-pub const GREETERS: [&str; 5] = ["kai", "ari", "sora", "yuna", "pip"];
+pub const GREETERS: [&str; 5] = ["kai", "ari-px", "sora-px", "yuna", "pip"];
 
 impl Desktop {
     /// Starts the person's own workroom, or the examples, from the beginning.
