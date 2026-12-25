@@ -27,7 +27,10 @@ const PATIENCE: (f32, f32) = (3., 60.);
 const BUST: (usize, usize) = (144, 168);
 /// The same for the moving picture in the character picker.
 const PREVIEW: (usize, usize) = (288, 336);
-const PREVIEW_FRAMES: usize = 36;
+/// Seconds that a short loop such as a step is repeated for, and the pause after an action that
+/// happens once.
+const PREVIEW_SECONDS: f32 = 2.;
+const PREVIEW_PAUSE: f32 = 0.6;
 const PREVIEW_RATE: f32 = 12.;
 /// Size, number and rate of the pictures of each character on the welcome screen.
 const GREETING: (usize, usize) = (200, 260);
@@ -394,16 +397,17 @@ impl Desktop {
                         .spawn({
                             let id = id.clone();
                             async move {
+                                // Whole clips, so that they close without a jump.
+                                let long = library.duration(&id, clip).unwrap_or(3.);
+                                let long = if library.looped(&id, clip) {
+                                    long * (PREVIEW_SECONDS / long).ceil().max(1.)
+                                } else {
+                                    long + PREVIEW_PAUSE
+                                };
+                                let count = (long * PREVIEW_RATE).round() as usize;
                                 let every = 1. / PREVIEW_RATE;
                                 library
-                                    .pictures(
-                                        &id,
-                                        clip,
-                                        Framing::Whole,
-                                        PREVIEW,
-                                        PREVIEW_FRAMES,
-                                        every,
-                                    )
+                                    .pictures(&id, clip, Framing::Whole, PREVIEW, count, every)
                                     .into_iter()
                                     .filter_map(drawn)
                                     .collect()
@@ -502,18 +506,20 @@ impl Desktop {
         };
         frames.get(at).cloned()
     }
+    /// Whether the 3D model of a character has this clip.
+    pub(super) fn can_show(&self, id: &str, clip: &str) -> bool {
+        let loaded = self.world3d.loaded.as_ref();
+        loaded.is_some_and(|l| l.modelled.contains(id) && l.library.duration(id, clip).is_some())
+    }
     /// The moving picture to draw next for the open character picker.
     fn next_preview(&mut self, cx: &mut Context<Self>) -> Option<(Library, String, &'static str)> {
         if self.modal != "appearance" {
             return None;
         }
-        let clip = match self.preview_clip.as_str() {
-            "walk" => "walk",
-            "work" => "work",
-            "success" => "success",
-            "blocked" => "blocked",
-            _ => "idle",
-        };
+        let mut poses = workroom::POSES.iter().map(|(clip, _)| *clip);
+        let clip = poses.find(|clip| self.preview_clip == *clip);
+        let clip = clip.filter(|clip| self.can_show(&self.selected_character, clip));
+        let clip = clip.unwrap_or("idle");
         let loaded = self.world3d.loaded.as_ref()?;
         let id = &self.selected_character;
         if !loaded.modelled.contains(id) {

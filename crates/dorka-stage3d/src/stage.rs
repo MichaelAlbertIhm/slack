@@ -113,6 +113,13 @@ impl Library {
         self.models.get(character).is_some_and(has)
     }
     /// Characters that have a 3D model.
+    /// Seconds that a clip lasts for this character, if there is such a clip.
+    pub fn duration(&self, character: &str, clip: &str) -> Option<f32> {
+        self.clips_of(character).duration(clip)
+    }
+    pub fn looped(&self, character: &str, clip: &str) -> bool {
+        self.clips_of(character).looped(clip)
+    }
     pub fn characters(&self) -> impl Iterator<Item = &str> {
         self.models.keys().map(String::as_str)
     }

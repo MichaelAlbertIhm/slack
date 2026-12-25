@@ -161,6 +161,9 @@ impl ClipSet {
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.clips.keys().map(String::as_str)
     }
+    pub(crate) fn duration(&self, name: &str) -> Option<f32> {
+        self.clips.get(name).map(|c| c.duration)
+    }
     pub fn looped(&self, name: &str) -> bool {
         self.clips.get(name).is_some_and(|c| c.looped)
     }

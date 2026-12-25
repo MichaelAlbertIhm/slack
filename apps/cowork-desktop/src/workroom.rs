@@ -1,5 +1,37 @@
 use super::*;
 
+/// What a character can show in the picker. The first five have painted frames as well.
+pub(super) const POSES: [(&str, &str); 28] = [
+    ("idle", "대기"),
+    ("walk", "걷기"),
+    ("work", "작업"),
+    ("success", "완료"),
+    ("blocked", "확인 필요"),
+    ("greet", "인사"),
+    ("talk", "말하기"),
+    ("inspect", "살펴보기"),
+    ("carry", "나르기"),
+    ("deliver", "전달"),
+    ("wait", "기다리기"),
+    ("clap", "박수"),
+    ("drink", "커피"),
+    ("play", "게임"),
+    ("music", "음악"),
+    ("dance", "춤"),
+    ("workout", "운동"),
+    ("stretch", "기지개"),
+    ("yawn", "하품"),
+    ("snack", "간식"),
+    ("water", "물 주기"),
+    ("pet", "로봇 쓰다듬기"),
+    ("phone", "통화"),
+    ("read", "읽기"),
+    ("present", "발표"),
+    ("observe", "관찰"),
+    ("repair", "수리"),
+    ("offline", "자리 비움"),
+];
+
 impl Desktop {
     /// Opt-in UI exercise; authentication and all writes still go through the host.
     pub(super) fn workroom_smoke_step(&mut self, cx: &mut Context<Self>) {
@@ -153,13 +185,10 @@ impl Desktop {
             );
         }
         let mut actions = div().flex().flex_wrap().gap_2();
-        for (clip, title) in [
-            ("idle", "대기"),
-            ("walk", "걷기"),
-            ("work", "작업"),
-            ("success", "완료"),
-            ("blocked", "확인 필요"),
-        ] {
+        let poses = POSES.iter().enumerate();
+        for (_, &(clip, title)) in
+            poses.filter(|(i, (clip, _))| *i < 5 || self.can_show(&self.selected_character, clip))
+        {
             actions = actions.child(
                 button(SharedString::from(format!("preview-{clip}")), title)
                     .bg(rgb(if self.preview_clip == clip {
