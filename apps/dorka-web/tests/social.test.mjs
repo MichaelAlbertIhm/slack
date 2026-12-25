@@ -149,3 +149,17 @@ test('two people play rock, paper, scissors for whole loops, facing each other',
   }
   assert.ok(Math.abs(lasted-19.2)<0.3,`${lasted}`);assert.equal(social.opponent(a),undefined);
 });
+test('every second round of rock, paper, scissors ends with a high five',()=>{
+  const social=new Social(()=>0.5,()=>true),people=Array.from({length:5},(_,i)=>person(`p${i}`)),ends=[];
+  for(let round=0;round<3;round++){
+    let group,fives=0,over=[];
+    run(social,people,120,()=>{group??=social.invite((id,clip)=>clip==='rps');});
+    while(!over.length){
+      const [a,b]=group.ids.map(id=>social.aside(id));
+      if(a==='high_five'){assert.equal(b,a);fives+=0.1;}
+      over=social.parted();social.update(0.1,people);
+    }
+    ends.push(Math.round(fives));
+  }
+  assert.deepEqual(ends,[2,0,2]);
+});

@@ -24,6 +24,8 @@ const TOGETHER={exercise:{people:[3,4],rest:[150,240],seconds:32},dance:{people:
 export type Together=keyof typeof TOGETHER;
 /** Seconds for the step towards an opponent. */
 const STEP_UP=0.5;
+/** Every second game of rock, paper, scissors ends with a high five of so many seconds. */
+const FIVE=2;
 /** How near, how long and how often, in metres and seconds. */
 const WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4};
 /** People look at a neighbour up to this many metres away. */
@@ -47,6 +49,7 @@ export class Social {
   private game={ids:[] as string[],until:0,on:false};
   private nextGame=GAME.rest[0];
   private group={clip:'' as Together|'',ids:[] as string[],keep:'',from:0,until:0,on:false};
+  private fives=false;
   private readonly nextGroup:Record<Together,number>={exercise:TOGETHER.exercise.rest[0]/2,dance:TOGETHER.dance.rest[0]/2,rps:TOGETHER.rps.rest[0]/2};
   /** When somebody was sent to the present place. */
   private readonly moved=new Map<string,number>();
@@ -131,11 +134,11 @@ export class Social {
   gathered(ids:string[]){this.group.ids=ids;}
   /** Seconds since everybody was there and began, for somebody in a group. */
   together(id:string){const {group}=this;return group.on&&group.ids.includes(id)?this.clock-group.from:undefined;}
-  /** The other one, for two people who play rock, paper, scissors, whether this one is first, and how far they have stepped up to each other, from 0 to 1. */
-  opponent(id:string):{id:string;first:boolean;near:number}|undefined{
+  /** The other one, for two people who play rock, paper, scissors, whether this one is first, how far they have stepped up to each other, from 0 to 1, and whether it has come to the high five. */
+  opponent(id:string):{id:string;first:boolean;near:number;five:boolean}|undefined{
     const {clip,ids,on,from,until}=this.group,at=ids.indexOf(id);
     if(!on||clip!=='rps'||at<0||ids.length!==2)return;
-    return {id:ids[1-at],first:at===0,near:Math.max(0,Math.min(1,(this.clock-from)/STEP_UP,(until-this.clock)/STEP_UP))};
+    return {id:ids[1-at],first:at===0,near:Math.max(0,Math.min(1,(this.clock-from)/STEP_UP,(until-this.clock)/STEP_UP)),five:this.clock-from>=TOGETHER.rps.seconds};
   }
   /** The people of a group that is over. Whoever is called to work drops out before. */
   parted():readonly string[]{
@@ -143,7 +146,7 @@ export class Social {
     if(!group.clip)return [];
     const {people:[least],rest,seconds}=TOGETHER[group.clip];
     group.ids=group.ids.filter(id=>this.people.get(id)?.clip==='idle');
-    if(!group.on&&group.ids.length>=least&&group.ids.every(id=>this.people.get(id)!.resting)){group.on=true;group.from=clock;group.until=clock+seconds;}
+    if(!group.on&&group.ids.length>=least&&group.ids.every(id=>this.people.get(id)!.resting)){group.on=true;group.from=clock;group.until=clock+seconds;if(group.clip==='rps'&&(this.fives=!this.fives)&&this.can('high_five'))group.until+=FIVE;}
     if(clock<group.until&&group.ids.length>=least)return [];
     this.nextGroup[group.clip]=clock+rest[0]+this.random()*(rest[1]-rest[0]);
     this.group={clip:'',ids:[],keep:'',from:0,until:0,on:false};
@@ -171,7 +174,7 @@ export class Social {
       if(person.clip==='talk')return (this.speakers.get(person.zone)?.id??id)===id?undefined:'listen';
       return this.story.id===id?'gossip':relaxed(person)?this.pastime(person,ON_SOFA):undefined;
     }
-    if(this.group.on&&this.group.ids.includes(id))return this.group.clip as Together;
+    if(this.group.on&&this.group.ids.includes(id))return this.opponent(id)?.five?'high_five':this.group.clip as Together;
     if(this.group.ids.includes(id))return;
     if(person.resting)return this.sign(id)?.act??this.pastime(person,STANDING);
   }

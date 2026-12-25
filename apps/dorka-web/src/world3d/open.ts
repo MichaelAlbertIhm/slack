@@ -113,7 +113,13 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
     // One of two who play a round throws half a loop later, so that each wins once.
     const beat=since===undefined?undefined:{seconds:since,share:foe&&!foe.first?-0.5:0};
     if(foe&&other&&!still){
-      const to=navigation.pose(other),dx=to.x-x,dz=to.z-z,step=foe.near*Math.max(0,1-DUEL/Math.hypot(dx,dz))/2;
+      const to=navigation.pose(other),dx=to.x-x,dz=to.z-z,mine=foe.five&&stage.palm(a.id,'high_five'),theirs=mine&&stage.palm(other.id,'high_five');
+      if(mine&&theirs){
+        // They face opposite ways, each with the other's palm in reach.
+        const left=mine.x+theirs.x,ahead=mine.z+theirs.z,step=foe.near*(1-Math.hypot(left,ahead)/Math.hypot(dx,dz))/2;
+        return {x:x+dx*step,z:z+dz*step,heading:Math.atan2(dx,dz)-Math.atan2(left,ahead),speed:0,aside};
+      }
+      const step=foe.near*Math.max(0,1-DUEL/Math.hypot(dx,dz))/2;
       // Half turned to the viewer, so that the face shows.
       const towards=Math.atan2(dx,dz),side=Math.atan2(Math.sin(FACE_CAMERA-towards),Math.cos(FACE_CAMERA-towards));
       return {x:x+dx*step,z:z+dz*step,heading:towards+Math.max(-OPEN,Math.min(OPEN,side)),speed:walking?speed:0,beat,aside};
