@@ -52,8 +52,7 @@ def build():
     w.ring(c, robe, .218, RED_DEEP, .009, .004)
     w.ring(c, robe, .335, BLACK, .019, .006)
     front = w.front_of(robe, .006)
-    w.badge(c, w.rectangle(0, .335, .036, .025, .15, 24), GOLD, front, .012)
-    w.badge(c, w.rectangle(0, .335, .019, .010, .15, 16), BLACK, front, .015)
+    w.badge(c, w.rectangle(0, .335, .040, .027, .15, 24), GOLD, front, .012)
     # A thick scarf, wound twice and higher at her left.
     a = np.linspace(0, 2 * np.pi, 36, endpoint=False)
     for y, rx, rz, r, tip, paint_ in ((.480, .108, .096, .036, -.012, RED_DEEP), (.540, .124, .122, .052, .024, RED)):
