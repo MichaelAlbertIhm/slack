@@ -13,7 +13,7 @@ from .actions import WALK, clip, gesture, on_sofa, trot
 from .motion import BODIES, SIDES, add, breathe, curve, drift, hop, layer, lean, mul, nudge, stand, wave
 from .signatures import raised
 
-NAMES = ("music", "water", "workout", "pet", "repair", "observe", "read", "present", "stretch", "dance", "yawn", "phone", "snack", "pingpong")
+NAMES = ("music", "water", "workout", "pet", "repair", "observe", "read", "present", "stretch", "dance", "yawn", "phone", "snack", "pingpong", "exercise")
 BOLT = (-0.05, 0.45, 0.34)  # the one to turn, on the robot
 
 
@@ -138,7 +138,7 @@ def pet(t, who):
     stroke = curve(t, [(0.2, 0), (1.2, 1), (1.55, 0), (2.55, 1), (2.9, 0), (3.9, 1), (4.4, 0), (7.9, 0)], period)
     lift = sum(hop(t, a, b, 1.0) for a, b in ((1.15, 1.6), (2.5, 2.95), (3.85, 4.45)))
     fond = wave(t, 2.0) * e
-    p["move"] = (0, p["move"][1] - 0.46, -0.06)
+    p["move"] = (0, p["move"][1] - 0.46 + 0.03 * scratch * abs(wave(t, 1.15)), -0.06)
     nudge(p, "hips", (20, 0, 0))
     nudge(p, "spine", (6, 0, 0))
     nudge(p, "chest", (10 + 3 * stroke, 4 * stroke, 2 * fond))
@@ -151,8 +151,16 @@ def pet(t, who):
     spot = (-0.03 + wiggle, 0.345 - 0.015 * stroke + 0.035 * lift, 0.245 + 0.07 * stroke)
     spot = add(spot, mul((-0.03, -0.075, -0.015), scratch))
     put(p, "right", spot, 1.0, (0.1, -0.35 + 0.5 * scratch, 1), (0, -1, -0.35) if scratch < 0.01 else (0.6 * scratch, -1 + 0.6 * scratch, -0.35))
+    # The left hand comes along for the chin, and the whole body sways with delight.
     p["hand.left"] = (0.10, -0.62, 0.62)
     p["elbow.left"] = (1, -0.2, -0.4)
+    put(p, "left", (0.07 - wiggle, 0.27, 0.23), scratch, (-0.1, 0.15, 1), (-0.6, -0.4, -0.35))
+    happy = scratch * wave(t, 1.15) * min(e, 1.0)
+    nudge(p, "spine", (0, 0, 5 * happy))
+    nudge(p, "chest", (-3 * scratch, 0, 4 * happy))
+    nudge(p, "head", (0, 0, 7 * happy))
+    for side, _ in SIDES:
+        nudge(p, f"shoulder.{side}", (0, 0, 9 * scratch))
     return p
 
 
@@ -360,11 +368,58 @@ def pingpong(t, who):
     other = 0.5 + 0.5 * math.cos(2 * math.pi * t / STROKE)  # 1 at the own hit, 0 at that of the other player
     nudge(p, "hips", (8, 0.35 * turn, 0))
     nudge(p, "chest", (7, 0.65 * turn * (0.7 + 0.3 * e), 0.15 * turn))
-    nudge(p, "head", (-20 - 3 * (1 - other), -0.75 * turn, (4 * who.tilt) * (1 - other) - 0.12 * turn))
+    nudge(p, "head", (-24 - 3 * (1 - other), -0.75 * turn, (4 * who.tilt) * (1 - other) - 0.12 * turn))
     put(p, "right", curve(t, wrist, period), 1.0, curve(t, fingers, period), curve(t, palm, period))
     p["hand.left"] = (0.62 + 0.010 * turn, -0.22 - 0.006 * turn, 0.50)
     p["elbow.left"], p["palm.left"] = (1, -0.5, -0.5), -20.0
     return p
+
+
+# -------------------------------------------------------- everybody together
+
+
+def exercise(t, who):
+    """Morning gymnastics in four parts of 4 s, the same for everybody, so that a row moves as one."""
+    beat = 0.5
+    p = stand()
+    part = lambda n: curve(t, [(4 * n, 0), (4 * n + 0.25, 1), (4 * n + 3.75, 1), (4 * n + 4, 0)])
+    reach, bends, squats, jacks = (part(n) for n in range(4))
+    nudge(p, "move", (0, -0.04, 0))
+    nudge(p, "head", (-8, 0, 0))
+
+    # Arms forward, up, out and down, twice; the heels leave the floor when the arms are up.
+    ring = curve(t % 2.0, [(0, (0.10, -0.80, 0.30)), (0.45, (0.30, -0.02, 0.88)), (0.95, (0.62, 0.72, 0.30)), (1.45, (0.98, 0.02, 0.18)), (2.0, (0.10, -0.80, 0.30))])
+    up = pulse_at(t % 2.0, 0.95, 0.45)
+    # Side bends: one hand on the hip, the other arm over the head, twice to each side.
+    side_of = curve(t, [(4.0, 0), (4.4, 1), (5.7, 1), (6.3, -1), (7.6, -1), (8.0, 0)])
+    dip = (0.75 + 0.25 * math.cos(2 * math.pi * t / (2 * beat))) * side_of * bends
+    # Knees bend on every second beat with the arms stretched to the front.
+    down = (0.5 - 0.5 * math.cos(2 * math.pi * t / (2 * beat))) * squats
+    # Jumping jacks: feet and arms out, feet and arms in, a hop for each.
+    out = (0.5 - 0.5 * math.cos(2 * math.pi * t / (2 * beat))) * jacks
+    hopping = sum(hop(t, 12.0 + beat * n + 0.06, 12.0 + beat * n + 0.44, 1.0) for n in range(8))
+
+    for side, s in SIDES:
+        raised(p, side, ring, reach, palm=-50.0, elbow=(1, -0.5, -0.3), lift=0)
+        over = max(0.0, -s * dip)  # the arm on the far side of the bend goes over
+        rest = max(0.0, s * dip)
+        raised(p, side, (0.72, 0.66, 0.34), over, palm=-30.0, elbow=(1, -0.3, -0.2), lift=0.2)
+        raised(p, side, (0.18, -0.62, 0.22), rest, palm=30.0, elbow=(1, 0, -0.35), lift=0)
+        raised(p, side, (0.24 + 0.10 * down, -0.52 + 0.52 * down, 0.50 + 0.38 * down), squats, palm=-10.0, elbow=(1, -0.3, -0.3), lift=0)
+        raised(p, side, (0.56 + 0.30 * out, -0.66 + 1.24 * out, 0.26 + 0.10 * out), jacks, palm=-50.0, elbow=(1, -0.4, -0.3), lift=0)
+        nudge(p, f"foot.{side}", (0.10 * (bends + squats) + 0.34 * out, 0.16 * hopping, 0))
+        p[f"pitch.{side}"] += 20 * up * reach + 12 * hopping
+        nudge(p, f"shoulder.{side}", (0, 0, -8 * up * reach - 10 * over - 6 * out))
+    nudge(p, "move", (0.10 * dip, 0.06 * up * reach - 0.30 * down - 0.05 * out + (0.16 + 0.05 * who.spring) * hopping, -0.06 * down))
+    nudge(p, "hips", (10 * down, 0, -5 * dip))
+    nudge(p, "spine", (0, 0, 7 * dip))
+    nudge(p, "chest", (-7 * up * reach + 4 * down, 0, 12 * dip))
+    nudge(p, "head", (-6 * up * reach - 9 * down - 3 * out, 0, 5 * dip + 2 * who.tilt * out))
+    return p
+
+
+def pulse_at(t, at, width):
+    return curve(t, [(at - width, 0), (at, 1), (at + width, 0)])
 
 
 # --------------------------------------------------------------- on the sofa
@@ -529,6 +584,25 @@ def wings(t, who):
     return p
 
 
+def finale(p, t):
+    """The end of every dance, together: down, a spin on the spot, both arms up."""
+    down = pulse_at(t, 5.75, 0.3) + pulse_at(t, 7.02, 0.2)
+    spin = curve(t, [(5.7, 0), (6.9, 1)])
+    out = curve(t, [(5.5, 0), (5.9, 1), (6.75, 1), (7.05, 0)])
+    up = curve(t, [(6.85, 0), (7.15, 1), (7.6, 1), (7.98, 0)])
+    air = hop(t, 5.85, 6.75, 1.0)
+    for side, s in SIDES:
+        raised(p, side, (0.96, -0.06, 0.20), out, palm=-20.0, elbow=(1, -0.5, -0.4), lift=0)
+        raised(p, side, (0.72, 0.68, 0.40), up, palm=-50.0, elbow=(1, -0.5, -0.2), lift=0.1)
+        p[f"wrist.{side}"] = mul(p[f"wrist.{side}"], 1 - max(out, up))
+        nudge(p, f"foot.{side}", (-0.05 * out, 0.34 * air, 0))
+        p[f"pitch.{side}"] += 24 * air
+    nudge(p, "move", (0, 0.34 * air - 0.13 * down, 0))
+    nudge(p, "head", (-7 * up, 0, 0))
+    p["face"] = 360.0 * spin if spin < 1 else 0.0
+    return p
+
+
 DANCES = {
     "sora": disco, "ari": waves, "noah": waltz, "rin": disco, "yuna": waves, "kai": bouncy, "echo": robot, "index": bouncy,
     "min": clapping, "orbit": waves, "jin": waltz, "muse": twist, "bolt": robot, "patch": twist, "pip": wings,
@@ -537,7 +611,7 @@ DANCES = {
 
 SECONDS = {
     "music": 9.6, "water": 8.0, "workout": 12 * WALK, "pet": 8.0, "repair": 8.0, "observe": 10.0, "read": 10.0, "present": 10.0,
-    "stretch": 6.0, "dance": DANCE, "yawn": 5.0, "phone": 10.0, "snack": 10.0, "pingpong": STROKE * len(RALLY),
+    "stretch": 6.0, "dance": DANCE, "yawn": 5.0, "phone": 10.0, "snack": 10.0, "pingpong": STROKE * len(RALLY), "exercise": 16.0,
 }
 NOTES = {
     "water": {"props": ["can"]}, "repair": {"props": ["wrench"]}, "read": {"props": ["book"]}, "workout": {"speed": True},
@@ -547,13 +621,13 @@ NOTES = {
 }
 SHARED = {
     "music": music, "water": water, "workout": workout, "pet": pet, "repair": repair, "observe": observe, "read": read,
-    "present": present, "stretch": stretch, "dance": disco, "yawn": yawn, "phone": phone, "snack": snack, "pingpong": pingpong,
+    "present": present, "stretch": stretch, "dance": lambda t, who: finale(disco(t, who), t), "yawn": yawn, "phone": phone, "snack": snack, "pingpong": pingpong, "exercise": exercise,
 }
 
 
 def pastimes(character, who, dance):
     """Register all pastimes of one character."""
-    for name, way in (SHARED | {"dance": dance}).items():
+    for name, way in (SHARED | {"dance": lambda t, who: finale(dance(t, who), t)}).items():
         clip(f"{name}_{character}", SECONDS[name], loose=0.0, **NOTES.get(name, {}))(lambda t, at=way: at(t, who))
 
 
