@@ -8,19 +8,19 @@ import wardrobe as w
 from forms import ball, both, circle, join, loop, tube, wrap
 from model import Character
 
-YELLOW, YELLOW_DEEP, BROWN, STEEL, GLASS, CREAM, RED, LID = '#e8a038', '#b87224', '#4f3f3b', '#9a8d86', '#439a95', '#f8e0c2', '#df5f50', '#27605d'
+YELLOW, YELLOW_DEEP, BROWN, STEEL, GLASS, CREAM, RED, LID = '#e8a038', '#b87224', '#4f3f3b', '#9a8d86', '#4fb0aa', '#f8e0c2', '#df5f50', '#27605d'
 
 
 def build():
     c = Character('bolt')
-    c.build = rig.Build(head=1.05, width=.98, depth=.92, torso=.94, sleeve=1.08, arm=1.04, hand=1.25, leg=.80, thigh=1.14, foot=0.85)
+    c.build = rig.Build(head=1.00, width=.98, depth=.92, torso=1.01, sleeve=1.08, arm=1.04, hand=1.25, leg=0.86, thigh=1.14, foot=0.85)
     canvas = robots.helmet(c, YELLOW, (.236, .218, .226), (0, .780, 0), 2.1)
     eye = np.array([0, .775, .222])
     # The porthole: brass collar, steel ring and a glass dome.
-    c.add(tube([eye - [0, 0, .080], eye + [0, 0, .012]], [.170, .162], 40, 4, dome=.05), BROWN, 'head')
-    c.add(loop(circle(eye + [0, 0, .016], .132, count=40), .028, 10), BROWN, 'head')
-    c.add(loop(circle(eye + [0, 0, .022], .080, count=36), .0160, 10), STEEL, 'head')
-    glass = ball(eye + [0, 0, .006], (.080, .080, .038))
+    c.add(tube([eye - [0, 0, .080], eye + [0, 0, .012]], [.164, .154], 40, 4, dome=.05), BROWN, 'head')
+    c.add(loop(circle(eye + [0, 0, .016], .127, count=40), .025, 10), BROWN, 'head')
+    c.add(loop(circle(eye + [0, 0, .022], .092, count=36), .0140, 10), STEEL, 'head')
+    glass = ball(eye + [0, 0, .006], (.092, .092, .038))
     c.add(wrap(glass, eye + [0, 0, .006], 32, 18, .15, axis=2), GLASS, 'head', 'flat_glass')
     # Reflections double as the eye's expression.
     lens = faces.FaceCanvas(c, glass)
@@ -32,15 +32,15 @@ def build():
     def speak(q):
         # There is no mouth, so the pupil widens with every syllable.
         return [0, .770] + (q - [0, .770]) * 1.28
-    lens.blob(faces.oval((0, .770), (.040, .046), 28), '#3a8f89', .002, 3, blink=shut, mouthOpen=speak)
-    lens.blob(faces.oval((-.024, .799), (.030, .030), 20), '#ffffff', .004, 2, blink=shut, mouthOpen=speak)
+    lens.blob(faces.oval((0, .770), (.050, .056), 28), '#3a8f89', .002, 3, blink=shut, mouthOpen=speak)
+    lens.blob(faces.oval((-.028, .804), (.033, .033), 20), '#ffffff', .004, 2, blink=shut, mouthOpen=speak)
     lens.blob(faces.oval((.020, .750), (.008, .009), 12), '#c9fbf2', .004, 1, blink=shut, mouthOpen=speak)
     # Two metal lids slide over the glass. At rest they are folded away behind the ring.
-    disc = faces.oval((0, .775), (.0685, .0685), 36)
+    disc = faces.oval((0, .775), (.080, .080), 36)
 
     def lid(edge, sign):
         def move(q):
-            rim = np.sqrt(np.maximum(.0685 ** 2 - q[:, 0] ** 2, 0))
+            rim = np.sqrt(np.maximum(.080 ** 2 - q[:, 0] ** 2, 0))
             level = np.clip(edge(q[:, 0]), -rim, rim)
             t = (q[:, 1] - .775 + rim) / np.maximum(2 * rim, 1e-6)
             return np.c_[q[:, 0], .775 + (level + (rim - level) * t if sign > 0 else -rim + (level + rim) * t)]

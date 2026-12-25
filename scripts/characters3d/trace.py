@@ -4,7 +4,10 @@ Every drawing shows the head turned a little to the viewer's left. A lock is giv
 points in the drawing's own pixels and laid on the head from that same side, so the
 outline and the fringe of the drawing come back when the model is seen from there.
 """
+import pathlib
+
 import numpy as np
+from PIL import Image
 
 from forms import grid, spline, strand, unit
 from hair import Scalp
@@ -45,6 +48,46 @@ class Trace:
             # At the rim a lock turns its broad side to the viewer, as a drawn one does.
             return unit(p - self.scalp.center) + face * self.near
         return strand(path, half * shape, deep * np.minimum(shape * 1.1, 1), outward, count, soften=(self.scalp.center, soft))
+
+
+class Tones:
+    """The light and dark patches of the drawn hair, for the locks traced from it.
+
+    Every point of a lock looks up its own pixel in the drawing. Only the class of that pixel
+    counts (light, plain or dark), so the paint stays in the three colours given here."""
+
+    def __init__(self, trace, name, base, light, dark, view='front-left', step=.07):
+        from paint import color
+        self.trace, self.colors = trace, [color(c) for c in (base, light, dark)]
+        image = Image.open(pathlib.Path(__file__).parent / 'turnaround' / 'sheets' / name / f'{view}.png').convert('RGBA')
+        a = np.asarray(image.crop(image.getbbox())).astype(float) / 255
+        want = np.array([int(base[i:i + 2], 16) for i in (1, 3, 5)]) / 255
+        tone = a[..., :3].mean(-1) - want.mean()
+        # Skin, clips and outlines are not hair: compare the hue without the brightness.
+        hue = np.abs((a[..., :3] - a[..., :3].mean(-1, keepdims=True)) - (want - want.mean())).max(-1)
+        hair = (a[..., 3] > .5) & (hue < .075) & (np.abs(tone) < .26)
+        level = np.where(hair, np.clip(tone / step, -1, 1), 0)
+        # Patches count, single pixels do not.
+        rows, columns = level.shape
+        pad = lambda m: np.pad(m, 1)
+        total = sum(pad(level)[1 + i:1 + i + rows, 1 + j:1 + j + columns] for i in (-1, 0, 1) for j in (-1, 0, 1))
+        count = sum(pad(hair * 1.0)[1 + i:1 + i + rows, 1 + j:1 + j + columns] for i in (-1, 0, 1) for j in (-1, 0, 1))
+        self.level = total / np.maximum(count, 1)
+
+    def __call__(self, form):
+        d = self.trace
+        p = form.v - d.scalp.center
+        column = d.middle + (p @ d.right) / d.pixel
+        row = d.chin - (form.v[:, 1] - d.chin_height) / d.pixel
+        i, j = np.round(row).astype(int), np.round(column).astype(int)
+        inside = (i >= 0) & (i < self.level.shape[0]) & (j >= 0) & (j < self.level.shape[1])
+        level = np.zeros(len(form.v))
+        level[inside] = self.level[i[inside], j[inside]]
+        # Only what the drawing shows: the side that faces its viewer.
+        level *= np.clip((p @ d.near) / .06, 0, 1)
+        up, down = np.clip(level * 2.6 - .7, 0, 1)[:, None], np.clip(-level * 2.6 - .7, 0, 1)[:, None]
+        base, light, dark = self.colors
+        return base + (light - base) * up + (dark - base) * down
 
 
 def shingles(scalp, rows, width=.066, thick=.030, flick=.05, puff=.030, swirl=.10, seed=1, span=(70, 300)):

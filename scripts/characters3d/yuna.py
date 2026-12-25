@@ -9,7 +9,7 @@ from hair import Scalp
 from model import Character
 from trace import Mantle, Trace, add_locks, add_mantle
 
-SKINTONE, HAIR, SHADE, LINE = '#fccda4', '#f3e6dc', '#cbb3ae', '#b9a09c'
+SKINTONE, HAIR, SHADE, LINE = '#fccda4', '#f3e6dc', '#cbb3ae', '#a68c8a'
 INK = '#36231c'
 LAVENDER, LAVENDER_DEEP, CREAM, CHAR, TIGHTS, NAVY, FOLD = '#a98bbd', '#7f6596', '#fff0dc', '#4a423f', '#6b4a3c', '#33334d', '#735a8a'
 
