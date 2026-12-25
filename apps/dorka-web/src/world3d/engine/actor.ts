@@ -115,8 +115,8 @@ export class Actor {
     const {url,x=0,y=0,size=1}=portrait;
     const map=new TextureLoader().load(url);
     map.colorSpace=SRGBColorSpace;
-    // Keep the dots of pixel art square.
-    map.magFilter=NearestFilter;
+    // Keep the dots of pixel art square. The drawn faces share a sheet and stay smooth.
+    if(size===1)map.magFilter=NearestFilter;
     map.repeat.set(size,size);
     map.offset.set(x,1-y-size);
     this.card=new Sprite(new SpriteMaterial({map,transparent:true,alphaTest:0.05}));

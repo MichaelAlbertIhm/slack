@@ -1,5 +1,7 @@
 // Entry of the separate 3D bundle. Import it dynamically, so that chat loads without three.js.
-import {characterImage,spriteImage} from '../characters';
+import bodies from '../../../cowork-desktop/assets/gal-world.png';
+import {characterImage} from '../characters';
+import {featured} from '../placement';
 import {AssetLibrary,Stage} from './engine/index.ts';
 import type {ActorSpec,Placement,Portrait} from './engine/index.ts';
 import {FACE_CAMERA} from './engine/contract.ts';
@@ -33,12 +35,9 @@ const own=Object.fromEntries(Object.entries(ownClips).flatMap(([file,url])=>{
 }));
 
 function portrait(character:string):Portrait{
-  const sprite=spriteImage(character);
-  if(sprite)return {url:sprite};
-  // The four featured faces share one 2x2 sheet; the fragment names the tile.
-  const [url,tile]=characterImage(character).split('#gal-');
-  // Inset a little, because the hair of a neighbour crosses the tile border.
-  return tile===undefined?{url}:{url,x:Number(tile)%2/2+0.012,y:Math.floor(Number(tile)/2)/2+0.012,size:0.476};
+  // The four drawn faces have whole figures too: a column each, standing in the top row.
+  const column=featured.findIndex(id=>id===character);
+  return column===-1?{url:characterImage(character)}:{url:bodies,x:column/4,y:0.003,size:0.25};
 }
 /** Drag to pan, wheel or pinch to zoom. */
 function controls(canvas:HTMLCanvasElement,rig:ReturnType<typeof createWorkroom>['rig'],signal:AbortSignal){

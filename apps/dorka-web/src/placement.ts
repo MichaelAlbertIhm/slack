@@ -2,9 +2,11 @@ import {ApiError} from './api.ts';
 import type {Agent,Room} from './api.ts';
 import type {Workspace} from './workspace.ts';
 
+/** The gals. Saved profiles use these four ids for them, so the pixel characters that had them before are `<id>-px`. */
 export const featured=['sora','ari','noah','rin'] as const;
 export const faces={
-  sora:'쿠파gal',ari:'굼바gal',noah:'샤이gal',rin:'ppgal',kai:'카이',
+  sora:'쿠파gal',ari:'굼바gal',noah:'샤이gal',rin:'ppgal',
+  'sora-px':'소라','ari-px':'아리','noah-px':'노아','rin-px':'린',kai:'카이',
   patch:'패치',echo:'에코',yuna:'유나',index:'인덱스',min:'민',
   orbit:'오빗',jin:'진',muse:'뮤즈',bolt:'볼트',pip:'핍'
 };
