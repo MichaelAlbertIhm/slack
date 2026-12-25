@@ -15,7 +15,7 @@ def star_eyes(canvas, center=(.084, .778), lift=.013):
     cx, cy = center
     a = np.linspace(0, 2 * np.pi, 32, endpoint=False)
     r = np.abs(np.cos(a)) ** 1.0 + np.abs(np.sin(a)) ** 1.0
-    r = .062 / r ** 3.2
+    r = .060 / r ** 2.5
     for side in (1, -1):
         shape = np.c_[side * cx + r * np.cos(a) * .82, cy + r * np.sin(a) * 1.15]
         canvas.blob(shape, MINT, lift, 3, blink=lambda q: np.c_[q[:, 0], cy + (q[:, 1] - cy) * .16],
@@ -26,17 +26,21 @@ def build():
     c = Character('orbit')
     c.build = rig.Build(head=1.13, width=1.13, torso=.95, sleeve=1.18, arm=.92, hand=1.28, leg=.90, thigh=1.02, foot=1.02)
     canvas = robots.helmet(c, SHELL, (.218, .214, .214), (0, .785, 0))
-    outline = faces.oval((0, .757), (.166, .152), 40, 2.3)
-    robots.rim(c, canvas, faces.oval((0, .757), (.177, .163), 44, 2.3), '#d9bda9', .012)
+    outline = faces.oval((0, .757), (.156, .150), 40, 2.3)
+    robots.rim(c, canvas, faces.oval((0, .757), (.167, .161), 44, 2.3), '#d9bda9', .012)
     faces.screen(canvas, outline, GLASS, '#4a4f86', rim=.010)
     star_eyes(canvas)
-    robots.led_mouth(canvas, MINT, .694, .013, width=.024)
+    robots.led_mouth(canvas, MINT, .690, .014, width=.026)
     robots.ear_cups(c, .752, .122, '#d9bda9', SHELL, x=.206, bulge=.042)
     # A navy crown tipped to one side, ringed like a planet.
     tilt = rotation((0, 0, 1), 21) @ rotation((1, 0, 0), -16)
     middle = np.array([0, .800, -.004])
     crown = wrap(ball(middle, (.234, .262, .230)), middle, 40, 16, low=20)
     c.add(crown.turned(tilt, middle), NAVY_LIGHT, 'head')
+    # The same cloth runs down the back of the helmet, behind the ear cups.
+    hood = wrap(ball((0, .785, 0), (.230, .226, .226), 2.2), (0, .785, 0), 40, 28)
+    hood.keep(np.all(((hood.v[:, 2] < .075) & (hood.v[:, 1] > .690))[hood.f], axis=1))
+    c.add(hood, NAVY_LIGHT, 'head')
     ring = loop(circle((0, .905, -.004), .264, .258, 44, axis=1), .0235, 10, squash=1.0, up=(0, 1, 0))
     c.add(ring.turned(tilt, middle), GOLD, 'head')
 
