@@ -1,5 +1,5 @@
 //! One rigged character, read from a GLB that follows the asset contract.
-use crate::raster::look;
+use crate::raster::{linear, look};
 use anyhow::{Context, Result, bail, ensure};
 use avatar3d::{Mat4, Quat, Vec3, add, length, normalize, scale};
 use std::collections::HashMap;
@@ -100,6 +100,16 @@ impl Mesh {
         }
     }
 }
+/// Colour of the lines, which the model names in the `extras.ink` of its asset block.
+fn ink(document: &gltf::Document) -> Vec3 {
+    let named = || {
+        let raw = document.as_json().asset.extras.as_ref()?;
+        let extras: serde_json::Value = serde_json::from_str(raw.get()).ok()?;
+        let hex = extras["ink"].as_str()?.strip_prefix('#')?;
+        u32::from_str_radix(hex, 16).ok()
+    };
+    linear(named().unwrap_or(0x3a2018))
+}
 /// The index list for small sizes that a primitive names in `extras.coarse`.
 fn coarse(gltf: &gltf::Document, primitive: &gltf::Primitive, blob: &[u8]) -> Option<Vec<u32>> {
     use gltf::accessor::{DataType, Iter};
@@ -129,6 +139,8 @@ pub struct Model {
     pub(crate) head_height: f32,
     /// Metres from the floor to the highest point of the rest pose.
     pub height: f32,
+    /// Linear colour of the lines.
+    pub(crate) ink: Vec3,
 }
 
 pub(crate) struct Skeleton {
@@ -395,6 +407,7 @@ impl Model {
             hip_height,
             head_height,
             height: 0.,
+            ink: ink(&gltf.document),
         };
         model.tails = model.weigh();
         let world = globals(&model.nodes, &model.order, &model.rest(), &Mat4::IDENTITY);

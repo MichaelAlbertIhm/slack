@@ -30,6 +30,8 @@ const REACH: f32 = 0.8;
 const LEVEL: f32 = -0.2;
 const KEPT: f32 = 0.35;
 const LIFT: f32 = 0.7;
+/// The same for those who sit: they do not lean back as a whole, so the head does more.
+const SEAT: (f32, f32, f32) = (-0.42, 0.2, 0.95);
 /// Heading of someone who looks at the camera.
 const FACE_CAMERA: f32 = std::f32::consts::FRAC_PI_4;
 /// Those who sit stay for long, so clip and gaze together keep the face at most this far from
@@ -142,7 +144,10 @@ impl Gaze {
         let away = wrap(chair + ahead + yaw);
         let most = SHOWN.max(chair.abs() - BACK);
         yaw += (away.clamp(-most, most) - away) * self.shown;
-        let lift = self.awake * ((bend - LEVEL).max(0.) * (1. - KEPT)).min(LIFT);
+        let mix = |stand: f32, sit: f32| stand + (sit - stand) * self.shown;
+        let (level, kept) = (mix(LEVEL, SEAT.0), mix(KEPT, SEAT.1));
+        let lift = (bend - level).max(0.) * (1. - kept);
+        let lift = self.awake * lift.min(mix(LIFT, SEAT.2));
         let pitch = self.pitch - lift;
         for (bone, share) in [("neck", 0.35), ("head", 0.65)] {
             let (sy, cy) = (yaw * share / 2.).sin_cos();

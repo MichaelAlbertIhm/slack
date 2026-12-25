@@ -10,7 +10,7 @@ use crate::{
     mingle::Mingle,
     model::{Model, globals},
     moving::Moving,
-    raster::{Canvas, Paint, Sprite, Surface, cast, to_view},
+    raster::{Canvas, Lines, Paint, Sprite, Surface, cast, to_view},
     springs::Springs,
     world::{World, project},
 };
@@ -24,6 +24,11 @@ use std::{
 
 /// Below this height in pixels a character is drawn with fewer triangles.
 const SMALL: f32 = 150.;
+/// The room is seen from 35 degrees above, which shows the crown of a head and shortens the
+/// body. Whoever stands leans back by this many radians, to look as drawn from the front.
+const LEAN: f32 = 0.3;
+/// Metres toward the viewer, which nobody can see, to keep the head out of the wall behind.
+const FORWARD: f32 = 0.35;
 const TURN_RATE: f32 = 11.;
 const TELEPORT: f32 = 1.5;
 /// Metres on the view plane that a character and its shadow may extend from its feet.
@@ -191,7 +196,9 @@ struct Body {
     gaze: Gaze,
     springs: Springs,
     /// Radians that the figure leans back, for pictures from the front.
-    lean: f32,
+    lean: Option<f32>,
+    /// How much of `LEAN` is on, from 0 to 1.
+    leaning: f32,
 }
 pub(crate) struct Actor {
     character: String,
@@ -411,7 +418,8 @@ impl Actor {
             top: model.height * ACTOR_SCALE,
             gaze: Gaze::default(),
             springs: Springs::new(model),
-            lean: 0.,
+            lean: None,
+            leaning: 1.,
         });
         Self {
             character: character.to_owned(),
@@ -436,7 +444,9 @@ impl Actor {
     /// Where the head is, for whoever is in view.
     fn head(&self, world: &World) -> Option<Head> {
         let body = self.body.as_ref().filter(|_| self.placed)?;
-        let (x, top) = world.place([self.at.0, body.top, self.at.1]);
+        let back = (LEAN * body.leaning).sin() * body.model.height * ACTOR_SCALE;
+        let back = back * std::f32::consts::FRAC_1_SQRT_2;
+        let (x, top) = world.place([self.at.0 - back, body.top, self.at.1 - back]);
         let height = body.model.height * ACTOR_SCALE;
         Some(Head { x, top, height })
     }
@@ -455,8 +465,11 @@ impl Actor {
     }
     pub(crate) fn lean(&mut self, angle: f32) {
         if let Some(body) = &mut self.body {
-            body.lean = angle;
+            body.lean = Some(angle);
         }
+    }
+    pub(crate) fn lines(&self, pixels_per_metre: f32) -> Option<Lines> {
+        self.body.as_ref().map(|b| b.lines(pixels_per_metre))
     }
     /// Moves the body on and returns its surfaces. Empty without a 3D model.
     pub(crate) fn pose(
@@ -547,6 +560,7 @@ impl Actor {
                 if jump {
                     body.springs.reset();
                 }
+                let lines = Some(body.lines(pixels_per_metre));
                 let surfaces = body.pose(
                     clips,
                     to,
@@ -568,6 +582,7 @@ impl Actor {
                         bounds[3].max(p[1]),
                     ];
                 }
+                widen(&mut bounds, lines);
                 let mut canvas = Canvas::new(world, bounds, pixels_per_metre)?;
                 for surface in surfaces.iter().filter(|s| s.paint != Paint::Ink) {
                     canvas.shadow(surface);
@@ -578,7 +593,7 @@ impl Actor {
                 });
                 mark(&mut canvas);
                 canvas.darken(foot);
-                let drawn = canvas.body(surfaces);
+                let drawn = canvas.body(surfaces, lines);
                 canvas.finish(Some(drawn))
             }
             None => {
@@ -617,7 +632,22 @@ impl Actor {
     }
 }
 
+/// Makes room for the line around the figure.
+pub(crate) fn widen(bounds: &mut [f32; 4], lines: Option<Lines>) {
+    let edge = lines.map_or(0., |l| l.edge);
+    for (side, by) in bounds.iter_mut().zip([-edge, -edge, edge, edge]) {
+        *side += by;
+    }
+}
+
 impl Body {
+    /// Never thinner than nearly two pixels.
+    fn lines(&self, pixels_per_metre: f32) -> Lines {
+        Lines {
+            ink: self.model.ink,
+            edge: (1.9 / pixels_per_metre).clamp(0.046, 0.09),
+        }
+    }
     /// Moves the body on and returns its surfaces with their points in room metres.
     #[allow(clippy::too_many_arguments)]
     fn pose(
@@ -658,26 +688,36 @@ impl Body {
             self.gaze.apply(model, &mut pose, heading);
         }
         let (sin, cos) = (heading / 2.).sin_cos();
-        let actor = Mat4::from_trs([to.x, 0., to.z], [0., sin, 0., cos], [ACTOR_SCALE; 3]);
-        // About the line across the screen, so that the face rises toward the viewer.
-        let (sin, cos) = (self.lean / 2.).sin_cos();
-        let across = sin * std::f32::consts::FRAC_1_SQRT_2;
-        let lean = Mat4::from_trs([0.; 3], [-across, 0., across, cos], [1.; 3]);
-        let actor = if self.lean == 0. {
-            actor
+        let turn = Mat4::from_trs([0.; 3], [0., sin, 0., cos], [ACTOR_SCALE; 3]);
+        // On a chair and at the arcade the hands must stay where the furniture is.
+        let upright = if self.animator.current() == "play" {
+            1.
         } else {
-            lean.mul(&actor)
+            self.animator.sunk(clips)
         };
+        let ease = if still {
+            1.
+        } else {
+            1. - (-8. * seconds).exp()
+        };
+        self.leaning += (1. - upright - self.leaning) * ease;
+        let forward = FORWARD * self.leaning / 3f32.sqrt();
+        // About the line across the screen, so that the face rises toward the viewer.
+        let (sin, cos) = (self.lean.unwrap_or(LEAN * self.leaning) / 2.).sin_cos();
+        let across = sin * std::f32::consts::FRAC_1_SQRT_2;
+        let at = [to.x + forward, forward, to.z + forward];
+        let actor = Mat4::from_trs(at, [-across, 0., across, cos], [1.; 3]).mul(&turn);
         let mut world = globals(&model.nodes, &model.order, &pose, &actor);
         if !still {
             self.springs.update(model, &mut pose, &mut world, seconds);
         }
         // Low on a chair, and lower still for a nap on the floor.
         let head = model.bones["head"];
-        self.top =
-            model.height * ACTOR_SCALE + world[head].0[3][1] - model.head_height * ACTOR_SCALE;
-        // 2 cm on the floor, but never thinner than about one pixel.
-        let ink = (1.1 / pixels_per_metre).clamp(0.02, 0.05) / ACTOR_SCALE;
+        self.top = model.height * ACTOR_SCALE + world[head].0[3][1]
+            - forward
+            - model.head_height * ACTOR_SCALE;
+        // Never thinner than about one pixel.
+        let ink = (1. / pixels_per_metre).clamp(0.02, 0.05) / ACTOR_SCALE;
         let small = pixels_per_metre * NOMINAL_HEIGHT * ACTOR_SCALE < SMALL;
         let props = &self.animator.clip(clips).props;
         let mut out = vec![];
@@ -696,10 +736,12 @@ impl Body {
                 paint,
                 look: mesh.look,
                 two_sided: mesh.two_sided,
+                edged: mesh.outlined,
             };
             let paint = if mesh.flat { Paint::Flat } else { Paint::Toon };
             out.push((surface(paint, normals), points));
-            if mesh.outlined {
+            // At a small size the edge alone reads better.
+            if mesh.outlined && !small {
                 out.push((surface(Paint::Ink, vec![]), shell));
             }
         }

@@ -3,12 +3,12 @@
 //! room; the motion follows `room/furniture.ts`, `room/life.ts` and `room/materials.ts`.
 use crate::{
     effects::Events,
-    raster::{cast, encode_linear, linear, look, smoothstep, to_view, Canvas, Paint, Surface},
+    raster::{Canvas, Paint, Surface, cast, encode_linear, linear, look, smoothstep, to_view},
     stage::Tile,
-    world::{project, World},
+    world::{World, project},
 };
 use anyhow::{Context, Result};
-use avatar3d::{add, normalize, scale, Mat4, Vec3};
+use avatar3d::{Mat4, Vec3, add, normalize, scale};
 use serde::Deserialize;
 use std::{f32::consts::PI, path::Path, sync::Arc};
 
@@ -454,7 +454,7 @@ impl Moving {
                 let (x, y) = world.place(foot);
                 canvas.darken([x, y, project(foot)[2]]);
             }
-            let body = canvas.body(surfaces);
+            let body = canvas.body(surfaces, None);
             let (left, top, width, height, pixels) = canvas.finish(Some(body));
             tiles.push(Tile {
                 id: String::new(),
@@ -521,6 +521,7 @@ impl Shape {
             paint: self.paint,
             look: look(""),
             two_sided: false,
+            edged: false,
         }
     }
 }
@@ -622,11 +623,7 @@ fn hash(x: f32, y: f32) -> f32 {
     ((x * 41.3 + y * 289.1).sin() * 43758.547).rem_euclid(1.)
 }
 fn step(edge: f32, v: f32) -> f32 {
-    if v < edge {
-        0.
-    } else {
-        1.
-    }
+    if v < edge { 0. } else { 1. }
 }
 impl Patch {
     /// From the top left, top right and bottom left corner in the room.

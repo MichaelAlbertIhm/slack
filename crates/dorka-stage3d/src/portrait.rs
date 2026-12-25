@@ -2,7 +2,7 @@
 use crate::{
     ACTOR_SCALE, Library,
     raster::{Canvas, Paint},
-    stage::{Actor, Placement, in_view},
+    stage::{Actor, Placement, in_view, widen},
     world::World,
 };
 
@@ -77,6 +77,7 @@ impl Library {
         let steps = (every * RATE).round().max(1.);
         let mut pictures = vec![];
         for _ in 0..count {
+            let lines = actor.lines(density);
             let surfaces = in_view(&world, actor.pose(clips, &at, 0., density));
             let edge =
                 |v: i32, size: usize, side: usize| (v + (size * side) as i32) as f32 / density;
@@ -102,11 +103,12 @@ impl Library {
                     bounds[3].max(p[1]),
                 ];
             }
+            widen(&mut bounds, lines);
             if let Some(mut canvas) = Canvas::new(&world, bounds, density) {
                 for surface in surfaces.iter().filter(|s| s.paint != Paint::Ink) {
                     canvas.shadow(surface);
                 }
-                let body = canvas.body(surfaces);
+                let body = canvas.body(surfaces, lines);
                 let (from_x, from_y, wide, _, pixels) = canvas.finish(Some(body));
                 let skip = ((left - from_x) as usize, (top - from_y) as usize);
                 for (y, row) in out.pixels.chunks_exact_mut(width * 4).enumerate() {

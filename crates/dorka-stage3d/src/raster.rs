@@ -46,48 +46,48 @@ const LOOKS: [Look; 5] = [
     // Faces ignore cast shadows: a fringe would leave the whole face dark.
     Look {
         prefix: "face_",
-        shade: 0xf3b8ad,
-        saturate: 1.1,
-        edge: (0.16, 0.34),
+        shade: 0xefc6ae,
+        saturate: 1.08,
+        edge: (0.16, 0.24),
         cast: 0.,
         shine: 0.,
-        rim: 0.1,
+        rim: 0.,
     },
     Look {
         prefix: "skin_",
-        shade: 0xe8a59c,
-        saturate: 1.1,
-        edge: (0.4, 0.5),
-        cast: 0.8,
+        shade: 0xe4b49c,
+        saturate: 1.08,
+        edge: (0.38, 0.43),
+        cast: 0.5,
         shine: 0.,
-        rim: 0.12,
+        rim: 0.,
     },
     Look {
         prefix: "hair_",
-        shade: 0xa585b8,
-        saturate: 1.15,
-        edge: (0.44, 0.5),
-        cast: 0.75,
-        shine: 0.5,
-        rim: 0.2,
+        shade: 0xc0adb0,
+        saturate: 1.08,
+        edge: (0.42, 0.46),
+        cast: 0.6,
+        shine: 0.35,
+        rim: 0.08,
     },
     Look {
         prefix: "fur_",
-        shade: 0xd9b8a8,
-        saturate: 1.05,
-        edge: (0.3, 0.5),
+        shade: 0xd8bfa8,
+        saturate: 1.08,
+        edge: (0.36, 0.43),
         cast: 0.,
         shine: 0.,
-        rim: 0.15,
+        rim: 0.,
     },
     Look {
         prefix: "",
-        shade: 0xa08cbc,
-        saturate: 1.12,
-        edge: (0.44, 0.5),
-        cast: 0.9,
+        shade: 0xbfa59f,
+        saturate: 1.08,
+        edge: (0.4, 0.44),
+        cast: 0.4,
         shine: 0.,
-        rim: 0.2,
+        rim: 0.06,
     },
 ];
 /// Number of the look for a material name.
@@ -167,7 +167,19 @@ pub(crate) struct Surface<'a> {
     /// Index from `look`.
     pub look: usize,
     pub two_sided: bool,
+    /// The heavy line around the figure goes round this part.
+    pub edged: bool,
 }
+/// The lines of a character. Machines have none of their own.
+#[derive(Clone, Copy)]
+pub(crate) struct Lines {
+    /// Linear colour.
+    pub ink: Vec3,
+    /// Width of the line around the whole figure, in metres.
+    pub edge: f32,
+}
+/// The edge is this much nearer to the viewer, so that the floor does not hide it under a shoe.
+const EDGE_LIFT: f32 = 0.12;
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Paint {
     Toon,
@@ -333,12 +345,19 @@ impl<'a> Canvas<'a> {
     }
 
     /// Finds the visible triangle of every sample. `finish` paints them.
-    pub fn body(&mut self, surfaces: Vec<Surface<'a>>) -> Body<'a> {
+    pub fn body(&mut self, surfaces: Vec<Surface<'a>>, lines: Option<Lines>) -> Body<'a> {
         let mut depth = std::mem::take(&mut self.depth);
         let mut front = std::mem::take(&mut self.front);
         let mut first = 1;
         let mut parts = vec![];
+        // What the figure covers without its inner lines: 1, or 2 where the edge goes round it.
+        let mut covered = vec![0u8; if lines.is_some() { depth.len() } else { 0 }];
         for surface in surfaces {
+            let cover = match surface.paint {
+                Paint::Ink => 0,
+                _ => 1 + u8::from(surface.edged),
+            };
+            let covers = lines.is_some() && cover > 0;
             let points: Vec<Vec3> = surface.points.iter().map(|&p| self.pixel(p)).collect();
             for (number, t) in surface.triangles.iter().enumerate() {
                 let [a, b, c] = t.map(|i| points[i as usize]);
@@ -353,6 +372,9 @@ impl<'a> Canvas<'a> {
                 }
                 self.fill([a, b, c], |at, toward| {
                     let toward = toward + NEAR_BIAS;
+                    if covers {
+                        covered[at] = covered[at].max(cover);
+                    }
                     if toward > depth[at] {
                         depth[at] = toward;
                         front[at] = first + number as u32;
@@ -369,6 +391,9 @@ impl<'a> Canvas<'a> {
             });
             first += count;
         }
+        if let Some(lines) = lines {
+            self.edge(&covered, &depth, &mut front, lines);
+        }
         // What the room hides is taken away once, from the nearest surface only.
         for (at, id) in front.iter_mut().enumerate().filter(|(_, id)| **id > 0) {
             if self.hidden(at % self.width, at / self.width, depth[at] - NEAR_BIAS) {
@@ -376,7 +401,49 @@ impl<'a> Canvas<'a> {
             }
         }
         (self.depth, self.front) = (depth, front);
-        Body { parts }
+        Body { parts, lines }
+    }
+    /// Draws the line around the figure, wherever the figure itself is not.
+    fn edge(&mut self, covered: &[u8], depth: &[f32], front: &mut [u32], lines: Lines) {
+        let radius = lines.edge * self.density;
+        let reach = radius as i32 + 1;
+        let disc: Vec<(i32, i32)> = (-reach..=reach)
+            .flat_map(|y| (-reach..=reach).map(move |x| (x, y)))
+            .filter(|&(x, y)| ((x * x + y * y) as f32) <= radius * radius)
+            .collect();
+        let [r, g, b] = encode(&LIGHT, lines.ink);
+        let (width, height) = (self.width as i32, self.height as i32);
+        // Distance of the line toward the viewer, where there is one.
+        let mut line: Vec<f32> = vec![0.; covered.len()];
+        for y in 1..height - 1 {
+            for x in 1..width - 1 {
+                let at = (y * width + x) as usize;
+                let row = self.width;
+                if covered[at] != 2
+                    || [at - 1, at + 1, at - row, at + row]
+                        .iter()
+                        .all(|&n| covered[n] > 0)
+                {
+                    continue;
+                }
+                for (dx, dy) in &disc {
+                    let (x, y) = (x + dx, y + dy);
+                    if x >= 0 && y >= 0 && x < width && y < height {
+                        let to = (y * width + x) as usize;
+                        if covered[to] == 0 && line[to] < depth[at] {
+                            line[to] = depth[at];
+                        }
+                    }
+                }
+            }
+        }
+        for (at, toward) in line.into_iter().enumerate().filter(|l| l.1 > 0.) {
+            front[at] = 0;
+            let toward = toward - NEAR_BIAS + EDGE_LIFT;
+            if !self.hidden(at % self.width, at / self.width, toward) {
+                self.color[at] = [r, g, b, 255];
+            }
+        }
     }
 
     /// Notes what keeps the light off the floor, and off lower parts of the body.
@@ -561,6 +628,7 @@ struct Part<'a> {
 /// The surfaces of one character with their corners in canvas pixels.
 pub(crate) struct Body<'a> {
     parts: Vec<Part<'a>>,
+    lines: Option<Lines>,
 }
 impl Body<'_> {
     /// Colour of a triangle at a pixel position.
@@ -580,8 +648,11 @@ impl Body<'_> {
         let base = mix(surface.colors);
         let color = match surface.paint {
             Paint::Flat => base,
-            // Lines take a dark version of the colour they enclose.
-            Paint::Ink => std::array::from_fn(|n| light.ink[n] * 0.5 + base[n] * base[n] * 0.175),
+            // Lines keep a trace of the colour they enclose.
+            Paint::Ink => {
+                let (ink, trace) = self.lines.map_or((light.ink, 0.5), |l| (l.ink, 0.35));
+                std::array::from_fn(|n| ink[n] * (1. - trace) + base[n] * base[n] * 0.35 * trace)
+            }
             Paint::Toon => {
                 let normal = normalize(mix(&surface.normals));
                 // The far side of a two-sided sheet.
