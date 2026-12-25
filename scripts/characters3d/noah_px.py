@@ -13,7 +13,7 @@ OLIVE, OLIVE_DEEP, SHIRT, LEATHER, LEATHER_DEEP, GOLD, LEAF, BOOT = '#7f7843', '
 
 
 def build():
-    c = Character('noah', animals.ear_joints(.150, .950))
+    c = Character('noah-px', animals.ear_joints(.150, .950))
     c.build = rig.Build(head=1.09, width=1.04, depth=.96, torso=.96, sleeve=1.10, arm=1.02, hand=1.30, leg=.73, thigh=1.12, foot=.98)
     canvas = animals.head(c, FUR, (.246, .222, .214), (.214, .112, .176), cheek=((.176, .690, .050), (.084, .070, .080), .06), muzzle=((0, .692, .186), (.084, .070, .070), .05))
     # Tufts of fur on the cheeks and the crown.
@@ -21,7 +21,7 @@ def build():
                     strand([(.180, .690, .040), (.230, .672, .036), (.276, .668, .018)], [.044, .034, 0], [.026, .020, 0], (0, .72, 0), 8))), FUR, 'head', FUR_BODY)
     c.add(join(*[animals.tuft([(x, .985, .03), (x + .010, 1.030, .034), (tx, 1.048 + dy, .036)], .034, .018, (0, .9, 0)) for x, tx, dy in ((0, .034, .014), (-.034, -.052, 0))]), FUR, 'head', FUR_BODY)
     animals.patch(c, canvas, faces.oval((0, .692), (.098, .088), 40, 2.3), CREAM, .0036)
-    faces.dot_eyes(canvas, (.110, .802), (.030, .050), rgb=INK)
+    faces.dot_eyes(canvas, (.110, .802), (.033, .055), rgb=INK)
     animals.nose(c, canvas, .764, (.034, .021, .016), INK)
     faces.animal_mouth(canvas, .708, .036, stem=.040, line=INK)
     canvas.stroke(spline([(-.050, .985), (-.030, .955), (-.052, .930), (-.030, .912)], 9), [.004, .009, .009, .004], FUR_DEEP, .002)

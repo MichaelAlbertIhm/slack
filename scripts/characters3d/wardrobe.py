@@ -16,7 +16,7 @@ TRUNK = Body([(.215, .100, .078, 0), (.27, .116, .090, 0), (.34, .112, .088, 0),
 
 def slim_arm(radii):
     """Arms are thin at the shoulder and fill out towards the hand, as on the 8-direction sheets."""
-    return np.asarray(radii, float) * np.linspace(.80, .98, len(radii))
+    return np.asarray(radii, float) * np.linspace(.74, .90, len(radii))
 
 
 LEG = .85       # the sheets draw slender legs with a gap between them

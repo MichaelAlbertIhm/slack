@@ -11,7 +11,7 @@ from paint import bands, color
 
 FUR, FUR_DEEP, CREAM, MASK = '#ad958c', '#695853', '#f0dccb', '#42363a'
 RUST, RUST_DEEP, TEAL, AMBER = '#c75f2c', '#9c431d', '#417d78', '#e8982c'
-TAIL = [(0, .285, -.080), (.010, .250, -.140), (.030, .215, -.210), (.055, .210, -.280), (.075, .245, -.335), (.085, .290, -.355)]
+TAIL = [(0, .285, -.075), (.050, .230, -.130), (.100, .182, -.185), (.142, .172, -.240), (.170, .205, -.285), (.180, .262, -.300)]
 
 
 def build():
@@ -20,7 +20,7 @@ def build():
     def coat(form):
         # Cream from the cheeks down, further round than the patches on the face can reach.
         x, y, z = form.v.T
-        return np.where(((y < .80) & (z > -.02))[:, None], color(CREAM), color(FUR))
+        return np.where((y < np.minimum(.80, .725 + .45 * z))[:, None], color(CREAM), color(FUR))
     canvas = animals.head(c, coat, (.226, .214, .208), (.204, .108, .172), cheek=((.176, .735, .040), (.098, .080, .084), .05),
                           muzzle=((0, .696, .185), (.062, .046, .050), .05))
     # Fluffy cheek points.
@@ -40,10 +40,10 @@ def build():
     # They go on behind the ears, and fade out above the nape.
     for turn, end, wide in ((0, 200, .013), (13, 178, .009), (-13, 178, .009)):
         animals.back_stroke(c, canvas, (108, end), [.002, wide, wide * .8, .001], FUR_DEEP, turn)
-    faces.dot_eyes(canvas, (.104, .774), (.026, .050), rgb='#241615', iris=AMBER, pupil=False)
+    faces.dot_eyes(canvas, (.106, .774), (.032, .056), rgb='#241615', iris=AMBER, pupil=False)
     animals.nose(c, canvas, .738, (.025, .018, .014), '#2f2427')
     faces.animal_mouth(canvas, .706, .034, always_open=.95, stem=.016, height=1.25, line='#3a2018')
-    animals.add_ears(c, *animals.pointed_ear((.142, .885, -.005), (.196, 1.100, -.012), .108, inner=.66, point=1.7), FUR_DEEP, CREAM)
+    animals.add_ears(c, *animals.pointed_ear((.142, .885, -.005), (.198, 1.100, -.012), .128, inner=.66, point=1.7), FUR_DEEP, CREAM)
     # Dark fluff inside the ears.
     c.add(both(strand([(.128, .930, .022), (.142, .985, .022), (.150, 1.020, .014)], [.034, .028, 0], [.010, .008, 0], (0, .95, -1), 7)), FUR_DEEP, lambda p: {'spring_ear_left': (p[:, 0] > 0) * 1.0, 'spring_ear_right': (p[:, 0] <= 0) * 1.0}, FUR_BODY)
     tufts = [animals.tuft([(x + .010, .985, .02), (x * 1.2 + .016, 1.035, .025), (x * 1.6 + .034, 1.075 + dy, .030)], .032, .018, (0, .9, 0)) for x, dy in ((0, .02), (.028, 0), (-.028, 0))]
@@ -89,7 +89,7 @@ def build():
         c.add(tube([(x, top, z), (x, top + .018, z)], [.0085, .0050], 8, 4), tip, 'chest')
     for x, y, r, paint in ((-.078, .262, .021, '#f3c14a'), (-.052, .290, .011, '#5fae9f'), (-.092, .296, .012, '#e8907e'), (-.050, .240, .009, '#e2574c'), (.024, .250, .010, '#8fd0c4')):
         w.badge(c, faces.oval((x, y), (r, r * .85), 14), paint, front, .004)
-    animals.tail(c, TAIL, [.028, .040, .048, .048, .038, .016], bands(FUR_DEEP, (.18, CREAM), (.34, FUR_DEEP), (.50, CREAM), (.66, FUR_DEEP), (.82, CREAM)),
+    animals.tail(c, TAIL, [.032, .054, .068, .070, .058, .020], bands(FUR_DEEP, (.18, CREAM), (.34, FUR_DEEP), (.50, CREAM), (.66, FUR_DEEP), (.82, CREAM)),
                  (.18, .34, .50, .66, .82), count=20)
     c.lower_head(.045)
     return c

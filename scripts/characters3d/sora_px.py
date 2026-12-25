@@ -26,11 +26,11 @@ def hair(c):
     over = [
         # Wings arch off the head, broad locks frame the cheeks.
         pair([(28, 9), (36.5, 15), (41.5, 21.5), (41, 27)], 5.5, back=.03, **long),
-        pair([(29, 11), (34, 19), (36, 27), (33, 36)], 8, back=.02, lift=(.0, .022, .020), **long),
-        pair([(28, 11), (32.5, 20), (32.3, 28), (30.5, 34.5)], 6.5, lift=(.0, .034, .024), **long),
+        pair([(29, 11), (34.5, 19), (36.5, 27), (34.5, 35)], 8, back=.02, lift=(.0, .022, .020), **long),
+        pair([(28, 11), (32.8, 19), (33.2, 26), (32.2, 32)], 5.6, lift=(.0, .034, .024), **long),
         # The fringe: one point in the middle and two on either side.
-        pair([(24, 9), (27.5, 14), (28.5, 20), (28.7, 27)], 6, lift=(.0, .038, .022), **long), pair([(22.5, 9), (25, 14), (25.6, 21.5)], 5, lift=(.0, .036, .020)),
-        d.lock([(21.5, 8), (21.3, 16), (22, 28.8)], 8, lift=(.0, .044, .024), **long)]
+        pair([(24, 9), (27.5, 14), (28.6, 19), (29, 25)], 5.4, lift=(.0, .038, .022), **long), pair([(22.5, 9), (25, 14), (25.6, 21.5)], 5, lift=(.0, .036, .020)),
+        d.lock([(21.5, 8), (21.3, 15.5), (22, 26)], 7, lift=(.0, .044, .024), **long)]
     light = [pair([(26, 13), (28, 15), (28.6, 18.5)], 2.6, thick=1, lift=(.040, .052, .044)), d.lock([(20.5, 14), (20.6, 16.5), (20.8, 20)], 2.6, thick=1, lift=(.044, .056, .048)),
              pair([(30.5, 10), (33, 12.5), (34.5, 16)], 2.2, thick=1, lift=(.030, .034, .030))]
     add_mantle(c, Mantle([(74, 33), (98, 36), (122, 38), (150, 38.5), (180, 38.5), (210, 38.5), (238, 38), (262, 36), (286, 33)],
@@ -55,7 +55,7 @@ def hair(c):
 
 
 def build():
-    c = Character('sora', [('spring_hair_left', 'head', tuple(TIE)), ('spring_hair_right', 'head', tuple(TIE * [-1, 1, 1])),
+    c = Character('sora-px', [('spring_hair_left', 'head', tuple(TIE)), ('spring_hair_right', 'head', tuple(TIE * [-1, 1, 1])),
                            ('spring_hair_top', 'head', (.060, 1.030, -.01)), ('spring_hair_top_tip', 'spring_hair_top', (-.010, 1.090, .0))])
     c.build = rig.Build(head=1.05, width=.98, depth=.90, torso=.92, sleeve=1.10, arm=1.02, hand=1.16, leg=.86, thigh=1.08, foot=.94)
     canvas = faces.human_head(c, SKINTONE, width=.92, crown=.905)

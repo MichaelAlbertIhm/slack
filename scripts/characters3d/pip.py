@@ -26,7 +26,7 @@ def build():
     for side in (1, -1):
         animals.patch(c, canvas, faces.oval((side * .112, .782), (.108, .132), 36), WHITE, .0040)
     animals.patch(c, canvas, faces.oval((0, .682), (.222, .080), 48, 2.4), WHITE, .0036)
-    faces.dot_eyes(canvas, (.110, .790), (.034, .056))
+    faces.dot_eyes(canvas, (.110, .790), (.036, .060))
     z = float(canvas.depth(np.array([[0., .732]]))[0])
     beak = blend(ball((0, .746, z + .004), (.046, .030, .044)), (ball((0, .738, z + .034), (.018, .020, .034)), .014))
     c.add(wrap(beak, (0, .743, z + .006), 22, 14, .1), ORANGE, 'head', FUR_BODY)

@@ -30,9 +30,26 @@ def back_seam(c, center, radii, paint, start=80, end=205, power=2.25):
     c.add(tube(np.asarray(center) + d * 1.002, [.002, .0065, .0065, .002], 6, 22), paint, 'head', CLOTH)
 
 
+def back_panel(c, center, radii, rim, size=.074, power=2.25):
+    """A round vent with three slots on the back of the helmet."""
+    def at(x, y, lift):
+        d = np.c_[x, y, -np.ones(len(x)) * .214]
+        d /= np.sum(np.abs(d / radii) ** power, axis=1, keepdims=True) ** (1 / power)
+        return np.asarray(center) + d * (1 + lift)
+    a = np.linspace(0, 2 * np.pi, 28, endpoint=False)
+    x, y = size * 1.15 * np.cos(a), size * np.sin(a) - .02
+    c.add(loop(at(x, y, .004), .0075, 6), rim, 'head', CLOTH)
+    for row in (-.030, 0, .030):
+        x = np.linspace(-.042, .042, 8)
+        c.add(tube(at(x, np.full(8, row - .02), .004), [.0075, .0075], 6, 8), rim, 'head', CLOTH)
+
+
 def ear_cups(c, y, radius, ring, dome, x=.222, bulge=.030, z=-.005):
-    c.add(both(tube([(x - .030, y, z), (x + .016, y, z)], [radius * 1.06, radius * 1.06], 26, 4, dome=.12)), ring, 'head')
-    lump = ball((x + .020, y, z), (bulge + .010, radius * .88, radius * .88))
+    # Taller than wide, as the side views draw them.
+    rim = tube([(x - .030, y, z), (x + .016, y, z)], [radius * 1.06, radius * 1.06], 26, 4, dome=.12)
+    rim.v = rim.v * [1, 1, .80] + [0, 0, z * .20]
+    c.add(both(rim), ring, 'head')
+    lump = ball((x + .020, y, z), (bulge + .010, radius * .88, radius * .66))
     c.add(both(wrap(lump, (x + .020, y, z), 24, 14, .15, axis=0)), dome, 'head')
 
 
