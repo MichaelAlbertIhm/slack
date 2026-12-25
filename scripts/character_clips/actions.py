@@ -23,13 +23,13 @@ def clip(name, seconds, loop=True, loose=1.0, **notes):
     return register
 
 
-# Newcomers take after somebody in most things and after somebody else in a few.
+# Newcomers take after somebody in most things and after somebody else in a few. newcomers.py has their own ways.
 TAKES_AFTER = {
-    "mori": {"": "noah-px", "walks": "index", "cheers": "index", "naps": "bolt", "greets": "min", "gives": "pip"},
-    "coral": {"": "orbit", "walks": "kai", "idles": "muse", "cheers": "pip", "chats": "jin", "drinks": "yuna", "claps": "muse"},
-    "momo": {"": "ari-px", "walks": "min", "cheers": "yuna", "desks": "min", "queues": "index", "drinks": "noah"},
-    "haru": {"": "yuna", "walks": "sora-px", "cheers": "rin", "verdicts": "jin", "chats": "sora-px", "greets": "kai", "rests": "rin"},
-    "dot": {"": "echo", "walks": "patch", "cheers": "kai", "greets": "bolt", "chats": "patch", "claps": "patch", "queues": "kai"},
+    "mori": {"": "noah-px", "naps": "bolt", "gives": "pip"},
+    "coral": {"": "orbit", "chats": "jin", "drinks": "yuna", "claps": "muse"},
+    "momo": {"": "ari-px", "desks": "min", "queues": "index", "drinks": "noah"},
+    "haru": {"": "yuna", "verdicts": "jin", "chats": "sora-px", "rests": "rin"},
+    "dot": {"": "echo", "chats": "patch", "claps": "patch", "queues": "kai"},
 }
 
 
