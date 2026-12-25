@@ -15,7 +15,7 @@ NAVY, NAVY_LIGHT, WHITE, ORANGE, YELLOW, YELLOW_DEEP, RED = '#515068', '#565570'
 
 def build():
     c = Character('pip', [('spring_tuft', 'head', (0, 1.005, -.02))])
-    c.build = rig.Build(head=1.10, width=1.06, depth=.98, torso=.92, sleeve=1.31, arm=1.0, hand=1.18, leg=.56, thigh=1.12, foot=.98)
+    c.build = rig.Build(head=1.10, width=1.06, depth=.98, torso=.92, sleeve=1.31, arm=1.0, hand=1.18, leg=.56, thigh=1.12, foot=0.9)
     def plumage(form):
         # The chin is white to its edge, further round than the face below can reach.
         x, y, z = form.v.T

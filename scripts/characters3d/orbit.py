@@ -24,7 +24,7 @@ def star_eyes(canvas, center=(.084, .778), lift=.013):
 
 def build():
     c = Character('orbit')
-    c.build = rig.Build(head=1.11, width=.96, depth=.88, torso=.95, sleeve=1.07, arm=1.02, hand=1.28, leg=.90, thigh=1.02, foot=.91)
+    c.build = rig.Build(head=1.11, width=.96, depth=.88, torso=.95, sleeve=1.07, arm=1.02, hand=1.28, leg=.90, thigh=1.02, foot=0.77)
     canvas = robots.helmet(c, SHELL, (.218, .214, .214), (0, .785, 0))
     outline = faces.oval((0, .757), (.156, .150), 40, 2.3)
     robots.rim(c, canvas, faces.oval((0, .757), (.167, .161), 44, 2.3), '#d9bda9', .012)

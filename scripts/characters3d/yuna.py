@@ -47,7 +47,7 @@ def hair(c):
 
 def build():
     c = Character('yuna')
-    c.build = rig.Build(head=1.04, width=.95, depth=.90, torso=.88, sleeve=1.12, arm=1.02, hand=1.2, leg=.78, foot=0.88)
+    c.build = rig.Build(head=1.04, width=.95, depth=.90, torso=.88, sleeve=1.12, arm=1.02, hand=1.2, leg=.78, foot=0.75)
     canvas = faces.human_head(c, SKINTONE, ears='left', width=.80, crown=.955)
     faces.human_eyes(canvas, ('#38222f', '#4a3050', '#8a5f9a'), INK, center=(.080, .740), half=(.041, .058), iris_half=(.034, .053), look=-.010,
                      pupil='#2e1b2b', lash_weight=1.5, flick=.6, white=('#fff6ea', '#ead6cc'))

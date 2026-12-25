@@ -47,7 +47,7 @@ def hair(c):
 
 def build():
     c = Character('kai')
-    c.build = rig.Build(head=1.08, width=1.0, depth=.90, torso=.92, arm=1.06, sleeve=1.19, hand=1.18, leg=.94, thigh=1.02, foot=0.90)
+    c.build = rig.Build(head=1.08, width=1.0, depth=.90, torso=.92, arm=1.06, sleeve=1.19, hand=1.18, leg=.94, thigh=1.02, foot=0.77)
     canvas = faces.human_head(c, SKINTONE, ears=True, width=.81)
     # Scalp in the colour of the hair, where the side view looks in under the fringe.
     canvas.blob(faces.oval((-.092, .905), (.052, .058), 20), SHADE, .0025, 2)
