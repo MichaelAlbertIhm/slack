@@ -11,13 +11,13 @@ from paint import bands
 
 FUR, FUR_DEEP, CREAM, MASK = '#ad958c', '#695853', '#f0dccb', '#42363a'
 RUST, RUST_DEEP, TEAL, AMBER = '#c75f2c', '#9c431d', '#417d78', '#e8982c'
-TAIL = [(0, .285, -.080), (.070, .205, -.140), (.150, .150, -.150), (.215, .165, -.125), (.245, .250, -.095), (.262, .320, -.080)]
+TAIL = [(0, .285, -.080), (.070, .205, -.140), (.130, .150, -.150), (.180, .160, -.130), (.205, .235, -.105), (.222, .300, -.090)]
 
 
 def build():
     c = Character('muse', animals.ear_joints(.160, .940) + animals.tail_joints(TAIL))
     c.build = rig.Build(head=1.07, width=1.16, torso=.90, sleeve=1.12, arm=.92, hand=1.29, leg=.66, thigh=1.12, foot=1.05)
-    canvas = animals.head(c, FUR, (.250, .214, .212), (.216, .108, .172), cheek=((.182, .690, .050), (.108, .078, .084), .05),
+    canvas = animals.head(c, FUR, (.236, .214, .208), (.216, .108, .172), cheek=((.196, .704, .040), (.104, .076, .084), .05),
                           muzzle=((0, .678, .185), (.062, .046, .050), .05))
     # Fluffy cheek points.
     c.add(both(join(strand([(.165, .735, .040), (.240, .708, .036), (.312, .716, .016)], [.074, .060, 0], [.034, .026, 0], (0, .74, 0), 8),
@@ -76,7 +76,7 @@ def build():
         c.add(tube([(x, top, z), (x, top + .018, z)], [.0085, .0050], 8, 4), tip, 'chest')
     for x, y, r, paint in ((-.082, .246, .014, '#ffcf4a'), (-.050, .240, .009, '#e2574c'), (.024, .250, .010, '#8fd0c4')):
         w.badge(c, faces.oval((x, y), (r, r * .85), 14), paint, front, .004)
-    animals.tail(c, TAIL, [.030, .044, .054, .056, .046, .020], bands(FUR_DEEP, (.18, CREAM), (.34, FUR_DEEP), (.50, CREAM), (.66, FUR_DEEP), (.82, CREAM)),
+    animals.tail(c, TAIL, [.028, .040, .048, .048, .038, .016], bands(FUR_DEEP, (.18, CREAM), (.34, FUR_DEEP), (.50, CREAM), (.66, FUR_DEEP), (.82, CREAM)),
                  (.18, .34, .50, .66, .82), count=20)
     c.lower_head(.045)
     return c

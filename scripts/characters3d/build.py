@@ -4,12 +4,14 @@
     python scripts/characters3d/build.py [id ...]
 """
 import importlib
+import os
 import pathlib
 import sys
 
-OUT = pathlib.Path(__file__).resolve().parents[2] / 'apps/cowork-desktop/assets/characters3d'
-# Four ids show the "gal" designs, as the 2D app does; the module name says which.
-DESIGNS = {'sora': 'sora_gal', 'ari': 'ari_gal', 'noah': 'noah_gal', 'rin': 'rin_gal'}
+OUT = pathlib.Path(os.environ.get('DORKA_MODELS') or pathlib.Path(__file__).resolve().parents[2] / 'apps/cowork-desktop/assets/characters3d')
+# Four ids have two designs: the first pixel drawings (px) and the "gal" ones that the 2D app shows.
+SET = os.environ.get('DORKA_DESIGNS', 'gal')
+DESIGNS = {name: f'{name}_{SET}' for name in ('sora', 'ari', 'noah', 'rin')}
 CHARACTERS = ['sora', 'patch', 'ari', 'kai', 'echo', 'yuna', 'index', 'min', 'orbit', 'jin', 'muse', 'bolt', 'noah', 'rin', 'pip']
 
 if __name__ == '__main__':

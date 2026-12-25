@@ -29,9 +29,9 @@ def hair(c):
         d.lock([(25, 14), (30, 10.5), (35, 12.5), (41, 15)], 7.5, lift=(.0, .030, .020), **wave),
         # Lobes over the crown.
         d.lock([(24.5, 14), (26.5, 7), (31, 5.5), (35, 9)], 6.5, lift=(.0, .030, .020), **wave), d.lock([(21, 14), (21.5, 6), (25, 2.6), (30, 5)], 7, lift=(.0, .034, .024), **wave),
-        d.lock([(17, 15), (15.5, 7), (18, 1.2), (24, 2)], 8, lift=(.0, .040, .024), **wave),
+        d.lock([(17, 15), (15.5, 6), (18, .0), (25, 1.5)], 8.5, lift=(.0, .050, .030), **wave),
         # The front wave rolls to the viewer's left and kicks out over the temple.
-        d.lock([(18, 14), (16, 7.5), (9, 5.5), (4, 11), (4.5, 18), (-1, 22)], 6.4, thick=3, lift=(.0, .046, .040), root=.45, belly=.4, point=2.6, count=18)]
+        d.lock([(18, 14), (16, 6.5), (9, 4.2), (3.4, 10), (4, 18), (-1.6, 22)], 6.8, thick=3.4, lift=(.0, .056, .046), root=.45, belly=.4, point=2.6, count=18)]
     # Creases of the comb.
     lines = [d.lock(line, 1.5, thick=1, lift=(.036, .052, .040), root=.7) for line in (
         [(18.4, 13), (18, 8), (15.5, 5)], [(23.4, 12.5), (23.5, 8), (24.5, 4)], [(26, 13), (29, 9.5), (33.5, 9.3)], [(28, 15.5), (32, 14.2), (37, 16)], [(28, 19), (33, 19), (38, 21)], [(29, 23), (33, 23), (37, 25.5)])]
@@ -41,7 +41,7 @@ def hair(c):
 def build():
     c = Character('jin')
     c.build = rig.Build(head=1.0, width=1.22, depth=1.18, torso=.98, sleeve=1.26, arm=.94, hand=1.21, leg=.80, thigh=1.10, foot=1.0)
-    canvas = faces.human_head(c, SKINTONE, ears=True, width=.94)
+    canvas = faces.human_head(c, SKINTONE, ears=True, width=.94, crown=.940)
     faces.human_eyes(canvas, ('#2c1e1a', '#33231e', '#4a332a'), INK, center=(.074, .742), half=(.026, .042), iris_half=(.045, .056), look=0,
                      pupil=None, white=None, lash_weight=.5, flick=0, shine=.55)
     faces.brows(canvas, BROW, thickness=.036, center=(.080, .846), width=.046)

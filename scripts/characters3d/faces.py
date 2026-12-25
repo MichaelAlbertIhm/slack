@@ -110,8 +110,9 @@ def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631
     face.stroke(lip, [.0015, .0045, .0045, .0015], line, .0030, mouthOpen=opened, smile=smile, frown=frown)
 
 
-def human_head(c, skin, blush='#ff9d8c', ears=False, width=1.0):
-    """A round anime head with soft cheeks and a small chin. width narrows the face."""
+def human_head(c, skin, blush='#ff9d8c', ears=False, width=1.0, crown=.965):
+    """A round anime head with soft cheeks and a small chin. width narrows the face;
+    above crown the skull is left out, because hair covers it."""
     lump = blend(ball((0, .800, 0), (.228, .236, .218)), (ball((0, .690, .026), (.186, .112, .170)), .06),
                  (ball((0, .628, .080), (.080, .052, .082)), .07), (ball((.100, .672, .100), (.074, .062, .070)), .05),
                  (ball((-.100, .672, .100), (.074, .062, .070)), .05))
@@ -131,7 +132,7 @@ def human_head(c, skin, blush='#ff9d8c', ears=False, width=1.0):
     skull = wrap(lump, (0, .76, 0), 40, 28)
     # Every human wears hair or a hood, so the crown and the back of the skull are never seen.
     x, y, z = skull.v.T
-    hidden = (y > .965) | ((z < -.06) & (y > .785))
+    hidden = (y > crown) | ((z < -.06) & (y > .785))
     skull.keep(~np.all(hidden[skull.f], axis=1))
     c.add(skull, paint, 'head', FACE)
     if ears:

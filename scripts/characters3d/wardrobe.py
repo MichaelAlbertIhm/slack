@@ -185,10 +185,15 @@ def star(cx, cy, size, points=5, inner=.52, turn=0.0):
     return np.c_[cx + r * np.sin(a), cy + r * np.cos(a)]
 
 
-def badge(c, outline, paint, surface, thick=.007, weights=rig.garment, **kw):
-    """A pocket, pin or patch on the chest; it moves with the cloth under it."""
+def badge(c, outline, paint, surface, thick=.007, weights=rig.garment, seam=.0055, **kw):
+    """A pocket, pin or patch on the chest; it moves with the cloth under it.
+    Larger pieces get a dark seam around them, as in the drawings."""
     outline = np.asarray(outline)
     middle = outline.mean(0)
+    size = np.ptp(outline, axis=0)
+    if seam and size.min() > .030 and isinstance(paint, str):
+        rim = middle + (outline - middle) * (1 + 2 * seam / size)
+        badge(c, rim, color(paint) * .22 + color('#2a1712') * .5, surface, thick * .55, weights, 0, **kw)
     form = plate(outline, surface, thick, **kw)
     point = (middle[0], middle[1], .1 * kw.get('side', 1))
     return c.add(form, paint, rig.stuck_to(point, weights))

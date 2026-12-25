@@ -28,6 +28,8 @@ def hair(c):
         d.lock([(11, 11), (5, 14), (-1.5, 16)], 6, back=.03), d.lock([(9, 15), (4, 18.5), (-2.5, 21)], 6, back=.02),
         d.lock([(32, 13), (37, 16.5), (41, 14), (39.6, 8.5)], 4.5, back=.04), d.lock([(33, 15), (37, 19), (41, 25.5)], 5.5, back=.03),
         d.lock([(16, 7), (9.5, 5.5), (3.5, 9)], 4.4, back=.03),
+        d.lock([(10, 17), (6, 22), (2.5, 25.5)], 4.5, back=.0), d.lock([(12, 9), (7, 10.5), (2.5, 12.5)], 4.5, back=.02),
+        d.lock([(33, 18), (37, 23), (40.5, 29)], 4.5, back=.05), d.lock([(31, 9), (36, 11), (39, 17.5)], 4.5, back=.05),
         # Crown.
         d.lock([(23, 7), (13, 8), (6, 16)], 9, lift=(.0, .016, .024)), d.lock([(25, 7), (31, 9), (35.5, 18)], 9, lift=(.0, .014, .024)),
         # Fringe.
@@ -43,7 +45,7 @@ def hair(c):
 
 def build():
     c = Character('kai')
-    c.build = rig.Build(head=1.05, width=1.16, depth=1.02, torso=.92, sleeve=1.31, hand=1.21, leg=.88, thigh=1.02, foot=.98)
+    c.build = rig.Build(head=1.08, width=1.16, depth=1.02, torso=.92, sleeve=1.31, hand=1.21, leg=.93, thigh=1.02, foot=.98)
     canvas = faces.human_head(c, SKINTONE, ears=True, width=.87)
     faces.human_eyes(canvas, ('#14121f', '#263352', '#6683ae'), INK, center=(.079, .722), half=(.040, .044), iris_half=(.035, .052), look=-.012,
                      pupil='#171426', lash_weight=1.35, flick=.1, white=('#ffffff', '#e6dcea'))
