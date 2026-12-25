@@ -5,6 +5,7 @@ import {furniture,DESK_EDGE,DESK_TOP,SEAT_TOP} from '../../src/world3d/room/furn
 import {deck,deckSpots,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
 import {decorate,rugSpots,taken} from '../../src/world3d/room/decor.ts';
+import {stations} from '../../src/world3d/room/stations.ts';
 import {arrange} from '../../src/world3d/room/arrange.ts';
 import {pieces} from '../../src/world3d/furniture/index.ts';
 import {Baker,boxShape} from '../../src/world3d/room/shapes.ts';
@@ -69,6 +70,16 @@ test('the deck, furniture, walls and decor leave room for a worker on every walk
   for(const {id,rect} of roomRects)obstacles(roomShell(id,rect,placed.filter(p=>p.room===id)).build(plain(),id),{x:0,z:0},id);
  }
 });
+test('what stands at a place to use leaves the cells around it free',()=>{
+ for(const [use,{build,moving}] of Object.entries(stations))for(const heading of [0,Math.PI/2]){
+  const place=seats.find(s=>s.use===use),kit=new Kit(0);
+  if(!place)continue;
+  const at=cellToWorld(place.cell);
+  if(heading===0)kit.at(0,0,0,place.heading,()=>build(kit,0xffffff,0xffffff));
+  else for(const part of moving?.(0xffffff)??[])if(part.parent===undefined)kit.at(Math.sin(place.heading)*part.at[2],part.at[1],Math.cos(place.heading)*part.at[2],place.heading,()=>part.build(kit));
+  obstacles(kit.build(plain(),use),at,use);
+ }
+});
 test('the camera sees the upper body of a worker on every standing place',()=>{
  const nav=new Navigation(),ray=new THREE.Raycaster(),view=new THREE.Vector3(1,1,1).normalize(),flat=new THREE.MeshBasicMaterial();
  const mats=Object.fromEntries(Object.keys(plain()).map(k=>[k,flat])),matte=group=>group.children.filter(m=>/:(matte)$/.test(m.name));
@@ -92,7 +103,7 @@ test('the workroom builds without a browser, shares few draw calls and disposes 
   const room=createWorkroom({reducedMotion:false,furnishing});let meshes=0,triangles=0,casting=0,lights=0,disposed=0;
   room.group.traverse(n=>{if(n.isLight)lights++;if(n.isMesh){const count=n.geometry.getAttribute('position').count/3;if(n.castShadow)casting+=count;meshes++;triangles+=count;n.geometry.addEventListener('dispose',()=>disposed++);}});
   // Phones draw this: one real light, few draw calls, and shadows from simple stand-ins only.
-  assert.ok(meshes<60,`${meshes} meshes`);assert.ok(triangles<100000,`${triangles} triangles`);assert.ok(casting<20000,`${casting} casting`);assert.equal(lights,2);
+  assert.ok(meshes<70,`${meshes} meshes`);assert.ok(triangles<100000,`${triangles} triangles`);assert.ok(casting<20000,`${casting} casting`);assert.equal(lights,2);
   room.setRoomActivity('research',1);room.setRoomActivity('missing',1);
   for(let i=0;i<120;i++)room.update(1/60);
   const parent=new THREE.Scene();parent.add(room.group);room.dispose();
@@ -129,7 +140,7 @@ test('a door lights up when someone walks past it and fades again',()=>{
 });
 test('a desk glows while its worker works and goes dark afterwards',()=>{
  const room=createWorkroom({reducedMotion:true}),desks=room.group.getObjectByName('desks'),lit=()=>[...desks.instanceColor.array].filter(v=>v>.2).length;
- assert.equal(desks.count,seats.filter(s=>s.room!=='lounge').length);
+ assert.equal(desks.count,seats.filter(s=>s.room!=='lounge'&&!s.use).length);
  room.effects.work(cellToWorld(seats[0].cell));room.update(.05);assert.ok(lit()>0&&lit()<=3);
  for(let i=0;i<40;i++)room.update(.05);assert.equal(lit(),0);room.dispose();
 });

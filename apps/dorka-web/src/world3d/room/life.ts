@@ -96,7 +96,7 @@ export function createLife(materials:Materials):Life{
   // Laptop light on the desk while someone works there: bright in the middle, gone at the rim.
   const spot=new THREE.CircleGeometry(1,28).rotateX(-Math.PI/2);
   spot.setAttribute('color',new THREE.Float32BufferAttribute(Array.from({length:spot.getAttribute('position').count*3},(_,i)=>i<3?.65:0),3));
-  const desks=new Lights('desks',spot,seats.filter(s=>s.room!=='lounge').map(({room,cell,heading})=>{
+  const desks=new Lights('desks',spot,seats.filter(s=>s.room!=='lounge'&&s.use===undefined).map(({room,cell,heading})=>{
     const {x,z}=cellToWorld(cell);
     return {x,z,glow:roomTheme[room as RoomId].glow,at:new THREE.Matrix4().makeRotationY(heading).setPosition(x,0,z)
       .multiply(new THREE.Matrix4().makeTranslation(0,DESK_TOP+.05,DESK_EDGE+.42)).scale(new THREE.Vector3(.95,1,.4))};
