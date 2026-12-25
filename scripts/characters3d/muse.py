@@ -16,7 +16,7 @@ TAIL = [(0, .285, -.080), (.070, .205, -.140), (.130, .150, -.150), (.180, .160,
 
 def build():
     c = Character('muse', animals.ear_joints(.160, .940) + animals.tail_joints(TAIL))
-    c.build = rig.Build(head=1.07, width=1.08, torso=.90, sleeve=1.12, arm=.92, hand=1.29, leg=.66, thigh=1.12, foot=1.05)
+    c.build = rig.Build(head=1.07, width=1.08, torso=.90, sleeve=1.12, arm=.92, hand=1.29, leg=.66, thigh=1.12, foot=.92)
     def coat(form):
         # Cream from the cheeks down, further round than the patches on the face can reach.
         x, y, z = form.v.T
@@ -42,7 +42,7 @@ def build():
     faces.dot_eyes(canvas, (.092, .742), (.022, .046), rgb='#241615', iris=AMBER, pupil=False)
     animals.nose(c, canvas, .706, (.022, .015, .013), '#2f2427')
     faces.animal_mouth(canvas, .676, .034, always_open=.95, stem=.016, height=1.25, line='#3a2018')
-    animals.add_ears(c, *animals.pointed_ear((.142, .885, -.005), (.200, 1.100, -.012), .124, inner=.70, point=2.2), FUR_DEEP, CREAM)
+    animals.add_ears(c, *animals.pointed_ear((.142, .885, -.005), (.196, 1.085, -.012), .108, inner=.66, point=1.7), FUR_DEEP, CREAM)
     tufts = [animals.tuft([(x, .990, .02), (x * 1.2, 1.040, .025), (x * 1.6 + .010, 1.070 + dy, .030)], .024, .014, (0, .9, 0)) for x, dy in ((0, .02), (.028, 0), (-.028, 0))]
     c.add(join(*tufts), FUR_DEEP, 'head', FUR_BODY)
 
@@ -58,14 +58,18 @@ def build():
     front = w.front_of(apron, .006)
     w.folds(c, RUST_DEEP, w.front_of(apron, .012), [[(-.028, .250), (-.024, .290), (-.026, .322)], [(.020, .232), (.016, .250), (.018, .262)], [(-.112, .236), (-.104, .262), (-.104, .300)], [(.120, .236), (.112, .262), (.112, .300)]])
     w.limb_folds(c, '#c9ab8c', (.040, .050, .058, .062, .061), [(.085, 10, 80, .015), (.120, -20, 75, .016), (.150, -65, 15, -.014)], end=.190)
-    w.badge(c, w.rectangle(0, .408, .072, .066, .3), RUST, w.front_of(w.TRUNK, .008), .010, rings=3)
+    w.badge(c, w.rectangle(-.008, .408, .080, .066, .3), RUST, w.front_of(w.TRUNK, .008), .010, rings=3)
     w.ring(c, apron, .345, RUST_DEEP, .008, .010)
     for side in (1, -1):
         x = side * np.array([.054, .058, .050, .030])
         path = np.c_[x, [.455, .492, .515, .518], [.092, .066, .020, -.050]]
         c.add(tube(path, [.0085, .0085], 8, 10), RUST_DEEP, 'chest')
-    w.badge(c, w.rectangle(.060, .298, .046, .036, .3), CREAM, front, .009)
-    w.badge(c, w.rectangle(-.066, .286, .036, .028, .3), TEAL, front, .009)
+    w.badge(c, w.rectangle(.058, .306, .054, .040, .2), CREAM, front, .010)
+    w.badge(c, w.rectangle(.058, .338, .056, .009, .4), '#fff3e2', front, .015)
+    w.badge(c, w.rectangle(-.070, .296, .044, .036, .3), '#b06a58', front, .008)
+    # A teal rag hangs from the belt, over the paint pouch.
+    w.badge(c, w.rectangle(-.074, .338, .050, .013, .4), TEAL, front, .014)
+    w.badge(c, w.rectangle(-.030, .308, .012, .040, .4), TEAL, front, .014)
     # The apron is tied at the back: two loops, two ends and a knot.
     behind = w.back_of(apron, .012)
     for side in (1, -1):
@@ -80,7 +84,7 @@ def build():
         z = float(chest(np.array([[x, .420]]))[0]) + .006
         c.add(tube([(x, .398, z), (x, top, z)], [.0055, .0055], 8, 5), '#e8c9a0', 'chest')
         c.add(tube([(x, top, z), (x, top + .018, z)], [.0085, .0050], 8, 4), tip, 'chest')
-    for x, y, r, paint in ((-.082, .246, .014, '#ffcf4a'), (-.050, .240, .009, '#e2574c'), (.024, .250, .010, '#8fd0c4')):
+    for x, y, r, paint in ((-.078, .262, .021, '#f3c14a'), (-.052, .290, .011, '#5fae9f'), (-.092, .296, .012, '#e8907e'), (-.050, .240, .009, '#e2574c'), (.024, .250, .010, '#8fd0c4')):
         w.badge(c, faces.oval((x, y), (r, r * .85), 14), paint, front, .004)
     animals.tail(c, TAIL, [.028, .040, .048, .048, .038, .016], bands(FUR_DEEP, (.18, CREAM), (.34, FUR_DEEP), (.50, CREAM), (.66, FUR_DEEP), (.82, CREAM)),
                  (.18, .34, .50, .66, .82), count=20)

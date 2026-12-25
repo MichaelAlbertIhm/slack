@@ -59,6 +59,6 @@ def build():
     toes = [wrap(blend(ball((.080 + dx, .003, .056), (.031, .026, .056)), (ball((.078, .006, .010), (.044, .032, .040)), .02)),
                  (.078 + dx * .5, .002, .030), 18, 12, .15) for dx in (-.042, 0, .042)]
     c.add(both(join(*toes)), ORANGE, rig.foot, FUR_BODY)
-    w.satchel(c, RED, RED, body=vest, grow=.020, clasp='#ffd7c0', size=1.34)
+    w.satchel(c, RED, RED, body=vest, grow=.020, clasp=None, size=1.30, shape=(.044, .046, .030), power=2.3, flap=False, height=.262, out=.112)
     c.lower_head(.045)
     return c

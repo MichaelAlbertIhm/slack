@@ -14,7 +14,7 @@ OLIVE, OLIVE_DEEP, OLIVE_LIGHT = '#7a8975', '#54624f', '#98a58c'
 
 def build():
     c = Character('echo', [('spring_antenna', 'head', (.030, 1.000, -.01))])
-    c.build = rig.Build(head=1.11, width=1.05, torso=.96, sleeve=1.1, arm=.92, hand=1.12, leg=.80, thigh=.90, foot=.92)
+    c.build = rig.Build(head=1.11, width=1.05, torso=.96, sleeve=1.1, arm=.92, hand=1.12, leg=.80, thigh=.90, foot=.85)
     canvas = robots.helmet(c, SHELL, (.234, .200, .214), (0, .785, 0))
     outline = faces.oval((0, .758), (.172, .128), 40, 2.8)
     robots.rim(c, canvas, faces.oval((0, .758), (.184, .140), 44, 2.8), SEAM)
@@ -41,9 +41,11 @@ def build():
         w.badge(c, w.rectangle(x, .398, .0065, .015, .4, 12), MINT, back, .040, side=-1)
     w.badge(c, w.rectangle(0, .345, .036, .008, .4, 16), ORANGE, back, .036, side=-1)
     for side in (1, -1):
-        w.badge(c, w.rectangle(side * .076, .278, .043, .034, .3), OLIVE_DEEP, front, .008)
-        w.badge(c, w.rectangle(side * .076, .306, .046, .012, .4), OLIVE_LIGHT, front, .012)
-        w.badge(c, faces.oval((side * .076, .304), (.006, .006), 10), '#ffe4a8', front, .016)
+        w.badge(c, w.rectangle(side * .074, .292, .050, .044, .25), '#6c7b68', front, .008)
+        w.badge(c, w.rectangle(side * .074, .326, .053, .013, .4), OLIVE_LIGHT, front, .012)
+        w.badge(c, w.rectangle(side * .074, .293, .046, .0045, .4), OLIVE_DEEP, front, .012)
+        w.badge(c, w.rectangle(side * .074, .270, .046, .0045, .4), OLIVE_DEEP, front, .012)
+        w.badge(c, faces.oval((side * .100, .305), (.007, .007), 10), '#ffe4a8', front, .016)
     # A gold shield on a cream patch.
     shield = np.array([(-.5, .5), (0, .58), (.5, .5), (.5, .05), (.32, -.35), (0, -.62), (-.32, -.35), (-.5, .05)])
     w.badge(c, shield * .066 + [.060, .421], '#fff0dc', front, .007)

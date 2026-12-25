@@ -250,8 +250,9 @@ def worn_legs(c, paint, radii, low):
                                  ((.26, -60, 20, .014), (.60, -20, 60, .012), (.72, -65, 0, -.010), (.86, 10, 75, .010))], start=.268, end=low, leg=True)
 
 
-def satchel(c, strap, bag, clasp='#ffc93c', body=TRUNK, grow=.016, side=-1, shoulder=1, height=.272, size=1.0):
-    """A strap across the chest and a bag on the opposite hip."""
+def satchel(c, strap, bag, clasp='#ffc93c', body=TRUNK, grow=.016, side=-1, shoulder=1, height=.272, size=1.0,
+            shape=(.046, .038, .024), power=4.0, flap=True, out=.098):
+    """A strap across the chest and a bag on the opposite hip. shape and power give the bag its form: 4 is boxy, 2 is a ball."""
     angles = np.linspace(0, 2 * np.pi, 41)[:-1]
     # A tilted loop: highest over one shoulder, lowest at the bag.
     rows = []
@@ -267,13 +268,15 @@ def satchel(c, strap, bag, clasp='#ffc93c', body=TRUNK, grow=.016, side=-1, shou
     section = [(-wide, -.003), (-wide, .003), (0, .0045), (wide, .003), (wide, -.003)]
     points = np.stack([path + across * a + outward * b for a, b in section], 1)
     c.add(grid(points, around=True, along=True), strap, rig.torso)
-    x = side * .098
+    x = side * out
     center = np.array([x, height, float(body.front(np.array([[x, height]]))[0]) + .022])
-    box = ball(center, np.array([.046, .038, .024]) * size, 4.0)
+    box = ball(center, np.array(shape) * size, power)
     form = wrap(box, center, 28, 16, .12)
     c.add(form, bag, rig.stuck_to((x, .30, 0), rig.torso))
-    flap = ball(center + np.array([0, .014, .004]) * size, np.array([.049, .026, .024]) * size, 4.0)
-    c.add(wrap(flap, center + np.array([0, .014, .004]) * size, 28, 14, .12), mixdown(bag, .82), rig.stuck_to((x, .30, 0), rig.torso))
+    if flap:
+        lid = np.array(shape) * [1.065, .684, 1.0]
+        fold = ball(center + np.array([0, shape[1] * .37, .004]) * size, lid * size, power)
+        c.add(wrap(fold, center + np.array([0, shape[1] * .37, .004]) * size, 28, 14, .12), mixdown(bag, .82), rig.stuck_to((x, .30, 0), rig.torso))
     if clasp:
         c.add(wrap(ball(center + [0, -.006, .029 * size], (.010, .010, .006)), center + [0, -.006, .029 * size], 12, 8, .05),
               clasp, rig.stuck_to((x, .30, 0), rig.torso))
