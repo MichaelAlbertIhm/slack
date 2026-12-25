@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CELL,CameraRig,seats} from '../../src/world3d/room/index.ts';
+import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CELL,CameraRig,seats,stations} from '../../src/world3d/room/index.ts';
 import {furniture,DESK_EDGE,DESK_TOP,SEAT_TOP} from '../../src/world3d/room/furniture.ts';
 import {deck,deckSpots,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
@@ -47,7 +47,7 @@ test('every framing shows its whole target in wide and tall windows',()=>{
 });
 // Floor markings are walkable; only parts between ankle and head can collide.
 // A seat's cell holds its chair, and nobody walks there.
-const chairs=new Set(seats.map(s=>s.cell));
+const chairs=new Set([...seats,...stations].map(s=>s.cell));
 const obstacles=(group,offset,name)=>{
  const cells=officeMap.walkable.filter(c=>!chairs.has(c)).map(cell=>({cell,...cellToWorld(cell)}));
  for(const mesh of group.children){
@@ -273,6 +273,19 @@ test('the arcade machine is a place to play, within reach, and used now and then
   nav.sync('room',[{id:a.id,zone:'lounge'}]);assert.equal(a.use,undefined);
  }
  assert.ok(playing>3&&playing<18,`${playing} of 30`);
+});
+test('idle people visit the stations, one at a time, and come back',()=>{
+ const uses=['play','water','music','drink','workout','pet','observe'],nav=new Navigation(),used=new Set(),cast=Array.from({length:9},(_,i)=>({id:`w-${i}`,zone:'lounge',seat:true,uses}));
+ const check=()=>{for(const a of nav.actors){assert.ok(a.next===a.cell||!chairs.has(a.next)||a.next===a.goal);if(a.use){used.add(a.use);const at=[...seats,...stations].find(s=>s.cell===a.cell);assert.equal(at.use,a.use);assert.equal(nav.pose(a).heading,at.heading);}}};
+ nav.sync('room',cast);run(nav,200,check);
+ for(let i=0;i<120;i++){nav.wander(cast[i%9].id);run(nav,12,check);}
+ run(nav,200,check);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.deepEqual([...used].sort(),[...uses].sort());
+ assert.ok(!stations.some(s=>seats.some(c=>c.cell===s.cell)));
+});
+test('someone at a chair or a station stays when there is nowhere else to go',()=>{
+ const nav=new Navigation();nav.sync('room',[{id:'a',zone:'development',seat:true}]);run(nav,120);assert.equal(nav.wander('a'),false);assert.ok(nav.actors[0].seated);
+ // Desks are never given up for a station that was not asked for.
+ nav.sync('room',[{id:'a',zone:'operations',uses:['repair']}]);run(nav,120);assert.equal(nav.actors[0].use,'repair');assert.ok(nav.wander('a'));run(nav,60);assert.ok(!nav.actors[0].seated);
 });
 test('someone stuck turns the lights of that room red until it is solved',()=>{
  for(const reducedMotion of [false,true]){

@@ -1,6 +1,7 @@
 import {Group,Mesh,NearestFilter,Object3D,PlaneGeometry,ShaderMaterial,SRGBColorSpace,Sprite,SpriteMaterial,TextureLoader,Vector3} from 'three';
+import type {ClipName} from './contract.ts';
 import {Animator} from './animator.ts';
-import {ACTOR_SCALE,FACE_CAMERA,SEATED,NOMINAL_HEIGHT,PROP_PREFIX,SPRING_PREFIX} from './contract.ts';
+import {ACTOR_SCALE,UPRIGHT_CLIPS,FACE_CAMERA,SEATED,NOMINAL_HEIGHT,PROP_PREFIX,SPRING_PREFIX} from './contract.ts';
 import {Emote} from './emote.ts';
 import {Face} from './face.ts';
 import type {CharacterModel} from './library.ts';
@@ -14,8 +15,8 @@ import {isInner,outline} from './toon.ts';
 export type Placement={x:number;z:number;heading:number;speed:number;
   /** `waiting` has not reached its place yet and `seated` is on a chair. */
   at?:'waiting'|'seated';
-  /** `listen` leaves the talking at a table to someone else, `greet` waves to a passer-by, `clap` is for a colleague's success, `play` is for the arcade, `gossip` for a chat on the sofa, and `drink` needs a model with a mug. */
-  aside?:'listen'|'greet'|'clap'|'play'|'drink'|'gossip';
+  /** A clip to show instead of the one for the state: something small on the side, or the use of a station. It is skipped where the model lacks a prop for it. */
+  aside?:ClipName;
   /** The seat, where it is a step away from the place to stand. Sitting down moves the body there. */
   seat?:{x:number;z:number}};
 export type Portrait={url:string;x?:number;y?:number;size?:number};
@@ -200,12 +201,12 @@ export class Actor {
   private wanted(){
     if(this.speed>0)return this.clip==='deliver'?'carry':'walk';
     if(this.at==='waiting'||this.cheered&&this.clip==='success')return 'idle';
-    if(this.aside&&(this.aside!=='drink'||this.body?.props.has('mug')))return this.aside;
+    if(this.aside&&this.body?.animator.propsOf(this.aside).every(prop=>this.body!.props.has(prop)))return this.aside;
     return this.at==='seated'?SEATED[this.clip]??this.clip:this.clip;
   }
   /** On a chair and at the arcade the hands must stay where the furniture is. */
   private lean(seconds:number){
-    const wanted=this.playing==='play'?0:1-this.body!.animator.seated;
+    const wanted=UPRIGHT_CLIPS.includes(this.playing)?0:1-this.body!.animator.seated;
     this.leaning+=(wanted-this.leaning)*(this.still?1:1-Math.exp(-8*seconds));
     const {y}=this.group.rotation;
     this.model!.quaternion.setFromAxisAngle(axis.copy(RIGHT).applyAxisAngle(UP,-y),-LEAN*this.leaning);

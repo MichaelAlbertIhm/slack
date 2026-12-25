@@ -1,22 +1,31 @@
 import type {Placement} from './engine/index.ts';
+import type {ClipName} from './engine/contract.ts';
 
 /** What the others can notice about a worker. `clip` is the state asked for and `shown` the clip on screen. */
 export type Person={id:string;zone:string;x:number;z:number;clip:string;shown:string;seated:boolean;use?:string;walking:boolean;resting:boolean};
 type Aside=Placement['aside'];
 
 /** Seconds one person speaks at a table. */
-const TURN=[11,14],GOSSIP={seconds:12,turns:3,pause:30},COFFEE={every:47,seconds:12};
+const TURN=[11,14],GOSSIP={seconds:12,turns:3,pause:30};
+/** What an idle worker does now and then, one after the other. */
+const BREAK={every:47,seconds:12},STANDING:readonly ClipName[]=['drink','stretch','dance','yawn'],ON_SOFA:readonly ClipName[]=['phone','snack'];
+/** The stations that suit a state. */
+const USES:Readonly<Record<string,readonly ClipName[]>>={idle:['play','water','music','drink','workout','pet','observe'],wait:['repair'],inspect:['read']};
+/** Someone at the board speaks to at least this many others, and then sits down again. */
+const AUDIENCE=2,PRESENT=[50,80];
+/** Seconds between two people who change their place, and how long everybody stays at least. */
+const WANDER=[9,16],STAY=30;
 /** How near, how long and how often, in metres and seconds. */
 const WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4};
 /** People look at a neighbour up to this many metres away. */
 const NEIGHBOUR=7;
 const IDLE:readonly string[]=['idle','wait'];
 const between=(a:Person,b:Person)=>Math.hypot(a.x-b.x,a.z-b.z);
-const relaxed=(p:Person)=>p.seated&&p.use!=='play'&&p.zone==='lounge'&&IDLE.includes(p.clip);
+const relaxed=(p:Person)=>p.seated&&!p.use&&p.zone==='lounge'&&IDLE.includes(p.clip);
 
 /**
  * The small things people do around each other: taking turns at a table, telling stories on the
- * sofa, waving, clapping, a coffee or a game. None of it changes a worker's state.
+ * sofa, waving, clapping, a coffee, a game or the plants. None of it changes a worker's state.
  */
 export class Social {
   private people=new Map<string,Person>();
@@ -24,14 +33,41 @@ export class Social {
   private readonly signs=new Map<string,{to:string;at:number;act:'greet'|'clap'}>();
   /** Who tells a story on the sofa. Quiet breaks have no `id`. */
   private story={id:'',until:20,turns:0};
+  private presenter={id:'',until:0};
+  private nextWalk=WANDER[1];
+  /** When somebody was sent to the present place. */
+  private readonly moved=new Map<string,number>();
   private clock=0;
   private readonly random:()=>number;
-  constructor(random:()=>number=Math.random){this.random=random;}
+  private readonly can:(clip:ClipName)=>boolean;
+  /** `can` tells which clips there are. */
+  constructor(random:()=>number=Math.random,can:(clip:ClipName)=>boolean=clip=>clip==='play'||clip==='drink'){this.random=random;this.can=can;}
+
+  /** The stations somebody may go to. */
+  uses(id:string,clip:string):readonly ClipName[]{
+    return id===this.presenter.id&&clip==='talk'?['present']:(USES[clip]??[]).filter(this.can);
+  }
+  /** Chooses who stands at the board, from those who talk at the table. True if that has changed. */
+  appoint(talkers:readonly string[]){
+    const now=this.presenter,at=talkers.indexOf(now.id),enough=talkers.length>AUDIENCE&&this.can('present');
+    if(!enough&&!now.id||enough&&at>=0&&this.clock<now.until)return false;
+    this.presenter={id:enough?talkers[(at+1)%talkers.length]:'',until:this.clock+PRESENT[0]+this.random()*(PRESENT[1]-PRESENT[0])};
+    return this.presenter.id!==now.id;
+  }
+  /** Now and then somebody who has been at a place for a while: time for another one. */
+  restless():string|undefined{
+    if(this.clock<this.nextWalk)return;
+    this.nextWalk=this.clock+WANDER[0]+this.random()*(WANDER[1]-WANDER[0]);
+    const ready=[...this.people.values()].filter(p=>p.resting&&p.clip in USES&&this.uses(p.id,p.clip).length&&this.clock-(this.moved.get(p.id)??0)>STAY);
+    const {id}=ready[Math.floor(this.random()*ready.length)]??{};
+    if(id!==undefined)this.moved.set(id,this.clock);
+    return id;
+  }
 
   update(seconds:number,people:readonly Person[]){
     this.clock+=seconds;
     this.people=new Map(people.map(person=>[person.id,person]));
-    for(const id of this.signs.keys())if(!this.people.has(id))this.signs.delete(id);
+    for(const known of [this.signs,this.moved])for(const id of known.keys())if(!this.people.has(id))known.delete(id);
     this.takeTurns(people);
     this.tellStories(people.filter(relaxed));
     this.noticeOthers(people);
@@ -41,11 +77,12 @@ export class Social {
     const person=this.people.get(id);
     if(!person)return;
     if(person.seated){
-      if(person.use==='play')return IDLE.includes(person.clip)?'play':undefined;
+      const use=person.use as ClipName|undefined;
+      if(use)return use==='play'&&person.clip==='wait'||this.uses(id,person.clip).includes(use)?use:undefined;
       if(person.clip==='talk')return (this.speakers.get(person.zone)?.id??id)===id?undefined:'listen';
-      return this.story.id===id?'gossip':undefined;
+      return this.story.id===id?'gossip':relaxed(person)?this.pastime(person,ON_SOFA):undefined;
     }
-    if(person.resting)return this.sign(id)?.act??(this.thirsty(person)?'drink':undefined);
+    if(person.resting)return this.sign(id)?.act??this.pastime(person,STANDING);
   }
   /** Whom a worker looks at: who is greeted or cheered, who speaks, or for a speaker the nearest person. */
   partner(id:string):string|undefined{
@@ -68,6 +105,8 @@ export class Social {
     for(const p of people)if(p.seated&&p.clip==='talk')tables.set(p.zone,[...tables.get(p.zone)??[],p]);
     for(const zone of this.speakers.keys())if(!tables.has(zone))this.speakers.delete(zone);
     for(const [zone,table] of tables){
+      const board=table.find(p=>p.use);
+      if(board){this.speakers.set(zone,{id:board.id,until:this.clock});continue;}
       const now=this.speakers.get(zone),at=table.findIndex(p=>p.id===now?.id);
       if(now&&at>=0&&this.clock<=now.until)continue;
       this.speakers.set(zone,{id:table[(at+1)%table.length].id,until:this.clock+TURN[0]+this.random()*(TURN[1]-TURN[0])});
@@ -99,9 +138,10 @@ export class Social {
     const sign=this.signs.get(id);
     return sign&&this.clock-sign.at<(sign.act==='clap'?CLAP:WAVE).seconds?sign:undefined;
   }
-  /** Now and then an idle worker has a cup of coffee, each at a different time. */
-  private thirsty({id,clip}:Person){
-    const phase=[...id].reduce((sum,c)=>sum*31+c.charCodeAt(0),7)%COFFEE.every;
-    return IDLE.includes(clip)&&(this.clock+phase)%COFFEE.every<COFFEE.seconds;
+  /** Now and then an idle worker does something small, each at a different time. */
+  private pastime({id,clip}:Person,choice:readonly ClipName[]):ClipName|undefined{
+    const phase=[...id].reduce((sum,c)=>sum*31+c.charCodeAt(0),7)%(BREAK.every*choice.length),time=this.clock+phase;
+    const act=choice.filter(this.can);
+    return IDLE.includes(clip)&&act.length&&time%BREAK.every<BREAK.seconds?act[Math.floor(time/BREAK.every)%act.length]:undefined;
   }
 }

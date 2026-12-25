@@ -7,6 +7,8 @@ export type OfficeMap={
   walkable:number[];points:number[][];doors:number[];spawn:number[];inaccessible:number[];
   rooms:{id:string;name:string;cells:number[];label_px:number[]}[];
   seats:{room:string;cell:number;facing:string;front?:number;use?:string}[];
+  /** Places to do something at a piece of furniture, standing. `use` is the clip. */
+  stations:{room:string;cell:number;facing:string;use:string}[];
   /** Walkable cells behind tall furniture or in front of a seated worker, where nobody should stop. */
   hidden:number[];
   furniture:{asset:string;cell:number[];blocked:number[][]}[];
@@ -34,7 +36,10 @@ export function worldToCell({x,z}:Ground):number|null{
 export const deckEdge={left:.4,top:.4,right:31.15,bottom:21.15,hull:4.1};
 /** `front` is the only cell a sofa seat can be entered from or left to. Chairs, with the heading (radians about Y, 0 is +Z) of whoever sits there. Lounge seats are the sofa; every other seat faces a desk.
  *  `use` marks a place to do something else, standing: 'play' is in front of the arcade machine. */
-export const seats=officeMap.seats.map(({room,cell,facing,front,use})=>({room,cell,front,use,heading:{S:0,E:Math.PI/2,N:Math.PI}[facing]??0}));
+const towards=(facing:string)=>({S:0,E:Math.PI/2,N:Math.PI,W:-Math.PI/2}[facing]??0);
+export const seats=officeMap.seats.map(({room,cell,facing,front,use})=>({room,cell,front,use,heading:towards(facing)}));
+/** Places to stand at a piece of furniture and use it, with the clip that does so. The arcade machine is among the seats. */
+export const stations=officeMap.stations.map(({room,cell,facing,use})=>({room,cell,use,heading:towards(facing)}));
 export function roomCenter(id:string):Ground{
   const found=roomRects.find(r=>r.id===id);
   if(!found)throw new Error('Unknown room '+id);

@@ -46,3 +46,26 @@ test('somebody who left is no longer looked at',()=>{
   assert.equal(social.partner('gone'),undefined);
   assert.equal(social.aside('gone'),undefined);
 });
+
+test('with an audience one person presents while the others listen, and people take turns',()=>{
+  const social=new Social(()=>0.5,()=>true),ids=['a','b','c','d'],seen=new Set();
+  assert.equal(social.appoint(['a','b']),false);
+  for(let t=0;t<200;t++){
+    social.appoint(ids);
+    const at=ids.find(id=>social.uses(id,'talk').includes('present'));
+    seen.add(at);
+    social.update(1,ids.map(id=>person(id,{zone:'meeting',seated:true,clip:'talk',use:id===at?'present':undefined})));
+    for(const id of ids)assert.equal(social.aside(id),id===at?'present':'listen');
+  }
+  assert.ok(seen.size>2);
+  assert.ok(social.appoint(['a','b']));
+  assert.deepEqual(ids.flatMap(id=>social.uses(id,'talk')),[]);
+});
+
+test('breaks vary, and only show clips that are there',()=>{
+  const all=new Social(()=>0.5,()=>true),few=new Social(()=>0.5),seen=new Set(),known=new Set();
+  run(all,[person('a')],200,()=>seen.add(all.aside('a')));
+  run(few,[person('a')],200,()=>known.add(few.aside('a')));
+  assert.deepEqual([...seen].filter(Boolean).sort(),['dance','drink','stretch','yawn']);
+  assert.deepEqual([...known].filter(Boolean),['drink']);
+});
