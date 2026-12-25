@@ -1,7 +1,7 @@
 //! The 3D workroom: loads the baked room, runs the character stage off the UI
 //! thread and keeps the camera. `world_view.rs` lays the result out.
 use super::*;
-use crate::navigation::Cheer;
+use crate::{navigation::Cheer, pastimes::GAMES};
 use dorka_stage3d::{
     CHIP_TURNS, Framing, Library, Mote, Moving, Picture as Drawn, Placement, Ring, Scene, Shape,
     Shot, Sign, Sprite, Stage, World, chip as chip_picture,
@@ -608,6 +608,41 @@ impl Desktop {
         if let Some(id) = self.pastimes.restless(&resting) {
             self.navigation.wander(&id);
         }
+        let nav = &self.navigation;
+        let together = |a: &str, b: &str| {
+            let first = nav.actors.iter().find(|actor| actor.id == a);
+            let other = first.and_then(|actor| nav.opposite(actor));
+            other.is_some_and(|actor| actor.id == b)
+        };
+        for id in self.pastimes.finished(together).into_iter().flatten() {
+            self.navigation.part(&id);
+        }
+        if !self.pastimes.may_play() {
+            return;
+        }
+        let ready = self.idlers();
+        if let Some([first, second]) = self.pastimes.challenge(&ready) {
+            self.navigation.pair(&first, &second);
+        }
+    }
+    /// Those without anything to do whose model knows the games for two.
+    fn idlers(&self) -> Vec<String> {
+        let Some(loaded) = &self.world3d.loaded else {
+            return vec![];
+        };
+        let tasks = self.tasks();
+        let members = self.room.as_ref().map(|r| array(r, "members"));
+        let agents = members.into_iter().flatten();
+        let free = |m: Value| {
+            let (id, profile) = (text(&m, "participant_id"), &m["profile"]);
+            let s = worker_status::status(&tasks, &id, &text(profile, "role"), self.online);
+            let actor = self.navigation.actors.iter().find(|a| a.id == id)?;
+            let character = text(profile, "character_id");
+            let able = |clip: &&str| loaded.library.can_show(&character, clip);
+            let ready = s.motion == "idle" && self.navigation.rests(actor);
+            (ready && GAMES.iter().all(able)).then_some(id)
+        };
+        agents.filter_map(free).collect()
     }
     /// Those who talk at the meeting table.
     pub(super) fn talkers(&self) -> Vec<String> {
@@ -708,6 +743,7 @@ impl Desktop {
             .map(|r| array(r, "members"))
             .unwrap_or_default();
         let mut cast = vec![];
+        let mut partners = vec![];
         for member in &members {
             let profile = &member["profile"];
             let id = text(member, "participant_id");
@@ -729,7 +765,11 @@ impl Desktop {
                 let play = clip == "play" && motion == "wait";
                 play || self.pastimes.uses(&id, motion, |_| true).contains(&clip)
             };
+            // Two who stand opposite each other play together.
+            let opposite = self.navigation.opposite(actor);
+            let partner = opposite.map(|a| (a.id.clone(), actor.cell < a.cell));
             let motion = match state.motion {
+                _ if partner.is_some() => purpose.unwrap_or("idle"),
                 motion if purpose.is_some() => purpose
                     .filter(|p| suits(p, motion) && can_show(p))
                     .unwrap_or(motion),
@@ -782,7 +822,15 @@ impl Desktop {
                 room,
                 look: None,
                 seat,
+                beat: partner
+                    .as_ref()
+                    .map(|(_, lower)| if *lower { 0. } else { 0.5 }),
             });
+            partners.extend(partner.map(|(other, _)| (cast.len() - 1, other)));
+        }
+        for (i, other) in partners {
+            let other = cast.iter().find(|p| p.id == other);
+            cast[i].look = other.map(|p| (p.x, p.z));
         }
         // Speakers look at whoever is nearest.
         for i in 0..cast.len() {

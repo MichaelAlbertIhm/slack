@@ -171,6 +171,18 @@ impl Animator {
         };
         self.show_from(clips, name, &from, state, start, immediate);
     }
+    /// Puts a loop that two people play together on their common clock. `share` is the part of the
+    /// loop that this one is ahead.
+    pub fn keep_time(&mut self, clips: &ClipSet, seconds: f32, share: f32) {
+        let (state, name) = clips.resolve(&self.requested, &self.character);
+        let Some(top) = self.layers.last_mut() else {
+            return;
+        };
+        let clip = clips.get(&top.clip);
+        if state == self.requested && top.clip == name && clip.looped {
+            top.time = (seconds + share * clip.duration).rem_euclid(clip.duration);
+        }
+    }
     /// `rate` is the playback rate of the walk clip. `still` holds the first pose, without fades.
     pub fn update(&mut self, clips: &ClipSet, seconds: f32, rate: f32, still: bool) {
         if still {

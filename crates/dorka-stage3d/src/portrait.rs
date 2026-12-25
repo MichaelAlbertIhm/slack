@@ -64,6 +64,7 @@ impl Library {
             speed: 0.,
             ring: None,
             look: None,
+            beat: None,
             seat: None,
             room: String::new(),
             sprite: None,

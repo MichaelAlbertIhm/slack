@@ -10,6 +10,13 @@ const PRESENT: (f32, f32) = (50., 80.);
 /// Seconds between two people who change their place, and how long everybody stays at least.
 const WANDER: (f32, f32) = (9., 16.);
 const STAY: f32 = 30.;
+/// A game for two: seconds from one to the next, how long it lasts, and how long the players may
+/// take to get there.
+const GAME: (f32, f32) = (25., 50.);
+const PLAY: (f32, f32) = (30., 45.);
+const ARRIVE: f32 = 30.;
+/// The clips that two people play together.
+pub const GAMES: [&str; 1] = ["pingpong"];
 
 /// The stations that suit a state.
 fn stations(motion: &str) -> &'static [&'static str] {
@@ -23,12 +30,20 @@ fn stations(motion: &str) -> &'static [&'static str] {
     }
 }
 
+struct Game {
+    players: [String; 2],
+    until: f32,
+    /// Both have been at the table.
+    on: bool,
+}
 pub struct Pastimes {
     clock: f32,
     random: Seeded,
     /// Who stands at the board, if anyone, and until when.
     presenter: Option<(String, f32)>,
     next_walk: f32,
+    game: Option<Game>,
+    next_game: f32,
     /// When somebody was sent to the present place.
     moved: HashMap<String, f32>,
 }
@@ -39,6 +54,8 @@ impl Default for Pastimes {
             random: Seeded::new("pastimes"),
             presenter: None,
             next_walk: WANDER.1,
+            game: None,
+            next_game: GAME.0,
             moved: HashMap::new(),
         }
     }
@@ -84,7 +101,9 @@ impl Pastimes {
         }
         self.next_walk = self.clock + self.between(WANDER);
         let moved = |id: &String| self.moved.get(id).copied().unwrap_or(0.);
-        let ready = resting.iter().filter(|id| self.clock - moved(id) > STAY);
+        let plays = |id: &String| self.game.as_ref().is_some_and(|g| g.players.contains(id));
+        let ready = |id: &&String| self.clock - moved(id) > STAY && !plays(id);
+        let ready = resting.iter().filter(ready);
         let ready: Vec<_> = ready.collect();
         // Of two picked by chance, the one who has been there longer.
         let mut pick = || (self.random.next() * ready.len() as f32) as usize;
@@ -92,6 +111,50 @@ impl Pastimes {
         let id = if moved(b) < moved(a) { b } else { a }.clone();
         self.moved.insert(id.clone(), self.clock);
         Some(id)
+    }
+    /// Time for the next game.
+    pub fn may_play(&self) -> bool {
+        self.game.is_none() && self.clock >= self.next_game
+    }
+    /// Now and then two idle people who go and play a game. `ready` lists all who could.
+    pub fn challenge(&mut self, ready: &[String]) -> Option<[String; 2]> {
+        if !self.may_play() {
+            return None;
+        }
+        let rested = |id: &&String| self.moved.get(*id).is_none_or(|at| self.clock - at >= STAY);
+        let mut ready: Vec<_> = ready.iter().filter(rested).collect();
+        if ready.len() < 2 {
+            self.next_game = self.clock + GAME.0 / 5.;
+            return None;
+        }
+        let mut pick =
+            || ready.swap_remove((self.random.next() * ready.len() as f32) as usize % ready.len());
+        let players = [pick().clone(), pick().clone()];
+        self.game = Some(Game {
+            players: players.clone(),
+            until: self.clock + ARRIVE,
+            on: false,
+        });
+        Some(players)
+    }
+    /// The players of a game that has just ended, or that never began. `together` tells whether
+    /// two people stand at the table, opposite each other.
+    pub fn finished(&mut self, together: impl Fn(&str, &str) -> bool) -> Option<[String; 2]> {
+        let mut game = self.game.take()?;
+        let on = together(&game.players[0], &game.players[1]);
+        if on && !game.on {
+            game.on = true;
+            game.until = self.clock + self.between(PLAY);
+        }
+        if self.clock < game.until && (on || !game.on) {
+            self.game = Some(game);
+            return None;
+        }
+        self.next_game = self.clock + self.between(GAME);
+        for id in &game.players {
+            self.moved.insert(id.clone(), self.clock);
+        }
+        Some(game.players)
     }
 }
 
@@ -128,5 +191,48 @@ mod tests {
         assert!(!ids.iter().any(|id| pastimes.presents(id)));
         assert_eq!(pastimes.uses("a", "idle", |clip| clip == "pet"), ["pet"]);
         assert!(pastimes.uses("a", "work", |_| true).is_empty());
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_game_starts_when_both_are_there_and_ends_for_both() {
+        let mut pastimes = Pastimes::default();
+        let ids: Vec<String> = ["a", "b", "c"].map(str::to_owned).into();
+        let start = |pastimes: &mut Pastimes| {
+            for _ in 0..2000 {
+                pastimes.advance(0.1);
+                if let Some(two) = pastimes.challenge(&ids) {
+                    return two;
+                }
+            }
+            panic!("nobody plays");
+        };
+        let last = |pastimes: &mut Pastimes, there: &dyn Fn(f32) -> bool| {
+            let began = pastimes.clock;
+            loop {
+                pastimes.advance(0.1);
+                let time = pastimes.clock - began;
+                if let Some(two) = pastimes.finished(|_, _| there(time)) {
+                    return (time, two);
+                }
+                let walks = pastimes.restless(&ids);
+                let game = pastimes.game.as_ref().unwrap();
+                assert!(walks.is_none_or(|id| !game.players.contains(&id)));
+                assert!(time < 200.);
+            }
+        };
+        pastimes.clock = 100.;
+        assert_eq!(pastimes.challenge(&ids[..1]), None);
+        let two = start(&mut pastimes);
+        assert_ne!(two[0], two[1]);
+        let (time, ended) = last(&mut pastimes, &|time| time > 10.);
+        assert!(ended == two && (40.0..55.2).contains(&time), "{time}");
+        // One is called away.
+        start(&mut pastimes);
+        let (time, _) = last(&mut pastimes, &|time| (10.0..15.).contains(&time));
+        assert!((15.0..15.2).contains(&time), "{time}");
+        // Nobody arrives.
+        start(&mut pastimes);
+        let (time, _) = last(&mut pastimes, &|_| false);
+        assert!((30.0..30.2).contains(&time), "{time}");
     }
 }

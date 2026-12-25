@@ -37,6 +37,7 @@ fn main() -> anyhow::Result<()> {
                 ring: None,
                 sprite: None,
                 look: None,
+                beat: None,
                 seat: None,
                 room: String::new(),
             }];

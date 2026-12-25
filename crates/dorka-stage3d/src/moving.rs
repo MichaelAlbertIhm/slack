@@ -36,6 +36,8 @@ const STATIONS: [&str; 3] = ["pet", "repair", "workout"];
 /// Metres per second of the treadmill, and between two stripes on it.
 const BELT: f32 = 2.6;
 const STRIPES: f32 = 0.38;
+/// Radius of the shadow under the ball, in metres.
+const SHADE: f32 = 0.17;
 /// Where the cleaning robot is, and its heading, as `place` in `room/life.ts`. It drives to a
 /// stop, turns on the spot and goes on: along the front, round the corner, to the end and back.
 fn robot(time: f32) -> ([f32; 2], f32) {
@@ -68,6 +70,23 @@ mod robot_tests {
     use super::*;
 
     #[test]
+    fn the_ball_follows_its_path_and_rests() {
+        let rally = Rally {
+            path: vec![
+                [0., 1., 0., 0.],
+                [1., 1., 0., 0.7],
+                [2., 1., 0., 0.7],
+                [1., 1., 0., 0.],
+            ],
+            rest: [5.; 4],
+        };
+        assert_eq!(rally.at(None), [5.; 4]);
+        assert_eq!(rally.at(Some(0.375)), [1.5, 1., 0., 0.7]);
+        assert_eq!(rally.at(Some(0.875)), [0.5, 1., 0., 0.]);
+        assert_eq!(Rally::default().at(Some(0.5)), [0.; 4]);
+    }
+
+    #[test]
     fn robot_never_jumps() {
         for i in 0..4000 {
             let time = i as f32 * 0.05;
@@ -87,6 +106,30 @@ struct File {
     parts: Vec<PartFile>,
     lights: Vec<Light>,
     screens: Vec<ScreenFile>,
+    #[serde(default)]
+    rally: Rally,
+}
+/// The way of the ball while two people play, as in `room/rally.ts`.
+#[derive(Default, Deserialize)]
+struct Rally {
+    /// Places in equal steps over one loop of the clip: x, y, z, and the height of the shadow
+    /// below or 0 beside the table.
+    path: Vec<[f32; 4]>,
+    /// Where it lies while nobody plays.
+    rest: [f32; 4],
+}
+impl Rally {
+    fn at(&self, share: Option<f32>) -> [f32; 4] {
+        let Some(share) = share.filter(|_| !self.path.is_empty()) else {
+            return self.rest;
+        };
+        let at = share.rem_euclid(1.) * self.path.len() as f32;
+        let from = self.path[at as usize % self.path.len()];
+        let to = self.path[(at as usize + 1) % self.path.len()];
+        let mut place: [f32; 4] = std::array::from_fn(|i| from[i] + (to[i] - from[i]) * at.fract());
+        place[3] = from[3];
+        place
+    }
 }
 #[derive(Deserialize)]
 struct PartFile {
@@ -156,6 +199,8 @@ enum Motion {
     Hand,
     Strand,
     Earth,
+    /// The ball on the table for two.
+    Ball,
     Fireflies(f32),
     /// Number of the flight.
     Shuttle(usize),
@@ -202,6 +247,9 @@ pub struct Moving {
     /// How much each of `STATIONS` is in use, and how far the belt has run.
     used: [f32; 3],
     belt: f32,
+    rally: Rally,
+    /// How far the present game is in its loop.
+    share: Option<f32>,
     activity: Vec<f32>,
     /// 1 when a task was finished in the room, then falling to 0.
     cheer: Vec<f32>,
@@ -245,6 +293,7 @@ impl Moving {
                 "hand" => Motion::Hand,
                 "strand" => Motion::Strand,
                 "earth" => Motion::Earth,
+                "ball" => Motion::Ball,
                 "fireflies-0" => Motion::Fireflies(0.),
                 "fireflies-1" => Motion::Fireflies(1.),
                 "shuttle" => Motion::Shuttle(flights.next().unwrap_or(0)),
@@ -282,6 +331,7 @@ impl Moving {
             drawn: screens.iter().map(|_| None).collect(),
             screens,
             lights: file.lights,
+            rally: file.rally,
             activity: vec![0.; rooms.len()],
             cheer: vec![0.; rooms.len()],
             rooms,
@@ -352,6 +402,12 @@ impl Moving {
         self.turn += 1;
     }
 
+    /// Lets the ball fly. At 0 the player at one end hits it and at 0.5 the other one. Without a
+    /// game it lies on the table.
+    pub(crate) fn rally(&mut self, share: Option<f32>) {
+        self.share = share;
+    }
+
     /// How lively a room is now.
     fn level(&self, room: usize) -> f32 {
         self.activity[room] + (self.cheer[room] * std::f32::consts::PI).sin() * 0.9
@@ -410,6 +466,24 @@ impl Moving {
                 [b, g, r, (strength * share) as u8]
             }));
         }
+        let ball = self.rally.at(self.share.filter(|_| !still));
+        if ball[3] > 0. {
+            let corner = |x: f32, z: f32| [ball[0] + x, ball[3], ball[2] + z];
+            let patch = Patch::new(
+                world,
+                [
+                    corner(-SHADE, -SHADE),
+                    corner(SHADE, -SHADE),
+                    corner(-SHADE, SHADE),
+                ],
+            );
+            if seen(patch.bounds()) {
+                flat.push(patch.draw(world, pixels_per_metre, |u, v| {
+                    let share = (1.4 * (1. - (u * 2. - 1.).hypot(v * 2. - 1.))).clamp(0., 1.);
+                    [23, 8, 5, (150. * share) as u8]
+                }));
+            }
+        }
         // The picture already shows them at rest.
         if !still {
             for (i, screen) in self.screens.iter().enumerate() {
@@ -437,7 +511,9 @@ impl Moving {
                 _ => part.room.filter(|_| !still).map_or(0., |r| self.level(r)),
             };
             let above = part.parent.map(|p| places[p]);
-            let own = if part.turn == 0. {
+            let own = if part.motion == Motion::Ball {
+                Some(turned([ball[0], ball[1], ball[2]], [0.; 3]))
+            } else if part.turn == 0. {
                 pose(part.motion, part.at, self.time, level)
             } else {
                 let frame = turned(part.at, [0., part.turn, 0.]);
@@ -462,6 +538,8 @@ impl Moving {
                 i
             };
             let vehicle = matches!(self.parts[root].motion, Motion::Shuttle(_));
+            // The shadow of the ball is on the table and not on the floor.
+            let airborne = vehicle || self.parts[root].motion == Motion::Ball;
             let Some(base) = places[root] else { continue };
             let mut surfaces = vec![];
             for (i, part) in self.parts.iter_mut().enumerate() {
@@ -476,7 +554,7 @@ impl Moving {
                             *to = neutral(scale(*from, glow));
                         }
                     }
-                    surfaces.push(shape.place(world, &place, !vehicle));
+                    surfaces.push(shape.place(world, &place, !airborne));
                 }
             }
             let mut bounds = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
@@ -498,7 +576,7 @@ impl Moving {
                 continue;
             };
             let at = base.point([0.; 3]);
-            if !vehicle {
+            if !airborne {
                 for surface in surfaces.iter().filter(|s| s.paint == Paint::Toon) {
                     canvas.shadow(surface);
                 }
@@ -594,7 +672,7 @@ fn turned(at: Vec3, [x, y, z]: Vec3) -> Mat4 {
 fn pose(motion: Motion, at: Vec3, t: f32, l: f32) -> Option<Mat4> {
     let lift = |by: f32| [at[0], at[1] + by, at[2]];
     Some(match motion {
-        Motion::Rest => turned(at, [0.; 3]),
+        Motion::Rest | Motion::Ball => turned(at, [0.; 3]),
         Motion::Gem => turned(lift((t * 1.3).sin() * 0.06), [0., t * (0.4 + l), 0.]),
         Motion::Globe => turned(lift(t.sin() * 0.06), [0., t * (0.25 + l * 0.8), 0.35]),
         Motion::ArmBase => turned(at, [0., 0.25 + (t * (0.5 + l)).sin() * 0.55, 0.]),

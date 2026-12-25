@@ -173,6 +173,9 @@ pub struct Placement {
     pub seat: Option<(f32, f32)>,
     /// A point on the floor to look at.
     pub look: Option<(f32, f32)>,
+    /// For a clip that two people play together: the part of the loop that this one is ahead on
+    /// the clock of the stage.
+    pub beat: Option<f32>,
     /// Shown when the character has no 3D model.
     pub sprite: Option<Sprite>,
 }
@@ -238,6 +241,8 @@ pub(crate) struct Actor {
     placed: bool,
     /// Seconds since the last drawing, and that drawing with its place and scale.
     waited: f32,
+    /// The clock of the stage.
+    clock: f32,
     drawn: Option<(Placement, f32, Tile)>,
 }
 
@@ -248,6 +253,8 @@ pub struct Stage {
     moving: Moving,
     effects: Effects,
     mingle: Mingle,
+    /// Seconds for the clips that two people play together.
+    clock: f32,
     rest: usize,
     turn: usize,
     samples: usize,
@@ -261,6 +268,7 @@ impl Stage {
             moving: Moving::default(),
             effects: Effects::default(),
             mingle: Mingle::default(),
+            clock: 0.,
             rest: 1,
             turn: 0,
             samples: FINE,
@@ -287,6 +295,7 @@ impl Stage {
         if still {
             self.effects.clear();
         } else {
+            self.clock += seconds;
             let cheering = |id: &str| self.actors.get(id).is_some_and(Actor::cheering);
             let can = |character: &str, clip: &str| self.library.can_show(character, clip);
             self.mingle.update(seconds, &mut cast, cheering, can);
@@ -317,6 +326,12 @@ impl Stage {
             placements.iter().any(here)
         };
         self.moving.update(seconds, life, used, still);
+        let rally = placements
+            .iter()
+            .any(|p| p.clip == RALLY && p.beat.is_some());
+        let loops = self.library.clips.duration(RALLY).filter(|_| rally);
+        self.moving
+            .rally(loops.map(|loops| self.clock / loops % 1.));
         // The room is drawn beside the cast. Both only read the depth map.
         let mut moving = std::mem::take(&mut self.moving);
         let world = self.world.clone();
@@ -393,6 +408,10 @@ impl Stage {
             .clamp(1, 8);
         let library = &self.library;
         let (turn, rest, samples) = (self.turn, self.rest.max(1), self.samples);
+        let clock = self.clock;
+        for (_, actor, _) in &mut jobs {
+            actor.clock = clock;
+        }
         let due = |number: usize| still || (number + turn) % rest == 0;
         // Everyone takes the next worker when done, because 3D ones cost more than pictures.
         let queue = Mutex::new(jobs.iter_mut().enumerate());
@@ -482,6 +501,7 @@ impl Actor {
             heading: 0.,
             placed: false,
             waited: 0.,
+            clock: 0.,
             drawn: None,
         }
     }
@@ -618,6 +638,10 @@ impl Actor {
                     body.springs.reset();
                 }
                 let lines = Some(body.lines(pixels_per_metre));
+                if let Some(share) = to.beat.filter(|_| !still) {
+                    let before = self.clock - seconds;
+                    body.animator.keep_time(clips, before, share);
+                }
                 let surfaces = body.pose(
                     clips,
                     to,
@@ -697,9 +721,11 @@ pub(crate) fn widen(bounds: &mut [f32; 4], lines: Option<Lines>) {
     }
 }
 
+/// The game whose ball flies between two players.
+const RALLY: &str = "pingpong";
 /// Clips whose hands must meet furniture, so the body does not lean.
-const UPRIGHT: [&str; 7] = [
-    "play", "water", "music", "repair", "workout", "pet", "observe",
+const UPRIGHT: [&str; 8] = [
+    "play", "water", "music", "repair", "workout", "pet", "observe", "pingpong",
 ];
 impl Body {
     /// One dot of the pixel art is 4 cm on a figure. The lines keep that weight at any zoom.

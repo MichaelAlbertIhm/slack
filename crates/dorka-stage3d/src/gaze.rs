@@ -16,7 +16,7 @@ fn freedom(clip: &str) -> f32 {
         "rest" => 0.6,
         "deliver" | "present" => 0.5,
         "snack" => 0.4,
-        "music" | "dance" => 0.3,
+        "music" | "dance" | "pingpong" => 0.3,
         "pet" | "water" => 0.15,
         "blocked" => 0.35,
         "walk" | "carry" => 0.25,

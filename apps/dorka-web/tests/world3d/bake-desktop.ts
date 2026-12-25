@@ -26,7 +26,8 @@ steady(room.group);
 room.update(0);
 // What moves would stand frozen in the picture. The app draws it live from `moving.json`.
 const life=room.group.getObjectByName('life')!,machines=room.group.getObjectByName('machines')!;
-life.removeFromParent();machines.removeFromParent();
+const rally=room.group.getObjectByName('rally')!;
+for(const node of [life,machines,rally])node.removeFromParent();
 const scene=new THREE.Scene();
 scene.add(room.group);
 const camera=new THREE.OrthographicCamera(left,right,top,bottom,1,220);
@@ -88,7 +89,7 @@ function shade(hour:number){
   for(const {id} of officeMap.rooms)other.setRoomActivity(id,.7);
   steady(other.group);
   other.update(0);
-  for(const name of ['life','machines','backdrop'])other.group.getObjectByName(name)!.removeFromParent();
+  for(const name of ['life','machines','rally','backdrop'])other.group.getObjectByName(name)!.removeFromParent();
   for(const mesh of meshes)mesh.visible=mesh!==backdrop;
   const shot=()=>draw(width,height,true,SPACE,renderer=>{
     renderer.toneMapping=THREE.NeutralToneMapping;
@@ -173,6 +174,15 @@ function shape(mesh:THREE.Mesh){
   }
   return {surface:surface(mesh),vertices,triangles};
 }
+/** Where the ball is during one loop of the game, with the height of its shadow or 0 beside the table. */
+function flight(){
+  const live=createWorkroom({hour:12,furnishing:1}),[ball,under]=live.group.getObjectByName('rally')!.children;
+  const place=(share:number|null)=>{live.setRally(share);return [...ball.position.toArray(),under.visible?under.position.y+.02:0].map(v=>round(v));};
+  const path=Array.from({length:BALL_STEPS},(_,i)=>place(i/BALL_STEPS)),rest=place(null);
+  live.dispose();
+  return {path,rest};
+}
+const BALL_STEPS=100;
 /** The order of `details()`. The app knows the motion of each by its name. */
 const DETAILS=['card','sheet','hand','strand','earth','fireflies-0','fireflies-1'];
 /** Machines, the robot, the shuttles, lights and screens, as JSON. */
@@ -195,6 +205,9 @@ function moving(){
     else for(const part of node.children){const cell=worldToCell(node.position)!;add(part,roomAt([cell%officeMap.columns,Math.floor(cell/officeMap.columns)]),node);}
   }
   for(const node of life.children)if(node instanceof THREE.Group)add(node,'');
+  const ball=rally.children[0];
+  ball.name='ball';
+  add(ball,'lounge');
   const at=(v:THREE.Vector3)=>v.toArray().map(p=>round(p));
   const lights=officeMap.doors.map(cell=>{
     const place=[cell%officeMap.columns,Math.floor(cell/officeMap.columns)],{x,z}=gridToWorld(place[0],place[1]),half=CELL/2-.025;
@@ -220,6 +233,6 @@ function moving(){
         color:new THREE.Color(color.getX(i),color.getY(i),color.getZ(i)).getHex(),corners:[corner(-1,1),corner(1,1),corner(-1,-1)]});
     }
   }
-  return JSON.stringify({parts,lights,screens})+'\n';
+  return JSON.stringify({parts,lights,screens,rally:flight()})+'\n';
 }
 Object.assign(window,{bake:{deck,depth,space,'space-night':()=>space(1),'space-dusk':()=>space(.5,1),'shade-night':()=>shade(0),'shade-dusk':()=>shade(18.2),moving,alarm,rooms:roomRects.map(r=>r.id)}});

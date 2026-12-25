@@ -25,8 +25,9 @@ const APPROACH: usize = 2;
 const USE_EVERY: u64 = 3;
 
 /// Clips that belong to a place, see `use` in the map.
-const USES: [&str; 10] = [
+const USES: [&str; 11] = [
     "play", "read", "observe", "present", "drink", "water", "music", "repair", "workout", "pet",
+    "pingpong",
 ];
 
 /// Rounds after which even a crowd has arrived.
@@ -92,6 +93,8 @@ struct Seat {
     station: bool,
     /// A chair that would hide who stands here.
     clear: Option<usize>,
+    /// The other side of a place for two. Nobody goes there alone, see `pair`.
+    partner: Option<usize>,
     room: String,
     cell: usize,
     heading: f32,
@@ -147,6 +150,7 @@ impl Navigation {
             purpose: USES.into_iter().find(|name| s["use"] == *name),
             station,
             clear: s["clear"].as_u64().map(|cell| cell as usize),
+            partner: s["partner"].as_u64().map(|cell| cell as usize),
         });
         let rooms = map["rooms"].as_array().unwrap().iter();
         let rooms: Vec<_> = rooms
@@ -336,7 +340,7 @@ impl Navigation {
         let uses = self.uses.get(id).map_or(&[][..], Vec::as_slice);
         let suits = |s: &&Seat| {
             let wanted = if s.station {
-                s.purpose.is_some_and(|p| uses.contains(&p))
+                s.partner.is_none() && s.purpose.is_some_and(|p| uses.contains(&p))
             } else {
                 sits && s.room == zone && !kept.contains(&s.cell)
             };
@@ -446,6 +450,56 @@ impl Navigation {
         }
     }
 
+    /// Sends two people to a place that takes both, such as a table for a game. False if there is
+    /// no free one.
+    pub fn pair(&mut self, first: &str, second: &str) -> bool {
+        let find = |id: &str| self.actors.iter().position(|a| a.id == id);
+        let (Some(a), Some(b)) = (find(first), find(second)) else {
+            return false;
+        };
+        let taken = |cell: usize| self.actors.iter().any(|a| a.goal == cell);
+        let mut sides = self.seats.iter().filter_map(|s| Some((s.cell, s.partner?)));
+        let side = sides.find(|&(one, other)| !taken(one) && !taken(other));
+        let Some((one, other)) = side.filter(|_| a != b) else {
+            return false;
+        };
+        // The nearer side for the first one, and no walk around the other.
+        let far = |i: usize, cell: usize| {
+            let path = self.path(self.actors[i].next, cell, &HashSet::new());
+            path.map(|p| p.len())
+        };
+        let both = |x: Option<usize>, y: Option<usize>| Some(x? + y?);
+        let ahead = both(far(a, one), far(b, other));
+        let across = both(far(a, other), far(b, one));
+        let straight = match (ahead, across) {
+            (None, None) => return false,
+            (Some(ahead), Some(across)) => ahead <= across,
+            (ahead, _) => ahead.is_some(),
+        };
+        let goals = if straight { (one, other) } else { (other, one) };
+        for (i, goal) in [(a, goals.0), (b, goals.1)] {
+            self.actors[i].goal = goal;
+            self.aside.remove(&self.actors[i].id);
+        }
+        true
+    }
+    /// Sends somebody away from a place for two.
+    pub fn part(&mut self, id: &str) {
+        let actor = self.actors.iter().find(|a| a.id == id);
+        let actor = actor.filter(|a| self.partner_of(a).is_some());
+        if let Some(zone) = actor.map(|a| a.zone.clone()) {
+            self.set_goal(id, &zone, None);
+        }
+    }
+    /// Who stands at the other side of a place for two, once both are there.
+    pub fn opposite(&self, actor: &Actor) -> Option<&Actor> {
+        let cell = self.partner_of(actor).filter(|_| self.rests(actor))?;
+        self.actors.iter().find(|a| a.cell == cell && self.rests(a))
+    }
+    fn partner_of(&self, actor: &Actor) -> Option<usize> {
+        self.seats.iter().find(|s| s.cell == actor.goal)?.partner
+    }
+
     fn neighbors(&self, cell: usize) -> Vec<usize> {
         let width = self.width;
         let mut result = Vec::with_capacity(4);
@@ -512,6 +566,15 @@ impl Navigation {
         self.rounds += 1;
         for a in &mut self.actors {
             (a.last, a.cell) = (a.cell, a.next);
+        }
+        // Whoever is left alone at a place for two goes as well.
+        for i in 0..self.actors.len() {
+            let a = &self.actors[i];
+            let other = self.partner_of(a);
+            if other.is_some_and(|cell| !self.actors.iter().any(|b| b.goal == cell)) {
+                let id = a.id.clone();
+                self.part(&id);
+            }
         }
         let occupied: HashSet<usize> = self.actors.iter().map(|a| a.cell).collect();
         let mut reserved = HashSet::new();
@@ -659,6 +722,13 @@ impl Navigation {
                     .or_else(|| self.retreat(blocker, &self.standing.concat(), &needed));
                 if let Some(goal) = goal {
                     self.actors[blocker].goal = goal;
+                    return;
+                }
+                // Shut in by those who wait: any corner will do until they have passed.
+                if let Some(goal) = self.retreat(blocker, &self.open, &needed) {
+                    let a = &mut self.actors[blocker];
+                    a.goal = goal;
+                    self.aside.insert(a.id.clone(), a.zone.clone());
                     return;
                 }
             }
@@ -1106,7 +1176,9 @@ mod tests {
     fn idle_people_go_to_stations_and_come_back() {
         let mut nav = Navigation::new();
         assert!(nav.seats.iter().all(|s| !s.station || s.purpose.is_some()));
-        let all: Vec<_> = USES.into_iter().filter(|u| *u != "present").collect();
+        // Nobody goes to a place for two by themselves, whatever they ask for.
+        let alone = |u: &&str| !["present", "pingpong"].contains(u);
+        let all: Vec<_> = USES.into_iter().filter(alone).collect();
         let ask = |uses: &[&'static str]| -> Vec<_> {
             let one = |i| Request {
                 uses: uses.to_vec(),
@@ -1120,7 +1192,10 @@ mod tests {
             }
             assert!(nav.actors.iter().all(|a| nav.rests(a)));
         };
-        nav.sync("room", &ask(&all));
+        nav.sync(
+            "room",
+            &ask(&USES.map(|u| if u == "present" { "play" } else { u })),
+        );
         walk(&mut nav);
         let doing = |nav: &Navigation| {
             let each = nav.actors.iter().filter_map(|a| nav.purpose(a));
@@ -1147,6 +1222,47 @@ mod tests {
         few.wander(&id);
         walk(&mut few);
         assert_eq!(at(&few), None);
+    }
+
+    #[test]
+    fn two_people_go_to_the_table_together_and_leave_together() {
+        let mut nav = Navigation::new();
+        let ask: Vec<_> = (0..4)
+            .map(|i| request(format!("p{i}"), ZONES[i], i % 2 == 0))
+            .collect();
+        nav.sync("room", &ask);
+        let walk = |nav: &mut Navigation| {
+            for _ in 0..600 {
+                nav.tick(0.2);
+            }
+            assert!(nav.actors.iter().all(|a| nav.rests(a)));
+        };
+        let players = |nav: &Navigation| -> Vec<String> {
+            let plays = |a: &&Actor| nav.opposite(a).is_some();
+            nav.actors
+                .iter()
+                .filter(plays)
+                .map(|a| a.id.clone())
+                .collect()
+        };
+        assert!(!nav.pair("p1", "p1") && !nav.pair("p1", "nobody"));
+        assert!(nav.pair("p1", "p2") && !nav.pair("p0", "p3"));
+        assert!(players(&nav).is_empty(), "they are on their way");
+        walk(&mut nav);
+        assert_eq!(players(&nav), ["p1", "p2"]);
+        for a in nav.actors.iter().filter(|a| nav.opposite(a).is_some()) {
+            assert_eq!(nav.purpose(a), Some("pingpong"));
+            assert_eq!(nav.opposite(nav.opposite(a).unwrap()).unwrap().id, a.id);
+        }
+        // One is called away, so the other goes too.
+        nav.move_to("p2", "review");
+        walk(&mut nav);
+        assert!(nav.actors.iter().all(|a| nav.partner_of(a).is_none()));
+        assert!(nav.pair("p0", "p3"));
+        nav.part("p0");
+        walk(&mut nav);
+        assert!(players(&nav).is_empty());
+        assert!(nav.actors.iter().all(|a| nav.partner_of(a).is_none()));
     }
 
     #[test]

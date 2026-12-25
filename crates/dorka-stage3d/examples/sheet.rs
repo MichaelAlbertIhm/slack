@@ -41,6 +41,7 @@ fn main() -> anyhow::Result<()> {
             ][i % 4],
             sprite: None,
             look: None,
+            beat: None,
             seat: None,
             room: String::new(),
         })
