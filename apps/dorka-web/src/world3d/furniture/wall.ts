@@ -121,7 +121,7 @@ export const wall=[
     rocket:neon('로켓',[.8,1.3,.1],(_p,w,h,line)=>{line([[-w*.2,h*.28],[-w*.2,h*.68],[0,h+.06],[w*.2,h*.68],[w*.2,h*.28],[-w*.2,h*.28]],c.cyan);line([[-w*.2,h*.48],[-w*.42,h*.24],[-w*.2,h*.28]],c.coral);line([[w*.2,h*.48],[w*.42,h*.24],[w*.2,h*.28]],c.coral);line([[-w*.1,h*.2],[0,.1],[w*.1,h*.2]],c.amber);}),
     wave:neon('파도',[1.6,.7,.1],(_p,w,h,line)=>{for(const [y,hex] of [[.3,c.cyan],[.75,hue.sky]])line(Array.from({length:8},(_,i)=>[-w*.46+i*w*.131,h*y+(i%2?.12:0)+.06] as const),hex);}),
     ok:word('OK','OK'),lab:word('LAB','LAB'),bar:word('BAR','BAR'),cool:word('COOL','COOL'),plus:word('A+','A+'),tag:word('코드 기호','</>')
-  },undefined,{lab:['research'],bar:['lounge'],plus:['review'],ok:['review','operations','meeting'],tag:['development'],palm:['lounge'],cup:['lounge','meeting']}),
+  },undefined,{lab:['research'],bar:['lounge','meeting'],plus:['review'],ok:['review','operations','meeting'],tag:['development'],palm:['lounge','meeting'],cup:['lounge','meeting']}),
   ...family('walllamp','벽등','hang',{
     cone:['고깔',{s:[.3,.5,.25],l:[.3,.75,.25]},(p,w,h,d)=>{p.dial(.07,.03,0,h*.55,-d/2,hue.brass,8).stick([0,h*.55,-d/2+.03],[0,h*.75,0],.025,hue.brass);const r=Math.min(w/2,d/2)-.005;p.tube(r*.45,r,h*.4,0,h*.35,0,p.main,10).tube(r*.8,r*.8,.02,0,h*.33,0,c.warm,8,'glow');}],
     globe:['동그란',{m:[.28,.45,.25],two:[.8,.45,.25]},(p,w,h,d)=>{const n=w>.5?2:1;p.bar(w-.06,.07,.03,0,.08,-d/2+.02,c.dark);p.row(n,.46,x=>p.stick([x,.11,-d/2+.03],[x,.18,0],.03,c.dark).ball(.11,x,.29,0,c.warm,1,1,'glow').tube(.05,.05,.03,x,.16,0,c.dark,8));void h;}],
