@@ -16,7 +16,7 @@ FACE, SKIN, HAIR, CLOTH, DRAWN = 'face_skin', 'skin_body', 'hair_main', 'cloth',
 PATCH = 'fur_patch_noline'
 FUR_BODY = 'fur_body'
 # The drawings are outlined in dark brown, the four in the game's own style in near black.
-INK, INK_BLACK = '#3a2018', '#0c0810'
+INK = '#3a2018'
 # Badges, buttons and rivets below this size keep every triangle.
 SMALL = .08
 # How much a joint's hold on the skin counts when triangles are dropped.
@@ -39,6 +39,7 @@ class Character:
         self.names = [j[0] for j in self.joints]
         self.build = rig.Build()
         self.ink = INK      # colour of the outline
+        self.look = {}      # shading that the engine takes from the asset: shade, white, gloss
 
     def add(self, form, paint, weights, material=CLOTH):
         """paint is a hex colour or a function form -> linear RGB per vertex.
@@ -111,7 +112,7 @@ class Character:
         meshes += props.all_props(CLOTH, self.build.scale('leftHand'))
         for mesh in meshes:
             slim(mesh)
-        glb.write(path, self.name, joints, meshes, {'proportions': self.build.numbers, 'ink': self.ink})
+        glb.write(path, self.name, joints, meshes, {'proportions': self.build.numbers, 'ink': self.ink, **self.look})
         return sum(len(m['faces']) for m in meshes), sum(len(m['coarse']) for m in meshes)
 
 
@@ -133,12 +134,12 @@ def simplify(mesh, error, fixed=None, prune=False, care=1.0):
 
 
 def slim(mesh):
-    """Drop the triangles that nobody would miss: the shape moves by at most 2 mm, hair by 3.
+    """Drop the triangles that nobody would miss: the shape moves by at most 2 mm, hair by 3.6.
     Drawn features, faces and stacked markings stay whole, or they would poke through each other."""
     name = mesh['material']
     flat, face = name.startswith('flat_') or name.endswith('_noline'), name.startswith('face_')
     if not flat and not face:
-        mesh['faces'] = simplify(mesh, .003 if name.startswith('hair_') else .002, mesh.get('fixed'))
+        mesh['faces'] = simplify(mesh, .0036 if name.startswith('hair_') else .002, mesh.get('fixed'))
     used, faces = np.unique(mesh['faces'], return_inverse=True)
     mesh['faces'] = faces.reshape(-1, 3)
     for key in ('position', 'normal', 'color', 'joints', 'weights'):

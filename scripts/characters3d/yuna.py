@@ -19,15 +19,15 @@ def hair(c):
     d = Trace(s, middle=20, chin=39.5)
     long = dict(root=.6, belly=.45, point=2.6)
     under = [s.cap(front=36, side=-30, back=-45)] + shingles(s, [(30, -40, 8, .004), (0, -62, 8, .004)], width=.085, flick=.07, puff=.020, seed=3)
-    under += [
+    under += [d.lock([(20, 6), (12, 11), (6, 18), (3, 23)], 9, lift=(.0, .020, .016), **long),
         d.lock([(9, 20), (7, 31), (7.5, 41)], 6, back=.05, **long), d.lock([(33, 20), (34, 31), (34.5, 41)], 7, back=.14, **long),
         d.lock([(31, 30), (31, 36), (29, 41.5)], 6, back=.12, **long)]
     over = shingles(s, [(78, 0, 7, .012), (40, -30, 8, .016)], width=.090, flick=.06, puff=.026, seed=5)
     over += [
         # To the viewer's left the hair falls in waves that kick out.
-        d.lock([(9, 17), (5, 27), (5.5, 33), (1.5, 39)], 7.5, back=.02, **long), d.lock([(10, 16), (6, 22), (5, 26), (-.5, 29.5)], 7, back=.01, **long),
-        d.lock([(22, 5), (13, 8), (7, 14), (0, 15.5)], 7, **long),
-        d.lock([(22.5, 5), (13, 10), (8.5, 19), (-2, 24.5)], 9.5, lift=(.0, .034, .034), **long),
+        d.lock([(9, 17), (5, 27), (5.5, 33), (1.5, 39)], 7.5, back=.04, lift=(.0, .008, .010), **long), d.lock([(10, 16), (6, 22), (5, 26), (-.5, 29.5)], 7, back=.01, lift=(.0, .020, .024), **long),
+        d.lock([(22, 5), (13, 8), (7, 14), (0, 15.5)], 7, lift=(.0, .018, .022), **long),
+        d.lock([(22.5, 5), (13, 10), (8.5, 19), (-2, 24.5)], 9.5, lift=(.0, .040, .038), **long),
         # Behind the ear on the other side.
         d.lock([(34, 16), (35, 27), (35.5, 32), (40.5, 36)], 7, back=.12, **long), d.lock([(33, 14), (36, 21), (36, 26), (42, 29)], 7, back=.10, **long),
         d.lock([(24, 5), (31, 7), (35.5, 14), (37, 23)], 8, lift=(.0, .024, .030), **long),
@@ -49,11 +49,11 @@ def hair(c):
 def build():
     c = Character('yuna')
     c.build = rig.Build(head=1.06, width=1.03, torso=.88, sleeve=1.17, arm=.92, hand=1.18, leg=.78, foot=.96)
-    canvas = faces.human_head(c, SKINTONE, ears=True, width=.89)
+    canvas = faces.human_head(c, SKINTONE, ears='left', width=.89, crown=.955)
     faces.human_eyes(canvas, ('#38222f', '#4a3050', '#8a5f9a'), INK, center=(.074, .744), half=(.040, .054), iris_half=(.034, .053), look=-.010,
                      pupil='#2e1b2b', lash_weight=1.5, flick=.6, white=('#fff6ea', '#ead6cc'))
     faces.brows(canvas, '#a58a78', center=(.076, .856), width=.028, thickness=.013)
-    faces.human_mouth(canvas, line=INK, tongue='#f08a78', y=.630, width=.034, always_open=1.0)
+    faces.human_mouth(canvas, line=INK, tongue='#f08a78', y=.644, width=.036, always_open=1.0, drop=.046)
     hair(c)
     w.neck(c, SKINTONE)
     w.top(c, CREAM)

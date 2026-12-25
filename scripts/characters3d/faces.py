@@ -1,7 +1,7 @@
 """Drawn anime eyes, brows and mouths with their blink and expression morphs."""
 import numpy as np
 
-from forms import ball, blend, both, spline, wrap
+from forms import ball, blend, both, rotation, spline, wrap
 from model import FACE, FaceCanvas
 from paint import color, mix
 
@@ -83,8 +83,8 @@ def brows(face, rgb, center=(.094, .802), width=.030, thickness=.008):
         face.stroke(line, [thickness * .7, thickness, .002], rgb, .0030, frown=worry, smile=lift)
 
 
-def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631, width=.020, always_open=0.0):
-    """always_open shows part of the laugh at rest."""
+def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631, width=.020, always_open=0.0, drop=.030):
+    """always_open shows part of the laugh at rest; drop is how deep the open mouth hangs."""
     def bend(amount, grow=1.0):
         return lambda q: np.c_[q[:, 0] * grow, q[:, 1] + amount * ((q[:, 0] / width) ** 2 - .35)]
 
@@ -101,17 +101,18 @@ def human_mouth(face, line='#a5453f', inside='#8c2a33', tongue='#ee8579', y=.631
         return closed(q) + (q - closed(q)) * always_open
 
     a = np.linspace(0, np.pi, 11)
-    hole = np.vstack([np.c_[width * 1.12 * np.cos(a), y + .008 - .030 * np.sin(a) ** .8],
+    hole = np.vstack([np.c_[width * 1.12 * np.cos(a), y + .008 - drop * np.sin(a) ** .8],
                       np.c_[np.linspace(-width, width, 7)[1:-1], np.full(5, y + .009)]])
-    lick = oval((0, y - .013), (width * .62, .0085), 14)
+    lick = oval((width * .10, y + .008 - drop * .70), (width * .62, drop * .28), 14)
     for points, rgb, height in ((hole, inside, .0014), (lick, tongue, .0022)):
         face.blob(points, rgb, height, 2, rest=resting, mouthOpen=lambda q: np.c_[q[:, 0], y + .008 + (q[:, 1] - y - .008) * (1 + .30 * always_open)],
                   smile=lambda q: smile(resting(q)), frown=lambda q: frown(closed(q)))
     face.stroke(lip, [.0015, .0045, .0045, .0015], line, .0030, mouthOpen=opened, smile=smile, frown=frown)
 
 
-def human_head(c, skin, blush='#ff9d8c', ears=False, width=1.0):
-    """A round anime head with soft cheeks and a small chin. width narrows the face."""
+def human_head(c, skin, blush='#ff9d8c', ears=False, width=1.0, crown=.965):
+    """A round anime head with soft cheeks and a small chin. width narrows the face;
+    above crown the skull is left out, because hair covers it. ears='left' leaves out the right one."""
     lump = blend(ball((0, .800, 0), (.228, .236, .218)), (ball((0, .690, .026), (.186, .112, .170)), .06),
                  (ball((0, .628, .080), (.080, .052, .082)), .07), (ball((.100, .672, .100), (.074, .062, .070)), .05),
                  (ball((-.100, .672, .100), (.074, .062, .070)), .05))
@@ -131,14 +132,16 @@ def human_head(c, skin, blush='#ff9d8c', ears=False, width=1.0):
     skull = wrap(lump, (0, .76, 0), 40, 28)
     # Every human wears hair or a hood, so the crown and the back of the skull are never seen.
     x, y, z = skull.v.T
-    hidden = (y > .965) | ((z < -.06) & (y > .785))
+    hidden = (y > crown) | ((z < -.06) & (y > .785))
     skull.keep(~np.all(hidden[skull.f], axis=1))
     c.add(skull, paint, 'head', FACE)
     if ears:
-        x = .222 * width + .004
-        c.add(both(wrap(ball((x, .700, .012), (.026, .048, .038)), (x, .700, .012), 16, 12, .1)), paint, 'head', FACE)
-        c.add(both(wrap(ball((x + .014, .700, .022), (.015, .030, .022)), (x + .014, .700, .022), 12, 8, .1)),
-              color(skin) * [.86, .68, .62], 'head', FACE)
+        pair = both if ears is True else (lambda form: form)
+        # Big ears that stand out and open to the front, as in the drawings.
+        at = np.array([.214 * width + .012, .690, .046])
+        turn = rotation((0, 1, 0), 48)
+        for ahead, radii, tint in ((0, (.050, .062, .024), 1), (.016, (.031, .040, .013), np.array([.86, .68, .62]))):
+            c.add(pair(wrap(ball((0, 0, ahead), radii), (0, 0, ahead), 18, 12, .1, axis=2).turned(turn).moved(at)), color(skin) * tint, 'head', FACE)
     return FaceCanvas(c, lump)
 
 

@@ -14,8 +14,8 @@ OLIVE, OLIVE_DEEP, OLIVE_LIGHT = '#7a8975', '#54624f', '#98a58c'
 
 def build():
     c = Character('echo', [('spring_antenna', 'head', (.030, 1.000, -.01))])
-    c.build = rig.Build(head=1.08, width=1.05, torso=.96, sleeve=1.1, arm=.92, hand=1.12, leg=.74, thigh=.90, foot=.92)
-    canvas = robots.helmet(c, SHELL, (.226, .200, .214), (0, .785, 0))
+    c.build = rig.Build(head=1.11, width=1.05, torso=.96, sleeve=1.1, arm=.92, hand=1.12, leg=.80, thigh=.90, foot=.92)
+    canvas = robots.helmet(c, SHELL, (.234, .200, .214), (0, .785, 0))
     outline = faces.oval((0, .758), (.172, .128), 40, 2.8)
     robots.rim(c, canvas, faces.oval((0, .758), (.184, .140), 44, 2.8), SEAM)
     faces.screen(canvas, outline, GLASS, '#5fa39a', rim=.010)

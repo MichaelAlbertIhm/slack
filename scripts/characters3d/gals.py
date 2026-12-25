@@ -2,8 +2,12 @@
 import numpy as np
 
 from faces import oval
-from forms import ball, blend, grid, join, loop, rotation, strand, tube, wrap
+from forms import ball, blend, grid, join, loop, rotation, spline, strand, tube, wrap
 from model import CLOTH
+
+
+# These drawings have a black line, violet shade and hard white lights.
+INK, LOOK = '#060606', dict(shade='#b0969a', white='#ae96f6', gloss=.9)
 
 
 def hood(c, paint, lining, inside=None, center=(0, .790, -.014), radii=(.272, .276, .290), opening=47, flare=(), tail=None):
@@ -63,7 +67,7 @@ def side_streak(center, radii, degrees, across, width, depth=.036, start=84, end
     return form.turned(rotation((0, 0, 1), degrees)).moved(np.asarray(center, float))
 
 
-def smirk(face, y=.640, line='#7a2f2a'):
+def smirk(face, y=.640, line='#3a1712'):
     u = np.linspace(0, 1, 11)
     points = np.c_[-.020 + .056 * u, y - .004 + .020 * u ** 2.2]
 
@@ -75,5 +79,56 @@ def smirk(face, y=.640, line='#7a2f2a'):
     lower = np.c_[.008 + .026 * np.cos(t), np.interp(.008 + .026 * np.cos(t), upper[:, 0], upper[:, 1]) - .030 * np.sin(t) ** .7]
     face.blob(np.vstack([upper, lower]), '#8c2a33', .0014, 2, mouthOpen=lambda q: q,
               rest=lambda q: np.c_[q[:, 0], np.interp(q[:, 0], points[:, 0], points[:, 1])])
-    face.stroke(points, [.003, .006, .006, .004], line, .0030, mouthOpen=open_, smile=lambda q: q + np.c_[np.zeros(len(q)), .006 * np.clip(q[:, 0] / .036, 0, 1)],
+    face.stroke(points, [.003, .007, .008, .005], line, .0030, mouthOpen=open_, smile=lambda q: q + np.c_[np.zeros(len(q)), .006 * np.clip(q[:, 0] / .036, 0, 1)],
                 frown=lambda q: np.c_[q[:, 0], 2 * y - q[:, 1]])
+
+
+class Drawing:
+    """Turns pixels of a gal drawing into places on the model.
+
+    middle is the column of the head's axis, chin the row of the chin. The faces look
+    a few degrees to the viewer's left, so everything traced is turned by yaw at the end.
+    """
+
+    def __init__(self, middle, chin, pixel=.004, yaw=10, chin_height=.578):
+        self.middle, self.chin, self.pixel, self.chin_height = middle, chin, pixel, chin_height
+        self.turn = rotation((0, 1, 0), yaw)
+
+    def flat(self, line):
+        line = np.asarray(line, float)
+        return np.stack([(line[..., 0] - self.middle) * self.pixel, self.chin_height + (self.chin - line[..., 1]) * self.pixel], -1)
+
+    def place(self, form):
+        return form.turned(self.turn)
+
+    def mound(self, center, size, depth, height, power=2.0):
+        """A dome over the drawing's plane: depth(x, y) with its top at depth + height. center and size are in pixels."""
+        at, size = self.flat(center), np.asarray(size, float) * self.pixel
+
+        def surface(q):
+            r = np.sum(np.abs((q - at) / size) ** power, 1)
+            return depth + height * np.maximum(1 - r, 0) ** (1 / power)
+        return surface
+
+    def slab(self, corners, surface, skirt=.09, bevel=.012, lift=0.0, rings=5, step=5):
+        """A thick piece with the drawn outline whose front follows surface. Corners stay sharp; the skirt runs back to the head."""
+        corners = np.asarray(corners, float)
+        rim = [np.linspace(a, b, max(int(np.linalg.norm(b - a) / step), 1) + 1)[:-1] for a, b in zip(corners, np.roll(corners, -1, 0))]
+        outline = self.flat(np.vstack(rim))
+        middle = outline.mean(0)
+        rows = []
+        for scale, back in [(0, skirt), (.97, skirt), (1, bevel * 1.2), (1 - .5 * bevel / .12, 0)] + [(.92 * k / rings, 0) for k in range(rings, -1, -1)]:
+            xy = middle + (outline - middle) * scale
+            rows.append(np.c_[xy, surface(xy) + lift - back])
+        form = grid(np.array(rows))
+        if np.sum(form.n[-len(outline):, 2]) < 0:
+            form.n, form.f = -form.n, form.f[:, ::-1]
+        return self.place(form)
+
+    def lock(self, line, width, depth, thick=.05, root=.7, count=16, sides=.0):
+        """A flat lock along a line of pixels; depth is its distance towards the viewer at the root and at the tip."""
+        t = np.linspace(0, 1, 15)
+        path = np.c_[self.flat(spline(np.asarray(line, float), at=t)), np.interp(t, np.linspace(0, 1, len(depth)), depth)]
+        shape = np.where(t < .35, root + (1 - root) * np.sin(t / .35 * np.pi / 2), np.maximum(1 - ((t - .35) / .65) ** 2.4, 0))
+        shape[0] = .05
+        return self.place(strand(path, width * self.pixel / 2 * shape, thick * np.minimum(shape * 1.1, 1), lambda p: np.tile([0, 0, 1.0], (len(p), 1)), count))
