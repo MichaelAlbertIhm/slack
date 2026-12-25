@@ -67,7 +67,7 @@ def sora(p, t):
 
 # ------------------------------------------------ ari: grumpy in a hoodie
 
-walks("ari", roll=6, yaw=8, counter=7, hunch=13, bend=9, head=-14, nod=2, front=MUFF["hand"], back=MUFF["hand"], elbow=MUFF["elbow"], toe=12)
+walks("ari", roll=6, yaw=8, counter=7, hunch=13, bend=9, head=-14, nod=2, front=MUFF["hand"], back=MUFF["hand"], elbow=MUFF["elbow"], toe=0)
 
 
 @idles("ari")
@@ -169,7 +169,7 @@ def patch(p, t):
 
 # ------------------------------------------------------ kai: laid back
 
-walks("kai", roll=5, yaw=13, counter=20, bounce=0.06, bend=3, hunch=0, head=-13, front=(0.42, -0.50, 0.70), back=(0.72, -0.60, -0.42), elbow=(1, -0.1, -0.7), toe=10)
+walks("kai", roll=5, yaw=13, counter=20, bounce=0.06, bend=3, hunch=0, head=-13, front=(0.42, -0.50, 0.70), back=(0.72, -0.60, -0.42), elbow=(1, -0.1, -0.7), toe=0)
 
 
 @idles("kai")
@@ -195,7 +195,7 @@ walks("echo", roll=2, yaw=5, counter=12, bounce=0.04, head=-13, nod=0.5, steady=
 @idles("echo", loose=0.0)
 def echo(p, t):
     """Scans the room in steps, then beeps with a double nod."""
-    arms(p, 1.0, (0.50, -0.74, 0.20), (1, 0, -0.5))
+    arms(p, 1.0, (0.54, -0.76, 0.02), (1, 0, -0.25))
     steps = [(7.8, 0), (7.95, 16), (8.3, 16), (8.45, 32), (8.9, 32), (9.1, 0), (9.3, 0), (9.45, -16), (9.8, -16), (9.95, -32), (10.4, -32), (10.6, 0)]
     nudge(p, "head", (0, curve(t, steps, IDLE), 0))
     beep = sum(curve(t, [(at - 0.12, 0), (at, 1), (at + 0.14, 0)], IDLE) for at in (10.95, 11.3))
@@ -266,7 +266,7 @@ def orbit(p, t):
     """The arms float up while the eyes follow a star across the sky."""
     float_up = curve(t, [(6.9, 0), (8.6, 1), (10.0, 1), (11.6, 0)], IDLE)
     bob = wave(t, 3.0)
-    arms(p, 1.0, (0.56, -0.66, 0.24), (0.3, -0.3, -1))
+    arms(p, 1.0, (0.56, -0.74, 0.06), (1, 0, -0.3))
     arms(p, float_up, (0.92, -0.10 + 0.08 * bob, 0.28), (0.2, -1, -0.5))
     star = curve(t, [(7.4, 0), (8.2, 24), (10.3, -24), (11.2, 0)], IDLE)
     nudge(p, "head", (-15 * float_up, star, -0.2 * star))
@@ -278,7 +278,7 @@ def orbit(p, t):
 
 # -------------------------------------------------------- jin: the elder
 
-walks("jin", roll=3, yaw=8, counter=11, bounce=0.04, bend=4, hunch=1, head=-14, nod=1.5, lift=0.17, toe=14, front=(0.44, -0.62, 0.46), back=(0.60, -0.68, -0.18), elbow=(1, 0, -0.6))
+walks("jin", roll=3, yaw=8, counter=11, bounce=0.04, bend=4, hunch=1, head=-14, nod=1.5, lift=0.17, toe=2, front=(0.44, -0.62, 0.46), back=(0.60, -0.68, -0.18), elbow=(1, 0, -0.6))
 
 
 @idles("jin")
@@ -316,7 +316,7 @@ def muse(p, t):
 
 # ------------------------------------------------ bolt: strong and heavy
 
-walks("bolt", roll=9, yaw=9, counter=13, bounce=0.09, width=0.08, toe=12, head=-9, nod=5, front=(0.50, -0.56, 0.56), back=(0.66, -0.66, -0.22), elbow=(0.9, 0, -0.7), palm=20.0)
+walks("bolt", roll=9, yaw=9, counter=13, bounce=0.09, width=0.08, toe=0, head=-9, nod=5, front=(0.50, -0.56, 0.56), back=(0.66, -0.66, -0.22), elbow=(0.9, 0, -0.7), palm=20.0)
 
 
 @idles("bolt")
@@ -324,9 +324,9 @@ def bolt(p, t):
     """Stands wide; flexes twice."""
     for side, _ in SIDES:
         nudge(p, f"foot.{side}", (0.10, 0, 0))
-        p[f"toe.{side}"] = 16.0
+        p[f"toe.{side}"] = 5.0
     nudge(p, "move", (0, -0.025, 0))
-    arms(p, 1.0, (0.52, -0.72, 0.20), (0.9, 0, -0.7))
+    arms(p, 1.0, (0.58, -0.72, 0.02), (1, 0, -0.25))
     k = span(t, 7.7, 10.8)
     flex = sum(curve(t, [(at - 0.25, 0), (at, 1), (at + 0.35, 1), (at + 0.6, 0)], IDLE) for at in (8.5, 9.6))
     arms(p, k, (0.88 - 0.24 * flex, 0.02 + 0.34 * flex, 0.26), (0.6, -1, -0.2), palm=20.0)
@@ -338,14 +338,14 @@ def bolt(p, t):
 
 # ------------------------------------------------------- pip: a penguin
 
-walks("pip", roll=13, yaw=10, counter=4, bounce=0.03, sway=0.13, steady=-0.3, lift=0.16, bend=2, hunch=0, head=-6, nod=1, width=0.04, toe=22, front=(0.70, -0.68, 0.02), back=(0.74, -0.60, -0.18), elbow=(0, 0, -1), palm=0.0)
+walks("pip", roll=13, yaw=10, counter=4, bounce=0.03, sway=0.13, steady=-0.3, lift=0.16, bend=2, hunch=0, head=-6, nod=1, width=0.04, toe=10, front=(0.70, -0.68, 0.02), back=(0.74, -0.60, -0.18), elbow=(0, 0, -1), palm=0.0)
 
 
 @idles("pip", loose=0.3)
 def pip(p, t):
     """Flippers out, a fast flap and two hops."""
     for side, _ in SIDES:
-        p[f"toe.{side}"] = 20.0
+        p[f"toe.{side}"] = 6.0
     arms(p, 1.0, (0.58, -0.80, 0.02), (0, 0, -1))
     k = span(t, 7.7, 10.0, 0.3)
     flap = wave(t, 0.2) * span(t, 7.9, 9.8, 0.2)
@@ -423,9 +423,17 @@ UP = (0.92, 0.62, 0.42)
 BESIDE = (0.96, 0.28, 0.50)  # clear of the widest heads
 
 
+def tada(p, t, start, end):
+    """One open hand held out, chin up: how the original art shows a success."""
+    k = held(t, start, end)
+    raised(p, "right", (0.98, -0.12, 0.34), k, **OPEN)
+    nudge(p, "chest", (-5 * k, 8 * k, 0))
+    nudge(p, "head", (-7 * k, -5 * k, 7 * k))
+
+
 def hooray(p, t, start, end, wave_by=0.0, hand=UP):
     """Both arms thrown up and wide: the moment of a celebration that reads on a phone."""
-    k = curve(t, [(start, 0), (start + 0.20, 1.06), (start + 0.32, 1), (end, 1), (end + 0.35, 0)])
+    k = curve(t, [(start - 0.03, 0), (start + 0.21, 1.05), (start + 0.33, 1), (end, 1), (end + 0.35, 0)])
     for side, _ in SIDES:
         raised(p, side, hand, k)
         nudge(p, f"hand.{side}", (0, wave_by * wave(t, 0.3) * min(k, 1.0), 0))
@@ -512,25 +520,19 @@ def yuna_cheer(p, t):
 
 @cheers("kai", 3.2)
 def kai_cheer(p, t):
-    """Punches the air in a leap, pumps both fists, then points at you."""
+    """Punches the air in a leap, pumps both fists, then presents it with an open hand."""
     leap(p, t, 0.32, 0.86, 0.72)
     hooray(p, t, 0.32, 1.50)
     pump = pulse(t, 1.14, 1.46)
     for side, _ in SIDES:
         nudge(p, f"hand.{side}", (-0.06 * pump, -0.36 * pump, 0.08 * pump))
     nudge(p, "move", (0, -0.08 * pump, 0))
-    k = held(t, 1.72, 2.45)
-    shot = pulse(t, 2.12, fall=0.30)
-    raised(p, "right", (0.42, 0.04, 0.78), k, palm=-30.0)
-    nudge(p, "hand.right", (0.10 * shot, 0.06 * shot, 0.20 * shot))
-    nudge(p, "wrist.right", (0, 0, 24 * shot))
-    nudge(p, "chest", (-6 * k, 7 * k, 0))
-    nudge(p, "head", (-6 * k, -6 * k, 10 * k))
+    tada(p, t, 1.76, 2.55)
 
 
-@cheers("echo", loose=0.0)
+@cheers("echo", 3.6, loose=0.0)
 def echo_cheer(p, t):
-    """The robot: arms swap up and down on the beat."""
+    """The robot: arms swap up and down on the beat, then an open hand."""
     k = held(t, 0.10, 2.05, 0.2)
     swap = curve(t, [(0.45, -1), (0.62, 1), (0.85, 1), (1.02, -1), (1.25, -1), (1.42, 1), (1.65, 1), (1.82, -1)])
     for side, s in SIDES:
@@ -541,6 +543,7 @@ def echo_cheer(p, t):
     jump(p, t, 0.98, 1.24, 0.24)  # the confetti waits for the highest point
     nudge(p, "head", (-5 * k, 0, 13 * swap * k))
     nudge(p, "chest", (0, 0, -9 * swap * k))
+    tada(p, t, 2.25, 2.95)
 
 
 @cheers("index")
@@ -636,7 +639,7 @@ def bolt_cheer(p, t):
     nudge(p, "head", (-4 * flex, 14 * flex * wave(t, 1.6, 0.8), 0))
 
 
-@cheers("patch")
+@cheers("patch", 3.2)
 def patch_cheer(p, t):
     """A crouch with a wiggle, then a pounce straight up."""
     crouch = curve(t, [(0, 0), (0.24, 1), (0.72, 1), (0.88, 0)])
@@ -646,8 +649,9 @@ def patch_cheer(p, t):
     nudge(p, "head", (-20 * crouch, 0, -5 * wiggle))
     for side, _ in SIDES:
         raised(p, side, (0.06, -0.46, 0.72), crouch, palm=10.0, lift=0.0)
-        raised(p, side, BESIDE, held(t, 0.82, 2.0))
+        raised(p, side, BESIDE, held(t, 0.82, 1.55))
     leap(p, t, 0.94, 1.46, 0.85)
+    tada(p, t, 1.80, 2.55)
 
 
 @cheers("pip", loose=0.3)
@@ -828,7 +832,7 @@ def echo_desk(p, t):
     steps = [(4.7, 0)] + [(5.0 + 0.6 * n + d, a) for n in range(4) for d, a in ((0.0, -14), (0.42, 14))] + [(7.4, 0)]
     nudge(p, "head", (0, curve(t, steps, IDLE), 0))
     nudge(p, "head", (9 * beats(t, 9.55), 0, 0))
-    signal = curve(t, [(7.2, 0), (7.45, 1), (8.85, 1), (9.4, 0)], IDLE)
+    signal = curve(t, [(7.15, 0), (7.6, 1), (8.85, 1), (9.4, 0)], IDLE)
     flip = curve(t, [(7.7, 1), (7.85, -1), (8.2, -1), (8.35, 1), (8.7, 1), (8.85, 0)], IDLE)
     for side, s in SIDES:
         raised(p, side, (0.94, 0.28 + 0.30 * s * flip, 0.48), signal, elbow=(1, 0, -0.2), lift=0.0)

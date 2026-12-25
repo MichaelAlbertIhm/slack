@@ -456,7 +456,7 @@ def kai_blocked(p, t, ask, low):
 @asks("echo")
 def echo_blocked(p, t, ask, low):
     """Error: tries the same move three times, then hangs."""
-    tries = curve(t, [(0.3, 0), (0.45, 1), (1.1, 1), (1.25, 0.3), (1.4, 1), (2.0, 1), (2.15, 0.3), (2.3, 1), (3.3, 1), (3.5, 0)], ASK)
+    tries = curve(t, [(0.25, 0), (0.48, 1), (1.1, 1), (1.25, 0.3), (1.4, 1), (2.0, 1), (2.15, 0.3), (2.3, 1), (3.3, 1), (3.5, 0)], ASK)
     raised(p, "left", (0.90, 0.24, 0.42), tries, palm=-80.0, elbow=(1, -0.5, -0.3), lift=0.0)
     hang = curve(t, [(4.6, 0), (4.8, 1), (6.9, 1), (7.1, 0)], ASK)
     glitch = curve(t, [(5.5, 0), (5.56, 1), (5.66, -1), (5.74, 0), (6.2, 0), (6.26, -1), (6.34, 1), (6.42, 0)], ASK)
