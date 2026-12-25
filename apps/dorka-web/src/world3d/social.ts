@@ -19,6 +19,9 @@ const AUDIENCE=2,PRESENT=[50,80];
 const WANDER=[9,16],STAY=30;
 /** A game for two: seconds from one to the next, how long it lasts, and how long the players may take to get there. */
 const GAME={rest:[25,50],seconds:[30,45],arrive:30};
+/** What several people do together, all in time: how many, seconds from one to the next, and how long it lasts in whole rounds of the clip. */
+const TOGETHER={exercise:{people:[3,4],rest:[150,240],seconds:32},dance:{people:[2,3],rest:[70,130],seconds:16}} as const;
+export type Together=keyof typeof TOGETHER;
 /** How near, how long and how often, in metres and seconds. */
 const WAVE={reach:3.4,seconds:1.8,rest:25},CLAP={reach:6,seconds:2.4};
 /** People look at a neighbour up to this many metres away. */
@@ -41,6 +44,8 @@ export class Social {
   private nextWalk=WANDER[1];
   private game={ids:[] as string[],until:0,on:false};
   private nextGame=GAME.rest[0];
+  private group={clip:'' as Together|'',ids:[] as string[],keep:'',from:0,until:0,on:false};
+  private readonly nextGroup:Record<Together,number>={exercise:TOGETHER.exercise.rest[0]/2,dance:TOGETHER.dance.rest[0]/2};
   /** When somebody was sent to the present place. */
   private readonly moved=new Map<string,number>();
   private clock=0;
@@ -60,13 +65,21 @@ export class Social {
     this.presenter={id:enough?talkers[(at+1)%talkers.length]:'',until:this.clock+PRESENT[0]+this.random()*(PRESENT[1]-PRESENT[0])};
     return this.presenter.id!==now.id;
   }
+  /** Those who have been at their place for a while and could go to another one, the longest first. */
+  settled(){
+    const since=(p:Person)=>this.moved.get(p.id)??0;
+    return [...this.people.values()].filter(p=>p.resting&&!this.busy(p.id)&&p.clip in USES&&this.uses(p.id,p.clip).length&&this.clock-since(p)>STAY)
+      .sort((a,b)=>since(a)-since(b)).map(p=>p.id);
+  }
+  /** Somebody goes to another place now. */
+  leaves(id:string){this.moved.set(id,this.clock);}
   /** Now and then somebody who has been at a place for a while: time for another one. */
   restless():string|undefined{
     if(this.clock<this.nextWalk)return;
     this.nextWalk=this.clock+WANDER[0]+this.random()*(WANDER[1]-WANDER[0]);
-    const ready=[...this.people.values()].filter(p=>p.resting&&!this.game.ids.includes(p.id)&&p.clip in USES&&this.uses(p.id,p.clip).length&&this.clock-(this.moved.get(p.id)??0)>STAY);
+    const ready=this.settled();
     // Of two picked by chance, the one who has been there longer.
-    const pick=()=>ready[Math.floor(this.random()*ready.length)]?.id,since=(who?:string)=>this.moved.get(who??'')??0;
+    const pick=()=>ready[Math.floor(this.random()*ready.length)],since=(who?:string)=>this.moved.get(who??'')??0;
     const [id]=[pick(),pick()].sort((a,b)=>since(a)-since(b));
     if(id!==undefined)this.moved.set(id,this.clock);
     return id;
@@ -77,7 +90,7 @@ export class Social {
   /** Now and then two idle people who go and play a game. `able` tells who can. */
   challenge(able:(id:string)=>boolean):[string,string]|undefined{
     if(this.game.ids.length||this.clock<this.nextGame)return;
-    const ready=[...this.people.values()].filter(p=>p.resting&&p.clip==='idle'&&this.clock-(this.moved.get(p.id)??-STAY)>=STAY&&able(p.id)).map(p=>p.id);
+    const ready=[...this.people.values()].filter(p=>p.resting&&!this.busy(p.id)&&p.clip==='idle'&&this.clock-(this.moved.get(p.id)??-STAY)>=STAY&&able(p.id)).map(p=>p.id);
     if(ready.length<2){this.nextGame=this.clock+GAME.rest[0]/5;return;}
     const [first]=ready.splice(Math.floor(this.random()*ready.length),1),second=ready[Math.floor(this.random()*ready.length)];
     this.game={ids:[first,second],until:this.clock+GAME.arrive,on:false};
@@ -95,6 +108,40 @@ export class Social {
     for(const id of ids)this.moved.set(id,clock);
     return ids;
   }
+
+  /** Now and then several idle people for something to do together. Tell `gathered` who can come. `able` tells who can do it. */
+  invite(able:(id:string,clip:Together)=>boolean):{clip:Together;ids:string[];least:number}|undefined{
+    if(this.group.clip)return;
+    for(const clip of Object.keys(TOGETHER) as Together[]){
+      if(this.clock<this.nextGroup[clip])continue;
+      const [least,most]=TOGETHER[clip].people,player=[...this.people.values()].find(p=>p.shown==='music'&&!this.busy(p.id));
+      const ready=[...this.people.values()].filter(p=>p!==player&&p.resting&&!this.busy(p.id)&&p.clip==='idle'&&able(p.id,clip)).map(p=>p.id);
+      // Some stay where they are, so that the sofa is not empty. There is no dancing without music.
+      const count=Math.min(most,Math.floor(ready.length*0.6));
+      if(count<least||clip==='dance'&&!player){this.nextGroup[clip]=this.clock+GAME.rest[0]/5;continue;}
+      const ids=Array.from({length:count},()=>ready.splice(Math.floor(this.random()*ready.length),1)[0]);
+      this.group={clip,ids,keep:clip==='dance'?player!.id:'',from:0,until:this.clock+GAME.arrive,on:false};
+      return {clip,ids,least};
+    }
+  }
+  /** Those of the invited who are on their way. */
+  gathered(ids:string[]){this.group.ids=ids;}
+  /** Seconds since everybody was there and began, for somebody in a group. */
+  together(id:string){const {group}=this;return group.on&&group.ids.includes(id)?this.clock-group.from:undefined;}
+  /** The people of a group that is over. Whoever is called to work drops out before. */
+  parted():readonly string[]{
+    const {group,clock}=this;
+    if(!group.clip)return [];
+    const {people:[least],rest,seconds}=TOGETHER[group.clip];
+    group.ids=group.ids.filter(id=>this.people.get(id)?.clip==='idle');
+    if(!group.on&&group.ids.length>=least&&group.ids.every(id=>this.people.get(id)!.resting)){group.on=true;group.from=clock;group.until=clock+seconds;}
+    if(clock<group.until&&group.ids.length>=least)return [];
+    this.nextGroup[group.clip]=clock+rest[0]+this.random()*(rest[1]-rest[0]);
+    this.group={clip:'',ids:[],keep:'',from:0,until:0,on:false};
+    for(const id of group.ids)this.moved.set(id,clock);
+    return group.ids;
+  }
+  private busy(id:string){return this.game.ids.includes(id)||this.group.ids.includes(id)||this.group.keep===id;}
 
   update(seconds:number,people:readonly Person[]){
     this.clock+=seconds;
@@ -115,6 +162,8 @@ export class Social {
       if(person.clip==='talk')return (this.speakers.get(person.zone)?.id??id)===id?undefined:'listen';
       return this.story.id===id?'gossip':relaxed(person)?this.pastime(person,ON_SOFA):undefined;
     }
+    if(this.group.on&&this.group.ids.includes(id))return this.group.clip as Together;
+    if(this.group.ids.includes(id))return;
     if(person.resting)return this.sign(id)?.act??this.pastime(person,STANDING);
   }
   /** Whom a worker looks at: who is greeted or cheered, who speaks, or for a speaker the nearest person. */

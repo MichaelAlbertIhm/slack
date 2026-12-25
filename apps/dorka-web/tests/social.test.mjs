@@ -102,3 +102,37 @@ test('a game ends when one player is called away or never comes',()=>{
     assert.deepEqual(ended,two);
   }
 });
+
+test('a group begins together once everybody is there, and lasts whole rounds',()=>{
+  const social=new Social(()=>0.5),people=Array.from({length:8},(_,i)=>person(`p${i}`));
+  let group;
+  run(social,people,80,()=>{group??=social.invite(()=>true);});
+  assert.equal(group.clip,'exercise');assert.equal(group.ids.length,4);
+  const members=people.filter(p=>group.ids.includes(p.id)),last=members.at(-1);
+  last.resting=false;
+  run(social,people,5,()=>{assert.equal(social.parted().length,0);for(const p of members)assert.equal(social.aside(p.id),undefined);});
+  assert.ok(!social.settled().some(id=>group.ids.includes(id)));
+  last.resting=true;social.update(0.1,people);social.parted();
+  assert.equal(social.together(last.id),0);
+  let ended,lasted=0;
+  run(social,people,40,()=>{
+    if(ended)return;
+    lasted+=0.1;
+    const over=social.parted();
+    if(over.length){ended=over;return;}
+    for(const p of members){assert.equal(social.aside(p.id),'exercise');assert.equal(social.together(p.id),social.together(last.id));}
+  });
+  assert.deepEqual(ended,group.ids);assert.ok(Math.abs(lasted-32)<0.3,`${lasted}`);
+});
+test('people dance only to music, and who plays it stays there',()=>{
+  const social=new Social(()=>0.5),people=Array.from({length:7},(_,i)=>person(`p${i}`)),able=(id,clip)=>clip==='dance';
+  run(social,people,100,()=>assert.equal(social.invite(able),undefined));
+  Object.assign(people[0],{seated:true,use:'music',shown:'music'});
+  let group;
+  run(social,people,10,()=>{group??=social.invite(able);});
+  assert.equal(group.clip,'dance');assert.ok(!group.ids.includes('p0'));assert.ok(!social.settled().includes('p0'));
+  // Called to work, one after the other: the rest go too.
+  social.update(0.1,people);assert.equal(social.parted().length,0);
+  for(const id of group.ids.slice(1))people.find(p=>p.id===id).clip='work';
+  social.update(0.1,people);assert.deepEqual(social.parted(),group.ids.slice(0,1));
+});

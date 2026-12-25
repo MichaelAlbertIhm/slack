@@ -91,6 +91,8 @@ A clip named `<clip>_<character id>`, such as `walk_pip`, replaces `<clip>` for 
 
 Two stations that name each other as `partner` are a place for two, such as `pingpong`. Two idle people are sent there together and leave together. Both stand facing each other, and the clip plays only while both are there. The engine sets its time from one shared clock: the lower cell is at 0 and the other one sixteenth of a loop later. Such a clip is one loop without `enter` or `exit`, of the same length for everybody, with eight hits at equal distances and the first at time 0, so that the two hit in turn. Something both use, such as the ball, is drawn by the room.
 
+`exercise` and `dance` are also done by a group, all at the same phase from time 0 once everybody is there: three or four idle people do `exercise` in the corridor for two rounds, and two or three `dance` in the lounge for two rounds while somebody plays `music`. Both are plain loops. The floor for each is `floors` in `room/map.ts`.
+
 Idle workers also take breaks, 47 s apart: standing `drink` (12 s), `stretch` (6 s), `dance` (16 s) and `yawn` (5 s), on the sofa `phone` (20 s) and `snack` (16 s). `phone` and `snack` share `enter` and `exit` with `rest`. A clip that lists a prop which the model lacks is skipped.
 
 When a state begins on screen its loop starts at the first frame, so put the readable part first. Only `idle`, and whatever plays when the view opens, start at a random phase.
