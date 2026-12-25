@@ -21,6 +21,8 @@ export function checkManifest(manifest,names,own=false){
     for(const key of ['enter','exit']){
       if(info[key]===undefined)continue;
       if(!info.loop)problems.push(`${name} is a one-shot and cannot have an ${key} clip`);
+      // A character's own file may lean on the shared one for these.
+      if(own&&!entries[info[key]])continue;
       if(entries[info[key]]?.loop!==false)problems.push(`${key} of ${name} must name a one-shot`);
     }
   }
@@ -92,7 +94,7 @@ if(import.meta.main){
   if(failed)console.error('No GLB files found');
   for(const file of files){
     const data=await readFile(file);
-    const own=path.basename(path.dirname(file))==='clips';
+    const folder=path.basename(path.dirname(file)),own=folder==='clips'||folder==='pastimes';
     let problems;
     try{
       const clips=own||path.basename(file)==='clips.glb',gltf=parse(data);
@@ -104,7 +106,7 @@ if(import.meta.main){
     }
     catch(error){problems=[error.message];}
     failed||=problems.length>0;
-    console.log(`${problems.length?'FAIL':'ok  '} ${own?'clips/':''}${path.basename(file)}${problems.map(p=>'\n       '+p).join('')}`);
+    console.log(`${problems.length?'FAIL':'ok  '} ${own?folder+'/':''}${path.basename(file)}${problems.map(p=>'\n       '+p).join('')}`);
   }
   process.exitCode=failed?1:0;
 }

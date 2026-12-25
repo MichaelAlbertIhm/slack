@@ -26,13 +26,16 @@ const models=import.meta.glob<string>('../../../cowork-desktop/assets/characters
 const manifests=import.meta.glob<ClipManifest>('../../../cowork-desktop/assets/characters3d/clips.json',{eager:true,import:'default'});
 const byName=Object.fromEntries(Object.entries(models).map(([file,url])=>[file.split('/').at(-1)!.replace('.glb',''),url]));
 const {clips,...characters}=byName;
-// Clips made for one character's body, next to the models as clips/<id>.glb and clips/<id>.json.
-const ownClips=import.meta.glob<string>('../../../cowork-desktop/assets/characters3d/clips/*.glb',{eager:true,query:'?url',import:'default'});
-const ownManifests=import.meta.glob<ClipManifest>('../../../cowork-desktop/assets/characters3d/clips/*.json',{eager:true,import:'default'});
-const own=Object.fromEntries(Object.entries(ownClips).flatMap(([file,url])=>{
-  const manifest=ownManifests[file.replace('.glb','.json')];
-  return manifest?[[file.split('/').at(-1)!.replace('.glb',''),{clips:url,manifest}]]:[];
+type Files<T>=Record<string,T>;
+const perCharacter=(files:Files<string>,entries:Files<ClipManifest>)=>Object.fromEntries(Object.entries(files).flatMap(([file,clips])=>{
+  const manifest=entries[file.replace('.glb','.json')];
+  return manifest?[[file.split('/').at(-1)!.replace('.glb',''),{clips,manifest}]]:[];
 }));
+// Clips made for one character's body, next to the models as clips/<id>.glb and clips/<id>.json. Those in pastimes/ can wait.
+const own=perCharacter(import.meta.glob<string>('../../../cowork-desktop/assets/characters3d/clips/*.glb',{eager:true,query:'?url',import:'default'}),
+  import.meta.glob<ClipManifest>('../../../cowork-desktop/assets/characters3d/clips/*.json',{eager:true,import:'default'}));
+const pastimes=perCharacter(import.meta.glob<string>('../../../cowork-desktop/assets/characters3d/pastimes/*.glb',{eager:true,query:'?url',import:'default'}),
+  import.meta.glob<ClipManifest>('../../../cowork-desktop/assets/characters3d/pastimes/*.json',{eager:true,import:'default'}));
 
 function portrait(character:string):Portrait{
   // The four drawn faces have whole figures too: a column each, standing in the top row.
@@ -65,7 +68,7 @@ function controls(canvas:HTMLCanvasElement,rig:ReturnType<typeof createWorkroom>
 export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)=>void;reducedMotion:boolean;autoplay?:boolean}){
   let still=options.reducedMotion;
   const workroom=createWorkroom({reducedMotion:still}),{rig,effects}=workroom;
-  const library=new AssetLibrary({characters,clips,own,manifest:Object.values(manifests)[0]});
+  const library=new AssetLibrary({characters,clips,own,pastimes,manifest:Object.values(manifests)[0]});
   const navigation=new Navigation(),input=new AbortController();
   let cast=new Map<string,CastMember>(),dust=0,sparkle=0,room='',time=0,seen=-LINGER;
   /** Where each worker was last sent, and those who must stand up first. */
@@ -73,7 +76,7 @@ export function openStage(canvas:HTMLCanvasElement,options:{onSelect:(id:string)
   const manifest=Object.values(manifests)[0];
   /** Those whose first frame of standing up has been shown. */
   const rose=new Set<string>();
-  const cheered=new Set<string>(),social=new Social(Math.random,clip=>!!manifest?.clips[clip]||Object.values(own).some(o=>clip in o.manifest.clips));
+  const cheered=new Set<string>(),social=new Social(Math.random,clip=>!!manifest?.clips[clip]);
   const actor=(id:string)=>navigation.actors.find(a=>a.id===id);
   /** At the goal, with the last step done. */
   const rests=(a:NavActor)=>a.cell===a.goal&&navigation.pose(a).state!=='walking';
