@@ -8,7 +8,7 @@ import {Gaze} from './gaze.ts';
 import type {Ground} from './gaze.ts';
 import {showFar} from './lod.ts';
 import {Springs} from './springs.ts';
-import {outline} from './toon.ts';
+import {isInner,outline} from './toon.ts';
 
 /** Where an actor is. `heading` is a rotation about Y; 0 faces +Z. `speed` is in m/s, 0 when standing. */
 export type Placement={x:number;z:number;heading:number;speed:number;
@@ -175,7 +175,7 @@ export class Actor {
   shrink(small:boolean){
     if(!this.body||small===this.small)return;
     this.small=small;
-    this.group.traverse(node=>{if(node instanceof Mesh)showFar(node,small);});
+    this.group.traverse(node=>{if(node instanceof Mesh)showFar(node,small);if(isInner(node))node.visible=!small;});
   }
   private wanted(){
     if(this.speed>0)return this.clip==='deliver'?'carry':'walk';

@@ -70,7 +70,7 @@ export class Stage {
   constructor(options:StageOptions){
     this.options=options;
     const {canvas}=options;
-    this.renderer=new WebGLRenderer({canvas,antialias:true});
+    this.renderer=new WebGLRenderer({canvas,antialias:true,stencil:true});
     this.renderer.toneMapping=NeutralToneMapping;
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=PCFShadowMap;
@@ -158,8 +158,9 @@ export class Stage {
     }
     this.turnSigns();
     const pixelsPerMetre=this.pixelsPerMetre();
-    // 2 cm on the floor, but never thinner than about one CSS pixel.
-    inkWidth.value=Math.min(0.05,Math.max(0.02,1.1/pixelsPerMetre))/ACTOR_SCALE;
+    // Never thinner than about one CSS pixel inside a figure and nearly two around it.
+    inkWidth.inner.value=Math.min(0.05,Math.max(0.02,1/pixelsPerMetre))/ACTOR_SCALE;
+    inkWidth.edge.value=Math.min(0.09,Math.max(0.046,1.9/pixelsPerMetre))/ACTOR_SCALE;
     const small=pixelsPerMetre*NOMINAL_HEIGHT*ACTOR_SCALE*this.renderer.getPixelRatio()<SMALL;
     for(const actor of this.actors.values())actor.shrink(small);
     this.placeLabels();

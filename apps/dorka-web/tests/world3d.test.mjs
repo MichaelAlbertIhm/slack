@@ -311,6 +311,12 @@ test('outlines share skeleton and morphs, and skip flat surfaces',()=>{
     assert.equal(shell.morphTargetInfluences,shell.parent.morphTargetInfluences);
   }
   assert.ok(shells.some(s=>s.parent.name==='prop_laptop'));
+  for(const {parent} of shells){
+    // The heavy edge is drawn last, and only where the figure has not left its mark.
+    const edge=parent.children.find(n=>n.name==='ink-edge'),mark=parent.material;
+    assert.ok(edge.renderOrder>parent.renderOrder&&mark.stencilWrite&&mark.stencilRef>0);
+    assert.equal(edge.material.stencilRef,mark.stencilRef);assert.equal(edge.material.stencilFunc,THREE.NotEqualStencilFunc);
+  }
   for(const {parent:{geometry},parent} of shells){
     const whole=geometry.drawRange.count;
     parent.onBeforeShadow();
