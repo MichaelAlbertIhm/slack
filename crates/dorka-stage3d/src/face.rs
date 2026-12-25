@@ -54,9 +54,8 @@ impl Face {
             | "exercise" => (0.8, 0., 0.),
             "listen" => (0.45, 0., 0.),
             "carry" | "phone" | "water" | "rps" => (0.5, 0., 0.),
-            "greet" | "clap" | "deliver" | "success" | "pet" | "dance" | "high_five" | "photo" => {
-                (1., 0., 0.)
-            }
+            "greet" | "clap" | "deliver" | "success" | "pet" | "dance" | "high_five" | "photo"
+            | "huddle" => (1., 0., 0.),
             "blocked" => (0., 1., 0.),
             "offline" | "nap" => (0., 0., 0.95),
             "yawn" => (0., 0., 0.8),

@@ -39,7 +39,7 @@ struct Together {
     /// How long it lasts, in whole rounds of the clip.
     seconds: f32,
 }
-const TOGETHER: [Together; 4] = [
+const TOGETHER: [Together; 5] = [
     Together {
         clip: "exercise",
         people: (3, 4),
@@ -64,6 +64,12 @@ const TOGETHER: [Together; 4] = [
         rest: (180., 300.),
         seconds: 8.,
     },
+    Together {
+        clip: HUDDLE,
+        people: (3, 3),
+        rest: (200., 320.),
+        seconds: 4.8,
+    },
 ];
 /// Two people play rock, paper, scissors.
 const DUEL: &str = "rps";
@@ -72,6 +78,12 @@ const DUEL: &str = "rps";
 const PHOTO: &str = "photo";
 const PHOTO_AFTER: f32 = 6.;
 const SHOTS: [f32; 2] = [2.4, 6.];
+/// A team cheer with all hands in the middle, so many seconds after a meeting of so many people,
+/// and the seconds for the steps into the ring and out of it.
+const HUDDLE: &str = "huddle";
+const HUDDLE_AFTER: f32 = 8.;
+const MEETING: usize = 3;
+const RING_STEP: f32 = 0.3;
 /// Seconds for the step towards an opponent or into the picture.
 const STEP_UP: f32 = 0.5;
 /// Every second duel ends with a high five of so many seconds.
@@ -87,6 +99,14 @@ pub struct Opponent {
     pub near: f32,
     /// It has come to the high five.
     pub five: bool,
+}
+/// Several people around a point.
+pub struct Circle<'a> {
+    pub ids: &'a [String],
+    /// How far they are in it, from 0 to 1.
+    pub near: f32,
+    /// Which way they walk: 1 in, -1 out, 0 not at all.
+    pub way: f32,
 }
 /// Several people in front of a camera.
 pub struct Photo<'a> {
@@ -121,7 +141,9 @@ pub struct Pastimes {
     game: Option<Game>,
     next_game: f32,
     group: Option<Group>,
-    next_group: [f32; 4],
+    next_group: [f32; 5],
+    /// A meeting that is still going on.
+    meeting: bool,
     /// Whether the last duel ended with a high five.
     fives: bool,
     /// When somebody was sent to the present place.
@@ -137,6 +159,7 @@ impl Default for Pastimes {
             game: None,
             next_game: GAME.0,
             group: None,
+            meeting: false,
             next_group: TOGETHER.map(|t| t.rest.0 / 2.),
             fives: false,
             moved: HashMap::new(),
@@ -163,6 +186,11 @@ impl Pastimes {
     }
     /// Chooses who stands at the board from those who talk at the table.
     pub fn appoint(&mut self, talkers: &[String], can: impl Fn(&str) -> bool) {
+        if talkers.len() >= MEETING {
+            self.meeting = true;
+        } else if talkers.is_empty() && std::mem::take(&mut self.meeting) {
+            self.bring(HUDDLE, HUDDLE_AFTER);
+        }
         if talkers.len() <= AUDIENCE || !can("present") {
             self.presenter = None;
             return;
@@ -274,7 +302,11 @@ impl Pastimes {
             return None;
         }
         let player = player.filter(|id| !self.busy(id));
-        for (what, plan) in TOGETHER.iter().enumerate() {
+        // What has been due the longest comes first.
+        let mut order: Vec<usize> = (0..TOGETHER.len()).collect();
+        order.sort_by(|a, b| self.next_group[*a].total_cmp(&self.next_group[*b]));
+        for what in order {
+            let plan = &TOGETHER[what];
             if self.clock < self.next_group[what] {
                 continue;
             }
@@ -313,13 +345,15 @@ impl Pastimes {
             group.ids = ids;
         }
     }
-    /// What somebody does in a group, once everybody is there.
+    /// What somebody does in a group, once everybody is there. `idle` on the way into a ring.
     pub fn together(&self, id: &str) -> Option<&'static str> {
         let group = self.group.as_ref().filter(|g| g.on)?;
         let joins = group.ids.iter().any(|i| i == id);
         let five = self.opponent(id).is_some_and(|o| o.five);
         let clip = if five {
             HIGH_FIVE
+        } else if self.circle().is_some_and(|c| c.way != 0.) {
+            "idle"
         } else {
             TOGETHER[group.what].clip
         };
@@ -342,6 +376,24 @@ impl Pastimes {
             five: since >= plan.seconds,
         })
     }
+    /// The ring of a team cheer.
+    pub fn circle(&self) -> Option<Circle<'_>> {
+        let group = self.group.as_ref().filter(|g| g.on)?;
+        if TOGETHER[group.what].clip != HUDDLE {
+            return None;
+        }
+        let into = (self.clock - group.from) / RING_STEP;
+        let out = (group.until - self.clock) / RING_STEP;
+        Some(Circle {
+            ids: &group.ids,
+            near: into.min(out).clamp(0., 1.),
+            way: match (into < 1., out < 1.) {
+                (true, _) => 1.,
+                (_, true) => -1.,
+                _ => 0.,
+            },
+        })
+    }
     /// The photo that is being taken.
     pub fn photo(&self) -> Option<Photo<'_>> {
         let group = self.group.as_ref().filter(|g| g.on)?;
@@ -359,14 +411,18 @@ impl Pastimes {
     }
     /// Somebody celebrates, which is worth a photo.
     pub fn celebrate(&mut self) {
-        let soon = self.clock + PHOTO_AFTER;
+        self.bring(PHOTO, PHOTO_AFTER);
+    }
+    /// People do this together in so many seconds at the latest.
+    fn bring(&mut self, clip: &str, seconds: f32) {
+        let soon = self.clock + seconds;
         for (at, plan) in self.next_group.iter_mut().zip(&TOGETHER) {
-            if plan.clip == PHOTO {
+            if plan.clip == clip {
                 *at = at.min(soon);
             }
         }
     }
-    /// The people of a group that is over. Whoever is called to work drops out before. `five`
+    /// The people who may go: those of a group that is over, and those who came too late. Whoever is called to work drops out before. `five`
     /// tells whether there is a high five.
     pub fn parted(
         &mut self,
@@ -380,18 +436,26 @@ impl Pastimes {
         let plan = &TOGETHER[group.what];
         group.ids.retain(|id| idle(id));
         let enough = group.ids.len() >= plan.people.0;
-        if !group.on && enough && group.ids.iter().all(|id| there(id)) {
+        let (here, late): (Vec<_>, Vec<_>) = group.ids.iter().cloned().partition(|id| there(id));
+        // Whoever has not got through after a while is not waited for.
+        let waits = !late.is_empty() && self.clock < group.until;
+        let begins = !group.on && here.len() >= plan.people.0 && !waits;
+        if begins {
             group.on = true;
+            group.ids = here;
             group.from = self.clock;
             group.until = self.clock + plan.seconds;
             if plan.clip == DUEL {
                 self.fives = !self.fives;
                 group.until += if self.fives && five { FIVE } else { 0. };
             }
+            if plan.clip == HUDDLE {
+                group.until += 2. * RING_STEP;
+            }
         }
         if self.clock < group.until && enough {
             self.group = Some(group);
-            return vec![];
+            return if begins { late } else { vec![] };
         }
         self.next_group[group.what] = self.clock + self.between(plan.rest);
         group.ids.iter().for_each(|id| self.leaves(id));
@@ -461,7 +525,12 @@ mod tests {
                         break left;
                     }
                     let five = pastimes.opponent(&who[0]).is_some_and(|o| o.five);
-                    let now = if five { "high_five" } else { clip };
+                    let steps = pastimes.circle().is_some_and(|c| c.way != 0.);
+                    let now = match (five, steps) {
+                        (true, _) => "high_five",
+                        (_, true) => "idle",
+                        _ => clip,
+                    };
                     assert!(who.iter().all(|id| pastimes.together(id) == Some(now)));
                     if let Some(other) = pastimes.opponent(&who[0]) {
                         assert!(clip == "rps" && other.id == who[1] && other.first);
@@ -476,6 +545,7 @@ mod tests {
                     // Every second time with a high five.
                     "rps" => near(19.2) || near(21.2),
                     "photo" => near(8.),
+                    "huddle" => near(5.4),
                     _ => near(32.),
                 });
                 seen.push(clip);
@@ -525,6 +595,41 @@ mod tests {
             pastimes.advance(0.1);
         }
         assert!(flashes == 2 && pastimes.photo().is_none());
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_meeting_ends_with_a_cheer_that_does_not_wait_for_ever() {
+        let mut pastimes = Pastimes::default();
+        let ids: Vec<String> = (0..7).map(|i| format!("p{i}")).collect();
+        let cheer = |_: &str, clip: &str| clip == "huddle";
+        pastimes.appoint(&ids[..3], |_| true);
+        pastimes.advance(20.);
+        assert_eq!(pastimes.invite(&ids, None, cheer), None);
+        pastimes.appoint(&[], |_| true);
+        pastimes.advance(8.1);
+        let (_, who, least) = pastimes.invite(&ids, None, cheer).unwrap();
+        assert!(who.len() == 3 && least == 3);
+        // One more than it takes, and that one is stuck.
+        let mut four = who.clone();
+        four.push("late".into());
+        pastimes.gathered(four);
+        let there = |id: &str| id != "late";
+        pastimes.advance(29.);
+        assert!(pastimes.parted(true, |_| true, there).is_empty());
+        assert!(pastimes.circle().is_none());
+        pastimes.advance(1.1);
+        assert_eq!(pastimes.parted(true, |_| true, there), ["late"]);
+        assert_eq!(pastimes.circle().unwrap().ids, who);
+        let mut ways = vec![];
+        while pastimes.parted(true, |_| true, there).is_empty() {
+            let circle = pastimes.circle().unwrap();
+            assert!(circle.way != 0. || circle.near == 1.);
+            if ways.last() != Some(&circle.way) {
+                ways.push(circle.way);
+            }
+            pastimes.advance(0.1);
+        }
+        assert_eq!(ways, [1., 0., -1.]);
     }
 
     #[::core::prelude::v1::test]

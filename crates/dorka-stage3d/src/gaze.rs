@@ -11,7 +11,7 @@ fn freedom(clip: &str) -> f32 {
     match clip {
         "idle" => 0.7,
         "wait" => 0.8,
-        "offline" | "nap" | "observe" | "yawn" | "photo" => 0.,
+        "offline" | "nap" | "observe" | "yawn" | "photo" | "huddle" => 0.,
         "talk" | "chat" | "gossip" => 0.75,
         "rest" => 0.6,
         "deliver" | "present" => 0.5,

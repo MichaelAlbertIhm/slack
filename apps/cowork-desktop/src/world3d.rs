@@ -54,6 +54,9 @@ const APART: f32 = 1.75;
 const OPEN: f32 = 0.6;
 /// How much people move up to each other for a photo, as a share of the way to the middle.
 const CLOSE: f32 = 0.22;
+/// Metres from the middle of a ring, and the pace of the steps into it.
+const RING: f32 = 0.91;
+const RING_PACE: f32 = 0.8;
 /// The light of a camera: seconds until it has faded, metres across, and how bright it is.
 const FLASH: (f32, f32, f32) = (0.3, 9., 0.75);
 /// How far a speaker looks for a listener, in metres.
@@ -880,7 +883,24 @@ impl Desktop {
                 x += (mx - x) * CLOSE * photo;
                 z += (mz - z) * CLOSE * photo;
             }
-            let turned = duel.as_ref().map(|(_, (_, heading))| *heading);
+            let mut turned = duel.as_ref().map(|(_, (_, heading))| *heading);
+            let mut pace = 0.;
+            let circle = self.pastimes.circle().filter(|c| c.ids.contains(&id));
+            if let Some((circle, (mx, mz))) = circle.and_then(|c| {
+                let centre = self.centre(c.ids)?;
+                Some((c, centre))
+            }) {
+                let (dx, dz) = (mx - x, mz - z);
+                let step = circle.near * (1. - RING / dx.hypot(dz).max(0.01)).max(0.);
+                (x, z) = (x + dx * step, z + dz * step);
+                let out = if circle.way < 0. {
+                    std::f32::consts::PI
+                } else {
+                    0.
+                };
+                turned = Some(dx.atan2(dz) + out);
+                pace = circle.way.abs() * RING_PACE;
+            }
             let motion = match state.motion {
                 _ if group.is_some() => group.unwrap(),
                 _ if partner.is_some() => purpose.unwrap_or("idle"),
@@ -933,7 +953,7 @@ impl Desktop {
                     .or(chair)
                     .or(turned)
                     .unwrap_or(std::f32::consts::FRAC_PI_4),
-                speed: speed.map_or(0., |s| s.max(0.2)),
+                speed: speed.map_or(pace, |s| s.max(0.2)),
                 ring,
                 sprite,
                 room,
@@ -942,10 +962,12 @@ impl Desktop {
                 beat: match &partner {
                     Some((_, lower)) => Some(if *lower { 0. } else { -ANSWER }),
                     // One of two in a duel throws half a loop later, so that each wins once.
-                    None => group.filter(|clip| *clip != HIGH_FIVE).map(|_| {
-                        let second = duel.as_ref().is_some_and(|(o, _)| !o.first);
-                        if second { -0.5 } else { 0. }
-                    }),
+                    None => group
+                        .filter(|clip| !matches!(*clip, HIGH_FIVE | "idle"))
+                        .map(|_| {
+                            let second = duel.as_ref().is_some_and(|(o, _)| !o.first);
+                            if second { -0.5 } else { 0. }
+                        }),
                 },
             });
             let other = partner.map(|(other, _)| other).or(duel.map(|(o, _)| o.id));
@@ -981,6 +1003,19 @@ impl Desktop {
         let share = 1. / places.len() as f32;
         let add = |sum: (f32, f32), p: &(f32, f32)| (sum.0 + p.0 * share, sum.1 + p.1 * share);
         (!places.is_empty()).then(|| places.iter().fold((0., 0.), add))
+    }
+
+    /// The point between the two of several people who are furthest apart.
+    fn centre(&self, ids: &[String]) -> Option<(f32, f32)> {
+        let nav = &self.navigation;
+        let theirs = nav.actors.iter().filter(|a| ids.contains(&a.id));
+        let places: Vec<_> = theirs.map(|a| nav.ground(a)).collect();
+        let pairs = places
+            .iter()
+            .flat_map(|a| places.iter().map(move |b| (a, b)));
+        let far = |(a, b): &(&(f32, f32), &(f32, f32))| (a.0 - b.0).hypot(a.1 - b.1);
+        let (a, b) = pairs.max_by(|p, q| far(p).total_cmp(&far(q)))?;
+        Some(((a.0 + b.0) / 2., (a.1 + b.1) / 2.))
     }
 
     /// The 2D picture that stands in for a character without a 3D model.
