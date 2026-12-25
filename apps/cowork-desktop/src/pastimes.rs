@@ -39,7 +39,7 @@ struct Together {
     /// How long it lasts, in whole rounds of the clip.
     seconds: f32,
 }
-const TOGETHER: [Together; 3] = [
+const TOGETHER: [Together; 4] = [
     Together {
         clip: "exercise",
         people: (3, 4),
@@ -58,10 +58,21 @@ const TOGETHER: [Together; 3] = [
         rest: (50., 90.),
         seconds: 19.2,
     },
+    Together {
+        clip: PHOTO,
+        people: (3, 4),
+        rest: (180., 300.),
+        seconds: 8.,
+    },
 ];
 /// Two people play rock, paper, scissors.
 const DUEL: &str = "rps";
-/// Seconds for the step towards an opponent.
+/// Several people pose for a photo, soon after somebody's success at the latest. The camera goes
+/// off twice.
+const PHOTO: &str = "photo";
+const PHOTO_AFTER: f32 = 6.;
+const SHOTS: [f32; 2] = [2.4, 6.];
+/// Seconds for the step towards an opponent or into the picture.
 const STEP_UP: f32 = 0.5;
 /// Every second duel ends with a high five of so many seconds.
 const FIVE: f32 = 2.;
@@ -76,6 +87,14 @@ pub struct Opponent {
     pub near: f32,
     /// It has come to the high five.
     pub five: bool,
+}
+/// Several people in front of a camera.
+pub struct Photo<'a> {
+    pub ids: &'a [String],
+    /// How close they have moved up to each other, from 0 to 1.
+    pub near: f32,
+    /// Seconds since the camera went off, if it has.
+    pub flash: Option<f32>,
 }
 struct Group {
     /// Index in `TOGETHER`.
@@ -102,7 +121,7 @@ pub struct Pastimes {
     game: Option<Game>,
     next_game: f32,
     group: Option<Group>,
-    next_group: [f32; 3],
+    next_group: [f32; 4],
     /// Whether the last duel ended with a high five.
     fives: bool,
     /// When somebody was sent to the present place.
@@ -323,6 +342,30 @@ impl Pastimes {
             five: since >= plan.seconds,
         })
     }
+    /// The photo that is being taken.
+    pub fn photo(&self) -> Option<Photo<'_>> {
+        let group = self.group.as_ref().filter(|g| g.on)?;
+        if TOGETHER[group.what].clip != PHOTO {
+            return None;
+        }
+        let since = self.clock - group.from;
+        let near = since.min(group.until - self.clock) / STEP_UP;
+        let shot = SHOTS.iter().rev().find(|at| **at <= since);
+        Some(Photo {
+            ids: &group.ids,
+            near: near.clamp(0., 1.),
+            flash: shot.map(|at| since - at),
+        })
+    }
+    /// Somebody celebrates, which is worth a photo.
+    pub fn celebrate(&mut self) {
+        let soon = self.clock + PHOTO_AFTER;
+        for (at, plan) in self.next_group.iter_mut().zip(&TOGETHER) {
+            if plan.clip == PHOTO {
+                *at = at.min(soon);
+            }
+        }
+    }
     /// The people of a group that is over. Whoever is called to work drops out before. `five`
     /// tells whether there is a high five.
     pub fn parted(
@@ -432,6 +475,7 @@ mod tests {
                     "dance" => near(16.),
                     // Every second time with a high five.
                     "rps" => near(19.2) || near(21.2),
+                    "photo" => near(8.),
                     _ => near(32.),
                 });
                 seen.push(clip);
@@ -455,6 +499,32 @@ mod tests {
             ["p0", "p2"]
         );
         assert!(pastimes.group.is_none());
+    }
+
+    #[::core::prelude::v1::test]
+    fn a_success_is_followed_by_a_photo_with_two_flashes() {
+        let mut pastimes = Pastimes::default();
+        let ids: Vec<String> = (0..7).map(|i| format!("p{i}")).collect();
+        let only = |_: &str, clip: &str| clip == "photo";
+        pastimes.clock = 20.;
+        assert_eq!(pastimes.invite(&ids, None, only), None);
+        pastimes.celebrate();
+        pastimes.advance(5.9);
+        assert_eq!(pastimes.invite(&ids, None, only), None);
+        pastimes.advance(0.2);
+        let (clip, who, _) = pastimes.invite(&ids, None, only).unwrap();
+        assert!(clip == "photo" && who.len() == 4 && pastimes.photo().is_none());
+        let (mut flashes, mut before) = (0, f32::MAX);
+        while pastimes.parted(false, |_| true, |_| true).is_empty() {
+            let photo = pastimes.photo().unwrap();
+            assert_eq!(photo.ids, who);
+            if let Some(since) = photo.flash {
+                flashes += u32::from(since < before);
+                before = since;
+            }
+            pastimes.advance(0.1);
+        }
+        assert!(flashes == 2 && pastimes.photo().is_none());
     }
 
     #[::core::prelude::v1::test]

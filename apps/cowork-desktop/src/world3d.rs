@@ -52,6 +52,10 @@ const ANSWER: f32 = 1. / 16.;
 /// other to the viewer.
 const APART: f32 = 1.75;
 const OPEN: f32 = 0.6;
+/// How much people move up to each other for a photo, as a share of the way to the middle.
+const CLOSE: f32 = 0.22;
+/// The light of a camera: seconds until it has faded, metres across, and how bright it is.
+const FLASH: (f32, f32, f32) = (0.3, 9., 0.75);
 /// How far a speaker looks for a listener, in metres.
 const EARSHOT: f32 = 7.;
 pub const ZOOM: (f32, f32) = (0.8, 4.);
@@ -111,6 +115,18 @@ fn weighted(mut image: image::RgbaImage) -> image::RgbaImage {
 fn drawn(picture: Drawn) -> Option<Arc<RenderImage>> {
     let (width, height) = (picture.width as u32, picture.height as u32);
     image::RgbaImage::from_raw(width, height, picture.pixels).map(render_image)
+}
+/// Soft white light, brightest in the middle.
+fn flash_picture() -> Arc<RenderImage> {
+    const SIZE: u32 = 192;
+    let half = SIZE as f32 / 2.;
+    render_image(image::RgbaImage::from_fn(SIZE, SIZE, |x, y| {
+        let far = (x as f32 + 0.5 - half).hypot(y as f32 + 0.5 - half) / half;
+        let edge = far.min(1.);
+        let light = 1. - edge * edge * (3. - 2. * edge);
+        // Blue first, as GPUI wants it.
+        image::Rgba([240, 250, 255, (light * light * 255.) as u8])
+    }))
 }
 pub(super) fn render_image(image: image::RgbaImage) -> Arc<RenderImage> {
     Arc::new(RenderImage::new(vec![image::Frame::new(image)]))
@@ -202,6 +218,8 @@ struct Loaded {
     hearts: HashMap<u32, Picture>,
     /// Light that runs over the floor from a finished task.
     wave: Option<Picture>,
+    /// The light of a camera on a group of people.
+    flash: Arc<RenderImage>,
     /// Lights in the floor of the main corridor that furniture does not hide.
     guides: Vec<(f32, f32)>,
     /// Confetti by colour and turn.
@@ -261,6 +279,7 @@ fn load(assets: &Path, mut guides: Vec<(f32, f32)>) -> anyhow::Result<Loaded> {
         notes: colored(&dorka_stage3d::NOTES, dorka_stage3d::note),
         hearts: colored(&dorka_stage3d::HEARTS, dorka_stage3d::heart),
         guides,
+        flash: flash_picture(),
         wave: Picture::drawn(dorka_stage3d::wave(0xfff1d6), 3),
         chips: dorka_stage3d::CONFETTI
             .into_iter()
@@ -638,6 +657,9 @@ impl Desktop {
     /// Now and then somebody without a task finds something else to do.
     fn wander(&mut self) {
         let nav = &self.navigation;
+        if nav.actors.iter().any(|a| a.cheer == Cheer::Now) {
+            self.pastimes.celebrate();
+        }
         let free = |a: &&navigation::Actor| {
             nav.rests(a) && nav.has_stations(&a.id) && !self.pastimes.presents(&a.id)
         };
@@ -852,6 +874,12 @@ impl Desktop {
             if let Some((_, (at, _))) = &duel {
                 (x, z) = *at;
             }
+            let photo = self.pastimes.photo().filter(|p| p.ids.contains(&id));
+            if let Some((photo, (mx, mz))) = photo.and_then(|p| Some((p.near, self.middle(p.ids)?)))
+            {
+                x += (mx - x) * CLOSE * photo;
+                z += (mz - z) * CLOSE * photo;
+            }
             let turned = duel.as_ref().map(|(_, (_, heading))| *heading);
             let motion = match state.motion {
                 _ if group.is_some() => group.unwrap(),
@@ -943,6 +971,16 @@ impl Desktop {
             }
         }
         cast
+    }
+
+    /// The point of the floor between several people.
+    fn middle(&self, ids: &[String]) -> Option<(f32, f32)> {
+        let nav = &self.navigation;
+        let theirs = nav.actors.iter().filter(|a| ids.contains(&a.id));
+        let places: Vec<_> = theirs.map(|a| nav.ground(a)).collect();
+        let share = 1. / places.len() as f32;
+        let add = |sum: (f32, f32), p: &(f32, f32)| (sum.0 + p.0 * share, sum.1 + p.1 * share);
+        (!places.is_empty()).then(|| places.iter().fold((0., 0.), add))
     }
 
     /// The 2D picture that stands in for a character without a 3D model.
@@ -1331,6 +1369,19 @@ impl Desktop {
             stage = stage.child(dust.absolute().size_full());
         }
         stage = stage.children(signs);
+        let photo = self.pastimes.photo().filter(|_| !self.reduced_motion);
+        if let Some((since, (x, z))) = photo.and_then(|p| Some((p.flash?, self.middle(p.ids)?))) {
+            let left = 1. - since / FLASH.0;
+            if left > 0. {
+                let [right, up, _] = dorka_stage3d::project([x, 1., z]);
+                let size = FLASH.1 * camera.scale;
+                let at = |edge: f32, v: f32| edge + v * camera.scale - size / 2.;
+                let across = at(camera.left, right - loaded.corner.0);
+                let down = at(camera.top, loaded.corner.1 - up);
+                let light = place(loaded.flash.clone(), across, down, size, size);
+                stage = stage.child(light.opacity(FLASH.2 * left * left));
+            }
+        }
         let scale = camera.scale;
         stage
             .on_mouse_down(

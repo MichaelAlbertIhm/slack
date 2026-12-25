@@ -35,7 +35,7 @@ const PATIENCE: usize = 48;
 
 /// Free floor where several people do something together, as columns and rows. In the corridor the
 /// lanes on both sides stay free, and in the lounge nobody hides the sofa.
-const FLOORS: [(&str, &[(usize, usize)]); 8] = [
+const FLOORS: [(&str, &[(usize, usize)]); 11] = [
     ("exercise", &[(18, 10), (20, 10), (22, 10), (24, 10)]),
     ("exercise", &[(7, 10), (9, 10), (11, 10), (13, 10)]),
     ("dance", &[(13, 16), (14, 15), (16, 15)]),
@@ -45,6 +45,10 @@ const FLOORS: [(&str, &[(usize, usize)]); 8] = [
     ("rps", &[(28, 10), (29, 9)]),
     ("rps", &[(2, 10), (3, 9)]),
     ("rps", &[(13, 16), (14, 15)]),
+    // Two rows, with the back one between the heads of the front one.
+    ("photo", &[(20, 10), (20, 9), (21, 9), (19, 10)]),
+    ("photo", &[(9, 10), (9, 9), (10, 9), (8, 10)]),
+    ("photo", &[(28, 10), (28, 9), (29, 9), (27, 10)]),
 ];
 
 /// Rounds after which even a crowd has arrived.
