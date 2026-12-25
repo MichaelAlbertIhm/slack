@@ -8,11 +8,11 @@ from forms import both, join, loop, circle, strand, tube
 from hair import Scalp
 from model import HAIR as HAIR_MATERIAL, Character
 from paint import bands
-from trace import Trace, add_locks, shingles
+from trace import Mantle, Trace, add_locks, add_mantle
 
 SKINTONE, HAIR, SHADE, LIGHT, INK = '#fbd8c4', '#7d3f5a', '#54283f', '#a35672', '#30161f'
 CORAL, CORAL_DEEP, CREAM, NAVY, GOLD, BOOT = '#dc6a63', '#a8434a', '#fbe8d4', '#3b3852', '#eaad3a', '#4d3648'
-TIE = np.array([.170, .588, -.050])
+TIE = np.array([.176, .592, -.090])
 
 
 def hair(c):
@@ -22,10 +22,8 @@ def hair(c):
     def pair(line, width, **kw):
         return both(d.lock(line, width, **kw))
     long = dict(root=.6, belly=.45, point=2.4)
-    under = [s.cap(front=22)] + shingles(s, [(40, -14, 9, .008), (8, -44, 9, .004)], width=.078, flick=.045, seed=6, span=(80, 280))
-    under += [pair([(32, 14), (37, 24), (37, 30), (34, 36.5)], 7, back=.05, **long)]
-    over = shingles(s, [(80, 6, 7, .016)], width=.090, flick=.05, puff=.026, seed=7, span=(75, 285))
-    over += [
+    under = [pair([(32, 14), (37, 24), (37, 30), (34, 36.5)], 7, back=.05, **long)]
+    over = [
         # Wings arch off the head, broad locks frame the cheeks.
         pair([(28, 9), (36.5, 15), (41.5, 21.5), (41, 27)], 5.5, back=.03, **long),
         pair([(29, 11), (34, 19), (36, 27), (33, 36)], 8, back=.02, lift=(.0, .022, .020), **long),
@@ -35,6 +33,8 @@ def hair(c):
         d.lock([(21.5, 8), (21.3, 16), (22, 28.8)], 8, lift=(.0, .044, .024), **long)]
     light = [pair([(26, 13), (28, 15), (28.6, 18.5)], 2.6, thick=1, lift=(.040, .052, .044)), d.lock([(20.5, 14), (20.6, 16.5), (20.8, 20)], 2.6, thick=1, lift=(.044, .056, .048)),
              pair([(30.5, 10), (33, 12.5), (34.5, 16)], 2.2, thick=1, lift=(.030, .034, .030))]
+    add_mantle(c, Mantle([(74, 33), (98, 36), (122, 38), (150, 38.5), (180, 38.5), (210, 38.5), (238, 38), (262, 36), (286, 33)],
+                         top=5.4, wide=(21, 16.4, 14.5, 16.5), low=(38.5, .80), front=13, side=22, notch=1.8, flick=.0), HAIR, SHADE)
     add_locks(c, [(SHADE, under), (HAIR, over)], [(LIGHT, light)])
     # Bushy tails that hang from the ties beside the neck.
     tails, middle = [], TIE + [.070, -.090, .010]
@@ -57,9 +57,9 @@ def hair(c):
 def build():
     c = Character('sora', [('spring_hair_left', 'head', tuple(TIE)), ('spring_hair_right', 'head', tuple(TIE * [-1, 1, 1])),
                            ('spring_hair_top', 'head', (.060, 1.030, -.01)), ('spring_hair_top_tip', 'spring_hair_top', (-.010, 1.090, .0))])
-    c.build = rig.Build(head=1.05, width=1.10, torso=.92, sleeve=1.16, arm=.94, hand=1.16, leg=.86, thigh=1.12, foot=1.02)
+    c.build = rig.Build(head=1.05, width=.98, depth=.90, torso=.92, sleeve=1.10, arm=1.02, hand=1.16, leg=.86, thigh=1.08, foot=.94)
     canvas = faces.human_head(c, SKINTONE, width=.92, crown=.905)
-    faces.human_eyes(canvas, ('#421a17', '#7a3418', '#e09a36'), INK, center=(.070, .706), half=(.038, .046), iris_half=(.032, .053), look=-.012,
+    faces.human_eyes(canvas, ('#421a17', '#7a3418', '#e09a36'), INK, center=(.076, .708), half=(.045, .052), iris_half=(.034, .055), look=-.012,
                      pupil='#35140f', lash_weight=1.35, flick=.3, white=('#ffffff', '#eadbe0'))
     faces.brows(canvas, INK, center=(.066, .790), width=.030, thickness=.013)
     faces.human_mouth(canvas, line='#a5584c', y=.622, width=.016)
@@ -77,6 +77,7 @@ def build():
     front = w.front_of(jacket, .007)
     w.badge(c, w.star(.082, .412, .036, inner=.60), GOLD, front, .010)
     w.badge(c, w.rectangle(-.082, .412, .030, .014), CREAM, front, .006)
+    w.badge(c, w.rectangle(0, .420, .112, .013, .2, 24), CREAM, w.back_of(jacket, .007), .005, side=-1)
     for s in (1, -1):
         w.badge(c, w.rectangle(s * .086, .325, .030, .026, .3), CORAL_DEEP, front, .005)
     c.lower_head(.015)

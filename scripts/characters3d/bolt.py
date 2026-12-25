@@ -13,7 +13,7 @@ YELLOW, YELLOW_DEEP, BROWN, STEEL, GLASS, CREAM, RED, LID = '#e8a038', '#b87224'
 
 def build():
     c = Character('bolt')
-    c.build = rig.Build(head=1.04, width=1.12, depth=1.08, torso=.94, sleeve=1.24, arm=.96, hand=1.3, leg=.80, thigh=1.14, foot=1.0)
+    c.build = rig.Build(head=1.05, width=.98, depth=.92, torso=.94, sleeve=1.08, arm=1.04, hand=1.25, leg=.80, thigh=1.14, foot=1.0)
     canvas = robots.helmet(c, YELLOW, (.236, .218, .226), (0, .780, 0), 2.1)
     eye = np.array([0, .775, .205])
     # The porthole: brass collar, steel ring and a glass dome.
@@ -75,14 +75,14 @@ def build():
     chest = w.front_of(w.TRUNK, .006)
     w.badge(c, w.rectangle(0, .405, .076, .060, .25), YELLOW, chest, .012, rings=3)
     for side in (1, -1):
-        path = np.c_[side * np.array([.060, .064, .056, .044, .036]), [.448, .492, .516, .500, .380], [.098, .068, .010, -.062, -.098]]
+        path = np.c_[side * np.array([.060, .064, .052, .006, -.050]), [.448, .492, .516, .500, .380], [.098, .068, .010, -.062, -.098]]
         c.add(tube(path, [.0125, .0125], 8, 14, squash=.6), YELLOW_DEEP, 'chest')
         w.badge(c, faces.oval((side * .056, .446), (.010, .010), 12), STEEL, chest, .024)
     w.badge(c, w.rectangle(-.012, .398, .034, .026, .3), YELLOW_DEEP, chest, .018)
     w.ring(c, overall, .345, YELLOW_DEEP, .010, .006)
     front = w.front_of(overall, 0)
     w.folds(c, YELLOW_DEEP, w.front_of(overall, .003), [[(.040, .312), (.076, .304), (.112, .312)], [(.004, .300), (.0, .270), (.0, .246)]])
-    w.worn_sleeve(c, '#cfae88', (.042, .052, .060, .064, .061), .240)
+    w.worn_sleeve(c, '#cfae88', (.042, .052, .060, .064, .061), .262)
     w.worn_legs(c, YELLOW_DEEP, (.078, .076, .076, .076), .055)
     w.badge(c, w.rectangle(-.088, .292, .046, .056, .3), '#7d5a4b', front, .026)
     w.badge(c, w.rectangle(-.088, .324, .049, .022, .4), '#64463b', front, .031)
@@ -92,8 +92,8 @@ def build():
     c.add(tube([(.046, .335, z), (.046, .430, z)], [.0135, .0135], 8, 5, squash=.6), STEEL, 'chest')
     for side in (1, -1):
         c.add(tube([(.046, .428, z), (.046 + side * .023, .443, z), (.046 + side * .021, .474, z)], [.0135, .0130, .0095], 8, 7), STEEL, 'chest')
-    w.sleeve(c, CREAM, end=.240, radii=(.042, .052, .060, .064, .061), cuff='#ecd2ac', cuff_radius=.064, cuff_length=.024)
-    w.forearm(c, BROWN, start=.19, radii=(.044, .046, .046), material='cloth')
+    w.sleeve(c, CREAM, end=.262, radii=(.042, .052, .060, .064, .061), cuff='#ecd2ac', cuff_radius=.064, cuff_length=.024)
+    w.forearm(c, BROWN, start=.21, radii=(.044, .046, .046), material='cloth')
     w.mitts(c, BROWN, 1.10, 'cloth')
     w.trousers(c, YELLOW, low=.055, waist=.30, radii=(.068, .066, .066, .066), grow=.010, cuff=YELLOW_DEEP)
     w.shoes(c, '#7d7772', '#4b4542', shaft=.012, shaft_radius=.056, width=.062, welt=False)

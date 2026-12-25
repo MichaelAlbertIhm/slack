@@ -3,7 +3,7 @@ import numpy as np
 
 import rig
 from faces import FaceCanvas
-from forms import ball, blend, both, flipped, join, plate, strand, tube, wrap
+from forms import ball, blend, both, flipped, join, plate, rotation, strand, tube, wrap
 from model import FUR_BODY, PATCH
 
 
@@ -48,9 +48,10 @@ def nose(c, canvas, y, radii, paint, sink=.004):
     c.add(wrap(ball((0, y, z), radii, 2.2), (0, y, z), 16, 10, .1), paint, 'head', FUR_BODY)
 
 
-def pointed_ear(base, tip, width, depth=.024, inner=.66, lean=0.0, point=1.25):
+def pointed_ear(base, tip, width, depth=.050, inner=.66, lean=0.0, point=1.25, turn=34):
     """An upright ear on the character's left: (outer form, inner form).
 
+    turn is how far, in degrees, the open side faces outwards: ears have a side view too.
     point near 1 gives a sharp cat ear, 2 and above a round one.
     """
     base, tip = np.asarray(base, float), np.asarray(tip, float)
@@ -67,7 +68,8 @@ def pointed_ear(base, tip, width, depth=.024, inner=.66, lean=0.0, point=1.25):
     outer = strand(path, width * shape, depth * np.minimum(shape * 1.4, 1), backwards, 15)
     small = base + (path - base) * .85 + np.array([-.004, -.008, depth * .44])
     lining = strand(small, width * inner * shape, .006 * np.minimum(shape * 1.4, 1), lambda p: -backwards(p), 13)
-    return outer, lining
+    spin = rotation((0, 1, 0), turn)
+    return outer.turned(spin, base), lining.turned(spin, base)
 
 
 def add_ears(c, outer, lining, paint, inside, material=FUR_BODY, joint='spring_ear'):
