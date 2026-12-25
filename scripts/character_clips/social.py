@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from .actions import CLIPS, clip, deliver, gesture
+from .actions import CLIPS, clip, deliver, for_both_designs, gesture
 from .motion import SIDES, blend, breathe, curve, drift, hop, layer, lean, nudge, stand, wave
-from .signatures import ELBOW_IN, POCKETS, arms, raised
+from .signatures import ELBOW_IN, MUFF, POCKETS, arms, raised
 
 
 def at_ease(character):
@@ -21,6 +21,7 @@ def pulse(t, *at, rise=0.12, fall=0.2, period=None):
 GREET = 2.2
 
 
+@for_both_designs
 def greets(character):
     """Register a greeting: change(pose, t, k), k is 1 from 0.4 to 1.6 s."""
 
@@ -207,6 +208,7 @@ def pip_greet(p, t, k):
 CLAP = 2.6
 
 
+@for_both_designs
 def claps(character, period=0.30, wide=0.95, high=0.0, near=0.86, tilt=6.0, bounce=0.025):
     """Register applause: the hands meet every period s; change(pose, t, k) adds the manner."""
 
@@ -343,6 +345,7 @@ def pip_clap(p, t, k):
 ASK = 8.0
 
 
+@for_both_designs
 def asks(character):
     """Register a call for help: change(pose, t, ask, low).
 
@@ -394,6 +397,18 @@ def sora_blocked(p, t, ask, low):
 
 @asks("ari")
 def ari_blocked(p, t, ask, low):
+    """Seriously? Both arms thrown out, twice; then sulks into the hoodie."""
+    fling = 0.35 + 0.65 * curve(t, [(0.4, 0), (0.75, 1), (1.7, 1), (2.0, 0.1), (2.3, 1), (3.3, 1)], ASK)
+    for side, _ in SIDES:
+        raised(p, side, (0.98, -0.34 + 0.56 * fling, 0.50), ask, palm=70.0, elbow=(1, -0.5, -0.4), lift=0.05)
+        nudge(p, f"shoulder.{side}", (0, 0, -10 * ask * fling))
+    arms(p, low, **MUFF)
+    nudge(p, "chest", (-8 * ask * fling + 10 * low, 0, -5 * ask))
+    nudge(p, "head", (-5 * ask * fling + 6 * low, -14 * low, 4 * ask))
+
+
+@asks("ari-px")
+def ari_px_blocked(p, t, ask, low):
     """Seriously? Both arms thrown out, twice; then the shoulders and the head drop."""
     fling = 0.35 + 0.65 * curve(t, [(0.4, 0), (0.75, 1), (1.7, 1), (2.0, 0.1), (2.3, 1), (3.3, 1)], ASK)
     for side, _ in SIDES:
@@ -579,6 +594,7 @@ def pip_blocked(p, t, ask, low):
 HAND_OVER = 4.0
 
 
+@for_both_designs
 def gives(character):
     """Register a delivery: change(pose, t, give, bow) moves the body; the parcel keeps both hands."""
 
@@ -733,6 +749,7 @@ def pip_deliver(p, t, give, bow):
 QUEUE = 8.0
 
 
+@for_both_designs
 def queues(character, side=0.7):
     """Register a way to wait: change(pose, t), looping after 8 s; side is the leg that rests."""
 
@@ -779,6 +796,22 @@ def sora_wait(p, t):
 
 @queues("ari", side=1.0)
 def ari_wait(p, t):
+    """Hands in the pocket; kicks at a stone that is not there, then throws up the arms: how long?"""
+    arms(p, 1.0, **MUFF)
+    kick = curve(t, [(1.6, 0), (2.0, -0.5), (2.25, 1), (2.8, 0)], QUEUE)
+    nudge(p, "foot.right", (0, 0.05 * abs(kick), 0.12 * kick))
+    nudge(p, "chest", (6, 0, 0))
+    nudge(p, "head", (5 * during(t, 1.2, 3.4), 0, -7))
+    glances(p, t, (3.8, 0), (4.4, -22), (6.4, -20), (7.1, 0))
+    k = during(t, 5.0, 7.2, 0.35)
+    for side, _ in SIDES:
+        raised(p, side, (0.90, -0.10, 0.54), k, palm=70.0, elbow=(1, -0.6, -0.4), lift=0.0)
+    nudge(p, "chest", (-10 * k, 0, 0))
+    nudge(p, "head", (-7 * k, 0, 7 * k))
+
+
+@queues("ari-px", side=1.0)
+def ari_px_wait(p, t):
     """Kicks at a stone that is not there, then throws up the arms: how long?"""
     kick = curve(t, [(1.6, 0), (2.0, -0.5), (2.25, 1), (2.8, 0)], QUEUE)
     nudge(p, "foot.right", (0, 0.05 * abs(kick), 0.12 * kick))
@@ -794,6 +827,19 @@ def ari_wait(p, t):
 
 @queues("noah", side=0.3)
 def noah_wait(p, t):
+    """Heels together, sleeves twisted, makes room for everybody."""
+    twist = wave(t, 1.0)
+    for side, s in SIDES:
+        p[f"hand.{side}"] = (-0.30, -0.44 + 0.05 * s * twist, 0.66)
+        p[f"elbow.{side}"] = (1, -0.3, -0.5)
+        nudge(p, f"shoulder.{side}", (0, 0, -5 - 6 * during(t, 4.4, 6.4)))
+    nudge(p, "chest", (4 + 7 * during(t, 4.4, 6.4), 0, 0))
+    glances(p, t, (0.6, 0), (1.0, 18), (1.8, 16), (2.2, -18), (3.2, -16), (3.8, 0))
+    nudge(p, "head", (4 + 5 * during(t, 4.4, 6.4), 0, 0))
+
+
+@queues("noah-px", side=0.3)
+def noah_px_wait(p, t):
     """Stands patiently and makes room for everybody."""
     for side, _ in SIDES:
         nudge(p, f"shoulder.{side}", (0, 0, -6 * during(t, 4.4, 6.4)))
@@ -804,6 +850,19 @@ def noah_wait(p, t):
 
 @queues("rin", side=1.0)
 def rin_wait(p, t):
+    """Dances to the tune in her head."""
+    sway = wave(t, 1.0)
+    for side, s in SIDES:
+        p[f"hand.{side}"] = (0.84, -0.06 + 0.24 * s * sway, 0.52)
+        p[f"elbow.{side}"] = (1, -0.5, -0.4)
+        p[f"pitch.{side}"] += 10 * max(0.0, s * sway)
+    nudge(p, "hips", (0, 0, 4 * sway))
+    nudge(p, "chest", (0, 0, -8 * sway))
+    nudge(p, "head", (-4, 0, 9 * sway))
+
+
+@queues("rin-px", side=1.0)
+def rin_px_wait(p, t):
     """Hands in the jacket pockets, sways to a tune until the arms have to join in."""
     sway = wave(t, 1.0)
     arms(p, 1.0, **POCKETS)

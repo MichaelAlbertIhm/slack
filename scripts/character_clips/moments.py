@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from . import quiet, social  # noqa: F401  register the listeners and those who wait
-from .actions import CLIPS, IDLE
+from .actions import CLIPS, IDLE, for_both_designs
 from .motion import SIDES, curve, nudge, wave
 from .signatures import beats, raised, span
 
 
+@for_both_designs
 def moments(character, start=4.4, end=7.4, ease=0.45, clip="idle"):
     """Add to a registered clip of 12 s: change(pose, t, k), where k is 1 from start to end."""
 
