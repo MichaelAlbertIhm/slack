@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from .actions import CLIPS, clip, get_up, inspect, nap, offline, seated, sit_down, ways_in_and_out
+from .actions import CLIPS, clip, for_both_designs, get_up, inspect, nap, offline, seated, sit_down, ways_in_and_out
 from .motion import SIDES, breathe, curve, hop, layer, nudge, wave
-from .signatures import ELBOW_IN, IDLE, LAP, arms, beats, kicks, raised, span
+from .signatures import ELBOW_IN, IDLE, LAP, MUFF, arms, beats, kicks, raised, span
 
 NAP = 8.0
 
 # ------------------------------------------------------------- listening
 
 
+@for_both_designs
 def listens(character, lift=0.0, swing=0.3, nods=(1.6, 2.1, 5.2, 8.8, 9.3)):
     """Register a way to listen at the table: change(pose, t), looping after 12 s."""
 
@@ -233,6 +234,7 @@ def propped(p, t, nod, tilt):
     p["head"] = (nod + 3 * wave(t, 4.0, 0.1), 0, tilt + 2 * wave(t, 8.0, 0.1))
 
 
+@for_both_designs
 def naps(character, floor=None, **notes):
     """Register a way to sleep: change(pose, t), looping after 8 s.
 
@@ -289,6 +291,16 @@ def sora_nap(p, t):
 
 @naps("ari")
 def ari_nap(p, t):
+    """Sunk into the hoodie, hands in the pocket."""
+    arms(p, 1.0, **MUFF)
+    upright(p, t, 7, -9)
+    nudge(p, "hips", (-5, 0, 0))
+    for side, _ in SIDES:
+        nudge(p, f"shoulder.{side}", (0, 0, -12))
+
+
+@naps("ari-px")
+def ari_px_nap(p, t):
     """Curled up in the scarf, both paws in the lap."""
     arms(p, 1.0, **LAP)
     upright(p, t, 7, -9)
@@ -442,6 +454,7 @@ def pip_nap(p, t):
 CHECK = 10.0
 
 
+@for_both_designs
 def verdicts(character, tilt=1.0, aside=0.0):
     """Register a reaction to what the tablet shows: change(pose, t, k), k is 1 from 6.2 to 8.3 s.
 

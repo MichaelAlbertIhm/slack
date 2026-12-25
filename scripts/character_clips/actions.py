@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import functools
 import math
 
 from .motion import (
-    SIDES, TAU, add, blend, breathe, curve, drift, hop, layer, lean, mul, nudge, stand, wave,
+    BODIES, SIDES, TAU, add, blend, breathe, curve, drift, hop, layer, lean, mul, nudge, stand, wave,
 )
 
 CLIPS = {}
@@ -20,6 +21,27 @@ def clip(name, seconds, loop=True, loose=1.0, **notes):
         return pose_at
 
     return register
+
+
+def for_both_designs(manner):
+    """Let what is registered for a character also hold for its pixel-art design, "<character>-px".
+
+    Something registered for the pixel-art design itself afterwards replaces that.
+    """
+
+    @functools.wraps(manner)
+    def spread(character, *args, **notes):
+        names = [name for name in (character, f"{character}-px") if name in BODIES]
+        registers = [manner(name, *args, **notes) for name in names]
+
+        def register(change):
+            for each in registers:
+                each(change)
+            return change
+
+        return register
+
+    return spread
 
 
 IDLE = 12.0

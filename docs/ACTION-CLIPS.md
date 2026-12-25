@@ -10,6 +10,8 @@ The JSON lists looping, walk speed, props, and the optional `enter` and `exit` c
 - `scripts/character_clips/actions.py`: one clip per worker state, shared by all characters.
 - `scripts/character_clips/interactions.py`: reactions to colleagues and things to do in the lounge.
 - `scripts/character_clips/signatures.py`: the ways of single characters, named `<clip>_<character id>` in the code.
+  Sora, Ari, Noah and Rin have two designs. What is registered for `sora` also holds for the pixel-art design `sora-px`,
+  unless something is registered for `sora-px` itself. To drop one design, remove its entries from `bodies.json` and its files.
 - `scripts/character_clips/quiet.py`: how each character listens, sleeps and checks a result, named the same way.
 - `scripts/character_clips/social.py`: how each character greets, applauds, waits, asks for help and hands over a parcel.
 - `scripts/character_clips/breaks.py`: how each character drinks a coffee and celebrates a win at the arcade machine.

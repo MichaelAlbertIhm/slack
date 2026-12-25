@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .actions import clip, gesture
+from .actions import clip, for_both_designs, gesture
 from .interactions import ROUND, drink, play
 from .motion import SIDES, curve, hop, nudge, wave
 from .signatures import arms, raised
@@ -11,6 +11,7 @@ from .social import pulse
 BREAK = 12.0
 
 
+@for_both_designs
 def drinks(character, looks=1.0, raise_by=0.0, cheers=1.0):
     """Register a coffee break: change(pose, t, a, b).
 
@@ -37,6 +38,7 @@ def drinks(character, looks=1.0, raise_by=0.0, cheers=1.0):
     return register
 
 
+@for_both_designs
 def wins(character, sway=1.0):
     """Register the reaction to a won round: change(pose, t, k), k is 1 from 6.3 to 7.6 s.
 

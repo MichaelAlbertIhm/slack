@@ -7,16 +7,18 @@ from __future__ import annotations
 
 from .actions import (
     CLIPS, IDLE, WALK, at_desk, clip, gesture, get_up, laptop_in_hand, linger, on_sofa, seated, sit_down, stretch_up,
-    loaded, trot, ways_in_and_out, work,
+    loaded, trot, ways_in_and_out, work, for_both_designs,
 )
 from .motion import SIDES, blend, breathe, curve, drift, hop, layer, lean, nudge, rotate, stand, turn, wave
 
 
+@for_both_designs
 def walks(character, **manner):
     clip(f"walk_{character}", WALK, loose=0.35, speed=True)(lambda t: trot(t, **manner))
     clip(f"carry_{character}", WALK, loose=0.35, speed=True, props=["parcel"])(lambda t: loaded(t, **manner))
 
 
+@for_both_designs
 def idles(character, **notes):
     """Register an idle that adds to the shared one: change(pose, t)."""
 
@@ -44,16 +46,31 @@ def arms(pose, amount, hand, elbow, **more):
 
 
 POCKETS = {"hand": (0.16, -0.74, 0.14), "elbow": (1, 0, -0.6)}
+MUFF = {"hand": (-0.12, -0.63, 0.20), "elbow": (1, -0.2, -0.4)}
 LAP = {"hand": (0.02, -0.56, 0.62), "elbow": (1, -0.1, -0.5)}
 
 
 # --------------------------------------------------- sora: sure of herself
 
-walks("sora", roll=5, yaw=13, counter=20, bounce=0.06, bend=3, hunch=0, head=-13, toe=0, front=(0.42, -0.50, 0.70), back=(0.72, -0.60, -0.42), elbow=(1, -0.1, -0.7))
+walks("sora", roll=8, yaw=17, counter=24, head=-13, front=(0.16, -0.30, 0.78), back=(0.62, -0.62, -0.42))
+walks("sora-px", roll=5, yaw=13, counter=20, bounce=0.06, bend=3, hunch=0, head=-13, toe=0, front=(0.42, -0.50, 0.70), back=(0.72, -0.60, -0.42), elbow=(1, -0.1, -0.7))
 
 
 @idles("sora")
 def sora(p, t):
+    """A hand on the hip; tosses the hair back."""
+    layer(p, 1.0, hand_right=(0.16, -0.66, 0.24), elbow_right=(1, 0, -0.35), palm_right=30.0)
+    nudge(p, "hips", (0, 0, -2))
+    k = span(t, 7.9, 10.0)
+    toss = curve(t, [(8.6, 0), (8.9, -1), (9.2, 1), (9.8, 0)], IDLE)
+    p["hand.left"] = gesture(p["hand.left"], (0.80, 0.42 + 0.10 * toss, 0.30 - 0.20 * toss), k, 0.3)
+    layer(p, k, elbow_left=(1, -0.6, -0.2), palm_left=-60.0)
+    nudge(p, "head", (-7 * toss, 15 * toss, 9 * k))
+    nudge(p, "chest", (-5 * k, 0, 0))
+
+
+@idles("sora-px")
+def sora_px(p, t):
     """Stands ready, hands beside the hips; tosses the hair back."""
     k = span(t, 7.9, 10.0)
     toss = curve(t, [(8.6, 0), (8.9, -1), (9.2, 1), (9.8, 0)], IDLE)
@@ -63,13 +80,30 @@ def sora(p, t):
     nudge(p, "chest", (-5 * k, 0, 0))
 
 
-# ------------------------------------------------------ ari: alert, a bit proud
+# --------------------------- ari: grumpy in a hoodie; ari-px: alert, a bit proud
 
-walks("ari", roll=4, yaw=12, counter=18, bounce=0.06, bend=5, hunch=2, head=-15, lift=0.30, front=(0.42, -0.50, 0.70), back=(0.72, -0.60, -0.42), elbow=(1, -0.1, -0.7))
+walks("ari", roll=6, yaw=8, counter=7, hunch=13, bend=9, head=-14, nod=2, front=MUFF["hand"], back=MUFF["hand"], elbow=MUFF["elbow"], toe=0)
+walks("ari-px", roll=4, yaw=12, counter=18, bounce=0.06, bend=5, hunch=2, head=-15, lift=0.30, front=(0.42, -0.50, 0.70), back=(0.72, -0.60, -0.42), elbow=(1, -0.1, -0.7))
 
 
 @idles("ari")
 def ari(p, t):
+    """Hands in the front pocket; huffs, looks away and taps a foot."""
+    arms(p, 1.0, **MUFF)
+    nudge(p, "spine", (4, 0, 0))
+    nudge(p, "chest", (5, 0, 0))
+    huff = curve(t, [(7.8, 0), (8.2, 1), (8.4, 1), (8.6, 0)], IDLE)
+    away = span(t, 8.3, 11.2, 0.35)
+    tap = sum(curve(t, [(at - 0.14, 0), (at, 1), (at + 0.12, 0)], IDLE) for at in (9.0, 9.35, 9.7, 10.05, 10.4))
+    nudge(p, "chest", (-8 * huff + 3 * away, 9 * away, 0))
+    nudge(p, "head", (-5 * huff - 4 * away, 27 * away, -4 * away))
+    for side, _ in SIDES:
+        nudge(p, f"shoulder.{side}", (0, 0, -13 * huff))
+    p["pitch.right"] = p["pitch.right"] * (1 - min(1, 4 * tap)) - 15 * tap
+
+
+@idles("ari-px")
+def ari_px(p, t):
     """Stands alert; huffs, looks away and taps a foot."""
     huff = curve(t, [(7.8, 0), (8.2, 1), (8.4, 1), (8.6, 0)], IDLE)
     away = span(t, 8.3, 11.2, 0.35)
@@ -83,11 +117,31 @@ def ari(p, t):
 
 # ------------------------------------------------------------ noah: shy
 
-walks("noah", roll=8, yaw=9, counter=14, bounce=0.05, bend=3, hunch=0, head=-13, toe=0, width=0.04, front=(0.44, -0.54, 0.62), back=(0.66, -0.62, -0.30), elbow=(1, -0.1, -0.7))
+walks("noah", roll=3, yaw=6, counter=6, bounce=0.05, hunch=9, head=-9, toe=-9, lift=0.20, front=(-0.24, -0.26, 0.80), back=(-0.24, -0.34, 0.74), elbow=(0.9, -0.8, -0.3))
+walks("noah-px", roll=8, yaw=9, counter=14, bounce=0.05, bend=3, hunch=0, head=-13, toe=0, width=0.04, front=(0.44, -0.54, 0.62), back=(0.66, -0.62, -0.30), elbow=(1, -0.1, -0.7))
 
 
 @idles("noah")
 def noah(p, t):
+    """Knees together, fidgeting; hides behind both hands and peeks out."""
+    for side, _ in SIDES:
+        p[f"toe.{side}"] = -10.0
+    fidget = wave(t, 0.6) * (0.5 + 0.5 * wave(t, 6.0))
+    arms(p, 1.0, (-0.34, -0.44, 0.74), (0.9, -0.6, -0.4))
+    nudge(p, "hand.left", (0.03 * fidget, 0.04 * fidget, 0))
+    nudge(p, "hand.right", (0.03 * fidget, -0.04 * fidget, 0))
+    nudge(p, "chest", (4, 0, 0))
+    nudge(p, "head", (-1, 0, 0))
+    hide = curve(t, [(7.7, 0), (8.1, 1), (9.0, 1), (9.3, 0.62), (10.1, 0.62), (10.3, 1), (10.8, 1), (11.4, 0)], IDLE)
+    peek = curve(t, [(9.0, 0), (9.3, 1), (10.1, 1), (10.3, 0)], IDLE)
+    arms(p, hide, (-0.22, 0.20, 0.92), (0.8, -1, -0.1), palm=60.0)
+    nudge(p, "head", (9 * hide - 13 * peek, 13 * peek, 8 * peek))
+    nudge(p, "chest", (6 * hide, 0, 0))
+    nudge(p, "move", (0, -0.05 * hide, 0))
+
+
+@idles("noah-px")
+def noah_px(p, t):
     """Stands square and calm; hides behind both paws and peeks out."""
     hide = curve(t, [(7.7, 0), (8.1, 1), (9.0, 1), (9.3, 0.62), (10.1, 0.62), (10.3, 1), (10.8, 1), (11.4, 0)], IDLE)
     peek = curve(t, [(9.0, 0), (9.3, 1), (10.1, 1), (10.3, 0)], IDLE)
@@ -104,6 +158,23 @@ walks("rin", roll=10, yaw=19, counter=16, width=-0.10, head=-12, front=(0.52, -0
 
 @idles("rin")
 def rin(p, t):
+    """Sways with the palms out; a big wave with a hop."""
+    sway = wave(t, 2.0)
+    nudge(p, "hips", (0, 0, 3.0 * sway))
+    nudge(p, "chest", (0, 0, -4.2 * wave(t, 2.0, 0.06)))
+    nudge(p, "head", (0, 0, 3.0 * wave(t, 2.0, 0.12)))
+    arms(p, 1.0, (0.56, -0.74, 0.14), (0.4, 0, -1), palm=25.0)
+    k = span(t, 7.9, 10.8)
+    side_wave = wave(t, 0.4) * span(t, 8.2, 10.5)
+    p["hand.right"] = gesture(p["hand.right"], (0.78 + 0.16 * side_wave, 0.46, 0.40), k, 0.3)
+    layer(p, k, elbow_right=(1, -0.5, -0.3), palm_right=-80.0)
+    nudge(p, "wrist.right", (0, 0, 18 * wave(t, 0.4, 0.15) * k))
+    jump(p, t, 8.45, 8.72, 0.20)
+    nudge(p, "head", (-6 * k, 0, -9 * k))
+
+
+@idles("rin-px")
+def rin_px(p, t):
     """Sways with both hands in the jacket pockets; a big wave with a hop."""
     sway = wave(t, 2.0)
     nudge(p, "hips", (0, 0, 3.0 * sway))
@@ -348,6 +419,7 @@ def pip(p, t):
 # ------------------------------------------------------------- celebrations
 
 
+@for_both_designs
 def cheers(character, seconds=2.8, **notes):
     """Register a success that starts and ends in the character's own idle: change(pose, t)."""
 
@@ -444,6 +516,21 @@ def sora_cheer(p, t):
 
 @cheers("ari", 3.2)
 def ari_cheer(p, t):
+    """A leap that gets out by itself, then a cool little fist pump and a look away."""
+    leap(p, t, 0.30, 0.82, 0.66)
+    hooray(p, t, 0.32, 1.05)
+    k = held(t, 1.42, 1.98)
+    raised(p, "right", (0.62, 0.16, 0.70), k, palm=-20.0, elbow=(1, -0.8, -0.4))
+    pump = curve(t, [(1.66, 0), (1.82, 1), (2.06, 0.9), (2.30, 0)])
+    nudge(p, "hand.right", (-0.10 * pump, -0.52 * pump, -0.06 * pump))
+    nudge(p, "move", (0, -0.13 * pump, 0))
+    look = held(t, 1.90, 2.55)
+    nudge(p, "chest", (8 * pump, -8 * pump, 0))
+    nudge(p, "head", (4 * pump - 6 * look, 26 * look, -7 * look))
+
+
+@cheers("ari-px", 3.2)
+def ari_px_cheer(p, t):
     """A leap that gets out by itself, then an open paw: there you go."""
     leap(p, t, 0.30, 0.82, 0.66)
     hooray(p, t, 0.32, 1.15)
@@ -651,6 +738,7 @@ def pip_cheer(p, t):
 # ------------------------------------------------------------- at the desk
 
 
+@for_both_designs
 def desks(character, lift=0.0, swing=0.25, back=1.0):
     """Register work at a desk and on the floor: change(pose, t) fills the free time between 4.7 and 9.3 s.
 
@@ -941,6 +1029,7 @@ def pip_desk(p, t):
 # ------------------------------------------------------------- in a meeting
 
 
+@for_both_designs
 def chats(character, lift=0.0, swing=0.4, chatter=1.0):
     """Register a way to talk, at the table, standing and on the sofa: change(pose, t), looping after 12 s."""
 
@@ -1003,6 +1092,22 @@ def sora_chat(p, t):
     k = span(t, 0.3, 6.8, 0.4)
     beat = beats(t, 1.3, 1.9, 2.5, 4.3, 4.9, 5.5)
     raised(p, "right", (0.86, 0.32 - 0.34 * beat, 0.58 + 0.10 * beat), k, **WIDE)
+    raised(p, "left", (0.10, -0.62, 0.20), k, palm=30.0, elbow=(1, 0, -0.35), lift=0.0)
+    nudge(p, "chest", (6 * beat * k, 0, 6 * k))
+    nudge(p, "head", (7 * beat * k, 0, -5 * k))
+    done = span(t, 7.4, 11.5, 0.45)
+    raised(p, "left", (-0.62, -0.02, 0.62), done, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.1)
+    raised(p, "right", (-0.58, -0.16, 0.74), done, palm=0.0, elbow=(1, -0.5, -0.2), lift=0.1)
+    nudge(p, "chest", (-10 * done, 0, 0))
+    nudge(p, "head", (-5 * done + 9 * beats(t, 9.0, 9.5), 0, 8 * done))
+
+
+@chats("sora-px", lift=4)
+def sora_px_chat(p, t):
+    """Makes the point with a raised finger, then rests the case with folded arms."""
+    k = span(t, 0.3, 6.8, 0.4)
+    beat = beats(t, 1.3, 1.9, 2.5, 4.3, 4.9, 5.5)
+    raised(p, "right", (0.86, 0.32 - 0.34 * beat, 0.58 + 0.10 * beat), k, **WIDE)
     raised(p, "left", (0.56, -0.74, 0.06), k, elbow=(1, 0, -0.35), lift=0.0)
     nudge(p, "chest", (6 * beat * k, 0, 6 * k))
     nudge(p, "head", (7 * beat * k, 0, -5 * k))
@@ -1015,6 +1120,19 @@ def sora_chat(p, t):
 
 @chats("ari", lift=1, swing=0.0, chatter=0.6)
 def ari_chat(p, t):
+    """Mutters into the hoodie; two big shrugs say the rest."""
+    arms(p, 1.0, (-0.16, -0.40, 0.56), (1, -0.4, -0.4))
+    nudge(p, "chest", (6, 0, 0))
+    shrug = curve(t, [(1.6, 0), (2.0, 1), (3.1, 1), (3.6, 0), (7.4, 0), (7.8, 1), (8.9, 1), (9.4, 0)], IDLE)
+    for side, _ in SIDES:
+        raised(p, side, (0.72, -0.20, 0.46), shrug, lift=0.05, **OPEN)
+        nudge(p, f"shoulder.{side}", (0, 0, -20 * shrug))
+    away = span(t, 9.6, 11.6, 0.4)
+    nudge(p, "head", (-4 * shrug + 4 * away, 22 * away, 13 * shrug - 5 * away))
+
+
+@chats("ari-px", lift=1, swing=0.0, chatter=0.6)
+def ari_px_chat(p, t):
     """Lays it out on one open hand; two big shrugs say the rest."""
     offer = span(t, 3.7, 7.2, 0.35)
     raised(p, "right", (0.94, -0.16 + 0.08 * wave(t, 0.9), 0.36), offer, **OPEN)
@@ -1029,6 +1147,25 @@ def ari_chat(p, t):
 
 @chats("noah", lift=5, swing=0.0, chatter=0.7)
 def noah_chat(p, t):
+    """Talks to the table with twisting hands, finds the courage for one big sentence, hides again."""
+    fidget = wave(t, 0.75) * curve(t, [(0, 0), (0.1, 0), (0.6, 1), (11.4, 1), (11.9, 0)], IDLE)
+    for side, s in SIDES:
+        p[f"hand.{side}"] = (-0.30, -0.12 + 0.05 * s * fidget, 0.80)
+        p[f"toe.{side}"] = -10.0
+    brave = span(t, 3.4, 6.6, 0.4)
+    raised(p, "right", (0.90, 0.26 + 0.14 * wave(t, 0.8), 0.52), brave, **WIDE)
+    raised(p, "left", (0.90, 0.26 - 0.14 * wave(t, 0.8), 0.52), brave, **WIDE)
+    hide = span(t, 7.4, 10.6, 0.4)
+    for side, _ in SIDES:
+        raised(p, side, (-0.20, 0.18, 0.90), hide, palm=50.0, elbow=ELBOW_IN, lift=0.05)
+        nudge(p, f"shoulder.{side}", (0, 0, -9 * hide))
+    nudge(p, "move", (0, 0.08 * brave, 0))
+    nudge(p, "chest", (4 - 7 * brave + 9 * hide, 0, 0))
+    nudge(p, "head", (5 - 9 * brave + 7 * hide, 12 * hide, 6 * brave))
+
+
+@chats("noah-px", lift=5, swing=0.0, chatter=0.7)
+def noah_px_chat(p, t):
     """Listens first, finds the courage for one big sentence, hides behind the paws."""
     brave = span(t, 3.4, 6.6, 0.4)
     raised(p, "right", (0.90, 0.26 + 0.14 * wave(t, 0.8), 0.52), brave, **WIDE)
@@ -1219,6 +1356,7 @@ def pip_chat(p, t):
 # ------------------------------------------------------------- on the sofa
 
 
+@for_both_designs
 def rests(character, lift=0.0, **notes):
     """Register a way to sit on the sofa: change(pose, t), looping after 12 s."""
 
@@ -1266,6 +1404,21 @@ def sora_rest(p, t):
 
 @rests("ari")
 def ari_rest(p, t):
+    """Slouched with the hands in the pocket; dozes off for a second, then a long stretch."""
+    arms(p, 1.0, **MUFF)
+    nudge(p, "hips", (-5, 0, 0))
+    nudge(p, "chest", (5, 0, 3))
+    look_around(p, t, 12.0)
+    doze = curve(t, [(6.4, 0), (8.8, 1), (9.0, -0.4), (9.5, 0)], IDLE)
+    nudge(p, "head", (3 + 15 * doze, 0, -6 - 5 * doze))
+    reach = curve(t, [(9.4, 0), (10.0, 1), (10.9, 1), (11.5, 0)], IDLE)
+    stretch_up(p, reach)
+    nudge(p, "chest", (-9 * reach, 0, 0))
+    nudge(p, "head", (-10 * reach, 0, 5 * reach))
+
+
+@rests("ari-px")
+def ari_px_rest(p, t):
     """Both paws in the lap; dozes off for a second, then a long stretch."""
     arms(p, 1.0, **LAP)
     nudge(p, "hips", (-5, 0, 0))
