@@ -17,7 +17,7 @@ The JSON lists looping, walk speed, props, and the optional `enter` and `exit` c
 - `scripts/character_clips/quiet.py`: how each character listens, sleeps and checks a result, named the same way.
 - `scripts/character_clips/social.py`: how each character greets, applauds, waits, asks for help and hands over a parcel.
 - `scripts/character_clips/breaks.py`: how each character drinks a coffee and celebrates a win at the arcade machine.
-- `scripts/character_clips/pastimes.py`: the 13 pastimes. `TEMPER` says how lively each character is, `DANCES` who dances which dance.
+- `scripts/character_clips/pastimes.py`: the 14 pastimes. `TEMPER` says how lively each character is, `DANCES` who dances which dance.
 - `scripts/character_clips/newcomers.py`: the ways of Mori, Coral, Momo, Haru and Dot. What is missing there they take from others, as `TAKES_AFTER` in `scripts/character_clips/actions.py` says.
 - `scripts/character_clips/chairs.py`: `cheer`, the character's own `success` on the seat of a chair. It starts from `desk`, ends in `idle` on the floor and replaces `desk_out` plus `success`, because a jump on the floor is hidden behind the desk.
 - `scripts/character_clips/moments.py`: a second thing that each character does while standing around or waiting, and reactions of the quieter listeners at the table.
@@ -44,6 +44,7 @@ All are loops. In model metres, feet at the origin, forward +Z, +X is the charac
 | `present` | nothing; the board is on the left | |
 | `stretch`, `dance`, `yawn` | nothing | |
 | `phone`, `snack` | the sofa, between `rest_in` and `rest_out` | `phone`, `snack` |
+| `pingpong` | two players 2.74 apart, table 1.72 long, 0.86 wide and 0.42 high between them; the second runs 0.6 s later. `bat_at` says where bat and ball meet | `bat` |
 
 ## Seats
 

@@ -203,6 +203,12 @@
    ],
    "enter": "rest_in",
    "exit": "rest_out"
+  },
+  "pingpong": {
+   "loop": true,
+   "props": [
+    "bat"
+   ]
   }
  }
 }

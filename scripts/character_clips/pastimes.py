@@ -13,7 +13,7 @@ from .actions import WALK, clip, gesture, on_sofa, trot
 from .motion import BODIES, SIDES, add, breathe, curve, drift, hop, layer, lean, mul, nudge, stand, wave
 from .signatures import raised
 
-NAMES = ("music", "water", "workout", "pet", "repair", "observe", "read", "present", "stretch", "dance", "yawn", "phone", "snack")
+NAMES = ("music", "water", "workout", "pet", "repair", "observe", "read", "present", "stretch", "dance", "yawn", "phone", "snack", "pingpong")
 BOLT = (-0.05, 0.45, 0.34)  # the one to turn, on the robot
 
 
@@ -306,6 +306,67 @@ def yawn(t, who):
     return p
 
 
+# ------------------------------------------------------------ table tennis
+
+STROKE = 1.2  # seconds from one hit to the next of the same player; the other one hits halfway
+LEG = 0.222  # metres, about right for everybody
+# For every stroke of the loop: forehand or backhand, where the player stands (x), and how high the ball is hit.
+RALLY = (("fore", -0.05, 0.50), ("back", 0.0, 0.49), ("fore", -0.10, 0.52), ("fore", -0.10, 0.49), ("back", 0.09, 0.50), ("back", 0.09, 0.52), ("fore", 0.0, 0.60), ("back", 0.0, 0.49))
+SWING = {
+    # wrist before, at and after the hit from the middle of the body; where the fingers and the palm point at the hit
+    "fore": ((-0.30, -0.07, -0.02), (-0.235, 0.0, 0.17), (-0.08, 0.05, 0.225), (-0.72, 0.15, 0.62), (0.62, 0.05, 0.78)),
+    "back": ((0.08, -0.05, 0.13), (-0.03, 0.0, 0.215), (-0.20, 0.07, 0.17), (0.55, 0.25, 0.75), (0.80, 0.0, -0.60)),
+}
+READY = (-0.13, 0.47, 0.19)
+
+
+def bat_at(stroke):
+    """The middle of the bat at a hit, in metres from the spot where the player belongs."""
+    kind, x, height = RALLY[stroke]
+    _, hit, _, fingers, palm = SWING[kind]
+    return add(add((x + hit[0], height, hit[2]), mul(fingers, 0.17 / math.hypot(*fingers))), mul(palm, 0.05 / math.hypot(*palm)))
+
+
+def pingpong(t, who):
+    """A rally: small steps to the ball, forehand and backhand, and a hop for the high one."""
+    period, e = STROKE * len(RALLY), who.energy
+    p = stand()
+    breathe(p, t, 4.8, 0.5)
+    wrist, fingers, palm, place, twist = [], [], [], [], []
+    for i, (kind, x, height) in enumerate(RALLY):
+        at, s = STROKE * i, 1 if kind == "fore" else -1
+        before, hit, after, point, face = SWING[kind]
+        base = (0, height, 0)
+        if height > 0.55:
+            after = (after[0], -0.05, after[2])  # downwards, and clear of the chin
+        wrist += [(at - 0.24, add(base, before)), (at, add(base, hit)), (at + 0.17, add(base, after)), (at + 0.56, READY)]
+        fingers += [(at - 0.24, point), (at + 0.08, point), (at + 0.56, (-0.1, 0.35, 1))]
+        palm += [(at - 0.24, face), (at + 0.08, face), (at + 0.56, (1, 0, 0.1))]
+        place += [(at - 0.57, x), (at + 0.36, x)]
+        twist += [(at - 0.24, -22.0 * s), (at + 0.17, 17.0 * s), (at + 0.56, 0.0)]
+        smash = 1.6 if height > 0.55 else 0.0
+        step = hop(t, at + 0.34, at + 0.62, 1.0)  # both feet leave the floor for the next ball
+        leap = hop(t, at - 0.16, at + 0.20, 1.0) * smash
+        nudge(p, "move", (0, 0.11 * step * who.spring + 0.22 * leap, 0))
+        for side, sign in SIDES:
+            nudge(p, f"foot.{side}", (0, 0.13 * step * who.spring + 0.22 * leap, 0))
+            p[f"pitch.{side}"] += 12 * step + 14 * leap
+    x, turn = curve(t, place, period), curve(t, twist, period)
+    stance = 0.17
+    p["go"] = (x / LEG, 0, 0)
+    nudge(p, "move", (0, -0.24, -0.05))
+    for side, s in SIDES:
+        nudge(p, f"foot.{side}", (stance, 0, 0.05 * s))
+    other = 0.5 + 0.5 * math.cos(2 * math.pi * t / STROKE)  # 1 at the own hit, 0 at that of the other player
+    nudge(p, "hips", (8, 0.35 * turn, 0))
+    nudge(p, "chest", (7, 0.65 * turn * (0.7 + 0.3 * e), 0.15 * turn))
+    nudge(p, "head", (-20 - 3 * (1 - other), -0.75 * turn, (4 * who.tilt) * (1 - other) - 0.12 * turn))
+    put(p, "right", curve(t, wrist, period), 1.0, curve(t, fingers, period), curve(t, palm, period))
+    p["hand.left"] = (0.62 + 0.010 * turn, -0.22 - 0.006 * turn, 0.50)
+    p["elbow.left"], p["palm.left"] = (1, -0.5, -0.5), -20.0
+    return p
+
+
 # --------------------------------------------------------------- on the sofa
 
 
@@ -476,16 +537,17 @@ DANCES = {
 
 SECONDS = {
     "music": 9.6, "water": 8.0, "workout": 12 * WALK, "pet": 8.0, "repair": 8.0, "observe": 10.0, "read": 10.0, "present": 10.0,
-    "stretch": 6.0, "dance": DANCE, "yawn": 5.0, "phone": 10.0, "snack": 10.0,
+    "stretch": 6.0, "dance": DANCE, "yawn": 5.0, "phone": 10.0, "snack": 10.0, "pingpong": STROKE * len(RALLY),
 }
 NOTES = {
     "water": {"props": ["can"]}, "repair": {"props": ["wrench"]}, "read": {"props": ["book"]}, "workout": {"speed": True},
     "phone": {"props": ["phone"], "enter": "rest_in", "exit": "rest_out"},
     "snack": {"props": ["snack"], "enter": "rest_in", "exit": "rest_out"},
+    "pingpong": {"props": ["bat"]},
 }
 SHARED = {
     "music": music, "water": water, "workout": workout, "pet": pet, "repair": repair, "observe": observe, "read": read,
-    "present": present, "stretch": stretch, "dance": disco, "yawn": yawn, "phone": phone, "snack": snack,
+    "present": present, "stretch": stretch, "dance": disco, "yawn": yawn, "phone": phone, "snack": snack, "pingpong": pingpong,
 }
 
 

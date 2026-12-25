@@ -193,6 +193,22 @@ class MotionTest(unittest.TestCase):
             with self.subTest(clip=key, t=round(t, 2)):
                 self.assertGreater(gap, 0)
 
+    def test_the_bat_meets_the_ball(self):
+        """The room draws the ball to the same places for everybody."""
+        table = clips.pastimes
+        for who, rig in RIGS.items():
+            for stroke in range(len(table.RALLY)):
+                _, turns, places = clips.solve(rig, clips.CLIPS[f"pingpong_{who}" if who else "pingpong"]["at"](table.STROKE * stroke))
+                spin, bone, chain = (0.0, 0.0, 0.0, 1.0), "rightHand", []
+                while bone != "root":
+                    chain.append(bone)
+                    bone = rig.bones[bone][0]
+                for bone in reversed(chain):
+                    spin = clips.qmul(spin, turns[bone])
+                bat = clips.add(places["rightHand"], clips.rotate(spin, (-0.17, -0.05, 0)))
+                with self.subTest(body=who, stroke=stroke):
+                    self.assertLess(math.dist(bat, table.bat_at(stroke)), 0.045)
+
     def test_seated_hands_and_hips_meet_the_furniture(self):
         for who, rig in RIGS.items():
             places = BAKED[who, "desk"][3][0]
