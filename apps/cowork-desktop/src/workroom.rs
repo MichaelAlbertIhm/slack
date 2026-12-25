@@ -1,5 +1,43 @@
 use super::*;
 
+/// What a character can show in the picker. The first five have painted frames as well.
+pub(super) const POSES: [(&str, &str); 34] = [
+    ("idle", "대기"),
+    ("walk", "걷기"),
+    ("work", "작업"),
+    ("success", "완료"),
+    ("blocked", "확인 필요"),
+    ("greet", "인사"),
+    ("talk", "말하기"),
+    ("inspect", "살펴보기"),
+    ("carry", "나르기"),
+    ("deliver", "전달"),
+    ("wait", "기다리기"),
+    ("clap", "박수"),
+    ("drink", "커피"),
+    ("play", "게임"),
+    ("pingpong", "탁구"),
+    ("exercise", "체조"),
+    ("rps", "가위바위보"),
+    ("high_five", "하이파이브"),
+    ("photo", "단체 사진"),
+    ("huddle", "화이팅"),
+    ("music", "음악"),
+    ("dance", "춤"),
+    ("workout", "운동"),
+    ("stretch", "기지개"),
+    ("yawn", "하품"),
+    ("snack", "간식"),
+    ("water", "물 주기"),
+    ("pet", "고양이 쓰다듬기"),
+    ("phone", "통화"),
+    ("read", "읽기"),
+    ("present", "발표"),
+    ("observe", "관찰"),
+    ("repair", "수리"),
+    ("offline", "자리 비움"),
+];
+
 impl Desktop {
     /// Opt-in UI exercise; authentication and all writes still go through the host.
     pub(super) fn workroom_smoke_step(&mut self, cx: &mut Context<Self>) {
@@ -70,20 +108,25 @@ impl Desktop {
         }
     }
 
-    pub(super) fn character_image(&self, id: &str, clip: &str, animate: bool) -> ImageSource {
+    /// Name of the 2D picture for this moment in `self.images`, or a path below `self.assets`.
+    pub(super) fn character_key(&self, id: &str, clip: &str, animate: bool) -> String {
         if self.portraits.contains_key(id) {
             let pose = match clip {
                 "walk" if animate && !self.reduced_motion => 1 + self.frame % 2,
                 "work" | "inspect" => 3,
                 _ => 0,
             };
-            if let Some(tile) = self.images.get(&format!("gal/{id}/{pose}")) {
-                return tile.clone().into();
+            let key = format!("gal/{id}/{pose}");
+            if self.images.contains_key(&key) {
+                return key;
             }
         }
-        let path = self
-            .characters
-            .frame(id, clip, self.frame, animate && !self.reduced_motion);
+        self.characters
+            .frame(id, clip, self.frame, animate && !self.reduced_motion)
+    }
+
+    pub(super) fn character_image(&self, id: &str, clip: &str, animate: bool) -> ImageSource {
+        let path = self.character_key(id, clip, animate);
         self.images
             .get(&path)
             .cloned()
@@ -92,9 +135,8 @@ impl Desktop {
     }
 
     pub(super) fn portrait_image(&self, id: &str, clip: &str, animate: bool) -> ImageSource {
-        self.portraits
-            .get(id)
-            .cloned()
+        self.bust(id)
+            .or_else(|| self.portraits.get(id).cloned())
             .map(ImageSource::from)
             .unwrap_or_else(|| self.character_image(id, clip, animate))
     }
@@ -112,7 +154,9 @@ impl Desktop {
         let mut grid = div().flex().flex_wrap().gap_2();
         let mut entries: Vec<_> = self.characters.entries().iter().collect();
         entries.sort_by_key(|entry| {
-            characters::PORTRAITS.iter().position(|(slot, _)| entry["id"] == *slot)
+            characters::PORTRAITS
+                .iter()
+                .position(|(slot, _)| entry["id"] == *slot)
                 .unwrap_or(usize::MAX)
         });
         for character in entries {
@@ -122,8 +166,8 @@ impl Desktop {
             grid = grid.child(
                 div()
                     .id(SharedString::from(format!("character-{id}")))
-                    .w(px(99.))
-                    .h(px(110.))
+                    .w(px(92.))
+                    .h(px(108.))
                     .flex()
                     .flex_col()
                     .items_center()
@@ -137,7 +181,7 @@ impl Desktop {
                     .child(img(sprite).w(px(64.)).h(px(75.)))
                     .child(div().text_size(px(12.)).child(format!(
                         "{}{}",
-                        if selected { "✓ " } else { "" },
+                        if selected { "● " } else { "" },
                         self.portrait_label(&id)
                     )))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -147,13 +191,10 @@ impl Desktop {
             );
         }
         let mut actions = div().flex().flex_wrap().gap_2();
-        for (clip, title) in [
-            ("idle", "대기"),
-            ("walk", "걷기"),
-            ("work", "작업"),
-            ("success", "완료"),
-            ("blocked", "확인 필요"),
-        ] {
+        let poses = POSES.iter().enumerate();
+        for (_, &(clip, title)) in
+            poses.filter(|(i, (clip, _))| *i < 5 || self.can_show(&self.selected_character, clip))
+        {
             actions = actions.child(
                 button(SharedString::from(format!("preview-{clip}")), title)
                     .bg(rgb(if self.preview_clip == clip {
@@ -167,12 +208,19 @@ impl Desktop {
                     })),
             );
         }
-        let preview = if self.preview_clip == "idle" {
+        let preview = if let Some(moving) = self.preview_image() {
+            ImageSource::from(moving)
+        } else if self.preview_clip == "idle" {
             self.portrait_image(&self.selected_character, "idle", true)
         } else {
             self.character_image(&self.selected_character, &self.preview_clip, true)
         };
-        let kind = if self.portraits.contains_key(self.selected_character.as_str()) {
+        let kind = if self.bust(&self.selected_character).is_some() {
+            "3D 캐릭터".to_owned()
+        } else if self
+            .portraits
+            .contains_key(self.selected_character.as_str())
+        {
             "프로필 · 동작은 작업실 모습".to_owned()
         } else {
             text(self.characters.get(&self.selected_character), "kind")
@@ -181,7 +229,7 @@ impl Desktop {
             .child(caption("작업실 캐릭터 · 외형을 바꿔도 계정 연결과 역할은 유지됩니다."))
             .child(div().id("character-grid").max_h(px(354.)).overflow_y_scroll().child(grid))
             .child(div().flex().items_center().gap_3()
-                .child(img(preview).w(px(96.)).h(px(112.)))
+                .child(img(preview).w(px(132.)).h(px(154.)))
                 .child(div().flex_1().flex().flex_col().gap_2()
                     .child(format!("{} · {}", self.portrait_label(&self.selected_character), kind))
                     .child(actions).child(caption("저장을 눌러 적용합니다. 같은 캐릭터를 여러 작업자에게 지정할 수도 있습니다."))))

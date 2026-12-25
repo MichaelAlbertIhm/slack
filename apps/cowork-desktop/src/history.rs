@@ -481,7 +481,7 @@ impl Desktop {
         }
         if matches!(state.page.as_str(), "welcome" | "library" | "") {
             content = content.child(div().text_size(px(26.)).child("하던 일을 Dorka에서 이어가세요"))
-                .child(caption("✓ Dorka 로그인 완료 · LLM 계정 연결과 기록 가져오기는 별도로 관리합니다."))
+                .child(caption("● Dorka 로그인 완료 · LLM 계정 연결과 기록 가져오기는 별도로 관리합니다."))
                 .child(div().flex().flex_wrap().gap_2()
                     .child(primary_button("history-scan-all","이 PC의 프로젝트 찾기").on_click(cx.listener(|this,_,_,cx|this.scan_history("all",cx)))))
                 .child(caption("이 PC의 .codex / .claude 기록을 읽습니다. 로그인·모델 호출 없이 원본을 보존합니다."))
@@ -554,7 +554,7 @@ impl Desktop {
                     button(
                         "history-provider-filter",
                         format!(
-                            "제공자 · {} ▾",
+                            "제공자 · {} ▼",
                             if state.provider.is_empty() {
                                 "전체"
                             } else {
@@ -593,7 +593,7 @@ impl Desktop {
                             SharedString::from(format!("history-group-{group}")),
                             format!(
                                 "{} {} · 대화 {}개 · 선택 {}개",
-                                if expanded { "▾" } else { "▸" },
+                                if expanded { "▼" } else { "▶" },
                                 if name.is_empty() {
                                     "프로젝트 경로 없음"
                                 } else {
@@ -644,7 +644,7 @@ impl Desktop {
                                         button(
                                             SharedString::from(format!("history-select-{id}")),
                                             if checked {
-                                                "✓ 선택됨"
+                                                "● 선택됨"
                                             } else {
                                                 "□ 선택"
                                             },

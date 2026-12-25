@@ -426,9 +426,9 @@ impl Desktop {
                         button(
                             "connection-account-mode",
                             if state.isolated {
-                                "별도 계정으로 로그인 ▾"
+                                "별도 계정으로 로그인 ▼"
                             } else {
-                                "이 PC의 Codex 로그인 사용 ▾"
+                                "이 PC의 Codex 로그인 사용 ▼"
                             },
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -478,9 +478,9 @@ impl Desktop {
                             button(
                                 "connection-manage",
                                 if state.manage {
-                                    "계정 관리 ▴"
+                                    "계정 관리 ▲"
                                 } else {
-                                    "계정 관리 ▾"
+                                    "계정 관리 ▼"
                                 },
                             )
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -525,7 +525,7 @@ impl Desktop {
                             SharedString::from(format!("connection-target-{id}")),
                             format!(
                                 "{}{}",
-                                if state.target == id { "✓ " } else { "" },
+                                if state.target == id { "● " } else { "" },
                                 text(target, "title")
                             ),
                         )

@@ -337,7 +337,7 @@ impl Desktop {
                                 if selected {
                                     "●"
                                 } else if registered {
-                                    "✓"
+                                    "●"
                                 } else {
                                     "+"
                                 },
@@ -387,9 +387,9 @@ impl Desktop {
                         button(
                             "api-options",
                             if state.options {
-                                "연결 관리 ▴"
+                                "연결 관리 ▲"
                             } else {
-                                "연결 관리 ▾"
+                                "연결 관리 ▼"
                             },
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -398,7 +398,7 @@ impl Desktop {
                         })),
                     )
                     .when(!state.id.is_empty() && state.options && !dirty, |d| {
-                        d.child(button("api-discover", "모델 조회 ↻").on_click(cx.listener(
+                        d.child(button("api-discover", "모델 조회").on_click(cx.listener(
                             |this, _, _, cx| {
                                 this.request(
                                     "POST",

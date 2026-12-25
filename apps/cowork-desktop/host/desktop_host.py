@@ -9,12 +9,14 @@ import hashlib
 import json
 import re
 import secrets
+import sqlite3
 import sys
 import time
+import traceback
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from app import create_app, uid
+from app import AlreadyRunning, create_app, uid
 from google_login import GoogleLogin, LoginError
 
 MAX_LINE = 4 * 1024 * 1024
@@ -152,9 +154,13 @@ class DesktopHost:
             value = {'detail': raw.decode('utf-8', errors='replace')}
         return {'status': status, 'body': value}
 
+    async def prepare(self):
+        """Called once before the first request."""
+
     async def serve(self):
         async with self.app.router.lifespan_context(self.app):
             try:
+                await self.prepare()
                 while True:
                     line = await asyncio.to_thread(sys.stdin.buffer.readline, MAX_LINE + 1)
                     if not line:
@@ -175,9 +181,33 @@ class DesktopHost:
                 self.close_identity()
 
 
+def explain(error):
+    """What to tell the person when the host cannot start or go on. Details stay in stderr."""
+    if isinstance(error, AlreadyRunning):
+        return 'Dorka가 이미 실행 중입니다. 열려 있는 Dorka 창을 사용하거나, 그 창을 닫고 다시 시도해 주세요.'
+    if isinstance(error, sqlite3.Error):
+        return '저장된 작업실 데이터를 열지 못했습니다. 디스크 여유 공간을 확인하고 다시 시도해 주세요.'
+    if isinstance(error, OSError):
+        return '데이터 폴더를 읽거나 쓰지 못했습니다. 디스크 여유 공간과 폴더 권한을 확인해 주세요.'
+    return ''
+
+
+def serve(program):
+    sys.stdout.reconfigure(encoding='utf-8')
+    try:
+        asyncio.run(program())
+    except Exception as exc:
+        traceback.print_exc()
+        sys.stdout.write(json.dumps({'fatal': explain(exc)}, ensure_ascii=False) + '\n')
+        sys.stdout.flush()
+        sys.exit(1)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--data', type=Path, required=True)
     args = parser.parse_args()
-    sys.stdout.reconfigure(encoding='utf-8')
-    asyncio.run(DesktopHost(args.data).serve())
+
+    async def program():
+        await DesktopHost(args.data).serve()
+    serve(program)

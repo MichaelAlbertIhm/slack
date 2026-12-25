@@ -198,6 +198,10 @@ def avatar_safe(value):
     except Exception:
         fail(422, '이미지 형식을 확인하세요. PNG/JPEG/WebP/GIF, 최대 2MB입니다.')
 
+class AlreadyRunning(OSError):
+    """Another process works on the same data directory."""
+
+
 class Store:
     def __init__(self, path, orca=None):
         self.path = path
@@ -458,12 +462,15 @@ def create_app(data_dir=None, invite=None, worker=True, tick_seconds=.4, origin=
         lock = open(data / 'instance.lock', 'a+b')
         lock.seek(0)
         try:
-            if os.name == 'nt':
-                import msvcrt
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                if os.name == 'nt':
+                    import msvcrt
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                raise AlreadyRunning('Dorka is already running on this data') from exc
             store.recover()
             stop.clear()
             def loop():

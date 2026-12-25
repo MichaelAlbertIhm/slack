@@ -3,7 +3,10 @@ use super::*;
 pub struct WorkerStatus {
     pub label: &'static str,
     pub color: u32,
+    /// Clip of the 2D pictures.
     pub clip: &'static str,
+    /// Clip of the 3D characters, which have more of them.
+    pub motion: &'static str,
     pub zone: &'static str,
 }
 
@@ -12,6 +15,12 @@ pub fn status(tasks: &[Value], agent: &str, role: &str, online: bool) -> WorkerS
         label,
         color,
         clip,
+        motion: match label {
+            "연결 끊김" | "중지됨" => "offline",
+            "전달 중" => "deliver",
+            "요청 대기" => "wait",
+            _ => clip,
+        },
         zone,
     };
     if !online {
@@ -54,6 +63,28 @@ pub fn status(tasks: &[Value], agent: &str, role: &str, online: bool) -> WorkerS
         Activity::Complete => make("완료", 0x7cafdf, "success", "lounge"),
         Activity::Detached => make("중지됨", 0x939ead, "idle", "lounge"),
         _ => make("대기 중", 0x9eafbb, "idle", "lounge"),
+    }
+}
+
+/// What a state looks like on a chair. Others stand up.
+pub fn seated(motion: &'static str) -> &'static str {
+    match motion {
+        "work" => "desk",
+        "talk" => "chat",
+        "idle" | "wait" => "rest",
+        "offline" => "nap",
+        _ => motion,
+    }
+}
+impl WorkerStatus {
+    /// Work is done at desks, meetings are held at the table, and breaks are spent on the sofa.
+    pub fn sits(&self) -> bool {
+        match self.motion {
+            "work" => true,
+            "talk" => self.zone == "meeting",
+            "idle" | "wait" | "offline" => self.zone == "lounge",
+            _ => false,
+        }
     }
 }
 

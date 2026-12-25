@@ -288,7 +288,7 @@ impl Desktop {
                 .child(
                     button(
                         SharedString::from(format!("attention-{id}")),
-                        format!("{} {}", if opened { "▾" } else { "▸" }, group.label()),
+                        format!("{} {}", if opened { "▼" } else { "▶" }, group.label()),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.attention_task = if this.attention_task == id {

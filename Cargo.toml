@@ -1,17 +1,22 @@
 [workspace]
-members = ["apps/cowork-desktop", "crates/cowork-client"]
+members = ["apps/cowork-desktop", "crates/cowork-client", "crates/dorka-stage3d"]
 resolver = "2"
 
 [workspace.dependencies]
 gpui = { version = "=0.2.2", default-features = false, features = ["windows-manifest", "font-kit", "x11", "wayland"] }
-workspace-gpui = { git = "https://github.com/MichaelAlbertIhm/gpui", rev = "c40eb146ea2797ecdfbace3d443c5c72e58dba27" }
+workspace-gpui = { git = "https://github.com/MichaelAlbertIhm/gpui", rev = "5a08c7b328eebeafa0e5269f5145867dba043949" }
+avatar3d = { git = "https://github.com/MichaelAlbertIhm/gpui", rev = "5a08c7b328eebeafa0e5269f5145867dba043949" }
 serde_json = "1"
 anyhow = "1"
 
 [patch.crates-io]
-gpui = { git = "https://github.com/MichaelAlbertIhm/gpui", rev = "c40eb146ea2797ecdfbace3d443c5c72e58dba27" }
-xattr = { git = "https://github.com/MichaelAlbertIhm/gpui", rev = "c40eb146ea2797ecdfbace3d443c5c72e58dba27" }
+gpui = { git = "https://github.com/MichaelAlbertIhm/gpui", rev = "5a08c7b328eebeafa0e5269f5145867dba043949" }
+xattr = { git = "https://github.com/MichaelAlbertIhm/gpui", rev = "5a08c7b328eebeafa0e5269f5145867dba043949" }
 
 [profile.dev]
 debug = 0
 incremental = false
+
+# The characters are drawn on the CPU, also in the debug build that gets packaged.
+[profile.dev.package.dorka-stage3d]
+opt-level = 3

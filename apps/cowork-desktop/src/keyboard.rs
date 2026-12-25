@@ -246,7 +246,11 @@ impl Desktop {
         if stroke.modifiers.control || stroke.modifiers.alt || stroke.modifiers.platform {
             return;
         }
-        if stroke.key == "tab" {
+        if stroke.key == "f11" {
+            window.toggle_fullscreen();
+            window.prevent_default();
+            cx.stop_propagation();
+        } else if stroke.key == "tab" {
             advance(
                 window,
                 cx,
@@ -280,8 +284,10 @@ impl Desktop {
                 self.notice.clear();
             } else if !self.chat.picker.is_empty() {
                 self.chat.picker.clear();
-            } else {
+            } else if self.disclosure != Disclosure::None {
                 self.disclosure = Disclosure::None;
+            } else if self.wide {
+                window.toggle_fullscreen();
             }
             window.prevent_default();
             cx.stop_propagation();

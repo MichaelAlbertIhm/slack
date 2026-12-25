@@ -1,9 +1,11 @@
 # Dorka Desktop
 
-Run `Run-Cowork.cmd` from a prepared package. Keep the executable, `host` and `assets` together. Python 3.12+ and `host/requirements.txt` must be installed; Python is not bundled.
+Run `cowork-desktop.exe` from an unpacked package. Keep it together with `host`, `assets` and `python`, the private Python that `scripts/windows_python.py` assembles. A package made without it needs Python 3.12+ and `host/requirements.txt` on the computer. The guide for users is `읽어주세요.txt`.
+
+**Looking around without signing in** starts `host/tour_host.py` instead of `host/desktop_host.py`: one example worker per character in a temporary directory that is deleted at the end. It takes no data directory and refuses every request that would reach an account, a file or the network, so it is not a way around the login. `--tour` opens it directly.
 
 1. Sign in to Dorka with Google. Application developers configure the Desktop OAuth client once in the login screen or through `DORKA_GOOGLE_CLIENT_FILE`; ordinary users use that application configuration.
-2. Create a workroom and add an agent profile with a name, role, skills and one of 15 characters. Preview its poses before saving. Use **캐릭터 변경** on a workroom card to change appearance later; the execution account and permissions are preserved.
+2. Create a workroom and add an agent profile with a name, role, skills and a character. Preview its poses before saving. Use **캐릭터 변경** on a workroom card to change appearance later; the execution account and permissions are preserved.
 3. If your Dorka user is the explicitly configured `COWORK_ORCA_OWNER`, select an agent, open the Orca connection dialog, choose an existing conversation and save.
 4. Request a task with a title and instruction. Use the document-paste action for multiline source text; line breaks are preserved.
 5. Inspect requester, recipient, state and result in the task view. Log out to return to Google sign-in.
@@ -14,28 +16,36 @@ Stopping collection after remote acceptance does not cancel execution in Orca. S
 
 ## Options
 
-- `--python <executable>`: Python interpreter; defaults to `python`.
+- `--python <executable>`: Python interpreter; defaults to `python/python.exe` next to the program, then `python`.
 - `--data <directory>`: persistent database directory; defaults to `%LOCALAPPDATA%/CoworkDesktop/data`.
 - `--host <desktop_host.py>` and `--assets <directory>`: override package resources.
 - `COWORK_ORCA_EXE`: optional override for the local Orca CLI executable.
+
+## When something goes wrong
+
+The window opens before the host does and says why the host cannot start: no Python, missing files, another Dorka on the same data, a full disk. When the host ends later, a banner offers to connect again; nothing is sent twice, and a new start asks for the login again. Python errors are in `host-log.txt` and `tour-log.txt`, a crash of the window in `error.txt`, all in `%LOCALAPPDATA%/CoworkDesktop`.
 
 ## Workroom artwork
 
 The six-room office fills the workroom viewport with a continuous foreground floor.
 Development, research, review, meeting, lounge and operations rooms connect through
-two-cell doors and a corridor loop. The pre-rendered background and 385-cell navigation
-grid are generated together from original procedural Blender assets. Character movement
-uses shortest-path routing, exclusive cell reservations and waiting/replanning; occupied
+two-cell doors and a corridor loop. The background is a picture of the 3D workroom in
+`apps/dorka-web`, stored with its depth in `assets/world3d`; the navigation grid
+comes from the original procedural Blender assets. A character with a model in
+`assets/characters3d/<id>.glb` is drawn live in 3D by `crates/dorka-stage3d`; any other
+character stands in the same room as its 2D sprite. Furniture and walls hide both.
+Machines, the cleaning robot, shuttles, screens, lights and particles are drawn live too.
+People sit on the chairs of the map for work and meetings and rest on the sofa. Character
+movement uses shortest-path routing, exclusive cell reservations and waiting/replanning; occupied
 cells cannot be swapped or crossed. A six-worker parking limit per room sends overflow
 to other free rooms. Clicking a room label moves the selected worker without submitting
-an LLM task. The view supports zoom and a separate worker-card overlay.
+an LLM task. Drag to pan and use the wheel to zoom; a worker-card overlay is separate.
 
-The 15 character choices use Sora v11 and v10 modular artwork (191 transparent frames).
+A character with a 3D model joins with `python3 scripts/add_character.py ID NAME KIND`, which draws its 2D frames from the model. The 15 painted characters use Sora v11 and v10 modular artwork (191 transparent frames). `sora`, `ari`, `noah` and `rin` show the four gals, as saved profiles expect; the pixel originals of those four are `sora-px`, `ari-px`, `noah-px` and `rin-px`.
 Movement, working, speaking, delivery, searching and waiting appear as status chips on
 actors and cards. Search/speaking require explicit provider events, never role-name
 guesses. Orca's coarse receipt interface only exposes sending/running/completion.
-Reduced motion freezes pose animation; navigation still advances. The scene uses low
-partitions rather than full 3D sprite occlusion. This is presentation movement, not a
+Reduced motion freezes pose animation and shows everyone at their destination. This is presentation movement, not a
 remote service's execution location or a change to its task schedule.
 Appearance is owned by the profile owner and persists across workrooms and restarts.
 Closing the picker discards its draft. Older profiles default to Sora.
@@ -43,7 +53,7 @@ Closing the picker discards its draft. Older profiles default to Sora.
 Artwork is bundled in `assets/characters`, with the catalog in `assets/characters.json`.
 The optional `scripts/build_workroom_assets.py` exporter rebuilds from the local art lab;
 normal builds and installations do not require that lab, Blender or a browser.
-`scripts/build_office_world.py` rebuilds the room image and navigation map together.
+`scripts/build_office_world.py` rebuilds the navigation map and the earlier 2D room image.
 
 The visual test uses `--workroom-smoke` with `scripts/workroom_fixture_host.py` and a
 separate `workroom-fixture-*` data directory. It captures the real GPUI renderer and
