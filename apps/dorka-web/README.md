@@ -104,3 +104,58 @@ membership in one transaction. An uncertain external conversation creation is no
 retried: the provider endpoint has no verified idempotency contract. First-request handoff
 rechecks the binding and preserves existing text and reviewer/moderator choices. The expanded
 HTTP controller test uses a deterministic Codex RPC double as well as the Google identity double.
+
+## 3D workroom
+
+`src/world3d/room/` builds the six-room workroom with three.js. `createWorkroom()` returns the
+scene group, lights, camera rig and effects; the caller owns the renderer, canvas and loop.
+All geometry and shaders are procedural, so no model or texture files are fetched.
+
+- `map.ts` reads the desktop app's `office-world.json`. Rooms, doors, furniture cells and walkable
+  cells are therefore the same in both apps. One cell is 1.6 m, and the default camera uses the same
+  projection as `scripts/build_office_world.py`. The flat `office-world.png` predates the present map.
+- `furniture.ts` holds the pieces the map places. `decor.ts` holds each room's own props, wall pieces
+  and floor markings. The test checks that neither reaches into a walkable cell.
+- `arrange.ts` fills the far walls, the deck's edge and the rug places from the pieces in `src/world3d/furniture/`. The seed
+  changes with the viewer's calendar day; pass `createWorkroom({furnishing: 1})` for one fixed arrangement.
+  Pieces keep off doorways, signs, chairs and walkable cells. `taken` in `decor.ts` lists what a room already holds there.
+- `stations.ts` holds what stands at a map seat with a `use`: keyboard, treadmill, cat, telescope, robot to repair.
+  Sizes follow the clip of the same name.
+- `life.ts` holds things that move on their own. Doors light up when `effects.footstep` is called nearby,
+  and desks when `effects.work` is called at their seat.
+- `Kit.inked` adds dark shells around solid parts, which match the character outlines.
+- `Kit.assemble` bakes everything that never moves. It drops faces that point away from the camera, whose
+  direction is fixed, and one mesh of simple shapes throws all shadows. `lamps.ts` stores the room lamps in
+  the vertices, so the scene has one real light and a hemisphere. If the camera ever turns, change `VIEW` there.
+- `navigation.ts` is a port of `cowork-desktop/src/navigation.rs`. Change the two together.
+- `hidden` in the map lists cells behind tall furniture: workers walk through them but do not stop there.
+- `seats` in the map are the chairs. A worker synced with `seat: true` takes a free chair in its zone and
+  gets `seated` on arrival; without one it stands. Nobody walks across a chair. Sofa seats have a `front`,
+  the only cell they are entered from. `use` marks a standing place with something to do, like the arcade. Desk and chair sizes in
+  `furniture.ts` fit the seated clip, so change them only together with it.
+- The planet, the deck and the lamps follow the viewer's clock. Pass `createWorkroom({hour: 12})` for stable stills.
+- Reduced motion freezes moving parts, particles and camera easing. Floor rings remain, because
+  they show selection, work and alerts.
+
+```powershell
+node --experimental-strip-types --test tests/world3d/room.test.mjs
+npm run dev   # then open /tests/world3d/room-preview.html
+```
+
+The preview page uses plain capsules in place of characters and is not part of any build.
+
+## 3D furniture
+
+`src/world3d/furniture/` lists the pieces that furnish the workroom: 1,429 of them in 98 kinds and 1,008 designs. A
+design in several sizes gives several pieces; a repainted copy does not count. `pieces` is the whole list and `piece(id)`
+finds one. `build(kit, look)` draws it with its front to +Z. `piece.ts` says where each `mount` (stand, hang, top, floor,
+rug) has its origin and how large it may be.
+
+To add a design, put an entry in a `family()` call: a name, one size per size key, and a function that draws with the
+`Pen`, whose origin is the middle of the footprint. Ids are built from kind, design and size, so do not rename them.
+The test checks that ids, names and shapes are unique, that pieces keep to their size, and what they cost to draw.
+
+```sh
+node --experimental-strip-types --test tests/world3d/furniture.test.mjs
+npm run dev   # then open /tests/world3d/furniture-preview.html?kind=sofa,lab
+```
