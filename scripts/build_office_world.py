@@ -38,6 +38,15 @@ SEATS = {
 
 # Seats that are a place to do something else, standing.
 USES = {(13, 13): 'play'}
+# More of them, apart from the seats: (column, row, side the worker faces, clip). Nobody walks across these cells.
+STATIONS = {
+    'research': [(18, 5, 'S', 'read'), (18, 7, 'E', 'observe')],
+    'meeting': [(6, 13, 'S', 'present'), (3, 13, 'S', 'drink')],
+    'lounge': [(16, 15, 'E', 'water'), (13, 18, 'S', 'music')],
+    'operations': [(23, 18, 'S', 'repair')],
+    'development': [(3, 7, 'E', 'workout')],
+    'review': [(28, 6, 'S', 'pet')],
+}
 # Leads around the end of the sofa, so that its front is reached from inside the lounge.
 SOFA_AISLE = {(14, 18), (15, 18)}
 # Cells behind tall furniture or in front of a seated worker, seen from the camera.
@@ -185,11 +194,12 @@ def main():
         use = USES.get((s['cell'] % COLS, s['cell'] // COLS))
         if use: s['use'] = use
         elif s['room'] == 'lounge': s['front'] = s['cell'] + COLS
-    assert all((s['cell']%COLS,s['cell']//COLS) in walk for s in seats)
+    stations=[{'room':rid,'cell':y*COLS+x,'facing':facing,'use':use} for rid,places in STATIONS.items() for x,y,facing,use in places]
+    assert all((s['cell']%COLS,s['cell']//COLS) in walk for s in seats+stations)
     data={'columns':COLS,'rows':ROWS,'image_size':[1920,1280], 'cell_world_size':CELL,
           'walkable':[y*COLS+x for x,y in sorted(walk)],
           'points':[project((x,y)) for y in range(ROWS) for x in range(COLS)],
-          'doors':[y*COLS+x for x,y in sorted(doors)],'rooms':room_data,'furniture':furniture,'seats':seats,
+          'doors':[y*COLS+x for x,y in sorted(doors)],'rooms':room_data,'furniture':furniture,'seats':seats,'stations':stations,
           'hidden':[y*COLS+x for x,y in HIDDEN if (x,y) in walk],
           'inaccessible':[y*COLS+x for x,y in inaccessible],
           'spawn':[y*COLS+x for y in (9,10,11) for x in range(2,30) if (x,y) in walk]}

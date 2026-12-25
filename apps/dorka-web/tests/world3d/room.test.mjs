@@ -1,10 +1,11 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CELL,CameraRig,seats} from '../../src/world3d/room/index.ts';
+import {createWorkroom,Navigation,officeMap,cellToWorld,worldToCell,gridToWorld,roomRects,STEP_SECONDS,CELL,CameraRig,seats,places} from '../../src/world3d/room/index.ts';
 import {furniture,DESK_EDGE,DESK_TOP,SEAT_TOP} from '../../src/world3d/room/furniture.ts';
 import {deck,deckSpots,roomShell} from '../../src/world3d/room/shell.ts';
 import {Kit} from '../../src/world3d/room/kit.ts';
 import {decorate,rugSpots,taken} from '../../src/world3d/room/decor.ts';
+import {stations} from '../../src/world3d/room/stations.ts';
 import {arrange} from '../../src/world3d/room/arrange.ts';
 import {pieces} from '../../src/world3d/furniture/index.ts';
 import {Baker,boxShape} from '../../src/world3d/room/shapes.ts';
@@ -47,7 +48,7 @@ test('every framing shows its whole target in wide and tall windows',()=>{
 });
 // Floor markings are walkable; only parts between ankle and head can collide.
 // A seat's cell holds its chair, and nobody walks there.
-const chairs=new Set(seats.map(s=>s.cell));
+const chairs=new Set([...seats,...places].map(s=>s.cell));
 const obstacles=(group,offset,name)=>{
  const cells=officeMap.walkable.filter(c=>!chairs.has(c)).map(cell=>({cell,...cellToWorld(cell)}));
  for(const mesh of group.children){
@@ -67,6 +68,16 @@ test('the deck, furniture, walls and decor leave room for a worker on every walk
  for(const placed of arrangements){
   obstacles(deck(placed.filter(p=>!p.room)).build(plain(),'deck'),{x:0,z:0},'deck');
   for(const {id,rect} of roomRects)obstacles(roomShell(id,rect,placed.filter(p=>p.room===id)).build(plain(),id),{x:0,z:0},id);
+ }
+});
+test('what stands at a place to use leaves the cells around it free',()=>{
+ for(const [use,{build,moving}] of Object.entries(stations))for(const heading of [0,Math.PI/2]){
+  const place=places.find(s=>s.use===use),kit=new Kit(0);
+  assert.ok(place,use);
+  const at=cellToWorld(place.cell);
+  if(heading===0)kit.at(0,0,0,place.heading,()=>build(kit,0xffffff,0xffffff));
+  else for(const part of moving?.(0xffffff)??[])if(part.parent===undefined)kit.at(Math.sin(place.heading)*part.at[2],part.at[1],Math.cos(place.heading)*part.at[2],place.heading,()=>part.build(kit));
+  obstacles(kit.build(plain(),use),at,use);
  }
 });
 test('the camera sees the upper body of a worker on every standing place',()=>{
@@ -92,7 +103,7 @@ test('the workroom builds without a browser, shares few draw calls and disposes 
   const room=createWorkroom({reducedMotion:false,furnishing});let meshes=0,triangles=0,casting=0,lights=0,disposed=0;
   room.group.traverse(n=>{if(n.isLight)lights++;if(n.isMesh){const count=n.geometry.getAttribute('position').count/3;if(n.castShadow)casting+=count;meshes++;triangles+=count;n.geometry.addEventListener('dispose',()=>disposed++);}});
   // Phones draw this: one real light, few draw calls, and shadows from simple stand-ins only.
-  assert.ok(meshes<60,`${meshes} meshes`);assert.ok(triangles<100000,`${triangles} triangles`);assert.ok(casting<20000,`${casting} casting`);assert.equal(lights,2);
+  assert.ok(meshes<70,`${meshes} meshes`);assert.ok(triangles<100000,`${triangles} triangles`);assert.ok(casting<20000,`${casting} casting`);assert.equal(lights,2);
   room.setRoomActivity('research',1);room.setRoomActivity('missing',1);
   for(let i=0;i<120;i++)room.update(1/60);
   const parent=new THREE.Scene();parent.add(room.group);room.dispose();
@@ -129,7 +140,7 @@ test('a door lights up when someone walks past it and fades again',()=>{
 });
 test('a desk glows while its worker works and goes dark afterwards',()=>{
  const room=createWorkroom({reducedMotion:true}),desks=room.group.getObjectByName('desks'),lit=()=>[...desks.instanceColor.array].filter(v=>v>.2).length;
- assert.equal(desks.count,seats.filter(s=>s.room!=='lounge').length);
+ assert.equal(desks.count,seats.filter(s=>s.room!=='lounge'&&!s.use).length);
  room.effects.work(cellToWorld(seats[0].cell));room.update(.05);assert.ok(lit()>0&&lit()<=3);
  for(let i=0;i<40;i++)room.update(.05);assert.equal(lit(),0);room.dispose();
 });
@@ -273,6 +284,19 @@ test('the arcade machine is a place to play, within reach, and used now and then
   nav.sync('room',[{id:a.id,zone:'lounge'}]);assert.equal(a.use,undefined);
  }
  assert.ok(playing>3&&playing<18,`${playing} of 30`);
+});
+test('idle people visit the stations, one at a time, and come back',()=>{
+ const uses=['play','water','music','drink','workout','pet','observe'],nav=new Navigation(),used=new Set(),cast=Array.from({length:9},(_,i)=>({id:`w-${i}`,zone:'lounge',seat:true,uses}));
+ const check=()=>{for(const a of nav.actors){assert.ok(a.next===a.cell||!chairs.has(a.next)||a.next===a.goal);if(a.use){used.add(a.use);const at=[...seats,...places].find(s=>s.cell===a.cell);assert.equal(at.use,a.use);assert.equal(nav.pose(a).heading,at.heading);}}};
+ nav.sync('room',cast);run(nav,200,check);
+ for(let i=0;i<120;i++){nav.wander(cast[i%9].id);run(nav,12,check);}
+ run(nav,200,check);assert.ok(nav.actors.every(a=>a.cell===a.goal));assert.deepEqual([...used].sort(),[...uses].sort());
+ assert.ok(!places.some(s=>seats.some(c=>c.cell===s.cell)));
+});
+test('someone at a chair or a station stays when there is nowhere else to go',()=>{
+ const nav=new Navigation();nav.sync('room',[{id:'a',zone:'development',seat:true}]);run(nav,120);assert.equal(nav.wander('a'),false);assert.ok(nav.actors[0].seated);
+ // Desks are never given up for a station that was not asked for.
+ nav.sync('room',[{id:'a',zone:'operations',uses:['repair']}]);run(nav,120);assert.equal(nav.actors[0].use,'repair');assert.ok(nav.wander('a'));run(nav,60);assert.ok(!nav.actors[0].seated);
 });
 test('someone stuck turns the lights of that room red until it is solved',()=>{
  for(const reducedMotion of [false,true]){
