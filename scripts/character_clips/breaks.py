@@ -341,7 +341,7 @@ def jin_win(p, t, k):
     """Still got it: arms wide and a sway like at a dance."""
     turn = wave(t, 0.8) * k
     for side, s in SIDES:
-        raised(p, side, (0.94, 0.20 + 0.20 * s * turn, 0.50), k, palm=-60.0)
+        raised(p, side, (0.92, 0.16 + 0.20 * s * turn, 0.58), k, palm=-60.0, elbow=(1, -0.8, -0.3), lift=0.05)
     nudge(p, "chest", (-7 * k, 0, 7 * turn))
     nudge(p, "head", (-5 * k, 0, -5 * turn))
 
