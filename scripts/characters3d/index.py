@@ -59,7 +59,7 @@ def build():
     w.mitts(c, FUR, material=FUR_BODY)
     w.trousers(c, SHORTS, low=.135, waist=.325, radii=(.066, .065, .064, .063), grow=.006)
     w.bare_legs(c, FUR, radii=(.050, .048, .044, .042), material=FUR_BODY)
-    w.shoes(c, NAVY, NAVY_DEEP, shaft=.004, shaft_radius=.052)
+    w.shoes(c, NAVY, NAVY_DEEP, shaft=.050, shaft_radius=.057)
     w.collar(c, CREAM, spread=.066, thick=.015, drop=.470)
     w.satchel(c, LEATHER, '#9a5632', body=vest, clasp=CREAM, size=1.30)
     animals.tail(c, [(0, .29, -.080), (0, .30, -.115), (0, .31, -.140)], [.030, .046, .040], FUR, count=8)

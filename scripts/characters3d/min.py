@@ -69,7 +69,7 @@ def build():
     hair(c)
     w.neck(c, SKINTONE)
     w.top(c, CREAM)
-    w.trousers(c, CHAR, low=.076, radii=(.064, .061, .060, .059), cuff='#5b545e')
+    w.trousers(c, CHAR, low=.056, radii=(.064, .061, .061, .062), cuff='#5b545e')
     w.shoes(c, '#f4e6d6', '#fffaf2', toe_cap='#ffffff', welt=False)
     w.mitts(c, SKINTONE, 1.06)
     jacket = w.Body([(.250, .138, .112, 0), (.31, .143, .114, 0), (.40, .133, .105, 0), (.465, .114, .092, 0), (.505, .080, .072, 0), (.522, .060, .060, 0)])

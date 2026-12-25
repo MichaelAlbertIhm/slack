@@ -44,7 +44,7 @@ def build():
     w.badge(c, w.rectangle(.066, .316, .036, .032, .3), VEST_DEEP, front, .008)
     w.badge(c, w.rectangle(.066, .344, .038, .008, .5), TRIM, front, .012)
     w.badge(c, w.rectangle(-.004, .372, .0045, .120, .1, 12), TRIM, front, .004)
-    w.badge(c, faces.oval((.072, .404), (.036, .036), 22), '#eb9f2c', front, .008)
+    w.badge(c, w.rectangle(.072, .404, .034, .034, .35, 22), '#eb9f2c', front, .008)
     w.badge(c, faces.oval((.066, .413), (.020, .016), 16), '#ffd257', front, .013)
     w.sleeve(c, FUR, radii=(.042, .042, .040, .038, .037), end=.312, material=FUR_BODY)
     w.mitts(c, FUR, material=FUR_BODY)

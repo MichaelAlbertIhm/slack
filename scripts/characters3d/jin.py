@@ -78,7 +78,7 @@ def build():
     w.sleeve(c, CREAM, radii=(.046, .057, .061, .060, .055), end=.255, cuff='#ecd8c0', cuff_radius=.057, cuff_length=.028)
     w.forearm(c, SKINTONE, start=.20)
     w.mitts(c, SKINTONE, 1.06)
-    w.trousers(c, CHAR, low=.072, radii=(.063, .060, .060, .061))
+    w.trousers(c, CHAR, low=.050, radii=(.063, .060, .061, .063))
     w.shoes(c, '#6d3f45', '#3b2226', welt=False)
     c.lower_head(.018)
     return c
