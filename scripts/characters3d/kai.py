@@ -45,7 +45,7 @@ def hair(c):
 
 def build():
     c = Character('kai')
-    c.build = rig.Build(head=1.08, width=1.06, depth=.98, torso=.92, sleeve=1.31, hand=1.21, leg=.94, thigh=1.02, foot=.98)
+    c.build = rig.Build(head=1.08, width=1.06, depth=.98, torso=.92, sleeve=1.31, hand=1.21, leg=.94, thigh=1.02, foot=0.90)
     canvas = faces.human_head(c, SKINTONE, ears=True, width=.81)
     faces.human_eyes(canvas, ('#14121f', '#263352', '#6683ae'), INK, center=(.075, .722), half=(.040, .044), iris_half=(.035, .052), look=-.012,
                      pupil='#171426', lash_weight=1.35, flick=.1, white=('#ffffff', '#e6dcea'))

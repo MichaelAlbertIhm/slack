@@ -40,7 +40,7 @@ def hair(c):
 
 def build():
     c = Character('jin')
-    c.build = rig.Build(head=1.0, width=1.12, depth=1.10, torso=.98, sleeve=1.26, arm=.94, hand=1.21, leg=.82, thigh=1.02, foot=1.0)
+    c.build = rig.Build(head=1.0, width=1.12, depth=1.10, torso=.98, sleeve=1.26, arm=.94, hand=1.21, leg=.82, thigh=1.02, foot=0.92)
     canvas = faces.human_head(c, SKINTONE, ears=True, width=.88, crown=.940)
     faces.human_eyes(canvas, ('#2c1e1a', '#33231e', '#4a332a'), INK, center=(.074, .742), half=(.026, .042), iris_half=(.045, .056), look=0,
                      pupil=None, white=None, lash_weight=.5, flick=0, shine=.55)

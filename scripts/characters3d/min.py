@@ -59,7 +59,7 @@ def hair(c):
 
 def build():
     c = Character('min')
-    c.build = rig.Build(head=1.02, width=1.10, depth=1.04, torso=.94, sleeve=1.2, arm=.94, hand=1.25, leg=.80, thigh=1.04, foot=1.0)
+    c.build = rig.Build(head=1.02, width=1.10, depth=1.04, torso=.94, sleeve=1.2, arm=.94, hand=1.25, leg=.80, thigh=1.04, foot=0.90)
     canvas = faces.human_head(c, SKINTONE, blush='#d9694e', ears=True, width=.88)
     faces.human_eyes(canvas, ('#2c1a16', '#33201a', '#4a2e22'), INK, center=(.072, .730), half=(.023, .044), iris_half=(.045, .056), look=0,
                      pupil=None, white=None, lash_weight=.45, flick=0, shine=.55)
