@@ -67,4 +67,4 @@ def add_locks(c, groups, drawn=(), weights='head'):
     for paint, locks in groups:
         c.add(join(*locks), paint, weights, HAIR)
     for paint, locks in drawn:
-        c.add(join(*locks), paint, weights, HAIR + '_noline')
+        c.add(join(*locks), paint, weights, 'cloth_noline')

@@ -32,7 +32,7 @@ def hair(c):
         path = s.surface(flat, lift + .030 * np.sin(np.pi * k) + .020 * k)
         return strand(path, size * np.array([.25, .72, .88, .90, .84, .70, .44, 0]), size * np.array([.20, .55, .68, .70, .64, .50, .30, 0]),
                       s.center, 11, soften=(s.center, .25))
-    rows = [(76, 3, 40, .076, .016), (52, 8, 10, .072, .028), (28, 11, 24, .068, .022), (4, 13, 0, .066, .014), (-20, 13, 18, .060, .006)]
+    rows = [(76, 3, 40, .076, .016), (52, 8, 10, .072, .028), (28, 11, 24, .068, .022), (4, 12, 0, .068, .014), (-20, 11, 18, .064, .006)]
     for r, (elevation, count, turn, size, lift) in enumerate(rows):
         for i in range(count):
             azimuth = turn + i * 360 / count
