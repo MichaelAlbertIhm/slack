@@ -56,7 +56,7 @@ def hair(c):
 
 def build():
     c = Character('sora', [('spring_hair_back', 'head', (0, .720, -.200))])
-    c.build = rig.Build(head=1.06, width=1.10, torso=.90, sleeve=1.10, arm=.92, hand=1.28, leg=.70, thigh=1.12, foot=1.08)
+    c.build = rig.Build(head=1.06, width=1.16, torso=.90, sleeve=1.29, arm=.92, hand=1.43, leg=.70, thigh=1.12, foot=1.08)
     canvas = faces.human_head(c, SKINTONE, blush='#e06a4a')
     faces.human_eyes(canvas, ('#0f6b2a', '#1f9a3f', '#5fd46a'), '#241612', half=(.047, .055), lash_weight=1.25, lid_drop=.10)
     gals.smirk(canvas)

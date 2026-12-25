@@ -8,14 +8,14 @@ import wardrobe as w
 from forms import ball, circle, loop, rotation, tube, wrap
 from model import CLOTH, Character
 
-SHELL, NAVY, NAVY_LIGHT, GLASS, MINT, GOLD = '#fbeadb', '#464a78', '#5e6296', '#1b1d3e', '#b4f5d2', '#f4b63f'
+SHELL, NAVY, NAVY_LIGHT, GLASS, MINT, GOLD = '#f6dfcf', '#4b466a', '#665d86', '#262338', '#b0e6c6', '#eba842'
 
 
 def star_eyes(canvas, center=(.084, .778), lift=.013):
     cx, cy = center
     a = np.linspace(0, 2 * np.pi, 32, endpoint=False)
     r = np.abs(np.cos(a)) ** 1.0 + np.abs(np.sin(a)) ** 1.0
-    r = .050 / r ** 3.2
+    r = .062 / r ** 3.2
     for side in (1, -1):
         shape = np.c_[side * cx + r * np.cos(a) * .82, cy + r * np.sin(a) * 1.15]
         canvas.blob(shape, MINT, lift, 3, blink=lambda q: np.c_[q[:, 0], cy + (q[:, 1] - cy) * .16],
@@ -24,20 +24,20 @@ def star_eyes(canvas, center=(.084, .778), lift=.013):
 
 def build():
     c = Character('orbit')
-    c.build = rig.Build(head=1.13, width=1.08, torso=.95, sleeve=1.12, arm=.92, hand=1.14, leg=.82, thigh=1.10, foot=1.02)
-    canvas = robots.helmet(c, SHELL, (.232, .216, .220), (0, .785, 0))
-    outline = faces.oval((0, .757), (.178, .146), 40, 2.5)
-    robots.rim(c, canvas, faces.oval((0, .757), (.189, .157), 44, 2.5), '#e2c8b4', .012)
+    c.build = rig.Build(head=1.13, width=1.13, torso=.95, sleeve=1.18, arm=.92, hand=1.28, leg=.82, thigh=1.10, foot=1.02)
+    canvas = robots.helmet(c, SHELL, (.218, .214, .214), (0, .785, 0))
+    outline = faces.oval((0, .757), (.166, .152), 40, 2.3)
+    robots.rim(c, canvas, faces.oval((0, .757), (.177, .163), 44, 2.3), '#d9bda9', .012)
     faces.screen(canvas, outline, GLASS, '#4a4f86', rim=.010)
     star_eyes(canvas)
-    robots.led_mouth(canvas, MINT, .705, .013)
-    robots.ear_cups(c, .760, .084, '#e2c8b4', SHELL)
+    robots.led_mouth(canvas, MINT, .694, .013, width=.024)
+    robots.ear_cups(c, .752, .122, '#d9bda9', SHELL, x=.206, bulge=.042)
     # A navy crown tipped to one side, ringed like a planet.
-    tilt = rotation((0, 0, 1), 11) @ rotation((1, 0, 0), -16)
+    tilt = rotation((0, 0, 1), 21) @ rotation((1, 0, 0), -16)
     middle = np.array([0, .800, -.004])
-    crown = wrap(ball(middle, (.246, .262, .238)), middle, 40, 16, low=20)
-    c.add(crown.turned(tilt, middle), NAVY, 'head')
-    ring = loop(circle((0, .930, -.004), .272, .264, 44, axis=1), .0150, 10, squash=1.0, up=(0, 1, 0))
+    crown = wrap(ball(middle, (.234, .262, .230)), middle, 40, 16, low=20)
+    c.add(crown.turned(tilt, middle), NAVY_LIGHT, 'head')
+    ring = loop(circle((0, .905, -.004), .264, .258, 44, axis=1), .0235, 10, squash=1.0, up=(0, 1, 0))
     c.add(ring.turned(tilt, middle), GOLD, 'head')
 
     w.neck(c, SHELL, CLOTH)
@@ -65,7 +65,7 @@ def build():
         w.badge(c, w.rectangle(side * .096, .300, .024, .026, .3), NAVY_LIGHT, outer, .008)
     w.ring(c, vest, .256, NAVY_LIGHT, .008, .010)
     w.sleeve(c, w.bands(SHELL, (.52, NAVY_LIGHT), (.58, SHELL)), radii=(.050, .060, .061, .060, .056), borders=(.52, .58), cuff='#ead4c2', cuff_radius=.056)
-    w.mitts(c, SHELL, material=CLOTH)
+    w.mitts(c, '#f0c0a0', material=CLOTH)
     w.trousers(c, w.bands(SHELL, (.70, NAVY), (.84, SHELL)), low=.030, waist=.30, radii=(.062, .060, .058, .050), grow=.008, borders=(.70, .84))
     w.shoes(c, NAVY, '#2f3258', shaft=.004, shaft_radius=.058)
     c.lower_head(.045)

@@ -32,7 +32,7 @@ def back_seam(c, center, radii, paint, start=80, end=205, power=2.25):
 
 def ear_cups(c, y, radius, ring, dome, x=.222, bulge=.030, z=-.005):
     c.add(both(tube([(x - .030, y, z), (x + .016, y, z)], [radius * 1.06, radius * 1.06], 26, 4, dome=.12)), ring, 'head')
-    lump = ball((x + .020, y, z), (bulge + .010, radius * .84, radius * .84))
+    lump = ball((x + .020, y, z), (bulge + .010, radius * .88, radius * .88))
     c.add(both(wrap(lump, (x + .020, y, z), 24, 14, .15, axis=0)), dome, 'head')
 
 
@@ -52,13 +52,13 @@ def _shut(center):
     return move
 
 
-def happy_eyes(canvas, paint, center=(.08, .775), lift=.003, width=.034):
+def happy_eyes(canvas, paint, center=(.08, .775), lift=.003, width=.034, thick=.013):
     """Curved light bars that flatten when blinking."""
     cx, cy = center
     for side in (1, -1):
         u = np.linspace(-1, 1, 13)
         arc = np.c_[side * cx + u * width, cy - .012 + .036 * np.sqrt(np.maximum(1 - (u * .98) ** 2, 0))]
-        canvas.stroke(arc, [.012, .014, .012], paint, lift, blink=_shut(cy),
+        canvas.stroke(arc, [thick * .9, thick, thick * .9], paint, lift, blink=_shut(cy),
                       frown=lambda q: np.c_[q[:, 0], cy + .010 - (q[:, 1] - cy)], smile=lambda q: q + [0, .005])
 
 

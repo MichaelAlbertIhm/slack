@@ -8,23 +8,23 @@ import wardrobe as w
 from forms import spline
 from model import CLOTH, Character
 
-SHELL, SEAM, GLASS, MINT, ORANGE, GREY = '#fbe6cd', '#d9b79a', '#16383d', '#a6f5cf', '#f5a32c', '#454250'
-OLIVE, OLIVE_DEEP, OLIVE_LIGHT = '#75917a', '#587160', '#a3b99a'
+SHELL, SEAM, GLASS, MINT, ORANGE, GREY = '#fae1c8', '#c9a488', '#27403f', '#a5ecc8', '#ee9d2c', '#413c40'
+OLIVE, OLIVE_DEEP, OLIVE_LIGHT = '#7a8975', '#54624f', '#98a58c'
 
 
 def build():
-    c = Character('echo', [('spring_antenna', 'head', (.030, 1.020, -.01))])
-    c.build = rig.Build(head=1.08, width=1.0, torso=.96, sleeve=.94, arm=.92, hand=1.0, leg=.74, thigh=.90, foot=.92)
-    canvas = robots.helmet(c, SHELL, (.244, .200, .222), (0, .790, 0))
-    outline = faces.oval((0, .775), (.178, .118), 40, 3.0)
-    robots.rim(c, canvas, faces.oval((0, .775), (.192, .132), 44, 3.0), SEAM)
+    c = Character('echo', [('spring_antenna', 'head', (.030, 1.000, -.01))])
+    c.build = rig.Build(head=1.08, width=1.05, torso=.96, sleeve=1.1, arm=.92, hand=1.12, leg=.74, thigh=.90, foot=.92)
+    canvas = robots.helmet(c, SHELL, (.226, .200, .214), (0, .785, 0))
+    outline = faces.oval((0, .758), (.172, .128), 40, 2.8)
+    robots.rim(c, canvas, faces.oval((0, .758), (.184, .140), 44, 2.8), SEAM)
     faces.screen(canvas, outline, GLASS, '#5fa39a', rim=.010)
-    robots.happy_eyes(canvas, MINT, (.080, .775), lift=.012)
-    robots.led_mouth(canvas, MINT, .725, lift=.012)
+    robots.happy_eyes(canvas, MINT, (.082, .762), lift=.012, width=.040, thick=.019)
+    robots.led_mouth(canvas, MINT, .716, lift=.012, width=.020)
     robots.seam(canvas, [(0, .986), (0, .950), (0, .915)], SEAM)
-    robots.back_seam(c, (0, .790, 0), (.244, .200, .222), SEAM, 100)
-    robots.ear_cups(c, .775, .078, GREY, ORANGE)
-    robots.antenna(c, (.030, 1.0, -.01), 1.090, GREY, ORANGE, .040)
+    robots.back_seam(c, (0, .785, 0), (.226, .200, .214), SEAM, 100)
+    robots.ear_cups(c, .762, .108, GREY, ORANGE, x=.222, bulge=.034)
+    robots.antenna(c, (.030, .985, -.01), 1.040, GREY, ORANGE, .056)
     w.neck(c, GREY, CLOTH)
     tunic = w.Body([(.215, .158, .124, 0), (.28, .146, .114, 0), (.37, .126, .100, 0), (.450, .110, .088, 0), (.500, .080, .070, 0),
                     (.520, .054, .054, 0)])

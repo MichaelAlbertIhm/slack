@@ -14,7 +14,7 @@ SKINTONE, RED, WHITE, GREEN, GREEN_DEEP, LENS = '#ffcfae', '#ea2229', '#fbf9ff',
 
 def build():
     c = Character('rin', [('spring_hair_left', 'head', (.200, .790, -.04)), ('spring_hair_right', 'head', (-.200, .790, -.04))])
-    c.build = rig.Build(head=1.06, width=1.04, torso=.96, sleeve=1.0, arm=.94, hand=1.05, leg=.74, thigh=1.04, foot=.88)
+    c.build = rig.Build(head=1.06, width=1.09, torso=.96, sleeve=1.17, arm=.94, hand=1.18, leg=.74, thigh=1.04, foot=.88)
     canvas = faces.human_head(c, SKINTONE)
     # Wide pale shades sit where the cap shadows her eyes.
     lens = np.array([(.012, .796), (.166, .800), (.174, .712), (.118, .678), (.052, .682), (.014, .726)])

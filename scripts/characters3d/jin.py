@@ -5,56 +5,52 @@ import faces
 import rig
 import wardrobe as w
 from forms import both, strand, tube
-from hair import Scalp, add_hair
+from hair import Scalp
 from model import HAIR, Character
-from paint import mix
+from trace import Trace, add_locks, shingles
 
-SKINTONE, SILVER, SILVER_DEEP = '#ffcfa8', '#e6dcdc', '#bfb0b4'
-WINE, WINE_DEEP, CREAM, GOLD, CHAR = '#74394f', '#562a3c', '#fff2e0', '#f2b840', '#4d464c'
+SKINTONE, SILVER, SHADE, LINE, BROW, INK = '#fcca9f', '#e5d2ca', '#a8938f', '#bba79f', '#6b5752', '#35221c'
+WINE, WINE_DEEP, CREAM, GOLD, CHAR = '#6a3845', '#472530', '#fbe9d2', '#e8a838', '#4a413e'
 
 
 def hair(c):
-    s = Scalp(center=(0, .815, -.016), radii=(.240, .234, .236))
-    calm = ((0, .82, 0), .4)
-    locks = [s.cap(front=19, side=5, back=-34)]
-    for a in (118, 142, 166, 194, 218, 242):
-        locks.append(s.lock(a, -44, .064, .030, lift=.0, flick=.030))
-    # Combed back from a side parting: every lock rises from the hairline and streams behind.
-    def combed(points, width, depth, count=16):
-        return strand(points, width * np.array([.52, .84, 1, .92, .62, 0]), depth * np.array([.34, .8, 1, .9, .6, 0]), (0, .80, 0), count, soften=calm)
-    locks += [
-        combed([(0.020, 0.880, 0.202), (0.030, 1.071, 0.165), (0.040, 1.121, 0.060), (0.040, 1.090, -0.080), (0.030, 0.976, -0.190)], 0.075, 0.059),
-        combed([(0.068, 0.872, 0.192), (0.110, 1.026, 0.150), (0.150, 1.064, 0.030), (0.150, 1.008, -0.100), (0.120, 0.890, -0.190)], 0.070, 0.057),
-        combed([(0.126, 0.846, 0.168), (0.180, 0.963, 0.115), (0.215, 0.963, 0.000), (0.215, 0.890, -0.110), (0.180, 0.790, -0.195)], 0.066, 0.051),
-        combed([(0.170, 0.840, 0.145), (0.222, 0.885, 0.070), (0.248, 0.860, -0.030), (0.245, 0.780, -0.120), (0.215, 0.690, -0.180)], 0.061, 0.046),
-        combed([(-0.034, 0.884, 0.202), (-0.060, 1.083, 0.130), (-0.070, 1.109, 0.020), (-0.065, 1.039, -0.120), (-0.040, 0.900, -0.210)], 0.074, 0.057),
-        combed([(-0.105, 0.900, 0.168), (-0.160, 1.026, 0.060), (-0.185, 0.976, -0.050), (-0.180, 0.870, -0.150), (-0.140, 0.770, -0.215)], 0.070, 0.051),
-        # Narrow strands ride on top and show the direction of the comb.
-        combed([(-.006, .892, .206), (-.012, 1.085, .150), (-.016, 1.125, .030), (-.014, 1.075, -.110), (-.010, .950, -.230)], .040, .058),
-        combed([(.098, .872, .182), (.142, 1.035, .140), (.182, 1.040, .010), (.182, .965, -.110), (.150, .850, -.210)], .038, .050),
-        combed([(-.090, .960, .160), (-.120, 1.055, .090), (-.138, 1.045, -.020), (-.130, .960, -.140), (-.100, .840, -.225)], .038, .050)]
-    # The largest one curls forward over the right temple.
-    locks.append(strand([(.034, .892, .204), (-.030, 1.010, .232), (-.124, 1.055, .206), (-.214, .985, .170), (-.232, .865, .150), (-.200, .795, .165), (-.150, .800, .185)],
-                        np.array([.026, .064, .084, .078, .056, .030, 0]), np.array([.020, .054, .072, .064, .048, .028, 0]), (-.02, .84, .04), 20, soften=calm))
-    # The sides sweep past the ears and flick up behind them.
-    for start, end, y in (((62, 8), (128, -34), .012), ((60, 24), (122, -10), .020)):
-        for side in (1, -1):
-            locks.append(s.lock(side * end[0], end[1], .066, .034, lift=.004, puff=y, flick=.055, start=(side * start[0], start[1]), belly=.4, soft=.5))
-    add_hair(c, locks, lambda f: mix(SILVER, SILVER_DEEP, np.clip((f.s - .45) / .55, 0, 1) * .8))
+    s = Scalp(center=(0, .818, -.014), radii=(.215, .226, .215))
+    d = Trace(s, middle=20)
+    wave = dict(root=.55, belly=.45, point=2.4)
+    under = [s.cap(front=24, side=-8, back=-34)] + shingles(s, [(30, -34, 9, .006)], width=.070, flick=.06, puff=.020, seed=2)
+    under += [
+        d.lock([(28, 21), (33, 24), (37.5, 30)], 6, back=.05, **wave), d.lock([(28.5, 17), (30, 21), (30, 26)], 3, back=.02, **wave),
+        # The hollow of the front wave.
+        d.lock([(16, 15), (12, 11), (7.5, 13.5), (10.5, 22.5)], 5.5, lift=(.004, .030, .012), **wave)]
+    over = shingles(s, [(78, 10, 7, .016), (44, -16, 8, .016)], width=.085, flick=.05, puff=.030, swirl=.06, seed=4)
+    over += [
+        # Swept back over the ear in points that turn up.
+        d.lock([(26, 20), (32, 21.5), (36, 22.5), (41, 23.5)], 6.5, back=.03, **wave), d.lock([(25.5, 16.5), (31, 17), (36, 19), (40, 19.5)], 6.5, back=.02, **wave),
+        d.lock([(25, 14), (30, 10.5), (35, 12.5), (41, 15)], 7.5, lift=(.0, .030, .020), **wave),
+        # Lobes over the crown.
+        d.lock([(24.5, 14), (26.5, 7), (31, 5.5), (35, 9)], 6.5, lift=(.0, .030, .020), **wave), d.lock([(21, 14), (21.5, 6), (25, 2.6), (30, 5)], 7, lift=(.0, .034, .024), **wave),
+        d.lock([(17, 15), (15.5, 7), (18, 1.2), (24, 2)], 8, lift=(.0, .040, .024), **wave),
+        # The front wave rolls to the viewer's left and kicks out over the temple.
+        d.lock([(18, 14), (16, 7.5), (9, 5.5), (4, 11), (4.5, 18), (-1, 22)], 6.4, thick=3, lift=(.0, .046, .040), root=.45, belly=.4, point=2.6, count=18)]
+    # Creases of the comb.
+    lines = [d.lock(line, 1.5, thick=1, lift=(.036, .052, .040), root=.7) for line in (
+        [(18.4, 13), (18, 8), (15.5, 5)], [(23.4, 12.5), (23.5, 8), (24.5, 4)], [(26, 13), (29, 9.5), (33.5, 9.3)], [(28, 15.5), (32, 14.2), (37, 16)], [(28, 19), (33, 19), (38, 21)], [(29, 23), (33, 23), (37, 25.5)])]
+    add_locks(c, [(SHADE, under), (SILVER, over)], [(LINE, lines)])
 
 
 def build():
     c = Character('jin')
-    c.build = rig.Build(head=1.0, width=1.16, depth=1.18, torso=.98, sleeve=1.08, arm=.94, hand=1.08, leg=.80, thigh=1.10, foot=1.0)
-    canvas = faces.human_head(c, SKINTONE, ears=True)
-    faces.human_eyes(canvas, ('#241815', '#4a3026', '#8d6244'), '#33241f', half=(.030, .038), lash_weight=.7, flick=.1, center=(.092, .710))
-    faces.brows(canvas, '#6b5c62', thickness=.029, center=(.094, .788), width=.040)
-    faces.human_mouth(canvas, y=.612, width=.017)
-    faces.glasses(c, canvas.depth, '#4a3a3a', half=(.056, .054), wire=.0036)
+    c.build = rig.Build(head=1.0, width=1.22, depth=1.18, torso=.98, sleeve=1.26, arm=.94, hand=1.21, leg=.80, thigh=1.10, foot=1.0)
+    canvas = faces.human_head(c, SKINTONE, ears=True, width=.94)
+    faces.human_eyes(canvas, ('#2c1e1a', '#33231e', '#4a332a'), INK, center=(.074, .742), half=(.026, .042), iris_half=(.045, .056), look=0,
+                     pupil=None, white=None, lash_weight=.5, flick=0, shine=.55)
+    faces.brows(canvas, BROW, thickness=.036, center=(.080, .846), width=.046)
+    faces.human_mouth(canvas, line=INK, y=.612, width=.024)
+    faces.glasses(c, canvas.depth, INK, center=(.074, .738), half=(.060, .064), wire=.0070)
     # A full moustache curling up at the ends.
-    z = float(canvas.depth(np.array([[0., .650]]))[0])
-    c.add(both(strand([(-.004, .650, z - .002), (.028, .655, z + .005), (.066, .636, z - .006), (.104, .654, z - .034)], [.012, .022, .017, 0],
-                      [.012, .018, .014, 0], (0, .66, -.1), 10)), SILVER, 'head', HAIR)
+    z = float(canvas.depth(np.array([[0., .652]]))[0])
+    c.add(both(strand([(-.006, .660, z), (.034, .658, z + .010), (.072, .640, z - .004), (.112, .660, z - .036)], [.014, .028, .022, 0],
+                      [.016, .024, .018, 0], (0, .66, -.1), 10)), SILVER, 'head', HAIR)
     hair(c)
     w.neck(c, SKINTONE)
     w.top(c, CREAM, grow=.002)
@@ -78,11 +74,11 @@ def build():
     # A watch chain looping to the pocket.
     x = np.linspace(.014, .092, 9)
     y = .345 - .062 * np.sin(np.linspace(0, np.pi, 9)) - .012 * np.linspace(0, 1, 9)
-    c.add(tube(np.c_[x, y, front(np.c_[x, y]) + .006], [.0056, .0056], 7, 16), GOLD, w.rig.garment)
+    c.add(tube(np.c_[x, y, front(np.c_[x, y]) + .006], [.0085, .0085], 7, 16), GOLD, w.rig.garment)
     w.sleeve(c, CREAM, radii=(.046, .057, .061, .060, .055), end=.255, cuff='#ecd8c0', cuff_radius=.057, cuff_length=.028)
     w.forearm(c, SKINTONE, start=.20)
-    w.hands(c, SKINTONE)
+    w.mitts(c, SKINTONE, 1.06)
     w.trousers(c, CHAR, low=.072, radii=(.063, .060, .060, .061))
-    w.shoes(c, '#7a4055', '#432231', welt=False)
+    w.shoes(c, '#6d3f45', '#3b2226', welt=False)
     c.lower_head(.018)
     return c
