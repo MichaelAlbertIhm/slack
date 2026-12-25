@@ -5,19 +5,25 @@ import type {BufferGeometry,Material,Object3D} from 'three';
 const FLAT='flat_',NO_LINE='_noline',INK_NODE='ink',EDGE_NODE='ink-edge';
 
 /**
- * Cel shading in two tones. The lit tone is the artist's colour, whatever the room lights do;
+ * Cel shading in two tones, with shade tints measured on the painted cast. The lit tone is the artist's colour, whatever the room lights do;
  * the shade tone is derived from it. Only the direction and shadow map of the first
  * directional light are used. Material names choose the variant, see the contract.
  */
 type Surface={shade:string;saturate:number;edge:[number,number];cast:number;shine:number;rim:number};
 const SURFACES:[prefix:string,surface:Surface][]=[
   // Faces ignore cast shadows: a fringe would leave the whole face dark.
-  ['face_',{shade:'#f3b8ad',saturate:1.15,edge:[0.16,0.24],cast:0,shine:0,rim:0}],
-  ['skin_',{shade:'#d18a78',saturate:1.2,edge:[0.38,0.43],cast:0.5,shine:0,rim:0}],
-  ['hair_',{shade:'#94708f',saturate:1.25,edge:[0.42,0.46],cast:0.6,shine:0.35,rim:0.08}],
-  ['fur_',{shade:'#c99c84',saturate:1.15,edge:[0.36,0.43],cast:0,shine:0,rim:0}],
-  ['',{shade:'#997a88',saturate:1.25,edge:[0.4,0.44],cast:0.4,shine:0,rim:0.06}]
+  ['face_',{shade:'#efc6ae',saturate:1.08,edge:[0.16,0.24],cast:0,shine:0,rim:0}],
+  ['skin_',{shade:'#e4b49c',saturate:1.08,edge:[0.38,0.43],cast:0.5,shine:0,rim:0}],
+  ['hair_',{shade:'#c0adb0',saturate:1.08,edge:[0.42,0.46],cast:0.6,shine:0.35,rim:0.08}],
+  ['fur_',{shade:'#d8bfa8',saturate:1.08,edge:[0.36,0.43],cast:0,shine:0,rim:0}],
+  ['',{shade:'#bfa59f',saturate:1.08,edge:[0.4,0.44],cast:0.4,shine:0,rim:0.06}]
 ];
+/**
+ * The drawing style a model asks for in `asset.extras`: `ink` is the line colour, `shade` a tint for the
+ * shade of every coloured surface, `white` the shade of white ones, and `gloss` paints the hair highlight
+ * as a white patch of that strength.
+ */
+export type Look={ink?:string;shade?:string;white?:string;gloss?:number};
 const cel=/* glsl */`
   vec3 celLight=directionalLights[0].direction;
   float celFacing=dot(normal,celLight)*0.5+0.5;
@@ -27,24 +33,27 @@ const cel=/* glsl */`
   #endif
   vec3 celBase=diffuseColor.rgb;
   float celGrey=dot(celBase,vec3(0.2126,0.7152,0.0722));
-  vec3 celShade=max(vec3(0.0),mix(vec3(celGrey),celBase,CEL_SATURATE))*celTint;
+  vec3 celShade=max(vec3(0.0),mix(vec3(celGrey),celBase,CEL_SATURATE))
+    *mix(celTint,celWhite,smoothstep(0.65,0.9,min(celBase.r,min(celBase.g,celBase.b))/max(0.001,max(celBase.r,max(celBase.g,celBase.b)))));
   vec3 celView=normalize(vViewPosition);
   // A light edge on the lit upper side lifts the figure off the floor.
   float celRim=smoothstep(0.62,0.72,1.0-max(0.0,dot(normal,celView)))*smoothstep(0.1,0.5,normal.y);
   // Hair shine is a band across the crown that stays put while the camera or head moves a little.
   float celBand=CEL_SHINE*smoothstep(0.955,0.975,dot(normal,normalize(celLight+celView*1.2)));
   vec3 outgoingLight=mix(celShade,celBase,celLit)+(celBase*0.7+0.06)*(celRim*CEL_RIM+celBand*celLit);
+  outgoingLight=mix(outgoingLight,vec3(1.0),CEL_GLOSS*smoothstep(0.972,0.978,dot(normal,normalize(celLight+celView*1.2))));
 `;
-function shade(material:MeshToonMaterial,surface:Surface){
-  const {edge,cast,saturate,shine,rim}=surface,tint={value:new Color(surface.shade)};
+function shade(material:MeshToonMaterial,surface:Surface,look:Look){
+  const {edge,cast,saturate,rim}=surface,gloss=surface.shine?look.gloss??0:0,shine=gloss?0:surface.shine;
+  const tint={value:new Color(look.shade??surface.shade)},white={value:look.white?new Color(look.white):tint.value};
   // Defines are part of three's program key, so each surface kind gets its own program.
   material.defines={...material.defines,CEL_EDGE:`vec2(${edge.map(v=>v.toFixed(3)).join()})`,CEL_CAST:Math.round(cast*100),
-    CEL_SATURATE:saturate.toFixed(3),CEL_SHINE:shine.toFixed(3),CEL_RIM:rim.toFixed(3)};
+    CEL_SATURATE:saturate.toFixed(3),CEL_SHINE:shine.toFixed(3),CEL_RIM:rim.toFixed(3),CEL_GLOSS:gloss.toFixed(3)};
   material.onBeforeCompile=shader=>{
-    shader.uniforms.celTint=tint;
+    shader.uniforms.celTint=tint;shader.uniforms.celWhite=white;
     const from=shader.fragmentShader.indexOf('#include <lights_toon_fragment>'),to=shader.fragmentShader.indexOf('#include <opaque_fragment>');
     shader.fragmentShader=(shader.fragmentShader.slice(0,from)+cel+shader.fragmentShader.slice(to))
-      .replace('#include <shadowmap_pars_fragment>','#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\nuniform vec3 celTint;');
+      .replace('#include <shadowmap_pars_fragment>','#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\nuniform vec3 celTint;uniform vec3 celWhite;');
   };
 }
 
@@ -102,14 +111,14 @@ export function addInkNormals(geometry:BufferGeometry){
   geometry.setAttribute('inkNormal',new BufferAttribute(smooth,3));
 }
 
-function convert(material:Material):Material{
+function convert(material:Material,look:Look):Material{
   const source=material as MeshStandardMaterial;
   const options={name:material.name,color:source.color??new Color('#ffffff'),vertexColors:material.vertexColors,
     side:material.side,transparent:material.transparent,opacity:material.opacity};
   if(material.name.startsWith(FLAT))return new MeshBasicMaterial({...options,toneMapped:false});
   // Open shapes such as hoods would let light through if only their backs cast a shadow.
   const toon=new MeshToonMaterial({...options,toneMapped:false,shadowSide:DoubleSide});
-  shade(toon,SURFACES.find(([prefix])=>material.name.startsWith(prefix))![1]);
+  shade(toon,SURFACES.find(([prefix])=>material.name.startsWith(prefix))![1],look);
   return toon;
 }
 const inks=new WeakMap<Material,{inner:Material;edge:Material}>();
@@ -126,14 +135,14 @@ function depthFor(kind:string){
   return depth;
 }
 /** Once per loaded character: swaps PBR materials for the toon look and prepares outline normals. */
-export function stylize(root:Object3D,ink=INK){
-  const tone=new Color(ink),mark=marks++%255+1;
+export function stylize(root:Object3D,look:Look={}){
+  const tone=new Color(look.ink??INK),mark=marks++%255+1;
   const converted=new Map<string,Material>(),sources=new Set<Material>();
   const swap=(material:Material,kind:string)=>{
     const key=material.uuid+kind;
     let next=converted.get(key);
     if(!next){
-      next=convert(material);
+      next=convert(material,look);
       stamp(next,mark);
       if(!material.name.startsWith(FLAT)&&!material.name.endsWith(NO_LINE)){
         const lines={inner:inkFor(next as MeshToonMaterial,tone,false),edge:inkFor(next as MeshToonMaterial,tone,true)};
