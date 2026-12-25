@@ -12,6 +12,8 @@ const REACH=0.8;
  * LEVEL (radians, negative is up) are kept only in part, so faces stay in view.
  */
 const LEVEL=-0.2,KEPT=0.35,LIFT=0.7;
+/** The same for those who sit: they cannot lean back from the camera as a whole, so the head does more. */
+const SEAT_LEVEL=-0.42,SEAT_KEPT=0.2,SEAT_LIFT=0.95;
 /**
  * Those who sit stay for long, so clip and gaze together keep the face at most SHOWN radians from
  * the camera: big hair and hats hide a face that turns further. On a chair that itself faces away
@@ -75,7 +77,8 @@ export class Gaze {
     yaw+=(Math.max(-most,Math.min(most,away))-away)*this.shown;
     // Asleep, the head may hang.
     this.awake+=((clip==='offline'||clip==='nap'?0:1)-this.awake)*(seconds?ease:1);
-    pitch=this.pitch-this.awake*Math.min(LIFT,Math.max(0,bend-LEVEL)*(1-KEPT));
+    const mix=(stand:number,sit:number)=>stand+(sit-stand)*this.shown;
+    pitch=this.pitch-this.awake*Math.min(mix(LIFT,SEAT_LIFT),Math.max(0,bend-mix(LEVEL,SEAT_LEVEL))*(1-mix(KEPT,SEAT_KEPT)));
     for(const {node,share,pose} of this.joints){
       pose.copy(node.quaternion);
       node.quaternion.premultiply(turn.setFromEuler(euler.set(pitch*share,yaw*share,0,'YXZ')));

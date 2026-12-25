@@ -258,6 +258,21 @@ test('props come out when a standing worker changes state',()=>{
   worker.play('inspect');run();
   assert.equal(laptop.visible,false);
 });
+test('who stands leans back from the camera whichever way they face',()=>{
+  const depth=new THREE.Vector3(1,1,1).normalize(),tilt=worker=>{
+    worker.group.updateMatrixWorld(true);
+    const feet=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
+    worker.group.children.at(-1).localToWorld(feet);worker.group.children.at(-1).localToWorld(up);
+    return depth.dot(up.sub(feet).normalize());
+  };
+  for(const heading of [0,2,-1]){
+    const worker=new Actor('a','sora');
+    worker.wear({scene:character(),clips:set(),height:1.6});
+    worker.move({x:0,z:0,heading,speed:0},0);worker.animate(1/60,true);
+    // An upright figure is at sin(35.3 degrees) = 0.577; less is a view more from the front.
+    assert.ok(tilt(worker)<0.35,`${tilt(worker)}`);
+  }
+});
 test('a broken rig names every problem',()=>{
   const scene=clipScene();
   scene.getObjectByName('leftHand').removeFromParent();
