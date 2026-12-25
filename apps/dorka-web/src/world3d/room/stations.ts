@@ -19,6 +19,14 @@ export const stations:Readonly<Record<string,Station>>={
     k.box([.4,.012,.07],[-.4,top-.02,.8],glow,{surface:'glow',round:0});
     [accent,c.amber,c.coral].forEach((hex,i)=>k.tube(.025,.025,.03,[.2+i*.14,top-.02,.8],hex,{sides:8}));
   }},
+  water:{build(k,accent){
+    // A flower box between the feet and the front wall.
+    k.pool('shadow',2.2,1.2,0,1.18).box([1.7,.6,.46],[0,.04,1.18],c.cream,{round:.05}).box([1.76,.08,.5],[0,.62,1.18],accent,{round:.02}).box([1.6,.02,.38],[0,.7,1.18],c.soil,{round:0,outline:false});
+    [c.coral,c.amber,c.lilac,c.white,c.coral,c.amber].forEach((hex,i)=>{
+      const x=-.68+i*.272,z=1.14+(i%2)*.1,up=.72+(i*2%3)*.05;
+      k.ball(.13,[x,up+.02,z],[c.leaf,c.leafLight,c.leafDark][i%3],{squash:.8,detail:1}).tube(.015,.015,.14,[x,up+.08,z],c.leafDark,{sides:5}).ball(.065,[x,up+.25,z],hex,{squash:.75,detail:1});
+    });
+  }},
   workout:{build(k,accent,glow){
     k.pool('shadow',1.7,2.8,0,0);
     k.box([1.06,.05,2.05],[0,-.02,-.02],c.cream,{round:0}).box([.8,.012,1.9],[0,.03,-.02],c.dark,{round:0});

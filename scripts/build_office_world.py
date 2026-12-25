@@ -41,8 +41,8 @@ USES = {(13, 13): 'play'}
 # More of them, apart from the seats: (column, row, side the worker faces, clip). Nobody walks across these cells.
 STATIONS = {
     'research': [(18, 5, 'S', 'read'), (18, 7, 'E', 'observe')],
-    'meeting': [(6, 13, 'S', 'present'), (3, 13, 'S', 'drink')],
-    'lounge': [(16, 15, 'E', 'water'), (13, 18, 'S', 'music')],
+    'meeting': [(6, 13, 'S', 'present'), (3, 13, 'S', 'drink'), (3, 18, 'S', 'water')],
+    'lounge': [(13, 18, 'S', 'music')],
     'operations': [(23, 18, 'S', 'repair')],
     'development': [(3, 7, 'E', 'workout')],
     'review': [(28, 6, 'S', 'pet')],
