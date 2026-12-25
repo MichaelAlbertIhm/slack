@@ -9,7 +9,7 @@ from forms import both, plate, strand, wrap, ball
 from hair import add_hair
 from model import CLOTH, Character
 
-SKINTONE, BROWN, BROWN_DEEP, WHITE, BLACK, RED = '#ec9858', '#7a3d14', '#5a2b0c', '#f7f5ff', '#2c2530', '#e8262a'
+SKINTONE, BROWN, BROWN_DEEP, WHITE, BLACK, RED = '#ec9858', '#703a0c', '#4a2608', '#f7f5ff', '#1e191a', '#f5101a'
 
 
 # The drawing: head axis at column 103, chin at row 180.
@@ -54,7 +54,7 @@ def build():
     w.ring(c, hoodie, .224, BROWN_DEEP, .013, .002)
     pocket = np.array([(-.104, .252), (.104, .252), (.112, .310), (.088, .398), (-.088, .398), (-.112, .310)])
     pocket = faces.spline(np.vstack([pocket, pocket[:1]]), 31)[:-1]
-    w.badge(c, pocket, '#75380f', w.front_of(hoodie, 0), .012, rings=3)
+    w.badge(c, pocket, '#6b360a', w.front_of(hoodie, 0), .012, rings=3)
     w.collar(c, BROWN, spread=.092, drop=.470, stand=.538, thick=.028, back=.090)
     w.sleeve(c, BROWN, radii=(.046, .056, .066, .072, .062), end=.300, cuff=BROWN_DEEP, cuff_radius=.056)
     w.mitts(c, SKINTONE, .9)

@@ -9,7 +9,7 @@ from forms import ball, both, circle, loop, plate, rotation, strand, wrap
 from hair import Scalp, add_hair
 from model import CLOTH, SKIN, Character
 
-SKINTONE, BLOND, GOLD, GREEN, GREEN_DEEP, WHITE = '#f28a42', '#fde314', '#b98d08', '#27a344', '#157a33', '#fbfaff'
+SKINTONE, BLOND, GOLD, GREEN, GREEN_DEEP, WHITE = '#f28a42', '#fde314', '#b98d08', '#0ea614', '#08700c', '#fbfaff'
 
 
 # The drawing: head axis at column 103, chin at row 158.

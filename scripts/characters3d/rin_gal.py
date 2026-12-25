@@ -10,7 +10,7 @@ from hair import Scalp, add_hair
 from model import CLOTH, SKIN, Character
 from paint import mix
 
-SKINTONE, RED, WHITE, GREEN, GREEN_DEEP, LENS = '#ffcfae', '#ea2229', '#fbf9ff', '#1f8a1c', '#125a0e', '#fff2c4'
+SKINTONE, RED, WHITE, GREEN, GREEN_DEEP, LENS = '#ffcfae', '#f5101a', '#fbf9ff', '#1b7406', '#104600', '#fff2c4'
 
 
 # The drawing: head axis at column 118, chin at row 160.
@@ -74,7 +74,7 @@ def build():
             curls.append(curl(side * azimuth, long * [.84, reach] + [0, .790 * (1 - reach)], width, .066, side * sway, 18))
     curls.append(curl(180, long * [.82, .5] + [0, .790 * .5], .120, .062, 5, 18))
     # Bold S-curls with hooked ends, as drawn on either side of the face.
-    front = [gals.Drawing(118, 160, .0038, yaw=0).lock(line, width, (.0, -.07, -.11), .042, root=.8, count=26) for line, width in (
+    front = [gals.Drawing(118, 153, .0036, yaw=0).lock(line, width, (.0, -.07, -.11), .042, root=.8, count=26) for line, width in (
         ([(150, 90), (180, 118), (212, 122), (230, 104), (221, 84)], 31), ([(156, 112), (176, 150), (204, 176), (228, 184), (226, 164), (210, 160)], 33),
         ([(150, 130), (168, 176), (188, 214), (214, 232), (222, 214), (208, 208)], 33), ([(146, 150), (156, 200), (166, 238), (190, 250), (200, 236)], 27),
         ([(74, 84), (46, 64), (20, 70), (12, 92), (26, 106)], 29), ([(70, 104), (50, 128), (26, 138), (6, 128), (2, 114)], 27),
@@ -123,7 +123,7 @@ def build():
     dress = w.Body([(.195, .160, .130, 0), (.25, .144, .116, 0), (.33, .092, .080, 0), (.40, .112, .098, 0), (.462, .104, .086, 0)])
     w.top(c, RED, .204, .456, 0, body=dress)
     w.ring(c, dress, .206, WHITE, .009, .004)
-    w.ring(c, dress, .335, '#b9141f', .009, .004)
+    w.ring(c, dress, .335, '#b30a10', .009, .004)
     front = w.front_of(dress, .004)
     for x, y, r in ((-.082, .262, .040), (.086, .250, .042), (.0, .300, .016)):
         w.badge(c, faces.oval((x, y), (r, r * .92), 16), WHITE, front, .003)
@@ -135,7 +135,7 @@ def build():
         c.add(tube([(side * .058, .450, .078), (side * .066, .500, .044), (side * .060, .510, -.012), (side * .054, .450, -.074)], [.0125, .0125], 9, 10, squash=.6), RED, 'chest')
     w.sleeve(c, SKINTONE, radii=(.038, .040, .037, .034, .030), end=.312, material=SKIN)
     w.mitts(c, SKINTONE, .9)
-    w.trousers(c, '#b9141f', low=.228, waist=.27, radii=(.053, .053, .053, .053), grow=-.010)
+    w.trousers(c, '#b30a10', low=.228, waist=.27, radii=(.053, .053, .053, .053), grow=-.010)
     w.bare_legs(c, SKINTONE, radii=(.047, .042, .035, .032))
     w.pumps(c, RED, SKINTONE, '#8f0f18', splay=34)
     c.lower_head(.010)
